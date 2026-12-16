@@ -1,0 +1,23 @@
+// 由 tools/solve.mjs 生成，不要手改。
+export const SOLVED = {
+  first:{fuel:800,par:[395,520],best:358,sol:{dv:[164.24,-15.815],burns:[]}},
+  detour:{fuel:850,par:[425,560],best:377,sol:{dv:[159.401,93.895],burns:[]}},
+  twins:{fuel:800,par:[380,500],best:338,sol:{dv:[86.727,-24.051],burns:[]}},
+  flip:{fuel:1250,par:[620,820],best:541,sol:{dv:[106.423,-69.669],burns:[[1191,29.639,115.63]]}},
+  weave:{fuel:850,par:[415,545],best:360,sol:{dv:[124.559,-27.399],burns:[]}},
+  dog:{fuel:750,par:[370,490],best:334,sol:{dv:[134.671,9.417],burns:[]}},
+  reef:{fuel:900,par:[435,575],best:391,sol:{dv:[218.795,-22.996],burns:[]}},
+  moon:{fuel:750,par:[370,485],best:330,sol:{dv:[145.782,-113.897],burns:[]}},
+  fruit:{fuel:1000,par:[500,655],best:434,sol:{dv:[47.894,-98.182],burns:[]}},
+  uturn:{fuel:1200,par:[595,785],best:505,sol:{dv:[68.211,-41.8],burns:[]}},
+  fire:{fuel:1000,par:[495,655],best:446,sol:{dv:[213.373,71.394],burns:[]}},
+  fan:{fuel:1000,par:[490,645],best:442,sol:{dv:[217.589,123.106],burns:[]}},
+  hole:{fuel:750,par:[360,475],best:314,sol:{dv:[140.954,-51.303],burns:[]}},
+  cymbal:{fuel:750,par:[355,470],best:322,sol:{dv:[145,0],burns:[]}},
+  lions:{fuel:750,par:[365,480],best:316,sol:{dv:[72.258,-75.93],burns:[]}},
+  pit:{fuel:650,par:[305,405],best:266,sol:{dv:[114.776,-32.442],burns:[]}},
+  both:{fuel:1200,par:[595,780],best:516,sol:{dv:[38.942,-75.703],burns:[[1982,-11.261,5.166]]}},
+  river:{fuel:1100,par:[535,705],best:480,sol:{dv:[221.108,-217.282],burns:[]}},
+  chain:{fuel:950,par:[460,610],best:416,sol:{dv:[96.023,169.719],burns:[]}},
+  sutra:{fuel:1700,par:[845,1115],best:738,sol:{dv:[68.422,43.011],burns:[[2512,-73.718,7.08]]}},
+};

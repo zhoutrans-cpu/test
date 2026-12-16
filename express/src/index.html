@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>筋斗云快递</title>
+<meta name="claude:search" content="《筋斗云快递》是一个引力弹弓解谜小游戏：按住屏幕往后拉、松手发射，借星球的引力拐弯，把包裹送到收件星；飞行中还能再发一次力，翻个筋斗修正路线。共四程二十单，按耗用的仙气评一到三颗蟠桃。深空墨色底配金色轨迹与朱砂印章，结算是一张纸运单。也可称作太空西游记快递、轨道弹射、引力高尔夫一类的物理益智游戏。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 布局：全屏星图为底。顶上一条运单抬头（单号、路线、仙气条、按钮），底下一行悟空的叮嘱；
+     片头沿用短片的竖排海报；结算是一张压着朱印的纸运单，全页只有它是亮的。 */
+  --ink:#06070f;
+  --paper:#efe6d2;
+  --gold:#e2b657;
+  --cinnabar:#c8321e;
+  --jade:#69d2c8;
+  --smoke:#9a958a;
+  --sumi:#1d1812;
+  --display:"Ma Shan Zheng","STKaiti","KaiTi","Kaiti SC",serif;
+  --body:"Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--ink);color:var(--paper);font-family:var(--body);overflow:hidden;
+  -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+[hidden]{display:none!important}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+.layer{position:fixed;inset:0;pointer-events:none}
+#still{background:radial-gradient(ellipse at center,rgba(6,7,15,0) 42%,rgba(6,7,15,.62) 100%);opacity:0;transition:opacity .18s}
+body.still #still{opacity:1}
+.peach{width:1em;height:1em;display:inline-block;vertical-align:-.12em;transition:opacity .25s,filter .25s}
+.peach.off{opacity:.22;filter:grayscale(1)}
+
+/* ── 运单抬头 ── */
+#hud{position:fixed;left:0;right:0;top:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,460px) minmax(0,1fr);align-items:center;gap:6px 22px;
+  padding:12px clamp(12px,2.4vw,28px) 24px;pointer-events:none;background:linear-gradient(180deg,rgba(4,5,10,.82),rgba(4,5,10,0));opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+body.play #hud{opacity:1;visibility:visible;transition:opacity .4s}
+.ticket{display:flex;align-items:baseline;gap:.7em;min-width:0;white-space:nowrap}
+.ticket .no{font-size:12px;letter-spacing:.3em;color:var(--gold)}
+.ticket .nm{font-family:var(--display);font-weight:400;font-size:clamp(22px,3.6vh,30px);line-height:1.1}
+.ticket .route{font-size:13px;color:var(--smoke);letter-spacing:.08em}
+.fuel{display:grid;grid-template-columns:auto 1fr 3.2em;align-items:center;gap:10px;font-size:12px;letter-spacing:.24em;color:var(--smoke);padding-top:13px}
+.fuel output{font-variant-numeric:tabular-nums;letter-spacing:.04em;color:var(--paper);font-size:14px;text-align:right}
+.gauge{position:relative;height:9px;background:rgba(239,230,210,.13);border-radius:1px}
+.gauge .fill{position:absolute;inset:0;transform-origin:0 50%;background:linear-gradient(90deg,#a97c26,var(--gold));border-radius:1px}
+.gauge.low .fill{background:linear-gradient(90deg,#8e2415,var(--cinnabar))}
+.gauge .cost{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(120deg,var(--cinnabar) 0 3px,rgba(200,50,30,.25) 3px 6px)}
+.gauge .notch{position:absolute;top:-4px;bottom:-4px;width:1.5px;margin-left:-.75px;background:var(--paper);opacity:.85}
+/* 蟠桃像小旗挂在刻痕右侧：仙气剩在这条线右边，就拿得到这么多 */
+.gauge .notch span{position:absolute;bottom:calc(100% + 2px);left:0;display:flex;font-size:13px;white-space:nowrap}
+.btns{display:flex;justify-content:flex-end;gap:2px;pointer-events:auto}
+.btns button{padding:7px 10px;font-size:14px;letter-spacing:.16em;border-radius:2px;white-space:nowrap;color:var(--paper)}
+.btns button:hover{color:var(--gold)}
+.btns button[aria-pressed="true"]{color:var(--jade)}
+.btns button.glow{color:var(--jade);animation:glow 1.6s ease-in-out infinite}
+@keyframes glow{50%{text-shadow:0 0 12px var(--jade)}}
+
+#say{position:fixed;left:0;right:0;bottom:0;padding:30px 18px 14px;text-align:center;pointer-events:none;
+  background:linear-gradient(0deg,rgba(4,5,10,.78),rgba(4,5,10,0));opacity:0;transition:opacity .35s}
+#say.on{opacity:1}
+#say .who{color:var(--gold);font-weight:600;margin-right:.9em;font-size:.8em;letter-spacing:.16em}
+#say .txt{font-size:clamp(15px,2.4vh,20px);letter-spacing:.05em;line-height:1.55}
+#say p{margin:0 auto;max-width:34em;text-wrap:balance}
+#fast{position:fixed;right:clamp(12px,2.4vw,28px);bottom:14px;padding:7px 12px;font-size:14px;letter-spacing:.2em;border:1px solid rgba(239,230,210,.3);border-radius:2px;background:rgba(4,5,10,.5);
+  opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+body.flying #fast{opacity:1;visibility:visible;transition:opacity .25s}
+#fast[aria-pressed="true"]{color:var(--ink);background:var(--gold);border-color:var(--gold)}
+#toast{position:fixed;left:50%;top:24%;transform:translateX(-50%);font-family:var(--display);font-size:clamp(30px,6vh,50px);
+  text-shadow:0 0 26px rgba(200,50,30,.85),0 2px 0 #000,0 0 6px #000;opacity:0;pointer-events:none;transition:opacity .22s;white-space:nowrap}
+#toast.on{opacity:1}
+#place{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-right:clamp(24px,8vw,120px);opacity:0}
+#place.on{animation:place 2.6s ease both}
+@keyframes place{0%{opacity:0;transform:translateY(10px)}16%{opacity:1;transform:none}68%{opacity:1}100%{opacity:0}}
+#place .pl{writing-mode:vertical-rl;font-family:var(--display);font-size:clamp(46px,13vh,124px);line-height:1;letter-spacing:.08em;
+  text-shadow:0 0 40px rgba(0,0,0,.9),0 0 30px rgba(226,182,87,.35)}
+#place .sub{writing-mode:vertical-rl;align-self:flex-start;margin-top:14vh;font-size:13px;letter-spacing:.5em;color:var(--gold);text-shadow:0 0 8px #000}
+
+/* ── 片头海报 ── */
+#title{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;
+  padding:clamp(20px,6vh,60px) clamp(20px,5vw,76px);
+  background:linear-gradient(90deg,rgba(6,7,15,.86),rgba(6,7,15,.08) 48%,rgba(6,7,15,.58));transition:opacity .7s ease,visibility 0s}
+#title.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .7s ease,visibility 0s .7s}
+.left{display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.slate{margin:0;font-size:13px;letter-spacing:.32em;color:var(--smoke)}
+.slate b{color:var(--gold);font-weight:600}
+.pitch{display:flex;flex-direction:column;gap:14px;align-items:flex-start;max-width:26em}
+.quote{margin:0;font-size:clamp(17px,2.5vh,23px);line-height:1.75;text-wrap:balance}
+.quote span{display:block;color:var(--smoke);font-size:.72em;letter-spacing:.2em;margin-bottom:.2em}
+.reply{margin:0;font-family:var(--display);font-size:clamp(34px,6.4vh,58px);color:var(--gold);line-height:1.1}
+.go{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:10px}
+#start{padding:.72em 1.9em .78em;background:var(--cinnabar);color:#fff3e0;font-size:18px;font-weight:600;letter-spacing:.4em;text-indent:.4em;border-radius:2px;
+  box-shadow:0 0 0 1px rgba(255,220,180,.25) inset,0 10px 40px rgba(200,50,30,.4);transition:transform .2s,background .2s}
+#start:hover{background:#dd3f28;transform:translateY(-2px)}
+#openBook{padding:.72em 1.3em .78em;border:1px solid rgba(226,182,87,.55);color:var(--gold);font-size:16px;letter-spacing:.3em;text-indent:.3em;border-radius:2px}
+#openBook:hover{background:rgba(226,182,87,.12)}
+.hint{margin:0;font-size:13px;color:var(--smoke);letter-spacing:.1em;line-height:1.8}
+.mast{display:flex;flex-direction:row-reverse;gap:clamp(8px,1.4vw,18px);align-items:flex-start}
+.vt{writing-mode:vertical-rl;margin:0;font-family:var(--display);font-weight:400;font-size:clamp(56px,16.5vh,170px);line-height:1.02;letter-spacing:.03em;
+  text-shadow:0 0 46px rgba(226,182,87,.45),0 4px 0 rgba(0,0,0,.4)}
+.seal{writing-mode:vertical-rl;align-self:flex-end;background:var(--cinnabar);color:#fff3e0;font-family:var(--display);font-size:clamp(20px,3.8vh,36px);letter-spacing:.22em;
+  padding:.55em .2em .35em;border-radius:3px;box-shadow:0 0 0 2px rgba(255,235,210,.28) inset}
+
+/* ── 运单簿 ── */
+#book{position:fixed;inset:0;display:flex;flex-direction:column;background:rgba(6,7,15,.93);backdrop-filter:blur(6px);animation:fadein .25s ease both}
+@keyframes fadein{from{opacity:0}}
+#book header{display:flex;align-items:baseline;gap:16px;padding:18px clamp(16px,4vw,48px) 12px;border-bottom:1px solid rgba(239,230,210,.12)}
+#book h2{margin:0;font-family:var(--display);font-weight:400;font-size:34px;flex:1}
+#tally{font-size:14px;letter-spacing:.14em;color:var(--smoke);font-variant-numeric:tabular-nums}
+#tally .peach{font-size:15px;margin-right:.3em}
+#book header button{font-size:14px;letter-spacing:.2em;padding:6px 10px;color:var(--paper)}
+#book header button:hover{color:var(--gold)}
+#stubs{overflow-y:auto;padding:4px clamp(16px,4vw,48px) 40px}
+#stubs h3{margin:22px 0 10px;font-family:var(--display);font-weight:400;font-size:26px;color:var(--gold)}
+#stubs h3 small{font-family:var(--body);font-size:12px;letter-spacing:.3em;color:var(--smoke);margin-right:.8em}
+.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+.stub{display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;min-height:104px;padding:10px 12px 10px 14px;
+  border:1px solid rgba(226,182,87,.3);border-left:3px solid rgba(226,182,87,.3);border-radius:2px;background:rgba(18,16,14,.7);transition:background .2s,border-color .2s}
+.stub:hover:not(:disabled){background:rgba(226,182,87,.1);border-color:var(--gold)}
+.stub.next{border-left-color:var(--cinnabar)}
+.stub:disabled{opacity:.34;cursor:default}
+.stub .no{font-size:12px;letter-spacing:.2em;color:var(--gold);font-variant-numeric:tabular-nums}
+.stub b{font-family:var(--display);font-weight:400;font-size:24px;line-height:1.15}
+.stub .to{font-size:12px;color:var(--smoke);letter-spacing:.06em}
+.stub .pe{margin-top:auto;font-size:15px;display:flex;gap:1px}
+
+/* ── 纸运单 ── */
+#bill{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(4,5,10,.5);animation:fadein .3s ease both;overflow-y:auto}
+.paper{position:relative;width:min(400px,100%);padding:20px 24px 20px 40px;color:var(--sumi);border-radius:2px;box-shadow:0 30px 90px rgba(0,0,0,.65);
+  background:radial-gradient(circle at 13px 14px,#0b0c15 4.5px,transparent 5px) 0 0/26px 28px repeat-y,
+    repeating-linear-gradient(0deg,rgba(29,24,18,.035) 0 1px,transparent 1px 4px),var(--paper);
+  animation:rise .5s cubic-bezier(.2,.9,.3,1.15) both}
+@keyframes rise{from{opacity:0;transform:translateY(40px) rotate(-1.5deg)}}
+.paper header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:3px double rgba(29,24,18,.55)}
+.paper .co{font-family:var(--display);font-size:24px}
+.paper .sn{font-size:12px;letter-spacing:.18em;font-variant-numeric:tabular-nums;opacity:.75}
+.paper h2{margin:12px 0 6px;font-family:var(--display);font-weight:400;font-size:clamp(40px,7vh,52px);line-height:1.05}
+.paper dl{margin:0;display:grid;gap:5px;font-size:15px;line-height:1.5}
+.paper dl div{display:grid;grid-template-columns:1.7em 1fr;gap:.6em;align-items:baseline}
+.paper dt{width:1.7em;height:1.7em;display:grid;place-items:center;border:1px solid var(--cinnabar);color:var(--cinnabar);border-radius:50%;font-size:.8em}
+.paper dd{margin:0}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 10px;padding:10px 0;border-top:1px solid rgba(29,24,18,.3);border-bottom:1px solid rgba(29,24,18,.3)}
+.nums b{display:block;font-weight:900;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.nums span{font-size:12px;letter-spacing:.14em;opacity:.7}
+.grade{display:flex;align-items:center;gap:12px}
+.grade .pe{font-size:34px;display:flex;gap:4px}
+.grade .pe .peach{opacity:0;transform:scale(.3)}
+.grade .pe .peach.in{animation:pop .4s cubic-bezier(.3,1.5,.5,1) both}
+.grade .pe .peach.off.in{animation:popoff .3s ease both}
+@keyframes pop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+@keyframes popoff{from{opacity:0;transform:scale(.3)}to{opacity:.22;transform:none}}
+.grade svg.gua{margin-left:auto;width:64px;height:30px;opacity:.7}
+.verdict{margin:8px 0 0;font-size:14px;line-height:1.6;min-height:1.6em}
+.stamp{position:absolute;right:18px;top:118px;padding:.12em .3em .16em;border:3px double var(--cinnabar);color:var(--cinnabar);font-family:var(--display);font-size:38px;letter-spacing:.08em;line-height:1.1;
+  border-radius:4px;transform:rotate(-11deg);opacity:0;mix-blend-mode:multiply}
+.stamp.in{animation:stamp .34s cubic-bezier(.3,0,.2,1) both}
+@keyframes stamp{0%{opacity:0;transform:rotate(-11deg) scale(2.6)}70%{opacity:1;transform:rotate(-11deg) scale(.94)}100%{opacity:.9;transform:rotate(-11deg) scale(1)}}
+.paper footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.paper footer button{padding:.6em 1.1em .66em;font-size:15px;letter-spacing:.2em;text-indent:.2em;border-radius:2px;border:1px solid rgba(29,24,18,.5);color:var(--sumi)}
+.paper footer button:hover{background:rgba(29,24,18,.08)}
+.paper footer button:focus-visible{outline-color:var(--cinnabar)}
+#next{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff3e0;font-weight:600;flex:1 1 auto}
+#next:hover{background:#dd3f28}
+
+/* 宽屏：仙气条居中；中等宽度：仙气条填满单号和按钮之间；窄屏：仙气条另起一行 */
+@media (max-width:1199px){
+  #hud{grid-template-columns:auto minmax(150px,1fr) auto}
+  .ticket .route{display:none}
+}
+@media (max-width:720px){
+  .btns button{padding:7px 7px;font-size:13px;letter-spacing:.08em}
+  .gauge .notch span{font-size:11px}
+  #say{padding-right:84px;text-align:left}
+  #place .pl{font-size:clamp(40px,9vh,80px)}
+}
+@media (max-width:660px){
+  #hud{grid-template-columns:minmax(0,1fr) auto;padding:8px 10px 20px}
+  .ticket{grid-row:1;grid-column:1}.btns{grid-row:1;grid-column:2}
+  .fuel{grid-row:2;grid-column:1/-1;padding-top:16px}
+}
+/* 竖着拿的手机：片头改成横排标题在上 */
+@media (max-width:720px) and (min-height:521px){
+  #title{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding:18px;background:linear-gradient(180deg,rgba(6,7,15,.55),rgba(6,7,15,.1) 40%,rgba(6,7,15,.9))}
+  .mast{order:-1;flex-direction:column;align-items:flex-start;gap:10px}
+  .vt{writing-mode:horizontal-tb;white-space:nowrap;font-size:clamp(34px,15.5vw,76px)}
+  .seal{writing-mode:horizontal-tb;white-space:nowrap;align-self:flex-start;padding:.2em .5em;font-size:18px}
+  .left{justify-content:flex-end;gap:18px}.slate{order:2}
+}
+/* 横着拿的手机：屏幕矮，片头收紧，运单改成左右两栏 */
+@media (max-height:520px){
+  #title{padding:16px clamp(16px,4vw,40px);gap:16px}
+  .vt{font-size:min(15.5vh,90px)}
+  .seal{font-size:16px}
+  .pitch{gap:8px}
+  .quote{font-size:15px;line-height:1.5}.quote br{display:none}
+  .reply{font-size:30px}
+  .go{margin-top:2px;gap:10px}
+  #start{font-size:16px;padding:.55em 1.5em .6em}
+  #openBook{font-size:14px;padding:.6em 1.1em .65em}
+  .hint{font-size:12px;line-height:1.6}
+  #bill{padding:8px}
+  .paper{width:min(640px,100%);padding:12px 22px 14px 40px}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0 26px;align-items:start}
+  .paper h2{font-size:34px;margin:8px 0 4px}
+  .nums{margin:10px 0 8px;padding:6px 0}.nums b{font-size:22px}
+  .grade .pe{font-size:28px}
+  .verdict{margin-top:4px}
+  .stamp{top:62px;right:auto;left:calc(50% - 104px);font-size:30px}
+  .paper footer{margin-top:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  #title,.paper,#book,#bill{transition:none;animation:none}
+  .stamp.in,.grade .pe .peach.in{animation-duration:.01s}
+  #place.on{animation:none;opacity:0}
+  .btns button.glow{animation:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9443c"/><stop offset=".5" stop-color="#f0998a"/><stop offset="1" stop-color="#f7dcc0"/></linearGradient>
+    <symbol id="peach" viewBox="0 0 24 24">
+      <path d="M12 21.2C8.2 23.6 4 22.6 2.4 19.6c3.4-1.3 7-.9 9.6 1.6Z" fill="#3f9c8a"/>
+      <path d="M12 21.2c3.8 2.4 8 1.4 9.6-1.6-3.4-1.3-7-.9-9.6 1.6Z" fill="#2f7d70"/>
+      <path d="M12 2.2c2.4 3 8.4 5 8.4 11 0 4.6-3.7 7.6-8.4 7.6S3.6 17.8 3.6 13.2c0-6 6-8 8.4-11Z" fill="url(#pg)" stroke="#8e2a22" stroke-width=".9" stroke-linejoin="round"/>
+      <path d="M12 2.6c-1.9 4.4-2 10.4-.2 16.4" fill="none" stroke="#8e2a22" stroke-opacity=".45" stroke-width=".9" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<canvas id="cv" aria-label="筋斗云快递 星图"></canvas>
+<div class="layer" id="still"></div>
+<div class="layer" id="place"><span class="sub"></span><span class="pl"></span></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<header id="hud">
+  <div class="ticket"><span class="no" id="hNo"></span><b class="nm" id="hName"></b><span class="route" id="hRoute"></span></div>
+  <div class="fuel"><span>仙气</span>
+    <div class="gauge" id="gauge"><div class="fill" id="gFill"></div><div class="cost" id="gCost"></div>
+      <div class="notch" id="n3"><span></span></div><div class="notch" id="n2"><span></span></div></div>
+    <output id="gNum">0</output></div>
+  <div class="btns">
+    <button id="bHint" type="button" aria-pressed="false" title="画出一条走得通的路，再点一次收起（H）">指路</button>
+    <button id="bRetry" type="button" title="回到驿站重来（R）">重来</button>
+    <button id="bBook" type="button" title="换一张运单">运单簿</button>
+    <button id="bMute" type="button" title="开关声音（M）">静音</button>
+  </div>
+</header>
+<div id="say"><p><span class="who">悟空</span><span class="txt" id="sayTxt"></span></p></div>
+<button id="fast" type="button" aria-pressed="false" title="飞行时加速（也可按住空格）">快进</button>
+
+<section id="title">
+  <div class="left">
+    <p class="slate"><b>引力弹弓解谜</b>　四程 · 二十单<span id="progress"></span></p>
+    <div class="pitch">
+      <p class="quote"><span>太白金星</span>十万八千里，三日之内送到，<br>行不行？</p>
+      <p class="reply">一个筋斗。</p>
+      <div class="go"><button id="start" type="button">开始派送</button><button id="openBook" type="button">运单簿</button></div>
+      <p class="hint">按住屏幕往后拉，松手发射；借星球的力气拐弯。<br>飞行中再拉一次，就是一个筋斗。有音效。</p>
+    </div>
+  </div>
+  <div class="mast"><h1 class="vt">筋斗云快递</h1><div class="seal">使命必达</div></div>
+</section>
+
+
+
+<section id="bill" hidden aria-label="签收运单">
+  <div class="paper">
+    <header><span class="co">筋斗云快递</span><span class="sn" id="bNo"></span></header>
+    <div class="cols">
+      <div>
+        <h2 id="bName"></h2>
+        <dl>
+          <div><dt>寄</dt><dd id="bFrom"></dd></div>
+          <div><dt>收</dt><dd id="bTo"></dd></div>
+          <div><dt>物</dt><dd id="bItem"></dd></div>
+        </dl>
+      </div>
+      <div>
+        <div class="nums">
+          <div><b id="bUsed">0</b><span>耗仙气</span></div>
+          <div><b id="bTime">0</b><span>秒</span></div>
+          <div><b id="bFlips">0</b><span>个筋斗</span></div>
+        </div>
+        <div class="grade"><div class="pe" id="bPeaches"></div><svg class="gua" id="bGua" viewBox="0 0 64 30" aria-hidden="true"></svg></div>
+        <p class="verdict" id="bVerdict"></p>
+      </div>
+    </div>
+    <div class="stamp" id="bStamp">签收</div>
+    <footer><button id="next" type="button">下一单</button><button id="again" type="button">再送一次</button><button id="toBook" type="button">运单簿</button></footer>
+  </div>
+</section>
+<section id="book" hidden aria-label="运单簿">
+  <header><h2>运单簿</h2><span id="tally"></span><button id="aimMode" type="button" title="切换瞄准方式"></button><button id="closeBook" type="button">合上</button></header>
+  <div id="stubs"></div>
+</section>
+<script src="app.js"></script>
+</body>
+</html>
