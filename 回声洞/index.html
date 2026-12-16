@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>回声洞</title>
+<meta name="claude:search" content="回声洞是一个原创的网页小游戏。玩家操纵一只夜蝠在漆黑的洞穴里向前飞，发出叫声后扩散的声波会短暂照亮岩壁和浮石，吃掉发光的飞蛾可以补充体力。画面是深色洞穴加青色声波线条，属于横向卷轴躲避类街机游戏，也可以叫声呐洞穴飞行、Echo Cave。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+XiaoWei&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 布局：全屏画布是洞穴本身，HUD 贴顶一行，标题与结算靠左下排版，像刻在洞壁上的字 */
+  color-scheme: dark;
+  --abyss:#05070d;      /* 洞里的黑 */
+  --rock:#16303d;       /* 被照到的岩体 */
+  --echo:#8fe3ff;       /* 声波与岩壁轮廓 */
+  --moth:#ffc857;       /* 飞蛾的暖光 */
+  --hurt:#ff6b5e;       /* 撞击 */
+  --ink:#dfe9f5;        /* 文字与蝙蝠 */
+  --ink-dim:#7f93a8;
+  --font-display:"ZCOOL XiaoWei","Songti SC","STSong",serif;
+  --font-body:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--abyss);color:var(--ink);font-family:var(--font-body);overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+
+#hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 16px;pointer-events:none;font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink-dim)}
+#hud[hidden]{display:none}
+#hud b{color:var(--ink);font-weight:700;font-size:18px;margin-right:2px}
+#hud .moth b{color:var(--moth)}
+#lives{letter-spacing:4px;color:var(--hurt);font-size:13px}
+#energy{flex:1 1 120px;max-width:220px;height:6px;border-radius:3px;background:#ffffff14;overflow:hidden}
+#energy i{display:block;height:100%;width:100%;background:var(--echo);border-radius:3px;transition:background .2s}
+#energy.low i{background:var(--hurt)}
+.spacer{flex:1 1 0}
+.icon{pointer-events:auto;font:inherit;color:var(--ink-dim);background:#ffffff0d;border:1px solid #ffffff1f;
+  border-radius:6px;padding:6px 10px;cursor:pointer}
+.icon:hover{color:var(--ink);border-color:#ffffff55}
+
+.panel{position:fixed;left:0;right:0;bottom:0;padding:32px max(16px,6vw) max(40px,8vh);
+  display:flex;flex-direction:column;gap:14px;align-items:flex-start;
+  background:linear-gradient(to top,#05070df2 55%,#05070d00)}
+.panel[hidden]{display:none}
+h1{font-family:var(--font-display);font-weight:400;font-size:clamp(48px,11vw,96px);line-height:1;
+  letter-spacing:.08em;color:var(--echo);text-shadow:0 0 28px #8fe3ff55}
+h2{font-family:var(--font-display);font-weight:400;font-size:clamp(32px,7vw,52px);letter-spacing:.06em;text-wrap:balance}
+.panel p{max-width:34em;line-height:1.75;color:var(--ink-dim);font-size:15px}
+.panel p strong{color:var(--ink);font-weight:500}
+.keys{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13px;color:var(--ink-dim)}
+.keys span b{color:var(--ink);font-weight:500}
+.go{font-family:var(--font-body);font-size:16px;font-weight:700;color:var(--abyss);background:var(--echo);
+  border:0;border-radius:4px;padding:12px 30px;cursor:pointer;letter-spacing:.2em;margin-top:6px}
+.go:hover{background:#c5f1ff}
+button:focus-visible{outline:2px solid var(--moth);outline-offset:3px}
+.tally{display:flex;gap:28px;flex-wrap:wrap;font-variant-numeric:tabular-nums;color:var(--ink-dim);font-size:13px}
+.tally b{display:block;font-size:30px;color:var(--ink);font-weight:700}
+.tally .best b{color:var(--moth)}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="回声洞游戏画面"></canvas>
+
+<div id="hud" hidden>
+  <span><b id="dist">0</b>米</span>
+  <span class="moth"><b id="moths">0</b>只飞蛾</span>
+  <span id="lives" aria-label="剩余生命">●●●</span>
+  <div id="energy" aria-label="体力"><i></i></div>
+  <span class="spacer"></span>
+  <button class="icon" id="mute" type="button">声音 开</button>
+  <button class="icon" id="pause" type="button">暂停</button>
+</div>
+
+<section class="panel" id="title">
+  <h1>回声洞</h1>
+  <p>你是一只夜蝠，洞里没有光。<strong>叫一声</strong>，回声会把岩壁照亮几秒钟，随后一切又沉回黑暗。叫声耗体力，<strong>飞蛾</strong>能补回来，它们也总停在飞得过去的地方。</p>
+  <div class="keys">
+    <span><b>鼠标 / W S / ↑ ↓</b> 上下飞</span>
+    <span><b>点击 / 空格</b> 叫一声</span>
+    <span><b>触屏</b> 拖动飞行，轻点发声</span>
+    <span><b>P</b> 暂停</span>
+  </div>
+  <button class="go" id="start" type="button">起飞</button>
+</section>
+
+<section class="panel" id="over" hidden>
+  <h2 id="overTitle">撞晕在岩壁上</h2>
+  <div class="tally">
+    <span><b id="oDist">0</b>飞行距离（米）</span>
+    <span><b id="oMoth">0</b>飞蛾</span>
+    <span><b id="oScore">0</b>得分</span>
+    <span class="best"><b id="oBest">0</b>最高分</span>
+  </div>
+  <button class="go" id="again" type="button">再飞一次</button>
+</section>
+
+<section class="panel" id="paused" hidden>
+  <h2>歇一会儿</h2>
+  <button class="go" id="resume" type="button">继续</button>
+</section>
+
+<script>
+(() => {
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let W, H, S, VW, VH;                       // 屏幕尺寸、缩放、虚拟画布尺寸
+function resize(){
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  VH = Math.max(600, 420 * H / W); S = H / VH; VW = W / S;
+  g.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+/* ---------- 洞穴：全部由 x 的函数决定，无需存储 ---------- */
+const STEP = 6;
+let ph = [0, 0, 0, 0, 0];
+const hash = n => { const s = Math.sin(n * 127.1 + ph[4]) * 43758.5453; return s - Math.floor(s); };
+const gapAt = x => 150 + 210 * Math.exp(-Math.max(0, x) / 8000) + 14 * Math.sin(x / 190 + ph[3]);
+function centerAt(x){
+  const amp = 130 * Math.min(1, Math.max(0, x - 300) / 900);
+  return VH / 2 + amp * (0.55 * Math.sin(x / 310 + ph[0]) + 0.3 * Math.sin(x / 127 + ph[1]) + 0.15 * Math.sin(x / 53 + ph[2]));
+}
+const topAt = x => centerAt(x) - gapAt(x) / 2 + 5 * Math.sin(x / 17) + 3 * Math.sin(x / 7.3 + 1);
+const botAt = x => centerAt(x) + gapAt(x) / 2 + 5 * Math.sin(x / 19 + 2) + 3 * Math.sin(x / 8.1);
+
+function stone(k){
+  const x = 1600 + k * 720 + hash(k) * 260;
+  const side = hash(k + 0.5) > 0.5 ? 1 : -1;
+  return { k, x, side, y: centerAt(x) + side * gapAt(x) * 0.24, r: 14 + hash(k + 0.3) * 10 };
+}
+const stoneRange = (x0, x1) => [Math.max(0, Math.floor((x0 - 1900) / 720)), Math.ceil((x1 - 1600) / 720)];
+function moth(j){
+  const x = 420 + j * 240 + hash(j * 1.3 + 9) * 100;
+  let y = centerAt(x) + (hash(j * 2.1 + 5) - 0.5) * gapAt(x) * 0.55;
+  const k0 = Math.round((x - 1730) / 720);
+  for (let k = Math.max(0, k0 - 1); k <= k0 + 1; k++){
+    const s = stone(k);
+    if (Math.abs(s.x - x) < 80) y = centerAt(x) - s.side * gapAt(x) * 0.22;
+  }
+  return { j, x, y };
+}
+
+/* ---------- 状态 ---------- */
+const LT = new Map(), LB = new Map(), LS = new Map();   // 上壁、下壁、浮石的亮度
+let state = 'title', bat, pulses, sparks, eaten, energy, lives, mothCount, inv, shake, flash, t = 0, autoT = 0;
+let best = 0;
+try { best = +localStorage.getItem('echo-cave-best') || 0; } catch (e) {}
+
+function reset(){
+  ph = [0, 1, 2, 3, 4].map(() => Math.random() * 100);
+  LT.clear(); LB.clear(); LS.clear();
+  bat = { x: 0, y: VH / 2, ty: VH / 2 };
+  pulses = []; sparks = []; eaten = new Set();
+  energy = 100; lives = 3; mothCount = 0; inv = 0; shake = 0; flash = 0;
+}
+reset();
+
+/* ---------- 声音 ---------- */
+let ac = null, muted = false;
+function tone(f0, f1, dur, type, vol){
+  if (!ac || muted) return;
+  const o = ac.createOscillator(), a = ac.createGain(), n = ac.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(f1, n + dur);
+  a.gain.setValueAtTime(vol, n); a.gain.exponentialRampToValueAtTime(0.0001, n + dur);
+  o.connect(a).connect(ac.destination); o.start(n); o.stop(n + dur);
+}
+const sfx = {
+  ping(){ tone(2100, 900, 0.35, 'sine', 0.16); },
+  dry(){ tone(240, 160, 0.12, 'triangle', 0.1); },
+  moth(){ tone(880, 1320, 0.12, 'sine', 0.12); setTimeout(() => tone(1320, 1980, 0.16, 'sine', 0.1), 70); },
+  hit(){ tone(180, 40, 0.4, 'sawtooth', 0.2); }
+};
+
+/* ---------- 动作 ---------- */
+function pulse(free){
+  if (!free){
+    if (energy < 25){ sfx.dry(); $('energy').classList.add('low'); return; }
+    energy -= 25; sfx.ping();
+  }
+  pulses.push({ x: bat.x, y: bat.y, r: 0, pr: 0 });
+}
+function hit(){
+  lives--; inv = 1.8; flash = 1; if (!reduced) shake = 0.35;
+  sfx.hit();
+  bat.y = bat.ty = centerAt(bat.x);
+  pulse(true);
+  if (lives <= 0) gameOver();
+}
+function start(){
+  if (!ac){ try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (ac && ac.state === 'suspended') ac.resume();
+  reset(); state = 'play';
+  $('title').hidden = $('over').hidden = $('paused').hidden = true; $('hud').hidden = false;
+  pulse(true);
+}
+function gameOver(){
+  state = 'over';
+  const d = Math.floor(bat.x / 10), score = d + mothCount * 30;
+  if (score > best){ best = score; try { localStorage.setItem('echo-cave-best', best); } catch (e) {} }
+  $('oDist').textContent = d; $('oMoth').textContent = mothCount; $('oScore').textContent = score; $('oBest').textContent = best;
+  $('overTitle').textContent = d < 150 ? '撞晕在岩壁上' : d < 500 ? '洞还很深' : '回声传得很远';
+  $('over').hidden = false; $('again').focus();
+}
+function togglePause(){
+  if (state === 'play'){ state = 'pause'; $('paused').hidden = false; }
+  else if (state === 'pause'){ state = 'play'; $('paused').hidden = true; last = performance.now(); }
+}
+
+/* ---------- 输入 ---------- */
+const keys = {};
+addEventListener('keydown', e => {
+  if (e.repeat && e.code === 'Space') return e.preventDefault();
+  keys[e.code] = true;
+  if (e.code === 'Space' || e.code === 'Enter'){
+    if (e.target.tagName === 'BUTTON') return;
+    e.preventDefault();
+    if (state === 'play'){ if (e.code === 'Space') pulse(); }
+    else if (state === 'pause') togglePause();
+    else start();
+  }
+  if (e.code === 'KeyP') togglePause();
+  if (e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+let drag = null;
+cv.addEventListener('pointermove', e => {
+  if (state !== 'play') return;
+  if (e.pointerType === 'mouse') bat.ty = e.clientY / S;
+  else if (drag && e.pointerId === drag.id){
+    bat.ty += (e.clientY - drag.y) / S * 1.3; drag.moved += Math.abs(e.clientY - drag.y); drag.y = e.clientY;
+  }
+});
+cv.addEventListener('pointerdown', e => {
+  if (state !== 'play') return;
+  if (e.pointerType === 'mouse'){ pulse(); return; }
+  if (drag) pulse();                                  // 第二根手指轻点
+  else drag = { id: e.pointerId, y: e.clientY, moved: 0, t: performance.now() };
+});
+const endDrag = e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (state === 'play' && e.type === 'pointerup' && drag.moved < 10 && performance.now() - drag.t < 300) pulse();
+  drag = null;
+};
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+
+$('start').onclick = start; $('again').onclick = start; $('resume').onclick = togglePause; $('pause').onclick = togglePause;
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '声音 关' : '声音 开'; };
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') togglePause(); });
+
+/* ---------- 逻辑 ---------- */
+const light = (m, i, v) => { if (v > (m.get(i) || 0)) m.set(i, v); };
+const PULSE_MAX = 540, PULSE_V = 640;
+
+function update(dt){
+  t += dt;
+  const playing = state === 'play';
+  if (playing){
+    const v = 150 + 170 * (1 - Math.exp(-bat.x / 9000));
+    bat.x += v * dt;
+    if (keys.ArrowUp || keys.KeyW) bat.ty -= 400 * dt;
+    if (keys.ArrowDown || keys.KeyS) bat.ty += 400 * dt;
+    bat.ty = Math.max(10, Math.min(VH - 10, bat.ty));
+    const dy = (bat.ty - bat.y) * 12 * dt, cap = 520 * dt;
+    bat.y += Math.max(-cap, Math.min(cap, dy));
+    energy = Math.min(100, energy + 4 * dt);
+    if (energy >= 25) $('energy').classList.remove('low');
+    inv = Math.max(0, inv - dt);
+  } else if (state === 'title'){
+    bat.x += 90 * dt; bat.y = centerAt(bat.x);
+    autoT -= dt; if (autoT <= 0){ autoT = 1.7; pulse(true); }
+  }
+  shake = Math.max(0, shake - dt); flash = Math.max(0, flash - dt * 2.5);
+
+  // 声波扩散，扫过的岩壁被点亮
+  for (const p of pulses){
+    p.pr = p.r; p.r += PULSE_V * dt;
+    const i0 = Math.floor((p.x - p.r) / STEP), i1 = Math.ceil((p.x + p.r) / STEP);
+    for (let i = i0; i <= i1; i++){
+      const x = i * STEP, dx = x - p.x;
+      let d = Math.hypot(dx, topAt(x) - p.y);
+      if (d > p.pr && d <= p.r) light(LT, i, 1 - 0.55 * d / PULSE_MAX);
+      d = Math.hypot(dx, botAt(x) - p.y);
+      if (d > p.pr && d <= p.r) light(LB, i, 1 - 0.55 * d / PULSE_MAX);
+    }
+    const [k0, k1] = stoneRange(p.x - p.r, p.x + p.r);
+    for (let k = k0; k <= k1; k++){
+      const s = stone(k), d = Math.hypot(s.x - p.x, s.y - p.y) - s.r;
+      if (d > p.pr - 20 && d <= p.r) light(LS, k, 1 - 0.55 * Math.max(0, d) / PULSE_MAX);
+    }
+  }
+  pulses = pulses.filter(p => p.r < PULSE_MAX);
+
+  // 贴身的微光：没体力时也能凭反应活下去
+  const bi = Math.round(bat.x / STEP);
+  for (let i = bi - 16; i <= bi + 16; i++){
+    const x = i * STEP;
+    light(LT, i, 0.45 * (1 - Math.hypot(x - bat.x, topAt(x) - bat.y) / 95));
+    light(LB, i, 0.45 * (1 - Math.hypot(x - bat.x, botAt(x) - bat.y) / 95));
+  }
+  const [sk0, sk1] = stoneRange(bat.x - 120, bat.x + 120);
+  for (let k = sk0; k <= sk1; k++){
+    const s = stone(k);
+    light(LS, k, 0.5 * (1 - (Math.hypot(s.x - bat.x, s.y - bat.y) - s.r) / 95));
+  }
+
+  // 回声渐渐消散
+  const camX = bat.x - VW * 0.26, fade = 0.15 * dt, cut = Math.floor(camX / STEP) - 10;
+  for (const m of [LT, LB]) for (const [i, v] of m){ if (i < cut || v <= fade) m.delete(i); else m.set(i, v - fade); }
+  for (const [k, v] of LS){ if (v <= fade) LS.delete(k); else LS.set(k, v - fade); }
+
+  if (playing){
+    // 飞蛾
+    const j0 = Math.max(0, Math.floor((bat.x - 560) / 240));
+    for (let j = j0; j <= j0 + 3; j++){
+      if (eaten.has(j)) continue;
+      const m = moth(j);
+      if (Math.hypot(m.x - bat.x, m.y - bat.y) < 22){
+        eaten.add(j); mothCount++; energy = Math.min(100, energy + 20); sfx.moth();
+        for (let n = 0; n < 10; n++){
+          const a = Math.random() * 6.28, sp = 40 + Math.random() * 90;
+          sparks.push({ x: m.x, y: m.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.6 });
+        }
+      }
+    }
+    // 碰撞
+    if (inv <= 0){
+      let bump = false;
+      for (const ox of [-6, 0, 6]){
+        const x = bat.x + ox;
+        if (bat.y - 8 < topAt(x) || bat.y + 8 > botAt(x)) bump = true;
+      }
+      for (let k = sk0; k <= sk1; k++){
+        const s = stone(k);
+        if (Math.hypot(s.x - bat.x, s.y - bat.y) < s.r + 7) bump = true;
+      }
+      if (bump) hit();
+    }
+    $('dist').textContent = Math.floor(bat.x / 10);
+    $('moths').textContent = mothCount;
+    $('lives').textContent = '●'.repeat(Math.max(0, lives)) + '○'.repeat(3 - Math.max(0, lives));
+    $('energy').firstElementChild.style.width = energy + '%';
+  }
+  for (const s of sparks){ s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; }
+  sparks = sparks.filter(s => s.life > 0);
+}
+
+/* ---------- 绘制 ---------- */
+function draw(){
+  g.globalAlpha = 1;
+  const bg = g.createLinearGradient(0, 0, 0, VH);
+  bg.addColorStop(0, '#05070d'); bg.addColorStop(0.5, '#080d17'); bg.addColorStop(1, '#05070d');
+  g.fillStyle = bg; g.fillRect(0, 0, VW, VH);
+
+  const camX = bat.x - VW * 0.26;
+  g.save();
+  if (shake > 0) g.translate((Math.random() - 0.5) * 14 * shake, (Math.random() - 0.5) * 14 * shake);
+  g.translate(-camX, 0);
+
+  // 岩体与轮廓
+  const i0 = Math.floor(camX / STEP) - 1, i1 = Math.ceil((camX + VW) / STEP) + 1;
+  g.lineWidth = 2; g.lineCap = 'round';
+  for (let i = i0; i < i1; i++){
+    const x = i * STEP, a = LT.get(i) || 0, b = LB.get(i) || 0;
+    if (a > 0.01){
+      const y0 = topAt(x), y1 = topAt(x + STEP);
+      g.globalAlpha = a * 0.55; g.fillStyle = '#16303d'; g.fillRect(x, y0 - 900, STEP + 0.5, 900);
+      g.globalAlpha = a; g.strokeStyle = '#8fe3ff';
+      g.beginPath(); g.moveTo(x, y0); g.lineTo(x + STEP, y1); g.stroke();
+    }
+    if (b > 0.01){
+      const y0 = botAt(x), y1 = botAt(x + STEP);
+      g.globalAlpha = b * 0.55; g.fillStyle = '#16303d'; g.fillRect(x, y0, STEP + 0.5, 900);
+      g.globalAlpha = b; g.strokeStyle = '#8fe3ff';
+      g.beginPath(); g.moveTo(x, y0); g.lineTo(x + STEP, y1); g.stroke();
+    }
+  }
+  // 浮石
+  const [k0, k1] = stoneRange(camX - 40, camX + VW + 40);
+  for (let k = k0; k <= k1; k++){
+    const a = LS.get(k) || 0; if (a < 0.01) continue;
+    const s = stone(k);
+    g.beginPath();
+    for (let n = 0; n < 9; n++){
+      const ang = n / 9 * 6.283, r = s.r * (0.86 + 0.28 * hash(k * 9 + n));
+      g[n ? 'lineTo' : 'moveTo'](s.x + Math.cos(ang) * r, s.y + Math.sin(ang) * r);
+    }
+    g.closePath();
+    g.globalAlpha = a * 0.7; g.fillStyle = '#16303d'; g.fill();
+    g.globalAlpha = a; g.strokeStyle = '#8fe3ff'; g.stroke();
+  }
+  // 飞蛾
+  const j0 = Math.max(0, Math.floor((camX - 560) / 240)), j1 = Math.ceil((camX + VW - 400) / 240);
+  for (let j = j0; j <= j1; j++){
+    if (eaten.has(j)) continue;
+    const m = moth(j), y = m.y + Math.sin(t * 5 + j) * 3, x = m.x + Math.cos(t * 3.3 + j * 2) * 2;
+    const gl = g.createRadialGradient(x, y, 0, x, y, 16);
+    gl.addColorStop(0, '#ffc85766'); gl.addColorStop(1, '#ffc85700');
+    g.globalAlpha = 0.7 + 0.3 * Math.sin(t * 7 + j * 1.7); g.fillStyle = gl; g.fillRect(x - 16, y - 16, 32, 32);
+    g.globalAlpha = 1; g.fillStyle = '#ffc857';
+    const fw = 3 + 2 * Math.abs(Math.sin(t * 22 + j));
+    g.beginPath(); g.ellipse(x - 2.5, y, fw, 2, -0.5, 0, 6.283); g.ellipse(x + 2.5, y, fw, 2, 0.5, 0, 6.283); g.fill();
+  }
+  for (const s of sparks){ g.globalAlpha = s.life / 0.6; g.fillStyle = '#ffc857'; g.fillRect(s.x - 1.2, s.y - 1.2, 2.4, 2.4); }
+  // 声波环
+  for (const p of pulses){
+    const k = 1 - p.r / PULSE_MAX;
+    g.globalAlpha = 0.5 * k; g.strokeStyle = '#8fe3ff'; g.lineWidth = 1 + 2 * k;
+    g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.stroke();
+    if (p.r > 40){ g.globalAlpha = 0.18 * k; g.beginPath(); g.arc(p.x, p.y, p.r - 26, 0, 6.283); g.stroke(); }
+  }
+  // 夜蝠
+  if (!(inv > 0 && Math.floor(t * 14) % 2)){
+    const x = bat.x, y = bat.y;
+    const gl = g.createRadialGradient(x, y, 0, x, y, 95);
+    gl.addColorStop(0, '#8fe3ff1c'); gl.addColorStop(1, '#8fe3ff00');
+    g.globalAlpha = 1; g.fillStyle = gl; g.fillRect(x - 95, y - 95, 190, 190);
+    const f = Math.sin(t * 16) * 9;
+    g.fillStyle = '#dfe9f5';
+    g.beginPath();
+    g.moveTo(x + 2, y - 2);
+    g.quadraticCurveTo(x - 6, y - 12 - f, x - 20, y - 4 - f);
+    g.quadraticCurveTo(x - 13, y - 1 - f * 0.4, x - 11, y + 4 - f * 0.3);
+    g.quadraticCurveTo(x - 6, y + 1, x - 3, y + 5);
+    g.lineTo(x + 3, y + 5);
+    g.quadraticCurveTo(x + 6, y + 1, x + 11, y + 4 - f * 0.3);
+    g.quadraticCurveTo(x + 13, y - 1 - f * 0.4, x + 20, y - 4 - f);
+    g.quadraticCurveTo(x + 6, y - 12 - f, x - 2, y - 2);
+    g.fill();
+    g.beginPath(); g.ellipse(x, y, 4.5, 6.5, 0, 0, 6.283); g.fill();
+    g.beginPath(); g.moveTo(x - 4, y - 4); g.lineTo(x - 3, y - 10); g.lineTo(x, y - 5); g.lineTo(x + 3, y - 10); g.lineTo(x + 4, y - 4); g.fill();
+  }
+  g.restore();
+  if (flash > 0){ g.globalAlpha = flash * 0.3; g.fillStyle = '#ff6b5e'; g.fillRect(0, 0, VW, VH); }
+  g.globalAlpha = 1;
+}
+
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (state === 'play' || state === 'title') update(dt);
+  else { t += dt; shake = Math.max(0, shake - dt); flash = Math.max(0, flash - dt * 2.5); }
+  draw();
+  requestAnimationFrame(frame);
+}
+// 开场先铺一段已被照亮的洞穴，标题画面一打开就有内容
+for (let n = 0; n < 150; n++) update(1 / 30);
+requestAnimationFrame(frame);
+window.__echo = { get s(){ return { state, x: bat.x, lives, energy, mothCount }; } };
+})();
+</script>
+</body>
+</html>
