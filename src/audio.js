@@ -15,6 +15,8 @@ const MOODS = {
   grief: { bpm: 52, drone: 0.08, cut: 240, scale: MIN, oct: 2, erhu: [7, _, _, _, 5, _, 4, _, 2, _, _, _, 4, _, 2, _], vel: 0.13 },
   rise: { bpm: 96, drone: 0.1, cut: 400, scale: MAJ, oct: 1, mel: [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24, 25], vel: 0.14, decay: 0.8 },
   lingshan: { bpm: 60, drone: 0.12, cut: 520, major: true, scale: MAJ, oct: 2, mel: [_, _, 5, _, _, _, 7, _, _, _, 4, _, _, _, 2, _], vel: 0.1, decay: 2.2, bell: [1, 0, 0, 0, 0, 0, 0, 0, 0.6, 0, 0, 0, 0, 0, 0, 0] },
+  heaven: { bpm: 72, drone: 0.1, cut: 460, major: true, scale: MAJ, oct: 1, mel: [0, _, 2, _, 4, _, _, _, 7, _, 5, _, 4, _, _, _], mel2: [4, _, 5, _, 7, _, _, _, 9, _, 7, _, 5, _, _, _], vel: 0.13, decay: 1.6, drum: [1, 0, 0, 0, 0.5, 0, 0, 0], bell: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  sea: { bpm: 66, drone: 0.11, cut: 260, scale: MIN, oct: 2, mel: [0, _, _, 2, _, _, 4, _, _, 3, _, _, 2, _, _, _], vel: 0.1, decay: 2.2 },
   home: { bpm: 84, drone: 0.07, cut: 320, major: true, scale: MAJ, oct: 2, mel: [4, _, 5, 4, 2, _, 0, _, 2, _, 4, 2, 0, _, _, _], mel2: [4, _, 5, 7, 9, _, 7, _, 5, _, 4, 2, 4, _, _, _], vel: 0.15, decay: 1.4, drum: [0.5, 0, 0, 0, 0, 0, 0.3, 0] },
 };
 const D3 = 146.83;
@@ -158,6 +160,9 @@ export class Sound {
       case 'beam': this.tone(t, 1.6, 'sine', 300, 900, 0.14, 14); break;
       case 'fire': this.sweep(t, 1.8, 900, 2600, 0.22, 0.8); break;
       case 'drill': this.tone(t, 2.0, 'sawtooth', 380, 520, 0.07, 38); break;
+      case 'gong': this.bell(t, 0.5, 98); this.tone(t, 2.2, 'sine', 98, 92, 0.25); break;
+      case 'thunder': this.sweep(t, 0.12, 5000, 900, 0.5, 0.7); this.sweep(t + 0.05, 1.8, 420, 50, 0.6, 0.6, 'lowpass'); break;
+      case 'clang': this.block(t, 1.2, 1900); this.bell(t, 0.12, 1244); break;
       case 'bonk': this.block(t, 1.4, 820); this.drum(t, 0.7); break;
     }
   }

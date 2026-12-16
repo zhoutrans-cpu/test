@@ -2,17 +2,12 @@
 // t = 镜头内秒数，u = 0..1 进度。每帧先 W.reset()，所以时间轴可以任意拖动。
 import * as THREE from 'three';
 import { TAU, V, lerp, smooth, easeOut, easeIn, easeInOut, ramp, sramp, win, mix3, hash } from './util.js';
-import { col } from './base.js';
 import { POSE } from './cast.js';
 import { STAGE } from './world.js';
 import { SHOTS, shotAt } from './script.js';
+import { createCore, blendPose, P, bez } from './director.js';
 
 const { A, SHIP0, WM, W2, LION0, ELE0, PENG0, LC, VIN, BELLY, PLANET, GRIEF, LING, HAND } = STAGE;
-const P = (base, x, y, z) => V(base.x + x, base.y + y, base.z + z);
-const bez = (a, b, c, t) => V(
-  (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * b.x + t * t * c.x,
-  (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * b.y + t * t * c.y,
-  (1 - t) * (1 - t) * a.z + 2 * (1 - t) * t * b.z + t * t * c.z);
 
 const NEB = {
   void: ['#1a2a6c', '#4a1d6a', 0.5],
@@ -25,60 +20,13 @@ const NEB = {
 };
 const LOOK_DEF = { neb: 'ridge', nebK: null, stars: 0.9, key: ['#fff1dc', 2.4], rim: ['#ff6a3a', 1.6], hemi: 0.4, bloom: 0.65 };
 
-function blendPose(a, b, k) {
-  if (k <= 0) return a; if (k >= 1) return b;
-  const out = {};
-  for (const f of ['armL', 'armR', 'legL', 'legR', 'head', 'torso']) {
-    const x = a[f] || (f[0] === 'a' ? [0.05, 0.18, 0.25] : f[0] === 'l' ? [0, 0.06, 0, 0] : [0, 0, 0]);
-    const y = b[f] || (f[0] === 'a' ? [0.05, 0.18, 0.25] : f[0] === 'l' ? [0, 0.06, 0, 0] : [0, 0, 0]);
-    out[f] = [0, 1, 2, 3].map((i) => lerp(x[i] || 0, y[i] || 0, k));
-  }
-  out.staff = k < 0.5 ? a.staff : b.staff;
-  return out;
-}
-
 export function createDirector(W, camera) {
-  const out = { flash: 0, flashColor: '#ffffff', fov: 42, bloom: 0.8 };
+  const core = createCore(W, camera, NEB, LOOK_DEF), { c, out, finish } = core;
   const tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
-  let T = 0, keyDir = null;
+  let T = 0;
 
-  const c = {
-    W, out,
-    only(...names) { for (const n of names) W.groups[n].visible = true; },
-    cam(pos, look, fov = 42, roll = 0) {
-      camera.position.copy(pos); camera.up.set(0, 1, 0); camera.lookAt(look);
-      if (roll) camera.rotateZ(roll);
-      out.fov = fov;
-    },
-    shake(k) {
-      if (k <= 0) return;
-      camera.position.x += (Math.sin(T * 37.1) + Math.sin(T * 23.3)) * 0.12 * k;
-      camera.position.y += (Math.sin(T * 41.7) + Math.sin(T * 19.9)) * 0.12 * k;
-      camera.rotateZ(Math.sin(T * 29.3) * 0.006 * k);
-    },
-    look(o = {}) {
-      const L = { ...LOOK_DEF, ...o };
-      const n = typeof L.neb === 'string' ? NEB[L.neb] : L.neb;
-      const u = W.sky.material.uniforms;
-      u.uA.value.set(n[0]); u.uB.value.set(n[1]); u.uK.value = L.nebK ?? n[2];
-      W.stars.material.uniforms.uFade.value = L.stars;
-      W.key.color.set(L.key[0]); W.key.intensity = L.key[1] * 0.8;
-      W.rim.color.set(L.rim[0]); W.rim.intensity = L.rim[1];
-      W.hemi.intensity = L.hemi;
-      out.bloom = L.bloom;
-      keyDir = L.keyDir || null;
-    },
-    flash(k, color = '#ffffff') { if (k > out.flash) { out.flash = k; out.flashColor = color; } },
-    speed(dir, alpha, len = 50, color = '#cfe0ff', speed = 320) {
-      const s = W.groups.speed; s.visible = alpha > 0.01;
-      const u = s.material.uniforms; u.uAlpha.value = alpha; u.uLen.value = len; u.uColor.value.set(color); u.uSpeed.value = speed;
-      c._speedDir = dir;
-    },
-    put(obj, pos, yaw = 0, scale) {
-      const g = obj.g || obj; g.position.copy(pos); g.rotation.set(0, yaw, 0);
-      if (scale !== undefined) g.scale.setScalar(scale);
-      g.visible = true; return g;
-    },
+  // 这一出特有的摆法：白龙号、龙首上的悟空、禅舱
+  Object.assign(c, {
     ship(pos = SHIP0, yaw = Math.PI) { const g = c.put(W.ship, pos, yaw); g.updateMatrixWorld(true); return g; },
     sl(x, y, z) { return W.ship.g.localToWorld(V(x, y, z)); },
     /** 悟空立于龙首 */
@@ -88,16 +36,10 @@ export function createDirector(W, camera) {
       g.quaternion.copy(W.ship.g.quaternion); g.scale.setScalar(1);
       W.wk.pose(pose, over); g.updateMatrixWorld(true);
     },
-    wl(x, y, z) { W.wk.g.updateMatrixWorld(true); return W.wk.g.localToWorld(V(x, y, z)); },
-    /** 悟空踏筋斗云 */
-    onCloud(pos, yaw, pose = POSE.fly, over, trail = 0) {
-      c.put(W.wk, pos, yaw); W.wk.pose(pose, over);
-      c.put(W.cloud, P(pos, 0, -1.02, 0), yaw); W.cloud.st.trail = trail;
-    },
     pod(pos) { c.put(W.pod, pos); },
-    light(l, pos, color, intensity) { l.position.copy(pos); l.color.set(color); l.intensity = intensity; },
-    face(obj, target) { (obj.g || obj).lookAt(target); },
-  };
+  });
+  const onCloud0 = c.onCloud;
+  c.onCloud = (pos, yaw, pose = POSE.fly, over, trail = 0) => onCloud0(pos, yaw, pose, over, trail);
 
   const swarm = (center, t, mode = 'idle') => {
     W.groups.imps.visible = true;
@@ -713,26 +655,11 @@ export function createDirector(W, camera) {
     }
   }
 
-  function finish() {
-    // 主光、轮廓光相对镜头布置：每个镜头都能把主体打亮
-    const q = camera.quaternion;
-    const right = V(1, 0, 0).applyQuaternion(q), up = V(0, 1, 0).applyQuaternion(q), back = V(0, 0, 1).applyQuaternion(q);
-    const kd = keyDir || right.clone().multiplyScalar(0.55).addScaledVector(up, 0.7).addScaledVector(back, 0.6);
-    W.key.target.position.copy(camera.position).addScaledVector(back, -50);
-    W.key.position.copy(W.key.target.position).addScaledVector(kd, 100);
-    W.rim.target.position.copy(W.key.target.position);
-    W.rim.position.copy(W.rim.target.position).addScaledVector(right, -55).addScaledVector(up, 35).addScaledVector(back, -100);
-    W.stars.position.copy(camera.position); W.sky.position.copy(camera.position);
-    const sp = W.groups.speed;
-    if (sp.visible) { sp.position.copy(camera.position); sp.lookAt(tmpV.copy(camera.position).sub(c._speedDir)); }
-    W.tick(T);
-  }
-
   return {
     out,
     /** 渲染影片时间 time 处的画面状态，返回当前镜头。 */
     frame(time) {
-      T = time; out.flash = 0;
+      T = time; core.begin(time);
       const shot = shotAt(time), t = time - shot.start;
       W.reset(T); c.look();
       R[shot.id](t, t / shot.dur);
@@ -741,7 +668,7 @@ export function createDirector(W, camera) {
     },
     /** 片头待机画面 */
     idle(time) {
-      T = time; out.flash = 0;
+      T = time; core.begin(time);
       W.reset(T); c.look({ neb: 'ridge' }); c.only('ridge');
       c.ship(); c.rideBow(); W.ship.st.thrust = 0.25;
       const a = -0.62 + Math.sin(time * 0.05) * 0.08;

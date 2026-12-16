@@ -3,9 +3,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildWorld } from './world.js';
-import { createDirector } from './film.js';
-import { ACTS, SHOTS, TOTAL, CAST, shotAt, scriptMarkdown } from './script.js';
+// 'episode' 由 build.mjs 指到 ep1.js 或 ep2.js：同一个放映器，换一出戏
+import { buildWorld, createDirector, ACTS, SHOTS, TOTAL, CAST, shotAt, scriptMarkdown } from 'episode';
 import { Sound } from './audio.js';
 import { ramp, win } from './util.js';
 
@@ -67,6 +66,7 @@ function boot(saved = {}) {
     fade: $('#fade'), flash: $('#flash'), act: $('#actcard'), place: $('#place'), intel: $('#intel'), end: $('#end'),
     line: $('#sub .line'), who: $('#sub .who'), txt: $('#sub .txt'), fill: $('.fill'), knob: $('.knob'), time: $('#time'),
     play: $('#play'), track: $('#track'), drawer: $('#drawer'), shots: $('#shots'),
+    eyebrow0: $('#intel .eyebrow').textContent,
   };
   $('#runtime').textContent = `${Math.floor(TOTAL / 60)} 分 ${Math.round(TOTAL % 60)} 秒`;
   dom.track.setAttribute('aria-valuemax', Math.round(TOTAL));
@@ -122,7 +122,8 @@ function boot(saved = {}) {
     if (shot.intel) set('intelName', shot.intel.name, () => {
       const d = dom.intel; d.querySelector('.nm').textContent = shot.intel.name; d.querySelector('.rank').textContent = shot.intel.rank;
       d.querySelector('p').textContent = shot.intel.text;
-      const lv = d.querySelector('.lv'); lv.textContent = '威胁 ';
+      d.querySelector('.eyebrow').textContent = shot.intel.eyebrow || dom.eyebrow0;
+      const lv = d.querySelector('.lv'); lv.textContent = shot.intel.meter || '威胁 ';
       for (let i = 0; i < 5; i++) lv.append(el('i', i < shot.intel.level ? 'on' : ''));
     });
     // 字幕
@@ -132,7 +133,7 @@ function boot(saved = {}) {
       else dom.line.className = dom.line.className.replace(' on', '');
     });
     // 终
-    const e = shot.end ? ramp(t, 3.6, 5.2) : 0;
+    const endAt = shot.endAt ?? 3.6, e = shot.end ? ramp(t, endAt, endAt + 1.6) : 0;
     op(dom.end, 'end', e);
     set('endOn', e > 0.5, (v) => dom.end.classList.toggle('off', !v));
     // 进度
@@ -238,7 +239,7 @@ function boot(saved = {}) {
   window.claude?.hot?.snapshot?.(() => ({ started: mode === 'film', T }));
   // 供调试与截图用
   window.__film = {
-    SHOTS, TOTAL,
+    SHOTS, TOTAL, W, camera,
     show(t) { if (mode !== 'film') enterFilm(t, false); else { seek(t); setPlaying(false); } },
     get T() { return T; },
   };

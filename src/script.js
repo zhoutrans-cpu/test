@@ -26,8 +26,7 @@ export const CAST = [
   ['如来', '灵山之主。'],
 ];
 
-// who 为空串表示旁白
-const L = (at, dur, who, text) => ({ at, dur, who, text });
+import { L, compile, markdown } from './scriptkit.js';
 
 export const SHOTS = [
   // ───────── 序幕 ─────────
@@ -190,34 +189,14 @@ export const SHOTS = [
     lines: [] },
 ];
 
-let acc = 0;
-for (const s of SHOTS) { s.start = acc; acc += s.dur; }
-export const TOTAL = acc;
-ACTS.forEach((a, i) => {
-  const mine = SHOTS.filter((s) => s.act === i);
-  a.start = mine[0].start; a.end = mine[mine.length - 1].start + mine[mine.length - 1].dur;
-  mine[0].first = true; mine[mine.length - 1].last = true;
-});
+export const { TOTAL, shotAt } = compile(ACTS, SHOTS);
 
-export function shotAt(T) {
-  let lo = 0, hi = SHOTS.length - 1;
-  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (SHOTS[m].start <= T) lo = m; else hi = m - 1; }
-  return SHOTS[lo];
-}
+export const scriptMarkdown = () => markdown({ TITLE, SUBTITLE, FORM: '一出七场（序幕、五幕、尾声）', CAST, ACTS, SHOTS, TOTAL });
 
-const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-
-export function scriptMarkdown() {
-  const out = [`# ${TITLE} · ${SUBTITLE}`, '', `> 分镜剧本 · 一出七场（序幕、五幕、尾声）· ${SHOTS.length} 个镜头 · 全长 ${fmt(TOTAL)}`, '', '## 人物', ''];
-  for (const [n, d] of CAST) out.push(`- **${n}**：${d}`);
-  ACTS.forEach((a, i) => {
-    out.push('', `## ${a.no} · ${a.title}`, '', `*${fmt(a.start)} – ${fmt(a.end)}*`, '');
-    for (const s of SHOTS.filter((x) => x.act === i)) {
-      out.push(`### 镜 ${s.id}　${s.size}　${s.dur} 秒`, '', s.desc, '');
-      for (const l of s.lines) out.push(l.who ? `> **${l.who}**：${l.text}` : `> *（旁白）${l.text}*`, '');
-      if (s.place) out.push(`*字卡：${s.place}*`, '');
-      if (s.end) out.push('*字卡：完*', '');
-    }
-  });
-  return out.join('\n').replace(/\n{3,}/g, '\n\n') + '\n';
-}
+// 片头海报与页面文案（由 build.mjs 填进 index.html）
+export const META = {
+  title: TITLE, subtitle: SUBTITLE,
+  quoteWho: '太白金星', quote: '三个魔头，四万八千小妖。<br>大圣，绕路吧。', reply: '绕路？',
+  intel: '妖情档案',
+  search: '《太空西游记·师驼岭之战》：一部用 three.js 实时渲染的 3D 动画短片，约四分半钟，七场四十七个镜头。按下开始放映即可观看，可暂停、拖动进度、按幕跳转，并在侧栏对照完整的分镜剧本。深空黑底配金色与朱砂红，竖排毛笔片名。也可称作太空版西游记、孙悟空大战狮驼岭 WebGL 动画。',
+};

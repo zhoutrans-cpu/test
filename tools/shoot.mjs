@@ -11,7 +11,7 @@ const page = await browser.newPage({ viewport: { width: W, height: H }, deviceSc
 const errs = [];
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()); });
 page.on('pageerror', (e) => errs.push('PAGEERROR: ' + e.message + '\n' + e.stack));
-await page.goto(pathToFileURL(process.cwd() + '/dist/index.html').href);
+await page.goto(pathToFileURL(process.cwd() + '/dist/' + (process.env.PAGE || 'index.html')).href);
 await page.waitForTimeout(2500);
 const ok = await page.evaluate(() => !!window.__film);
 if (!ok) { console.log('NO __film'); console.log(errs.join('\n')); await browser.close(); process.exit(1); }

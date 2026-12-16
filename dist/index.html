@@ -80,7 +80,9 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--gold);outl
 #end .cr{font-size:14px;letter-spacing:.5em;text-indent:.5em;color:var(--smoke)}
 #end button{pointer-events:auto;margin-top:1vh;padding:.55em 1.6em;border:1px solid rgba(226,182,87,.6);color:var(--gold);letter-spacing:.3em;text-indent:.3em;border-radius:2px}
 #end button:hover{background:rgba(226,182,87,.12)}
-#end.off button{pointer-events:none}
+#end.off button,#end.off a{pointer-events:none}
+a.other{pointer-events:auto;font-size:13px;letter-spacing:.2em;color:var(--gold);text-decoration:none;border-bottom:1px solid rgba(226,182,87,.4);padding-bottom:2px}
+a.other:hover{color:#fff3e0;border-bottom-color:#fff3e0}
 
 /* ── 控制条 ── */
 #bar{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:14px;padding:26px clamp(14px,3vw,34px) 14px;
@@ -146,7 +148,7 @@ body.film.quiet{cursor:none}
 <div class="layer" id="intel"><div class="dossier"><div class="eyebrow">妖情档案</div><div class="nm"></div><div class="rank"></div><p></p><div class="lv"></div></div></div>
 <div class="layer" id="actcard"><span class="no"></span><span class="name"></span><span class="rule"></span></div>
 <div class="layer" id="sub"><div class="line"><span class="who"></span><span class="txt"></span></div></div>
-<div class="layer off" id="end"><span class="wan">完</span><span class="cr">太空西游记 · 师驼岭之战</span><button id="again" type="button">重看一遍</button></div>
+<div class="layer off" id="end"><span class="wan">完</span><span class="cr">太空西游记 · 师驼岭之战</span><button id="again" type="button">重看一遍</button><a class="other" href="danao.html">前传 · 大闹天空</a></div>
 
 <section id="title">
   <div class="left">
@@ -155,7 +157,7 @@ body.film.quiet{cursor:none}
       <p class="quote"><span>太白金星</span>三个魔头，四万八千小妖。<br>大圣，绕路吧。</p>
       <p class="reply">绕路？</p>
       <button id="start" type="button">开始放映</button>
-      <p class="hint">有配乐，建议打开声音。空格键暂停，左右键换镜。</p>
+      <p class="hint">有配乐，建议打开声音。空格键暂停，左右键换镜。</p><a class="other" href="danao.html">另一出 · 大闹天空</a>
     </div>
   </div>
   <div class="mast"><h1 class="vt">太空西游记</h1><div class="seal">师驼岭之战</div></div>

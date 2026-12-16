@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import { pathToFileURL } from 'node:url';
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-const url = pathToFileURL(process.cwd() + '/dist/index.html').href;
+const url = pathToFileURL(process.cwd() + '/dist/' + (process.env.PAGE || 'index.html')).href;
 const errs = [];
 const open = async (w, h) => {
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
