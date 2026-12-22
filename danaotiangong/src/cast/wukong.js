@@ -53,17 +53,17 @@ function rebind(geo, meta, ears) {
 const COMB = `mix(mix(vec3(0.,-1.,-.25),vec3(0.,.35,-1.),smoothstep(-.1,-.16,p.z)), vec3(p.x*7.,mix(-1.1,.55,smoothstep(-.09,.02,p.z)),-.9), smoothstep(1.13,1.2,p.y))`;
 
 export function wukongDef(stage) {
-  const d = decodeMesh(bytes), { meta, joints: J } = d, G0 = d.geos, H = 1.5, o = { color: 0xa8641f, pale: 0xe2b26a, skin: 0xd67a54, blush: 0xb03018, chestP: [0, 0.98, 0.1], cheekP: [-0.055, meta.HC[1] - 0.058, 0.09] };
+  const d = decodeMesh(bytes), { meta, joints: J } = d, G0 = d.geos, H = 1.5, o = { color: 0xa8641f, pale: 0xe2b26a, skin: 0xdc8058, blush: 0xb8361c, cheekC: 0x8a5a30, chestP: [0, 0.98, 0.1], cheekP: [-0.055, meta.HC[1] - 0.058, 0.09] };
   const body = K.bodyMat(o), lid = K.lidMat({ ...o, color: 0xb2482c, line: 0x140604 }), eye = K.eyeMat({ iris: 0xd98a10, r: 0.62, pupil: 0.24, sclera: 0xd8c3a2 }); eye.clearcoat = 0.45; const bone = K.mouthMat(0xeadfc6), nail = K.jadeMat({ color: 0x9a5a40, rough: 0.35, sss: 0x501a0c });
   const hand = rebind(G0.hand, meta), nailG = rebind(G0.nail, meta), ear = rebind(G0.ear, meta, true), pHand = rebind(G0.p_hand, meta);
   const furry = (g) => { const w = g.attributes.bake.array; return pick(g, (x, y, z, a, b, c) => w[a * 4 + 2] + w[b * 4 + 2] + w[c * 4 + 2] > 12); }; // 裸皮上的三角不进毛层
   const fur = (g, length, density = 560, k = {}) => { const m = K.furOn(furry(g), body, { length, density, comb: COMB, tip: 0xf2b95e, clump: 0.75, lean: 0.75, rim: 1.35, ...k }); return m; };
-  const f = { f_head: fur(G0.p_head, 0.02, 700), f_trunk: fur(G0.p_trunk, 0.016, 560, { clump: 0.4 }), f_hand: fur(pHand, 0.009, 760), f_tail: fur(G0.tail, 0.026) };
+  const f = { f_head: fur(G0.p_head, 0.02, 700, { clump: 0.35 }), f_trunk: fur(G0.p_trunk, 0.02, 560, { clump: 0.25 }), f_hand: fur(pHand, 0.009, 760, { clump: 0.3 }), f_tail: fur(G0.tail, 0.026, 560, { clump: 0.45 }) };
   const el = (x, y, z) => { const A = J.armL, E = J.foreL, W = J.handL, ax = Math.abs(x), pr = (a, b) => ((ax - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2); return ax < A[0] - 0.03 || y < 0.6 ? -1 : pr(E, W) > -0.02 ? 2 : pr(A, E) > 0.12 ? 1 : -1; };
   const cut = { torso: (x, y, z) => el(x, y, z) < 0 && y >= 0.62, uarm: (x, y, z) => el(x, y, z) === 1, farm: (x, y, z) => el(x, y, z) === 2, thigh: (x, y) => y < 0.62 && y >= J.shinL[1] && Math.abs(x) < 0.3, shin: (x, y) => y < J.shinL[1] && Math.abs(x) < 0.3 };
   const geos = { head: G0.head, trunk: G0.trunk, hand, foot: G0.foot, tail: G0.tail, ear, nail: nailG, tuft: G0.tuft, ...Object.fromEntries(['browL', 'browR', 'lockM', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue'].map((k) => [k, G0[k]])), ...f };
   const mats = { head: body, trunk: body, hand, foot: body, tail: body, ear: body, eyeL: eye, eyeR: eye, lidUL: lid, lidUR: lid, lidDL: lid, lidDR: lid, teethU: bone, teethD: bone, tongue: K.mouthMat(0xa8403a), nail }; mats.hand = body;
-  const brow = K.hairMat({ color: 0x4a220a, tip: 0xb87024, gloss: 0.6, streak: 24, fray: 0.75, sss: 0x3a1c06, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP }); mats.tuft = mats.lockM = K.hairMat({ color: 0x8a4c14, tip: 0xffc468, gloss: 0.7, streak: 24, fray: 0.8, sss: 0x7a3c0a, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP }); mats.browL = mats.browR = brow;
+  const brow = K.hairMat({ color: 0x4a220a, tip: 0xb87024, gloss: 0.6, streak: 24, fray: 0.55, sss: 0x3a1c06, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP, cheekC: o.cheekC }); mats.tuft = mats.lockM = K.hairMat({ color: 0x8a4c14, tip: 0xffc468, gloss: 0.7, streak: 24, fray: 0.8, sss: 0x7a3c0a, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP, cheekC: o.cheekC }); mats.browL = mats.browR = brow;
   for (const k in cut) { geos[k] = pick(G0.trunk, cut[k]); mats[k] = body; const q = pick(f.f_trunk.geometry, cut[k]), m = new THREE.SkinnedMesh(q, f.f_trunk.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos['f_' + k] = m; }
   return {
     name: 'wukong', joints: J, meta, height: H, headH: meta.HD, geos, mats, moods: MOODS, defaultLook: 'bare', looks: { bare: BARE },
@@ -122,7 +122,6 @@ export function wukongSkills(w) {
     if (X.trem) tremble();
   };
   // 憋笑的尾巴：在柔体之上再叠一层快抖，只抖后半截
-  const drive = ts.drive; ts.drive = function () { drive.call(ts); };
   function tremble() { const t = X.tt, env = 0.45 + 0.55 * Math.max(0, Math.sin(t * 7.3)) ** 2; for (let i = 5; i <= 8; i++) { const b = I['tail' + i], p = i === 5 ? b : I['tail' + (i - 1)], a = Math.sin(t * 46 - i * 0.9) * X.trem * env * (i - 4) * 2.6 * D2R; qaxis(q1, [1, 0, 0], a); if (i > 5) { vsub(t1, rest[b], rest[p]); qrot(t1, Q[p], t1); vadd(P[b], P[p], t1); } qmul(Q[b], Q[b], q1); w.writeBone(b); } w.tex.needsUpdate = true; }
   return w;
 }

@@ -31,7 +31,7 @@ void bodyState(inout Surf s, vec3 p, vec3 wp, vec3 n, vec4 bk, float fur){
   if(uDust>0.){ float d=smoothstep(1.02-uDust*1.05,1.25-uDust*1.05,vnoise(p*38.)*.45+vnoise(p*9.)*.35+max(n.y,0.)*.35); s.col=mix(s.col,vec3(.42,.4,.37)*(.75+.4*vnoise(p*160.)),d*.92); s.rough=mix(s.rough,.98,d); s.sss*=1.-d*.8; }
   if(uSoot>0.){ float d=smoothstep(1.-uSoot*.8,1.3-uSoot*.8,vnoise(p*14.+7.)*.6+vnoise(p*47.)*.35+.15); s.col*=mix(1.,.16,d); }
   if(uFrost>0.){ float d=smoothstep(.95-uFrost*.9,1.2-uFrost*.75,max(n.y,0.)*.75+vnoise(p*30.)*.35+vnoise(p*120.)*.2); s.col=mix(s.col,vec3(.72,.8,.9),d*.9); s.rough=mix(s.rough,.7,d); s.emit+=vec3(.03,.045,.06)*d*step(.93,vnoise(p*520.))*6.*lod(260.); }
-  if(uChest>0.){ vec3 q=p-uChestP; float d2=dot(q,q); s.emit+=vec3(1.,.9,.7)*uChest*(exp(-d2*230.)*2.2+exp(-d2*36.)*.34)*(.35+.65*s.col/(max(max(s.col.r,s.col.g),max(s.col.b,.04)))); }
+  if(uChest>0.){ vec3 q=p-uChestP; float d2=dot(q,q); s.emit+=vec3(1.,.9,.7)*uChest*smoothstep(-.24,-.1,q.z)*(exp(-d2*230.)*2.2+exp(-d2*36.)*.34)*(.35+.65*s.col/(max(max(s.col.r,s.col.g),max(s.col.b,.04)))); }
   if(uCheek>0.){ vec3 q=p-uCheekP; float d2=dot(q,q); s.emit+=uCheekC*uCheek*(exp(-d2*1500.)*1.6+exp(-d2*260.)*.35); }
   if(uCrack>0.){ vec2 k=crackLine(p); vec3 hc=vec3(1.,.195,.045); s.emit+=hc*uCrack*(k.x*5.*(1.-fur*.45)+k.y*(.5+fur*.35)); }
 }
@@ -146,7 +146,7 @@ export const metalMat = (o = {}) => mat({
 export const hairMat = (o = {}) => mat({
   color: o.color ?? 0xf2efe8, roughness: 0.55, side: THREE.DoubleSide, bake: o.bake ?? false, rest: o.rest, sss: o.sss ?? 0x3a3028, rim: o.rim ?? 1.5, transparent: o.alpha !== undefined, alphaTest: 0,
   uniforms: { uTip: C(o.tip ?? o.color ?? 0xffffff), uHk: V(o.gloss ?? 0.5, o.band ?? 0, o.bandN ?? 16, o.streak ?? 60), uBand: C(o.bandCol ?? 0x1a120c), uFray: F(o.fray ?? 0), uBurn: F(0), ...stateU(o) }, decl: `uniform vec3 uTip, uBand; uniform vec4 uHk; uniform float uBurn, uFray;${STATE}`,
-  surf: `if(uFray>0.){ float q=fract(uv.x), sd=vnoise2(vec2(uv.x*11.,uv.y*1.3+floor(uv.x)*7.))*.75+vnoise2(vec2(uv.x*27.+3.,uv.y*1.7))*.25; if(sd<smoothstep(.12,1.,uv.y)*uFray+(1.-smoothstep(0.,.12,min(q,1.-q)))*uv.y*.35) discard; }
+  surf: `if(uFray>0.){ float q=fract(uv.x), sd=vnoise2(vec2(uv.x*11.,uv.y*1.3+floor(uv.x)*7.))*.75+vnoise2(vec2(uv.x*27.+3.,uv.y*1.7))*.25; float fw=1.-smoothstep(.12,.5,fwidth(uv.x)), ed=min(q,1.-q); if(sd<smoothstep(.12,1.,uv.y)*uFray*fw+(1.-smoothstep(0.,.12,ed))*uv.y*.35*fw||ed<uv.y*uv.y*.42*(1.-fw)) discard; }
     float st=vnoise2(vec2(uv.x*uHk.w,uv.y*3.))*.6+vnoise(p*vec3(420.,34.,420.))*.4; vec3 c=mix(s.col,uTip,smoothstep(.1,1.,uv.y)); c*=.62+.62*st;
     if(uHk.y>0.){ float b=sin(uv.y*uHk.z*6.2831853+abs(uv.x-.5)*3.); c=mix(c,uBand,smoothstep(.1,.45,b)*uHk.y); }
     c*=mix(.5,1.,smoothstep(0.,.8,bk.x)); if(uBurn>0.) c*=1.-smoothstep(1.-uBurn,1.06-uBurn,uv.y)*.93; s.col=c; s.h=st*.0005*lod(200.); s.rough=mix(.75,.42,uHk.x*st); s.rim=1.; s.sss*=c; bodyState(s,p,wp,n,bk,0.);`,

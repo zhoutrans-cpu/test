@@ -1,11 +1,10 @@
-// 白金天庭的公用零件：象牙白玉与白金的配色、云阶、巨柱、远处的白色宫阙、彗星天马与众仙的替身。
+// 白金天庭的公用零件：象牙白玉与白金的配色、云阶、巨柱、远处的白色宫阙、大圆光、横陈的云。
 // 南天门、天马监、瑶池三处布景共用；全部沿用营造库的着色程序（tint 只换颜色，不新编译）。
 import * as THREE from 'three';
 import { mat, mesh, fx } from '../../engine/mat.js';
-import { archMats, tint, Kit, Geo, box, prism, lathe, sweep, nets, M4, M4e } from './arch.js';
-import { fixWinding, smin, sdCap, sdEll, memo } from './arch/prim.js';
+import { archMats, tint, Kit, Geo, box, prism, lathe, M4, M4e } from './arch.js';
 import { PAINT } from './arch/mats.js';
-import { rng, TAU, V, clamp } from '../../lib/util.js';
+import { TAU, V } from '../../lib/util.js';
 
 // 象牙白玉：温润、不反光斑。纹样编号与营造库的 jade 一致（1 云海花板 2 莲瓣 3 流云浮雕 4 回纹 5 石缝），浮雕的沟里擦了一层淡金。
 const YU = /* glsl */`
@@ -84,22 +83,3 @@ export function cloudBands(items, { top = 0xfffaf0, bot = 0xa9c4d4, gain = 1, fl
     float lit=smoothstep(.42,.0,d)*.75+.25*smoothstep(.35,.7,b); col=mix(uBotC,uTopC*1.15,lit); a=al*.94;` }), n);
   items.forEach((o, i) => { id[i] = (o.seed ?? i * 0.37) % 1; m.setMatrixAt(i, M4(o.p[0], o.p[1], o.p[2], o.ry || 0, o.w, o.h, 1)); }); g.setAttribute('iid', new THREE.InstancedBufferAttribute(id, 1)); for (const q of ['uTopC', 'uBotC']) m.material.uniforms[q].value.multiplyScalar(gain); m.frustumCulled = false; m.renderOrder = 2; return m;
 }
-
-// ———————————————— 替身：彗星天马
-const maSdf = (x, y, z) => { // 面朝 +z，肩高约 1.45 米
-  const a = Math.abs(x); let d = sdEll(x, y, z, [0, 1.18, 0.02], [0.27, 0.31, 0.62]); d = smin(d, sdEll(x, y, z, [0, 1.2, -0.46], [0.27, 0.3, 0.3]), 0.12); d = smin(d, sdEll(x, y, z, [0, 1.17, 0.46], [0.25, 0.33, 0.26]), 0.12);
-  let n = sdCap(x * 1.35, y, z, [0, 1.28, 0.5], [0, 1.78, 0.86], 0.215, 0.125); n = smin(n, sdCap(x * 1.15, y, z, [0, 1.86, 0.88], [0, 1.6, 1.24], 0.125, 0.072), 0.05); n = smin(n, sdEll(x, y, z, [0, 1.58, 1.26], [0.066, 0.068, 0.08]), 0.04); d = smin(d, n, 0.12);
-  d = smin(d, sdCap(a, y, z, [0.055, 1.93, 0.85], [0.08, 2.09, 0.83], 0.036, 0.008), 0.02); // 耳
-  let l = sdCap(a, y, z, [0.15, 1.05, 0.46], [0.15, 0.66, 0.5], 0.125, 0.062); l = smin(l, sdCap(a, y, z, [0.15, 0.66, 0.5], [0.15, 0.2, 0.46], 0.058, 0.036), 0.03); l = smin(l, sdCap(a, y, z, [0.15, 0.2, 0.46], [0.15, 0.05, 0.52], 0.036, 0.058), 0.03);
-  let h = sdCap(a, y, z, [0.16, 1.1, -0.48], [0.16, 0.7, -0.52], 0.17, 0.07); h = smin(h, sdCap(a, y, z, [0.16, 0.7, -0.52], [0.16, 0.22, -0.66], 0.062, 0.037), 0.03); h = smin(h, sdCap(a, y, z, [0.16, 0.22, -0.66], [0.16, 0.05, -0.6], 0.036, 0.058), 0.03);
-  return smin(d, Math.min(l, h), 0.07); };
-export const maGeo = (cell = 0.05) => memo('ma' + cell, () => nets(maSdf, [-0.4, 0, -0.95], [0.4, 2.18, 1.42], cell, { uvf: (x, y, z) => [z, y] }).build());
-/** 鬃毛：一排向后飘的光刃 */
-export const maneGeo = () => memo('mane', () => { const g = new Geo(), R = rng(4); for (let i = 0; i < 15; i++) { const u = i / 14, y0 = 1.95 - u * 0.62, z0 = 0.84 - u * 0.44, L = 0.3 + 0.16 * Math.sin(u * 3.1) + R() * 0.06, w = 0.07, sx = (R() - 0.5) * 0.12; const P = (v, s) => V(sx * v * 2 + s * 0.02, y0 + 0.02 + 0.05 * Math.sin(v * 2.4) - v * v * L * 0.55 + s * w * (1 - v) * 0.9, z0 - 0.05 - v * L * 0.95 + s * w * (1 - v) * 0.5); for (let j = 0; j < 5; j++) { const a = P(j / 5, -1), b = P(j / 5, 1), c = P((j + 1) / 5, 1), e = P((j + 1) / 5, -1); const v = [a, b, c, e].map((p, q) => g.v(p.x, p.y, p.z, 1, 0.05, 0, q === 1 || q === 2 ? 1 : 0, (j + (q > 1 ? 1 : 0)) / 5)); g.q(...v); } } return g.build(); });
-/** 编得整整齐齐的光尾：三股辫，末端留一绺 */
-const TAIL = [[0, 1.32, -0.7], [0, 1.6, -0.86], [0, 1.68, -1.08], [0, 1.5, -1.25], [0, 1.2, -1.28]];
-export const braidGeo = (fine = true) => memo('braid' + fine, () => { const c = new THREE.CatmullRomCurve3(TAIL.map((p) => V(...p))), g = new Geo(); for (let s = 0; s < 3; s++) { const path = [], n = fine ? 40 : 14, m = fine ? 6 : 3; for (let i = 0; i <= n; i++) { const u = i / n, a = u * 26 + (s * TAU) / 3, r = 0.04 * (1 - u * 0.35), p = c.getPoint(u), T = c.getTangent(u), S = V(1, 0, 0), B = T.clone().cross(S).normalize(); path.push(p.addScaledVector(S, Math.cos(a) * r).addScaledVector(B, Math.sin(2 * a) * r * 0.5)); } g.add(sweep(Array.from({ length: m }, (_, i) => [Math.cos((i / m) * TAU) * 0.036, Math.sin((i / m) * TAU) * 0.036]), path, { up: V(1, 0, 0), scale: (u) => 1 - 0.35 * u })); }
-  g.add(nets((x, y, z) => { const t = clamp((1.2 - y) / 0.4); return (Math.hypot(x, (z + 1.27)) - (0.02 + 0.055 * Math.sin(Math.PI * Math.pow(t, 0.6)))) * 0.7 + (y > 1.23 || y < 0.78 ? 0.05 : 0); }, [-0.12, 0.76, -1.4], [0.12, 1.26, -1.14], fine ? 0.035 : 0.06)); return g.build(); });
-/** 蝴蝶结：两只饱满的环、两条燕尾、一颗结 */
-export const bowGeo = () => memo('bow', () => { const g = new Geo(); for (const s of [1, -1]) { const loop = []; for (let i = 0; i <= 20; i++) { const a = (i / 20) * TAU, r = 0.25 * (0.5 - 0.5 * Math.cos(a)); loop.push(V(0, Math.sin(a) * 0.13 * (0.35 + 0.65 * (r / 0.25)) + r * 0.22, s * r)); } const w = [[-0.06, -0.006], [0.06, -0.006], [0.06, 0.006], [-0.06, 0.006]]; g.add(sweep(w, loop, { up: loop.map((p) => V(0, p.y, p.z).normalize().lengthSq() > 0.1 ? V(0, p.y, p.z).normalize() : V(0, 1, 0)), caps: false })); g.add(sweep(w, [V(0, 0, 0), V(0.01, -0.12, s * 0.08), V(0.0, -0.24, s * 0.09), V(0.02, -0.36, s * 0.16)], { up: V(0, 0, 1) })); }
-  g.add(lathe([[0.001, -0.045], [0.035, -0.03], [0.046, 0], [0.035, 0.03], [0.001, 0.045]].map(([a, b]) => [a * 1.35, b * 1.35]), 12, { sharp: 80 })); const o = new Geo(); o.add(fixWinding(g), M4(0, 1.2, -1.28)); return o.build(); });

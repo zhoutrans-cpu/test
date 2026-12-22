@@ -48,7 +48,7 @@ export const branchMat = () => mat({
     float tw=L*.10+id*9.; vec2 cw=vec2(ca.x*cos(tw)-ca.y*sin(tw),ca.x*sin(tw)+ca.y*cos(tw));
     float wv=vnoise(vec3(cw*1.1,L*.30+id*40.))-.5; float s1=vnoise(vec3(cw*(2.1+wv),L*.16-uTime*.02+wv)); float s2=vnoise(vec3(cw*(7.0+wv*.8),L*.13-uTime*.04+s1*.4)); float s3=vnoise(vec3(cw*21.+s2*.5,L*.30-uTime*.06+s2*.4));
     float f1=1.-smoothstep(.03,.12,fw), f2=1.-smoothstep(.02,.07,fw); float fil=pow(max(0.,1.-abs(s2*2.-1.)),9.)*f1; float fin=pow(max(0.,1.-abs(s3*2.-1.)),7.)*f2; float str=smoothstep(.25,.80,s1*.6+s2*.4); float groove=smoothstep(.42,.24,s2)*f1;
-    vec3 milk=mix(vec3(.60,.65,.76),vec3(.92,.91,.90),str); s.col=milk*(1.-.26*groove)*(.84+.26*s3); s.h=(s1*.10+s2*.075+s3*.018*f2)*R*.55; s.rough=mix(.56,.74,groove)+.1*s3;
+    vec3 milk=mix(vec3(.66,.67,.74),vec3(.98,.95,.90),str); s.col=milk*(1.-.26*groove)*(.84+.26*s3); s.h=(s1*.10+s2*.075+s3*.018*f2)*R*.55; s.rough=mix(.56,.74,groove)+.1*s3;
     // 皮下的星点：两层视差
     float st=0.; for(int i=0;i<2;i++){ float dp=.25+.35*float(i); vec3 q=(wp-vw*R*dp/(nv+.35))/max(R,.12)*(5.+5.*float(i)); q.x-=uTime*.03; vec3 c=floor(q), f=fract(q)-.5; vec3 h=h33(c+id*17.); float d=length(f-(h-.5)*.6); float on=step(.74,h.x); st+=on*(exp(-d*d*180.)*2.2+exp(-d*d*26.)*.16)*(.55+.45*sin(uTime*(1.+h.y*2.)+h.z*40.)); } st*=1.-smoothstep(.05,.16,fw);
     float edge=pow(1.-nv,1.7); float inner=pow(nv,1.5);

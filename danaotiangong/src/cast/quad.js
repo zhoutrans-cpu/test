@@ -61,7 +61,7 @@ export class Beast extends Actor {
   }
   buildCaps() { this.solid = []; this.hc = [0, 0, 0]; const H = this.H, c = this.def.caps || []; return c.map(([b, a, e, r, r2]) => ({ i: INDEX[b], a, b: e, ra: r, rb: r2 ?? r, A: v3(), B: v3() })); }
   initRest() { this.bs = BONES.map(() => null); this.Z = new Float32Array(N); this.QP = {}; }
-  reset() { super.reset(); if (this.Z) this.Z.fill(0); this.bs?.fill(null); this.rolling = null; if (this.Z) super.tail({ lift: -38, curl: -48, side: 0, wave: 0.3, stiff: 1, ...this.def.tail }); return this; }
+  reset() { super.reset(); if (this.Z) this.Z.fill(0); this.bs?.fill(null); this.rolling = null; this.asym = 0; if (this.Z) super.tail({ lift: -38, curl: -48, side: 0, wave: 0.3, stiff: 1, ...this.def.tail }); return this; }
   /** 骨骼缩放（以关节为心，静止姿态坐标轴）。只影响蒙在这根骨上的皮，不传给子骨 */
   bone(name, x, y = x, z = x) { const i = INDEX[name], b = this.bs[i]; this.bs[i] = b ? [b[0] * x, b[1] * y, b[2] * z] : [x, y, z]; this.dirty = true; return this; }
   writeBone(i) {
@@ -114,10 +114,10 @@ export class Beast extends Actor {
     let bl = 0; if (bk) { const per = 3.7, x = T / per + sd, i = Math.floor(x), q = (x - i) * per - 0.4 - hash(i + sd) * 2.4, one = (d) => (d < 0 ? 0 : d < 0.08 ? d / 0.08 : d < 0.13 ? 1 : Math.max(0, 1 - (d - 0.13) / 0.2)); bl = one(q); if (hash(i * 3.7 + sd) > 0.8) bl = Math.max(bl, one(q - 0.4)); } bl = Math.max(bl, this.shut);
     let ey = 0, ep = 0; const ml = f.eyeMax ?? 24; if (ek > 0) { qrot(T2, qconj(E1, Q[h]), eg); ey = clamp(Math.atan2(T2[0], T2[2]) / D2R, -ml, ml) * ek; ep = clamp(-Math.asin(clamp(T2[1], -1, 1)) / D2R, -16, 18) * ek; }
     const j = Math.floor(T * 1.4 + sd * 3); ey += (hash(j + sd) - 0.5) * 2.4 * bk; ep += (hash(j + sd + 9) - 0.5) * 1.4 * bk; if (this.eyeAdd) { ep += this.eyeAdd[0]; ey += this.eyeAdd[1]; }
-    const close = clamp(Math.max(lid, bl) + sq * 0.35), cl = f.lidClose ?? 58, cd = f.lidCloseD ?? 14, yw = (this.def.eyeYaw ?? 30) * D2R;
+    const close0 = clamp(Math.max(lid, bl) + sq * 0.35), as = this.asym || 0, cl = f.lidClose ?? 58, cd = f.lidCloseD ?? 14, yw = (this.def.eyeYaw ?? 30) * D2R;
     for (const s of 'LR') {
-      const m = s === 'L' ? 1 : -1, ax = [Math.cos(yw), 0, -m * Math.sin(yw)], fw = [m * Math.sin(yw), 0, Math.cos(yw)], rx = (a, b = 0) => { qaxis(E1, ax, a * D2R); qaxis(E2, fw, b * D2R); return qmul(E3, E2, E1); };
-      move(I['brow' + s], -browIn * 0.03 * m, (brow < 0 ? brow * 0.03 : brow * 0.045) + wide * 0.03 - sq * 0.02, 0, qaxis(E1, fw, m * (brow - browIn * -0.7) * (f.brow ?? 12) * D2R));
+      const m = s === 'L' ? 1 : -1, close = clamp(close0 - m * as * 0.2 * (1 - close0)), ax = [Math.cos(yw), 0, -m * Math.sin(yw)], fw = [m * Math.sin(yw), 0, Math.cos(yw)], rx = (a, b = 0) => { qaxis(E1, ax, a * D2R); qaxis(E2, fw, b * D2R); return qmul(E3, E2, E1); };
+      move(I['brow' + s], -browIn * 0.03 * m, (brow < 0 ? brow * 0.03 : brow * 0.045) + wide * 0.03 - sq * 0.02 + m * as * 0.045, 0, qaxis(E1, fw, m * (brow - browIn * -0.7) * (f.brow ?? 12) * D2R));
       qaxis(E1, [0, 1, 0], ey * D2R); qaxis(E2, ax, ep * D2R); move(I['eye' + s], 0, 0, 0, qmul(E3, E1, E2));
       move(I['lidU' + s], 0, 0, 0, rx(close * cl - wide * (f.wide ?? 14) + ep * 0.45 * (1 - close), m * (brow + browIn * 0.7) * (f.lidTilt ?? 7) * (1 - close))); move(I['lidD' + s], 0, 0, 0, rx(-(close * cd + sq * 12 + Math.max(0, smile) * 6)));
       move(I['mouth' + s], m * (Math.max(0, smile) * 0.03 - puck * 0.04), smile * (f.smile ?? 0.05) - open * 0.02 + my * 0.03, puck * 0.02, qaxis(E1, Z1, m * smile * 8 * D2R));

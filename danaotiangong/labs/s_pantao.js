@@ -4,14 +4,13 @@ import '../src/sets/pantao.js';
 import '../src/cast/wukong.js';
 import '../src/cast/taibai.js';
 import '../src/fx/index.js';
-import './替身.js';
 import { V, at, kf, lerp, smooth, clamp, win, hit, wob } from '../src/lib/util.js';
 const S = Object.fromEntries(SHOTS.map((s) => [s.id, s])), of = (id, run, o = {}) => ({ ...S[id.replace(/[a-z]$/, '')], id, run, ...o });
-const ORANGE = 0xff7a3c, wu = (c, key) => c.actor('wukong', key).look('dasheng');
+const ORANGE = 0xff9458, HEAD = ['head', 'f_head', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'browL', 'browR', 'tuft', 'lockM', 'ear', 'teethU', 'teethD', 'tongue', 'guan', 'zhu', 'lingL', 'lingR'], wu = (c, key) => c.actor('wukong', key).look('dasheng');
 const mix = (a, b, k) => ({ p: V(...a.p).lerp(V(...b.p), k).toArray(), l: V(...a.l).lerp(V(...b.l), k).toArray(), fov: lerp(a.fov, b.fov, k) }), cv = (c, m) => c.cam(m.p, m.l, m.fov);
 /** 两根手指准准地搭在 eye → target 的视线上（reach 离眼多远，米） */
 const nip = (w, eye, target, { side = 'R', k = 1, reach = 0.6 } = {}) => {
-  const e = V(...eye.toArray()), m0 = e.clone().add(V(...target.toArray()).sub(e).setLength(reach)).add(V(-0.004, 0.02, 0)), W = m0.clone(), o = { space: 'world', pole: [0.9, -0.8, 0], fingers: [-0.3, 0.72, 0.62], palm: [-0.6, -0.25, 0.75] };
+  const e = V(...eye.toArray()), m0 = e.clone().add(V(...target.toArray()).sub(e).setLength(reach)).add(V(0.007, 0.024, 0)), W = m0.clone(), o = { space: 'world', pole: [0.9, -0.8, 0], fingers: [-0.3, 0.72, 0.62], palm: [-0.6, -0.25, 0.75] };
   w.hand(side, 'pinch2', k); for (let i = 0; i < 4; i++) { w.arm(side, { p: W, ...o }, 1); const f = (n) => { const a = w.point(n + side + '2').clone(); return a.add(a.clone().sub(w.point(n + side + '1')).multiplyScalar(0.75)); }; W.add(m0).sub(f('thumb').add(f('index')).multiplyScalar(0.5)); } return w.arm(side, { p: W, ...o }, k);
 };
 
@@ -40,7 +39,7 @@ export default { shots: [
   of('4-3', (t, u, c) => {
     const pick = 5.0, k = at(t, pick, pick + 0.12), s = c.set('pantao', { far: 0.5, nearLit: 0.55, orangeCone: 0.35 * (1 - k), orange: 1 }), A = s.anchors, N = s.cams['捏A'], d = V(...N.l).sub(V(...N.p)).normalize(), push = 0.1 * u;
     c.cam(V(...N.p).addScaledVector(d, push), V(...N.l), lerp(N.fov, N.fov - 1.6, u)); c.clip(0.2, 4000); c.hand(0.0025);
-    const w = wu(c).at(A.eye.x, A.eye.y - 1.36, A.eye.z).face(A.orange).pose('stand').alive(0.3), e = w.point('eyeR'); w.at(A.eye.x * 2 - e.x, A.eye.y - 1.36 + A.eye.y - e.y, A.eye.z * 2 - e.z); w.hide('guan', 'zhu', 'lingL', 'lingR'); nip(w, A.eye, A.orange, { k: at(t, 1.3, 2.9) });
+    const w = wu(c).at(A.eye.x, A.eye.y - 1.36, A.eye.z).face(A.orange).pose('stand').alive(0.3), e = w.point('eyeR'); w.at(A.eye.x * 2 - e.x, A.eye.y - 1.36 + A.eye.y - e.y, A.eye.z * 2 - e.z); w.hide(...HEAD); nip(w, A.eye, A.orange, { k: at(t, 1.3, 2.9) });
     // 黑云：前后两团，光从缝里漏出来
     const O = A.orange; c.vol('puff', { e0: [O.x + 1.6, O.y + 1.9, O.z - 2.2, 2.4], e1: [O.x - 2.4, O.y + 1.5, O.z - 2.6, 1.9], e2: [O.x + 3.4, O.y - 0.6, O.z - 1.6, 1.5], e3: [O.x - 1.0, O.y - 2.2, O.z - 3.4, 1.8], dens: 1.9, curl: 0.7, lit: [0.10, 0.12, 0.2], ambT: [0.02, 0.028, 0.05], ambB: [0.012, 0.014, 0.024], amb: 0.7, edge: [0.05, 0.06, 0.10] });
     c.light(0, O, ORANGE, 2.2 * (1 - 0.3 * k), 6); c.light(1, [O.x, O.y + 0.3, O.z - 0.9], ORANGE, 1.4 * (1 - k), 5);
@@ -52,7 +51,7 @@ export default { shots: [
     const s = c.set('pantao', { orange: 0, eaten: 1 }), A = s.anchors, L = c.line(0), P = A.seat, k = at(t, 0, c.dur, 'lin'), eat = 1 - at(t, 5.0, 5.8), w = wu(c).at(P.x, P.y, P.z).face([P.x + 6, 0, P.z + 5.5]).pose('sit').floor(P.y - 5);
     w.arm('R', { p: [0.02, 0.10, 0.36], fingers: [-0.5, 0.7, 0.1], palm: [-0.5, 0.35, -0.7], hand: 'claw' }); w.arm('L', { p: [0.25, -0.75, 0.3], hand: 'relax' }); if (t < L.at) w.chew(t * (t < 2.5 ? 1 : 0.6), at(t, 0.8, 1.0)); w.head({ roll: -9 * win(t, 2.4, 4.6, 0.4), pitch: 4 }); w.mood('疑惑', win(t, 2.4, 5, 0.4));
     const h = w.point('face'), b = w.point('chestF'), q = w.point('palmR').clone().add(V(0, 0.045, 0)); c.fx('tao', { p: q, s: 0.062, tint: 'home', k: 0.95 * eat, halo: 0.7 });
-    const l = V(b.x, b.y + 0.12, b.z).lerp(V(h.x, h.y + 0.02, h.z), 0.25 + 0.75 * k), o = V(1.75, 0.10, 2.85).setLength(lerp(3.35, 2.75, k)); c.cam(l.clone().add(o), l.clone().add(V(0, 0, 0.13)), 16); c.hand(0.004); c.clip(0.1, 4000);
+    const l = V(b.x, b.y + 0.12, b.z).lerp(V(h.x, h.y + 0.02, h.z), 0.25 + 0.75 * k), o = V(1.75, 0.10, 2.85).setLength(lerp(3.3, 2.15, smooth(k))); c.cam(l.clone().add(o), l.clone().add(V(0, 0, 0.13)), 16); c.hand(0.004); c.clip(0.1, 4000);
     c.light(0, q.clone().add(V(0.16, 0.05, 0.12)), ORANGE, 0.42 * eat + 0.10, 2.2); c.light(1, q.clone().add(V(0.06, -0.1, 0.16)), ORANGE, 0.16 * eat, 1.4); c.key({ dir: [-0.8, 0.5, -0.45], int: 2.0 }); c.rim({ col: 0xbcd0ff, int: 1.2, dir: [-0.6, 0.5, -0.8] });
     const B = V(P.x - 4.4, P.y + 0.1, P.z - 3.6); c.vol('puff', { e0: [B.x, B.y - 0.5, B.z, 0.85], e1: [B.x + 0.9, B.y - 0.45, B.z + 0.2, 0.55], e2: [B.x - 0.9, B.y - 0.5, B.z, 0.6], lit: [0.7, 0.78, 1], ambT: [0.16, 0.2, 0.32], ambB: [0.05, 0.06, 0.1] });
     const m = c.actor('taibai').at(B).face(40).pose('stand').floor(-9); m.arm('R', { p: [-0.02, 1.1, 0.1], space: 'chest', hand: 'palm' }, 0.9).hat?.(0.7 + 0.2 * Math.sin(t * 1.3));

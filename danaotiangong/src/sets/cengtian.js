@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { defineSet } from '../engine/registry.js';
 import { mat, fx, mesh } from '../engine/mat.js';
 import { makeRuyi } from '../cast/wukong_gear.js';
-import { V, clamp, lerp, smooth, rng, TAU, DEG } from '../lib/util.js';
-import { Geo, box, lathe, sweep, grid, prism, M4, M4b, memo } from './kit/arch/prim.js';
+import { V, clamp, lerp, smooth, rng, TAU } from '../lib/util.js';
+import { Geo, box, lathe, sweep, prism, M4, memo } from './kit/arch/prim.js';
 
 export const DUR = 9.5, ROD = 1.55;
 /** 悟空的高度（米）随镜头秒数；开头还有劲儿没使完，越到后面越快 */
@@ -23,7 +23,7 @@ export const phiOf = (t) => 0.2 + 0.85 * t + 0.045 * t * t, camPhi = (t) => phiO
 /** 悟空踩在柱壁上的位置 */
 export const footAt = (t) => { const a = phiOf(t); return [Math.sin(a) * ROD, yOf(t), Math.cos(a) * ROD]; };
 /** 三位仙官：第 i 位的廊台（p 台心，stand 台口站人处）方位 a 与高度，让他在台词开口后不久从镜头边上掠过 */
-export const GUAN = [1.1, 2.5, 3.9].map((ta, i) => { const t = ta + 0.8, a = camPhi(t) + (i === 1 ? -0.46 : 0.46), at = (r, dy) => [Math.sin(a) * r, yOf(t) + dy, Math.cos(a) * r]; return { t, a, p: at(7.6, -0.4), stand: at(6.75, -0.29) }; });
+export const GUAN = [1.1, 2.5, 3.9].map((ta, i) => { const t = ta + 0.8, a = camPhi(t) + (i === 1 ? -0.46 : 0.46), at = (r, dy) => [Math.sin(a) * r, yOf(t) + dy, Math.cos(a) * r]; return { t, a, p: at(6.7, -0.2), stand: at(5.75, -0.05) }; });
 
 const M = { col: 0, wall: 1, rail: 2, slab: 3, ceil: 4, lamp: 5, eave: 6, gold: 7, edge: 8 };
 const N = 8, A8 = (k) => ((k + 0.5) / N) * TAU, HS = 20; // 一个楼层模块高 20 米（实例里再按层拉伸）
@@ -116,8 +116,8 @@ defineSet('cengtian', (stage) => {
   // —— 廊台：伸到柱子跟前的三座小台
   const tg = new Geo(), semi = (r, z0) => { const o = []; for (let i = 0; i <= 12; i++) { const q = Math.PI * (i / 12); o.push([Math.cos(q) * r, z0 - Math.sin(q) * r]); } return o; }; // 台口朝柱子鼓出去半圆
   { const lay = (r, y, h, m) => { const p = semi(r, 0.6).concat([[-r, 12], [r, 12]]).map(([x, z]) => [x, -z]); const g = new Geo(); g.add(prism(p, h, 0.05, { mode: m })); tg.add(g, new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, y - h / 2, 0)); }; lay(1.9, 0, 0.22, M.slab); lay(2.05, -0.22, 0.16, M.gold); lay(1.7, -0.38, 0.3, M.eave); lay(1.35, -0.68, 0.16, M.gold); lay(1.0, -0.84, 0.4, M.eave);
-    const e = semi(1.85, 0.6).map(([x, z]) => V(x, 0.95, z)); e.unshift(V(1.85, 0.95, 9)); e.push(V(-1.85, 0.95, 9)); tg.add(sweep([[0.09, 0], [0, 0.08], [-0.09, 0], [0, -0.08]], e, { mode: M.gold })); for (const y of [0.35, 0.65]) tg.add(sweep([[0.03, 0], [0, 0.03], [-0.03, 0], [0, -0.03]], e.map((q) => V(q.x, y, q.z)), { mode: M.gold }));
-    const post = (x, z) => tg.add(lathe([[0.08, 0], [0.08, 0.95], [0.14, 1.0], [0.12, 1.16], [0.02, 1.3]], 8, { mode: M.gold }), M4(x, 0, z)); semi(1.85, 0.6).forEach(([x, z], i) => { if (i % 2 === 0) post(x, z); }); for (const x of [-1.85, 1.85]) for (let i = 1; i < 6; i++) post(x, 0.6 + i * 1.6);
+    const e = semi(1.85, 0.6).map(([x, z]) => V(x, 0.55, z)); e.unshift(V(1.85, 0.55, 9)); e.push(V(-1.85, 0.55, 9)); tg.add(sweep([[0.09, 0], [0, 0.08], [-0.09, 0], [0, -0.08]], e, { mode: M.gold })); for (const y of [0.2, 0.38]) tg.add(sweep([[0.03, 0], [0, 0.03], [-0.03, 0], [0, -0.03]], e.map((q) => V(q.x, y, q.z)), { mode: M.gold }));
+    const post = (x, z) => tg.add(lathe([[0.08, 0], [0.08, 0.55], [0.14, 0.6], [0.12, 0.72], [0.02, 0.84]], 8, { mode: M.gold }), M4(x, 0, z)); semi(1.85, 0.6).forEach(([x, z], i) => { if (i % 2 === 0) post(x, z); }); for (const x of [-1.85, 1.85]) for (let i = 1; i < 6; i++) post(x, 0.6 + i * 1.6);
     for (const x of [-1.6, 1.6]) tg.add(lathe([[0.001, -0.5], [0.24, -0.46], [0.38, -0.15], [0.38, 0.15], [0.24, 0.46], [0.001, 0.5]], 12, { mode: M.lamp }), M4(x, -1.5, 0.2)); }
   inst(tg, GUAN, (g) => M4(g.p[0], g.p[1], g.p[2], g.a), (g) => GUAN.indexOf(g) + 1);
 

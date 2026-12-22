@@ -1,11 +1,12 @@
 // 雕刻产物 .bin 的浏览器端解码。格式由 sculpt/lib/mesh.mjs 的 encode() 写出：'DNTG' + 头长 + JSON 头 + meshopt 压缩流。
 import * as THREE from 'three';
-import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import { MeshoptDecoder as Wasm } from 'meshoptimizer/decoder';
+import { MeshoptDecoder as Plain } from '../../../node_modules/meshoptimizer/meshopt_decoder_reference.js';
 import { BONES } from './skeleton.js';
 
-let ok = false;
-/** wasm 初始化，全片只需一次；boot() 会替你等好。没等到就调 decodeMesh 会抛错 */
-export const initMesh = () => MeshoptDecoder.ready.then(() => { ok = true; });
+let ok = false, MeshoptDecoder = Plain;
+/** 解码器初始化，全片只需一次；boot() 会替你等好。没等到就调 decodeMesh 会抛错。有的嵌入页面禁用 WebAssembly，那就退回纯 JS 解码（慢几倍，但能放） */
+export const initMesh = () => (Wasm.supported ? Promise.resolve(Wasm.ready).then(() => { MeshoptDecoder = Wasm; }, (e) => console.warn('WebAssembly 用不了，改用纯 JS 解码：', e.message)) : Promise.resolve()).then(() => { ok = true; });
 export const meshReady = () => ok;
 
 const cache = new Map();

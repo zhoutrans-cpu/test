@@ -12,10 +12,10 @@ import { plinth, railing, stairs, rectPts, polyPts } from './kit/arch/parts.js';
 import { Kit, lathe, M4 } from './kit/arch/prim.js';
 import * as L from './kit/lu.js';
 
-const IN = { key: { dir: [0.25, 0.85, -0.55], col: 0xeaf8ff, int: 2.6 }, fill: { dir: [0, 0.2, 1], col: 0x9fd0e0, int: 0.35 }, hemi: { sky: 0x9fc4d0, gnd: 0xd8f0f4, int: 0.42 }, env: { id: 'lunei', k: 0.8 }, fog: { col: 0x0c1518, dens: 0.012, hk: 0, hy: 0, max: 0.6 }, rim: { col: 0xe4fbff, int: 1.2, p: 2.6 }, bg: 0x0a1012, post: { exposure: 1.0, bloom: 0.55, bloomThr: 1.15, bloomWide: 0.6, vig: 0.4, sat: 1.06 } };
-const OUT = { key: { dir: [0.55, 0.62, 0.55], col: 0xfff2dc, int: 2.6 }, fill: { dir: [-0.8, 0.2, 0.4], col: 0xbcd8f4, int: 0.6 }, hemi: { sky: 0xeef4fa, gnd: 0xefe2c8, int: 0.62 }, env: { id: 'luwai', k: 0.9 }, fog: { col: 0xd9dde0, dens: 0.0016, hk: 0, hy: 0, max: 0.85 }, rim: { col: 0xf2fbff, int: 0.9, p: 2.8 }, bg: 0xe6e4dc, post: { exposure: 0.95, bloom: 0.5, bloomThr: 1.35, bloomWide: 0.5, vig: 0.28, sat: 1.12 } };
+const IN = { key: { dir: [0.25, 0.85, -0.55], col: 0xeaf8ff, int: 2.6 }, fill: { dir: [0, 0.2, 1], col: 0x9fd0e0, int: 0.35 }, hemi: { sky: 0x9fc4d0, gnd: 0xd8f0f4, int: 0.42 }, env: { id: 'lunei', k: 0.8 }, fog: { col: 0x0c1518, dens: 0.012, hk: 0, hy: 0, max: 0.6 }, rim: { col: 0xe4fbff, int: 1.2, p: 2.6 }, bg: 0x0a1012, post: { exposure: 1.0, bloom: 0.42, bloomThr: 1.5, bloomWide: 0.3, vig: 0.42, sat: 1.12, con: 1.16 } };
+const OUT = { key: { dir: [0.55, 0.62, 0.55], col: 0xffe9c4, int: 2.3 }, fill: { dir: [-0.8, 0.2, 0.4], col: 0xbcd8f4, int: 0.6 }, hemi: { sky: 0xeef4fa, gnd: 0xe8d8b8, int: 0.42 }, env: { id: 'luwai', k: 0.9 }, fog: { col: [0.80, 0.86, 0.90], dens: 0.0013, hk: 0, hy: 0, max: 0.85 }, rim: { col: 0xf2fbff, int: 0.9, p: 2.8 }, bg: 0xe6e4dc, post: { exposure: 1.12, bloom: 0.55, bloomThr: 1.6, bloomWide: 0.35, vig: 0.26, sat: 1.25, con: 1.2 } };
 
-const DOOR = V(0, 1.35, -2.6), DR = 0.6;                 // 炉内：门心与门洞半径
+const DOOR = V(0, 1.35, -2.6), DR = 0.5;                 // 炉内：门心与门洞半径
 const FC = V(0, 3.75, 0), FR = 2.05, DAIS = 1.35;         // 炉外：火心、火球半径、丹墀高
 const DV = V(0, -0.30, 0.954);                            // 炉外：炉门朝向
 // 八道环：[半径, 宽, 厚, 倾角轴(两角), 转速, 初相]
@@ -28,9 +28,9 @@ defineSet('bagualu', (stage) => {
   stage.defEnv('luwai', { top: 0x9fc0dc, mid: 0xf4efe2, bot: 0xcfc4ac, soft: [{ dir: [0, 0.35, 1], col: 0xf4fcff, int: 5, size: 0.5 }, { dir: [0.7, 0.8, 0.2], col: 0xffefd0, int: 8, size: 0.35 }] });
 
   // ———————————————— 炉内
-  const cham = L.chamber(3.35, 1.02, 0); cham.position.set(0, 1.35, 0); cham.scale.set(1.12, 0.92, 0.86); IG.add(cham);
+  const cham = L.chamber(3.35, 0.86, 0); cham.position.set(0, 1.35, 0); cham.scale.set(1.12, 0.92, 0.86); IG.add(cham);
   const door = L.furnaceDoor({}); door.root.position.copy(DOOR); door.root.scale.setScalar(DR); IG.add(door.root);
-  const sky0 = mesh(new THREE.PlaneGeometry(16, 9), fx({ transparent: false, add: false, depthWrite: true, fog: false, uniforms: { uB: { value: 1 } }, decl: 'uniform float uB;', fs: 'vec2 q=(vUv-.5)*vec2(16.,9.); float r=length(q-vec2(.2,.4)); col=mix(vec3(1.10,1.04,.90),vec3(.52,.66,.76),smoothstep(.2,3.4,r)); /* 虚了的殿柱与檐 */ float c=smoothstep(.62,.70,abs(fract(q.x*.42+.16)-.5)*2.); col*=1.-.26*c*smoothstep(2.2,-.4,q.y); col*=1.-.30*smoothstep(1.35,1.5,q.y)*smoothstep(2.0,1.8,q.y); col*=uB; a=1.;' }), { cast: false, receive: false, cull: false }); sky0.position.set(0, 1.9, -9); IG.add(sky0);
+  const sky0 = mesh(new THREE.PlaneGeometry(16, 9), fx({ transparent: false, add: false, depthWrite: true, fog: false, uniforms: { uB: { value: 1 } }, decl: 'uniform float uB;', fs: 'vec2 q=(vUv-.5)*vec2(16.,9.); float r=length(q-vec2(.2,.4)); col=mix(vec3(1.9,1.72,1.36),vec3(.62,.86,1.05),smoothstep(.2,3.4,r)); /* 虚了的殿柱与檐 */ float c=smoothstep(.62,.70,abs(fract(q.x*.42+.16)-.5)*2.); col*=1.-.26*c*smoothstep(2.2,-.4,q.y); col*=1.-.30*smoothstep(1.35,1.5,q.y)*smoothstep(2.0,1.8,q.y); col*=uB; a=1.;' }), { cast: false, receive: false, cull: false }); sky0.position.set(0, 1.9, -9); IG.add(sky0);
   const sill = lathe([[0.0, 0], [2.6, 0], [2.7, -0.06], [2.7, -0.5]], 40).build(), sl = mesh(sill, archMats().jade); sl.position.set(0, 0, -5.4); IG.add(sl); // 门外的玉地
   const bed = L.emberBed(1.75); bed.position.set(0, 0.70, 0.25); IG.add(bed);
   const S = [L.fireSheet({ w: 6.4, h: 3.0, lo: 0.10, hi: 2.35, inn: 0.62, out: 1.75, freq: 1.35, speed: 1.05, seed: 1, order: 3 }), L.fireSheet({ w: 5.4, h: 2.4, lo: 0.16, hi: 1.75, inn: 0.72, out: 1.55, freq: 1.8, speed: 1.2, seed: 4, order: 4 }), L.fireSheet({ w: 3.4, h: 1.2, lo: 0.20, hi: 0.62, inn: 0.42, out: 1.0, freq: 3.2, speed: 0.85, seed: 7, order: 5, dens: 0.8 }), L.fireSheet({ w: 2.8, h: 1.0, lo: 0.0, hi: 0.70, inn: 0.42, out: 0.95, freq: 3.4, speed: 1.0, seed: 9, order: 8, dens: 0.75 })];
@@ -38,7 +38,7 @@ defineSet('bagualu', (stage) => {
   const quilt = L.fireQuilt(); quilt.root.position.set(0, 0.76, 0.22); quilt.root.scale.set(0.60, 0.40, 0.42); IG.add(quilt.root);
 
   // ———————————————— 炉外
-  const sky = makeSky(stage, { top: 0x4f8fc0, mid: 0xfbf0d6, bot: 0xd2dade, midH: 0.12, gain: 1.05, stars: 0, sun: { dir: [-0.5, 0.35, -1], col: 0xfff0d2, int: 4, size: 0.03, halo: 0.6 } }); OG.add(sky.root);
+  const sky = makeSky(stage, { top: 0x1c5aa0, mid: 0xf4e6c4, bot: 0xa9bccb, midH: 0.07, gain: 1.5, stars: 0, sun: { dir: [-0.5, 0.35, -1], col: 0xfff0d2, int: 3, size: 0.0001, halo: 0.6 } }); OG.add(sky.root);
   const far = palaceFar({ count: 40, radius: 300, depthZ: 380, rise: 70, seed: 11 }); far.root.position.set(-30, -34, -90); OG.add(far.root);
   { const k = new Kit(archMats()), R = 9.2; plinth(k, polyPts(R, 24), -2.2, 2.2, { fine: true }); const ring = polyPts(R - 0.35, 24).map(([x, z]) => [x, 0, z]); railing(k, [...ring.slice(2), ...ring.slice(0, 1)].map((p) => p), { h: 1.0, gap: 2.2, detail: 2 });
     plinth(k, rectPts(1.55, 1.30, 0, 4.95), 0, DAIS, { fine: true, out: 0.12 }); k.push(M4(0, DAIS, 6.25)); stairs(k, { w: 2.0, h: DAIS, steps: 7, tread: 0.3, danbi: 0, detail: 1, rail: false }); k.pop(); // 丹墀
@@ -62,13 +62,13 @@ defineSet('bagualu', (stage) => {
       const fl = 0.90 + 0.10 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1) + 0.07 * Math.sin(t * 17.7 + 2 * Math.sin(t * 5.1)); L.heatU.uFlick.value = fl; L.heatU.uHeat.value = p.heat; this.flick = fl * p.heat;
       eyes.set(p.eyes || {});
       if (inn) { door.set({ open: p.door, ring: p.ring, hot: p.hot }); sky0.material.uniforms.uB.value = p.back; const b = p.breath; S.forEach((s, i) => s.set({ k: i === 2 || i === 3 ? 0.85 : 1, lo: [0.10, 0.16, 0.20 + 0.07 * b, 0][i] })); quilt.set({ k: p.quilt, rise: b }); quilt.root.scale.set(0.62, 0.36 + 0.05 * b, 0.42); return; }
-      const B = clamp(p.burst), ex = B > 0 ? 1 - Math.pow(1 - B, 3) : 0; ball.set({ k: 1 - 0.25 * p.inhale, open: B > 0 ? Math.min(1, B * 5) : 0 }); ball.root.scale.setScalar(FR * (1 - 0.10 * p.inhale));
+      const B = clamp(p.burst), ex = B > 0 ? 1 - Math.pow(1 - B, 3) : 0; ball.set({ k: 1 - 0.25 * p.inhale, open: B > 0 ? Math.min(1, B * 4.2) : 0 }); ball.root.scale.setScalar(FR * (1 - 0.10 * p.inhale));
       RINGS.forEach(([R, w, th, a, b, sp, ph], i) => {
         const m = rings[i]; ax.set(Math.sin(b), 0, Math.cos(b)); q0.setFromAxisAngle(ax, a + 0.10 * Math.sin(t * 0.3 + ph)); q1.setFromAxisAngle(Y, t * sp * p.spin + ph); m.quaternion.copy(q0).multiply(q1); q2.setFromAxisAngle(Y, t * 0.10 * p.spin); m.quaternion.premultiply(q2);
-        m.position.copy(FC); m.scale.setScalar(1 - 0.035 * p.inhale); m.material.userData.u.uHot.value = p.hot; if (B > 0) { const d = V(...FLY[i]).normalize(); m.position.addScaledVector(d, 85 * ex * (0.8 + 0.05 * i)); m.position.y -= 14 * B * B; q2.setFromAxisAngle(V(d.z, 0.3, -d.x).normalize(), ex * (9 + i * 1.7) * (i % 2 ? 1 : -1)); m.quaternion.premultiply(q2); } });
-      odoor.root.position.copy(FC).addScaledVector(DV, FR * (1.10 - 0.1 * p.inhale)); odoor.root.quaternion.copy(oq); odoor.set({ open: p.door * 0.5, ring: 0, hot: p.hot }); odoor.root.visible = B < 0.5; if (B > 0) { odoor.root.position.addScaledVector(V(0.4, 0.75, 1).normalize(), 60 * ex); q2.setFromAxisAngle(X, -ex * 14); odoor.root.quaternion.premultiply(q2); }
-      if (p.vol) { const h = 14 + 120 * (B > 0 ? 1 - Math.pow(1 - B, 2) : 0); c.vol('sea', { y: -26, h: 22, size: 24, cover: 0.76, softness: 1.4, flow: [1.6, 0, 0.4], far: 1000, lit: 0xfff6e6, ambT: 0xe4eef6, ambB: 0xa8bccb, amb: 1.0, holes: [[0, -4, 0, h * (B > 0 ? 1 : 0.9)]] }); }
-      const g = L.heatU.uFlick.value * p.heat * (1 - Math.min(1, B * 3)); c.light(0, [FC.x, FC.y - 0.6, FC.z + 2.6], 0xeafaff, 34 * g).light(1, [FC.x + 2.4, FC.y, FC.z - 1.4], 0xd8f4ff, 26 * g);
+        m.position.copy(FC); m.scale.setScalar(1 - 0.035 * p.inhale); m.material.userData.u.uHot.value = p.hot; if (B > 0) { const d = V(...FLY[i]).normalize(); m.position.addScaledVector(d, 46 * Math.pow(B, 1.25) * (0.8 + 0.05 * i)); m.position.y -= 14 * B * B; q2.setFromAxisAngle(V(d.z, 0.3, -d.x).normalize(), B * (10 + i * 1.7) * (i % 2 ? 1 : -1)); m.quaternion.premultiply(q2); } });
+      odoor.root.position.copy(FC).addScaledVector(DV, FR * (1.10 - 0.1 * p.inhale)); odoor.root.quaternion.copy(oq); odoor.set({ open: p.door * 0.5, ring: 0, hot: p.hot }); odoor.root.visible = B < 0.8; if (B > 0) { odoor.root.position.addScaledVector(V(0.4, 0.75, 1).normalize(), 42 * Math.pow(B, 1.1)); q2.setFromAxisAngle(X, -B * 16); odoor.root.quaternion.premultiply(q2); }
+      if (p.vol) { const h = 14 + 120 * (B > 0 ? 1 - Math.pow(1 - B, 2) : 0); c.vol('sea', { y: -26, h: 22, size: 24, cover: 0.76, softness: 1.4, flow: [1.6, 0, 0.4], far: 1000, lit: 0xfff6e6, ambT: 0xf2f6fa, ambB: 0x9cb4c8, amb: 0.95, holes: [[0, -4, 0, h * (B > 0 ? 1 : 0.9)]] }); }
+      const g = L.heatU.uFlick.value * p.heat * (1 - Math.min(1, B * 3)); c.light(0, [FC.x + 0.5, FC.y + 0.8, FC.z + 3.4], 0xeafaff, 20 * g).light(1, [FC.x + 2.4, FC.y, FC.z - 1.4], 0xd8f4ff, 26 * g);
     },
   };
 });

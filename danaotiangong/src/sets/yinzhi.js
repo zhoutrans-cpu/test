@@ -13,7 +13,7 @@ import * as N from './kit/nature.js';
 import { huiA } from './lingxiao.js';
 
 const LOOK = {
-  key: { dir: [-0.55, 0.5, -0.7], col: 0xcfdcff, int: 1.5 }, fill: { dir: [0.6, 0.25, 0.75], col: 0x8fa6dc, int: 0.30 }, hemi: { sky: 0x7f94d0, gnd: 0x4a5070, int: 0.36 }, env: { id: 'studio', k: 0.16 },
+  key: { dir: [-0.55, 0.5, -0.7], col: 0xe6eaff, int: 1.5 }, fill: { dir: [0.6, 0.25, 0.75], col: 0x8fa6dc, int: 0.30 }, hemi: { sky: 0x7f94d0, gnd: 0x4a5070, int: 0.36 }, env: { id: 'studio', k: 0.16 },
   fog: { col: 0x060a18, sun: [0, 0, 0], dens: 0.0016, hk: 0, hy: 0, max: 0.8 }, rim: { col: 0xcfdcff, int: 0.95, dir: [-0.35, 0.5, -1], p: 2.8 }, bg: 0x02030a, post: { exposure: 1.1, bloom: 0.55, bloomThr: 1, sat: 1.08, con: 1.05, vig: 0.34 },
 };
 /** 背光的山谷：几乎全黑，只剩石壁与人的轮廓 */
@@ -40,7 +40,7 @@ defineSet('yinzhi', (stage) => {
   const L = add(lamps({ items: NL, detail: 0 })), W = add(worlds({ items: NW, detail: 0, smoke: false }));
 
   // —— 路边歇脚的石头
-  const ST = V(1.18, 0, -0.28), stone = N.rock({ size: 0.44, seed: 7, n: 2, detail: 18, flat: 0.8, look: { gold: 0.05, pig: 0.15, moss: 0, qing: 0x8a98ae, zhe: 0x6c7488 } }); ST.y = sp.at(uOf(ST.x)).y; stone.root.position.copy(ST).add(V(0, 0.06, 0)); add(stone);
+  const ST = V(1.62, 0, -0.12), stone = N.rock({ size: 0.44, seed: 7, n: 2, detail: 18, flat: 0.8, look: { gold: 0.05, pig: 0.15, moss: 0, qing: 0x8a98ae, zhe: 0x6c7488 } }); ST.y = sp.at(uOf(ST.x)).y; stone.root.position.copy(ST).add(V(0, 0.06, 0)); add(stone);
   // —— 背光的山谷：两列石峰夹着路
   const GD = 66, gp = onRoad(GD), gy = yawAt(GD), gu = new THREE.Group(); gu.position.copy(gp); gu.rotation.y = gy; add(gu); const GM = { gold: 0.12, pig: 0.35, moss: 0.2, qing: 0x33506e, zhe: 0x3c4252 };
   const pk = N.peaks({ list: [[-9.5, -16, 34, 6], [-8.2, -2, 27, 5], [-10.5, 12, 38, 7], [-15, 2, 52, 9], [9.2, -13, 30, 5.5], [8.6, 3, 25, 4.6], [11, 17, 41, 7], [16, -2, 56, 9], [-13, 30, 30, 6], [14, 34, 34, 6]].map(([x, z, H, R0], i) => ({ p: [x, -13, z], H, R: R0, yaw: i * 1.3, tone: 0.5 })), eye: [0, 0], lod: [60, 200], details: [2, 1, 1], variants: 4, look: GM, scale: 0.34 }); gu.add(pk.root);
@@ -57,16 +57,16 @@ defineSet('yinzhi', (stage) => {
     '挥A': hui, '8-7': hui,
     '8-8': { a: { p: g(-0.5, 1.15, -3.9), l: g(0.10, 1.12, 3), fov: 29 }, b: { p: g(14, 40, -66), l: g(-6, 20, 60), fov: 40 }, c: { p: g(30, 62, -112), l: g(-10, 46, 60), fov: 42 } },
   };
-  const home = { '8-5': inCam(cams['8-5'], 130, 0.70, -0.10), '8-7': inCam(hui, 150, 0.66, -0.34), '8-8': inCam(cams['8-8'].c, 300, 0.56, -0.40) };
-  const anchors = { rest: V(0, 0, 0), monk: onRoad(1.35, 0), stone: ST.clone().add(V(0, 0.36, 0)), wave: W7, gorge: gp, onRoad, yawAt, home, wukong8: onRoad(GD + 1.1, 0.42), monk8: onRoad(GD, -0.35) };
+  const home = { '8-5': inCam(cams['8-5'], 130, 0.80, -0.06), '8-7': inCam(hui, 150, 0.66, -0.34), '8-8': inCam(cams['8-8'].c, 300, 0.47, -0.10) };
+  const anchors = { rest: V(0, 0, 0), monk: onRoad(1.35, 0), stone: ST.clone().add(V(0, 0.36, 0)), wave: W7, gorge: gp, onRoad, yawAt, home, wukong8: onRoad(GD + 1.3, 0.55), monk8: onRoad(GD, -0.62) };
   let st; const S0 = { night: 0, sun: 1, sunAt: '8-5', sunR: 1, stars: 1, lamps: 1, gorge: false, stone: true, breath: 0.5 };
   console.log(`# 构建 yinzhi ${(performance.now() - t0).toFixed(0)} ms`);
   return {
     root, look: LOOK, NIGHT, anchors, cams, sky, sp,
     reset() { st = { ...S0 }; L.reset(); W.reset(); hl.reset(); hw.reset(); const u = bm.userData.u; u.uGlow.value = 1; u.uStar.value = 1; am.uniforms.uAura.value = 1; },
     set(o = {}, c) {
-      Object.assign(st, o); if (st.night > 0) c?.look(NIGHT, st.night); const k = lerp(1, 0.07, clamp(st.night)) * (st.glow ?? 1); bm.userData.u.uGlow.value = k; am.uniforms.uAura.value = k * 0.9; dustP.set({ k }); sky.u.uStarK.value = 1.25 * st.stars; L.set({ k: st.lamps, breath: st.breath }); L.root.visible = W.root.visible = st.lamps > 0.01; W.set({ lit: st.lamps });
-      gu.visible = st.gorge; stone.root.visible = st.stone; const p = typeof st.sunAt === 'string' ? home[st.sunAt] : V(...(st.sunAt.isVector3 ? st.sunAt.toArray() : st.sunAt)); hm.visible = st.sun > 0; hm.position.copy(p); const q = (st.sunAt === '8-8' ? 21 : st.sunAt === '8-7' ? 4.2 : 3.4) * st.sunR; hm.scale.setScalar(q); hl.set({ k: st.sun * 1.9, breath: 0.15, halo: 0.75, grain: 1 }); hw.set({ lit: st.sun, gain: 1.5 }); void smooth;
+      Object.assign(st, o); if (st.night > 0) c?.look(NIGHT, st.night); const k = lerp(1, 0.07, clamp(st.night)) * (st.glow ?? 1); bm.userData.u.uGlow.value = k; am.uniforms.uAura.value = k * 0.9; dustP.set({ k }); sky.u.uStarK.value = 1.25 * st.stars; sky.u.uNebK.value = lerp(0.5, 0.16, clamp(st.night)); sky.u.uGain.value = lerp(0.8, 0.4, clamp(st.night)); L.set({ k: st.lamps, breath: st.breath }); L.root.visible = W.root.visible = st.lamps > 0.01; W.set({ lit: st.lamps });
+      gu.visible = st.gorge; stone.root.visible = st.stone; const p = typeof st.sunAt === 'string' ? home[st.sunAt] : V(...(st.sunAt.isVector3 ? st.sunAt.toArray() : st.sunAt)); hm.visible = st.sun > 0; hm.position.copy(p); const q = (st.sunAt === '8-8' ? 26 : st.sunAt === '8-7' ? 4.2 : 3.4) * st.sunR; hm.scale.setScalar(q); hl.set({ k: st.sun * 2.4, breath: 0.15, halo: st.sunAt === '8-8' ? 1.5 : 1.0, grain: 1 }); hw.set({ lit: st.sun, gain: 1.5 }); void smooth;
     },
   };
 });

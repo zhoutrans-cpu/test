@@ -9,6 +9,8 @@ import bytes from '../assets/mesh/huolun.bin';
 import * as K from './kit.js';
 
 export const FLAME = { hot: 0xffffff, mid: 0xffe9b4, edge: 0xb09a62 }, D = Math.PI / 180;
+/** 火苗贴近地面时渐隐：引擎的火是朝向相机的面片，直接插进地面会切出一条硬边。gy(y) 设地面高度，不设则不受影响 */
+export function softGround(F) { const m = F.mat, a = 'float F=field(q);'; m.uniforms.uGy = { value: -1e4 }; m.fragmentShader = 'uniform float uGy;\n'.concat(m.fragmentShader).replace(a, 'float F=field(q)-2.4*(1.-smoothstep(uGy-.01,uGy+.02+.5*fS.x,fPos.y+(fB*(q*fS)).y));'); if (!m.fragmentShader.includes('uGy-.01')) console.error('风火轮：火的着色器改了写法，落地渐隐失效'); F.gy = (y) => { m.uniforms.uGy.value = y ?? -1e4; return F; }; return F; }
 let geo; export const wheelGeo = () => { if (!geo) { geo = decodeMesh(bytes).geos.lun; geo.deleteAttribute('skinIndex'); geo.deleteAttribute('skinWeight'); } return geo; };
 export const wheelMat = () => K.metalMat({ color: 0xe0b765, trim: 0xf6e2ac, inlay: 0x8a1a1c, rough: .3, wear: .5 });
 const Z = new THREE.Vector3(0, 0, 1), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3(), n = new THREE.Vector3();
@@ -23,7 +25,7 @@ export function rollPath({ from = [-4, 0, .6], feet = [0, 0, 0], R = .62, turns 
   return { pos: [x, from[1], z], yaw: yaw / D, dist: L * k1 + arc(g) + k3 * .3, lie, side: sgn, r, flame: 1 - smooth((u - .6) / .32), smoke: smooth((u - .9) / .08) };
 }
 defineFx('huolun', (stage) => {
-  const root = new THREE.Group(), M = mesh(wheelGeo(), wheelMat(), { cull: false }), F = new Fire(11); M.matrixAutoUpdate = false;
+  const root = new THREE.Group(), M = mesh(wheelGeo(), wheelMat(), { cull: false }), F = softGround(new Fire(11)); M.matrixAutoUpdate = false;
   const E = new Emitter(stage, { n: 70, shape: 'ring', life: [.3, .9], speed: [.4, 1.6], cone: 90, radial: .8, grav: 1.2, drag: 1, curl: .1, curlF: 2, sprite: 'spark', stretch: .03, size: [.003, .009], colors: [0xffffff, 0xffe9b4, 0xa89260], int: 8, fade: [.02, .5], twinkle: .5 });
   const W = new Emitter(stage, { n: 22, shape: 'disc', life: [1.6, 2.8], speed: [.16, .3], cone: 5, grav: -.12, drag: .3, curl: .09, curlF: 2.4, curlS: .5, sprite: 'smoke', add: 0, lit: .9, colors: [0xd8d8dc, 0xb4b6be, 0x9a9ca6], grow: [.35, 1, 2.2], fade: [.2, .7], spin: .5, order: 12, noise: [1.8, .5, .4] });
   root.add(M, F.root, E.root, W.root);
@@ -40,7 +42,7 @@ defineFx('huolun', (stage) => {
       vy.set(0, Math.cos(a), 0).addScaledVector(vx, Math.sin(a)); n.crossVectors(vz, vy).normalize(); // 轮面里“朝上”的半径方向；轮轴
       const R = r * 1.08; // 轮缘外还有一圈金焰齿 e.center.set(p[0], p[1] + air + half * Math.sin(a), p[2]).addScaledVector(vy, R); e.axis.copy(n);
       m4.makeBasis(vy.clone().cross(n), vy, n); q1.setFromRotationMatrix(m4); const roll = o.spin !== undefined ? o.spin * Math.PI * 2 : (o.dist || 0) / R; q2.setFromAxisAngle(Z, roll); q1.multiply(q2); M.matrix.compose(e.center, q1, vx.set(r, r, r)); M.matrixWorldNeedsUpdate = true;
-      const s = (o.dir ?? 1) * (o.whirl ?? 7); F.set({ shape: 'wheel', pos: e.center, dir: n, size: r * 1.02, lift: r * 2, spin: s, col: FLAME, int: 1.15, cov: .25, k: Math.min(1, flame), dens: 16 * Math.max(.3, flame), seed: o.seed || 0, t: o.t }, c);
+      const s = (o.dir ?? 1) * (o.whirl ?? 7); F.set({ shape: 'wheel', pos: e.center, dir: n, size: r * 1.02, lift: r * 2, spin: s, col: FLAME, int: 1.15, cov: .25, k: Math.min(1, flame), dens: 16 * Math.max(.3, flame), seed: o.seed || 0, t: o.t }, c); F.gy(air > .5 * r ? undefined : p[1]);
       E.set({ pos: e.center, dir: n, area: r, tube: r * .08, k: flame * (o.embers ?? 1), size: [.01 * r, .03 * r], speed: [1 * r, 5 * r], seed: o.seed || 0, t: o.t }, c); E.root.visible = flame > .01;
       W.set({ pos: [e.center.x, e.center.y + .03, e.center.z], area: .1 * r, k: .55 * smoke, size: [.16 * r, .34 * r], seed: (o.seed || 0) + 2, t: o.t }, c); W.root.visible = smoke > .003; return e;
     },

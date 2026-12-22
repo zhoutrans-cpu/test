@@ -5,12 +5,12 @@ import * as THREE from 'three';
 import { defineSet } from '../engine/registry.js';
 import { mat, mesh, fx } from '../engine/mat.js';
 import { makeSky } from '../engine/sky.js';
-import { Kit, Geo, box, prism, lathe, sweep, M4, M4e } from './kit/arch.js';
+import { Kit, Geo, box, prism, lathe, M4 } from './kit/arch.js';
 import { memo } from './kit/arch/prim.js';
 import { baiyu, farPalaces, cloudBands } from './kit/baiyu.js';
 import { herd } from './kit/maqun.js';
 import { ENV_BAIYU } from './nantianmen.js';
-import { V, TAU, hash, clamp, smooth, lerp, at, ease } from '../lib/util.js';
+import { V, hash, clamp, smooth, lerp, ease } from '../lib/util.js';
 
 export const LOOK = {
   key: { dir: [0.52, 0.36, -0.78], col: 0xffeccb, int: 5.6, shadow: 0.55 }, fill: { dir: [-0.45, 0.4, 0.8], col: 0xeaf1f4, int: 1.05 },
@@ -38,7 +38,7 @@ function flight(h, s, out) {
 defineSet('mawu', (stage) => {
   const t0 = performance.now(), root = new THREE.Group(), M = baiyu(), k = new Kit(M);
   if (!stage.envDefs.baiyu) stage.defEnv('baiyu', ENV_BAIYU);
-  root.add(makeSky(stage, { top: 0x4a90ba, mid: 0xfff0cb, bot: 0xc9d6da, midH: 0.09, gain: 1.85, stars: 0, sun: { dir: [0.52, 0.2, -1], col: 0xfff0d2, int: 7, size: 0.05, halo: 0.5 } }).root);
+  root.add(makeSky(stage, { top: 0x4a90ba, mid: 0xfff0cb, bot: 0xc9d6da, midH: 0.09, gain: 2.25, stars: 0, sun: { dir: [0.52, 0.2, -1], col: 0xfff0d2, int: 7, size: 0.05, halo: 0.5 } }).root);
 
   // —— 云台：每层一条玉阶边、一片玉地
   const rows = ROWS.map(([z, y, n], j) => { const x1 = EDGE - 1.9 - (j ? hash(j * 3.1) * 14 - 6 : 0); return { z, y, n, x1, xs: Array.from({ length: n }, (_, i) => x1 - 1.4 - i * PITCH) }; });
@@ -53,8 +53,8 @@ defineSet('mawu', (stage) => {
   for (let x = EDGE - 9.2; x > -66; x -= PITCH) { k.inst('jade', 'fpost', () => new Geo().add(box(0.2, 0.62, 0.2, 0.035), M4(0, 0.31, 0)).add(box(0.27, 0.08, 0.27, 0.02), M4(0, 0.64, 0)), M4(x, 0, 4.7)); k.inst('gold', 'fcap', () => { const g = cap(14); for (let j = 1; j < g.p.length; j += 3) g.p[j] = (g.p[j] - 1.66) * 0.62 + 0.68; return g; }, M4(x, 0, 4.7)); }
   const lan = k.done('lan'); lan.traverse((o) => { if (/false$/.test(o.name)) o.castShadow = false; }); root.add(lan); // 远排不投影
   // 每层云台的脚下都压着一道云，台子像是从云里长出来的
-  const CB = []; rows.forEach((r, j) => { if (j) for (let i = 0; i < 5; i++) CB.push({ p: [-6 - i * 26 + (j % 2) * 9 + (j ? 14 : 0), r.y - 2.3 - j * 0.25, r.z + 3.6], w: 34, h: 2.7 + j * 0.75, seed: j * 0.31 + i * 0.173 }); }); for (let i = 0; i < 6; i++) CB.push({ p: [-150 + i * 66, -1 + (i % 2) * 3, -118 - (i % 3) * 12], w: 100, h: 13, seed: i * 0.21 + 0.07 }, { p: [-260 + i * 105, 2, -240 - (i % 2) * 14], w: 170, h: 34 + (i % 3) * 7, seed: i * 0.29 + 0.13 });
-  const bands = cloudBands(CB.sort((a, b) => a.p[2] - b.p[2])); root.add(bands);
+  const CB = []; rows.forEach((r, j) => { if (j) for (let i = 0; i < 5; i++) CB.push({ p: [-6 - i * 26 + (j % 2) * 9 + (j ? 14 : 0), r.y - 2.0 - j * 0.2, r.z + 3.6], w: 34, h: 3.1 + j * 0.8, seed: j * 0.31 + i * 0.173 }); }); for (let i = 0; i < 6; i++) CB.push({ p: [-150 + i * 66, -1 + (i % 2) * 3, -118 - (i % 3) * 12], w: 100, h: 13, seed: i * 0.21 + 0.07 }, { p: [-260 + i * 105, 2, -240 - (i % 2) * 14], w: 170, h: 34 + (i % 3) * 7, seed: i * 0.29 + 0.13 });
+  const bands = cloudBands(CB.sort((a, b) => a.p[2] - b.p[2]), { gain: 1.4 }); root.add(bands);
 
   // —— 栏门：云头花板，下缘为轴，一齐向走道拍倒
   const gates = rows.map((r, j) => { const g = mesh(panel(j === 0).build(), M.jade, { count: r.n, cast: j === 0 }); g.frustumCulled = false; root.add(g); return g; });

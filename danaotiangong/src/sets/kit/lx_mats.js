@@ -57,6 +57,7 @@ const IVORY = /* glsl */`
   float nk=1.-smoothstep(0.,.22,uNight*2.3-(.16+(${D.zf.toFixed(1)}-wp.z)/${(D.zf - D.zw).toFixed(1)}*1.05)); /* 从殿门往御座，一层层黑下来 */
   if(bk.x>1.5){ s.ao=1.; em*=uLant*2.3; } if(bk.x<1.5&&uLant>.01) s.emit+=base*vec3(1.,.84,.58)*uLant*.75*smoothstep(${(D.hc - 1).toFixed(1)},${(D.hc + 4).toFixed(1)},wp.y)*(1.-smoothstep(9.,16.,length(wp.xz-uHoleC))); /* bk.x=2 标记外檐；破顶里透出来的暖光 */ if(bk.x<1.5) em*=nk;
   if(uCrk>.01&&wp.y>${(D.hc - 14).toFixed(1)}){ vec2 b=broken(wp,n); if(bk.x>1.5) b.x*=1.-smoothstep(8.6,9.2,length(wp.xz-uHoleC)); s.col*=1.-.93*b.x; g*=1.-b.x; em*=1.-b.x; s.h-=b.x*.10; s.emit+=vec3(.42,.56,.9)*b.y*.12*(1.-b.x); }
+  s.rough=max(s.rough,.72*uNight); s.h*=1.-.75*uNight;
   s.col=mix(s.col,vec3(.66,.43,.15),g); s.metal=g*.92; s.rough=mix(s.rough,.30,g);
   if(bk.x<1.5){ float ais=smoothstep(9.8,13.2,abs(wp.x)); s.emit+=base*vec3(1.,.97,.91)*ais*uAisle*uGlow*nk*(1.-g); if(m>7.5){ float nv=clamp(dot(n,normalize(cameraPosition-wp)),0.,1.); s.col*=.80+.26*(1.-nv); s.emit+=base*pow(1.-nv,3.)*.22*uGlow*nk; } }
   s.emit+=base*(bk.x>1.5?vec3(1.,.84,.60):vec3(1.,.965,.89))*em*uGlow; s.col*=dk; s.ao*=1.;

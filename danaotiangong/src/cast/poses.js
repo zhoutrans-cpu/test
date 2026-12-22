@@ -326,6 +326,11 @@ export const POSES = {
     armL: { p: [0.86, 0.02, -0.46], space: 'ground', pole: [0.2, 0.4, 1], fingers: [1, 0, -0.4], palm: [0, 1, 0], hand: 'relax' }, armR: { p: [0.36, 0.04, 0.42], space: 'ground', pole: [1, 0.4, 0], fingers: [0.3, 0, 1], palm: [0, 1, 0], hand: 'relax' },
     legL: { p: [0.2, -0.02, 0.92], pole: [0.8, 1, 0], foot: [40, 0], air: 1 }, legR: { p: [0.12, 0, 0.5], pole: [0.3, 1, 0.1], foot: [0, 16] }, tail: { lift: -60, curl: 30, side: 60 },
   },
+  curlUp: { // 蜷成一团侧睡：膝顶胸口，两手拢在颌下，头埋下来（尾巴另用 tailNose 盖鼻子）
+    hips: [0, -0.86, 0], lean: [0, 0, 82], spine: [58, 0, -6], head: [22, 0, 6],
+    armL: { p: [-0.12, -0.2, 0.44], pole: [-0.1, -1, 0.1], fingers: [-0.4, 0.8, 0.1], palm: [-0.4, 0, -1], hand: 'relax' }, armR: { p: [-0.1, -0.14, 0.46], pole: [-0.1, -1, 0.1], fingers: [-0.4, 0.8, 0.1], palm: [-0.4, 0, -1], hand: 'relax' },
+    legL: { p: [-0.42, 0.06, 0.34], pole: [0.6, 0.1, 1], foot: [40, 0], air: 1 }, legR: { p: [0.3, -0.02, 0.42], pole: [-0.6, 0.1, 1], foot: [40, 0], air: 1 }, tail: { lift: 0, curl: 200, side: 30 },
+  },
   sleep: { // 侧卧酣睡：以手枕头
     hips: [0, -0.84, 0], lean: [-12, 0, 82], spine: [22, 0, -8], head: [14, 0, 10],
     armL: { p: [1.0, -0.2, 0.3], space: 'head', pole: [1, 0.3, 0.6], fingers: [-0.6, 0.7, -0.2], palm: [-0.8, -0.4, 0], hand: 'flat' }, armR: { p: [0.1, -0.5, 0.6], pole: [1, -0.4, 0], hand: 'relax' },

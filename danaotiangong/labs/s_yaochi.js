@@ -25,5 +25,7 @@ export default {
       c.fog({ dens: lerp(0.0165, 0.007, e) }); c.post({ con: lerp(1.2, 1.32, e), bloom: lerp(0.42, 0.3, e) });
       c.fx('motes', { pos: [0, 1.7, z - 4], area: [6, 2.4, 8], n: 160, int: 0.6 });
     } },
+    // 只看布景（量预算用）
+    { id: 'bg', dur: 4, run(t, u, c) { const s = c.set('yaochi', { eat: t * 0.42 }); c.view(s.cams['4-5'].a); c.clip(0.05, 900); c.shadow([0, 1, 0], 7); } },
   ],
 };

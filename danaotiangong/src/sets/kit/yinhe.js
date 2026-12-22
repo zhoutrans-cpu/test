@@ -81,11 +81,11 @@ defineFx('tao', () => {
   const root = new THREE.Group(), it = {}, make = (tint) => (it[tint] ??= (() => { const l = lamps({ items: [{ p: [0, 0, 0], s: 1, tint, len: 60, w: 8, seed: 0.2 }], detail: 2 }); root.add(l.root); return l; })());
   return { root, reset() { for (const k in it) it[k].root.visible = false; }, set({ p, s = 0.09, tint = 'bai', k = 1, halo = 0.8, cone = 0, rot = [0, 0, 0] }) { const l = make(tint); l.root.visible = k > 0.004; l.root.position.set(...(p.isVector3 ? p.toArray() : p)); l.root.scale.setScalar(s); l.root.rotation.set(...rot); l.set({ k, breath: 0.1, halo, cone }); } };
 });
-/** 极远处针尖大的一粒光。{ p, col, k, px 720p 下的像素大小 } */
+/** 极远处针尖大的一粒光。{ p, col, k, px 720p 下的像素大小, top 不被挡住 } */
 defineFx('lidian', () => {
   const g = new THREE.BufferGeometry(); for (const [n, k] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(k), k));
   const m = fx({ fog: 0, uniforms: { uPx: { value: 6 }, uCol: { value: new THREE.Color() } }, vdecl: 'uniform float uPx;', decl: 'uniform vec3 uCol;', vs: 'gl_PointSize=uPx*uRes.y/720.*4.;', fs: 'float d=length(gl_PointCoord-.5)*2.; if(d>1.) discard; col=uCol*(exp(-d*d*42.)*3.+exp(-d*7.)*.35*(1.-d)); a=1.;' }), q = new THREE.Points(g, m); q.frustumCulled = false; q.renderOrder = 6;
-  return { root: q, set({ p, col = 0x9fe0b0, k = 1, px = 5 }) { q.position.set(...(p.isVector3 ? p.toArray() : p)); m.uniforms.uCol.value.set(col); m.uniforms.uK.value = k; m.uniforms.uPx.value = px; q.visible = k > 0.003; } };
+  return { root: q, set({ p, col = 0x9fe0b0, k = 1, px = 5, top = false }) { m.depthTest = !top; q.position.set(...(p.isVector3 ? p.toArray() : p)); m.uniforms.uCol.value.set(col); m.uniforms.uK.value = k; m.uniforms.uPx.value = px; q.visible = k > 0.003; } };
 });
 /** 吐出去的桃核：list [{ p 起点, v 初速, t0 秒 }]，t 镜头秒；重力很轻，像在水里。s 半径 */
 defineFx('heliu', () => {
@@ -99,13 +99,13 @@ export function pitGeo(nu = 40, nv = 30) { const g = new THREE.SphereGeometry(1,
 /** 黑里飘着他吐掉的桃核，每颗底下一个黑掉的小世界。沿 -z 排成一条走廊，镜头从中间高速掠过。set({ sprout 0..1 核里亮起一点芽, each }) */
 export function buildTaohe(stage) {
   const t0 = performance.now(), root = new THREE.Group(), R = rng(71), N = 46, P = [], A = [], WN = [], WF = [], pts = [];
-  for (let i = 0; i < N; i++) { const z = -5 - i * 2.7 - R() * 1.6, side = i % 2 ? 1 : -1, x = side * (2.0 + R() * R() * 15 + (i % 4 === 0 ? 0 : 1.2)), y = 0.6 + (R() - 0.4) * 3.0, s = 0.26 + R() * 0.16, len = 2.1 + R() * 1.0, w = 1.7 + R() * 1.1; P.push(x, y, z, s); A.push(R() * TAU, R() * TAU, 0.2 + R() * 0.6, R()); pts.push(V(x, y, z)); (i < 22 ? WN : WF).push({ p: [x, y - len, z], s: w, kind: ['cun', 'an', 'cun', 'dao', 'tian'][i % 5], seed: i % 3, yaw: R() * TAU }); }
-  root.add(makeSky(stage, { top: 0x010208, mid: 0x03060f, bot: 0x010206, gain: 0.6, stars: 2600, starK: 0.35, seed: 5 }).root);
+  for (let i = 0; i < N; i++) { const z = -5 - i * 2.7 - R() * 1.6, side = i % 2 ? 1 : -1, x = side * (2.0 + R() * R() * 15 + (i % 4 === 0 ? 0 : 1.2)), y = 0.9 + (R() - 0.4) * 2.6, s = 0.26 + R() * 0.16, len = 2.1 + R() * 1.0, w = 1.7 + R() * 1.1; P.push(x, y, z, s); A.push(R() * TAU, R() * TAU, 0.2 + R() * 0.6, R()); pts.push(V(x, y, z)); (i < 22 ? WN : WF).push({ p: [x, y - len, z], s: w, kind: ['cun', 'an', 'cun', 'dao', 'tian'][i % 5], seed: i % 3, yaw: R() * TAU }); }
+  root.add(makeSky(stage, { top: 0x010208, mid: 0x03060f, bot: 0x010206, gain: 0.6, stars: 2600, starK: 0.16, seed: 5 }).root);
   const V0 = 'attribute vec4 aP; attribute vec4 aA; varying float vS; mat3 rx(float a){ return mat3(1.,0.,0.,0.,cos(a),sin(a),0.,-sin(a),cos(a)); } mat3 ry(float a){ return mat3(cos(a),0.,-sin(a),0.,1.,0.,sin(a),0.,cos(a)); }';
   const pm = fx({ add: false, transparent: false, depthWrite: true, uniforms: { uSprout: { value: 0 } }, vdecl: V0, decl: 'varying float vS; uniform float uSprout;', vs: '{ vS=aA.w; mat3 M=ry(aA.x+uTime*aA.z*.5)*rx(aA.y+uTime*aA.z*.3); p=aP.xyz+M*p*aP.w; n=M*n; }',
     fs: 'vec3 N=normalize(vNW); float nv=clamp(dot(N,vView),0.,1.); float cav=smoothstep(.55,1.05,length(vPos/vec3(.8,1.12,.62))); float t=vnoise(vPos*13.); vec3 b=vec3(.30,.24,.20)*(.35+.65*cav)*(.7+.5*t); col=b*(.05+.16*clamp(dot(N,normalize(vec3(-.3,.8,.35))),0.,1.)); col+=vec3(.42,.56,.80)*(pow(1.-nv,2.4)*.30+smoothstep(.45,1.,N.y+t*.3)*.10)*cav; float sl=exp(-pow(vPos.x/.05,2.))*step(0.,vPos.z)*smoothstep(.9,.2,abs(vPos.y)); col+=vec3(1.,.195,.045)*uSprout*(sl*3.+.12*pow(nv,2.));' });
   const pits = new THREE.Mesh(inst(pitGeo(), { aP: [P, 4], aA: [A, 4] }, N), pm); pits.frustumCulled = false; root.add(pits);
   const a = worlds({ items: WN, detail: 1, variants: 1, smoke: false }), b = worlds({ items: WF, detail: 0, smoke: false }); root.add(a.root, b.root); console.log(`# 构建 taohe ${(performance.now() - t0).toFixed(0)} ms`);
-  return { root, anchors: { pits: pts }, cams: { '6-2': { a: { p: [0, 1.3, 8], l: [0.4, -0.4, -12], fov: 52 }, b: { p: [0.5, 1.15, -72], l: [2, -0.4, -110], fov: 56 } } }, look: { key: { dir: [-0.3, 0.8, -0.4], col: 0x9cbcf0, int: 0.12 }, fill: { int: 0.03 }, hemi: { sky: 0x5f7fb8, gnd: 0x141826, int: 0.05 }, env: { k: 0.01 }, fog: { col: 0x010206, dens: 0.012, max: 0.9 }, rim: { col: 0x9fc0f0, int: 0.2 }, bg: 0x02040a, post: { exposure: 2.3, bloom: 0.35, sat: 0.95, grain: 0.03, lift: [0, 0, 0.001] } },
+  return { root, anchors: { pits: pts }, cams: { '6-2': { a: { p: [0, 1.3, 8], l: [0.4, -0.4, -12], fov: 52 }, b: { p: [0.5, 1.15, -72], l: [2, -0.4, -110], fov: 56 } } }, look: { key: { dir: [-0.3, 0.8, -0.4], col: 0x9cbcf0, int: 0.12 }, fill: { int: 0.03 }, hemi: { sky: 0x5f7fb8, gnd: 0x141826, int: 0.05 }, env: { k: 0.01 }, fog: { col: 0x010206, dens: 0.012, max: 0.9 }, rim: { col: 0x9fc0f0, int: 0.2 }, bg: 0x02040a, post: { exposure: 3.0, bloom: 0.35, sat: 0.95, grain: 0.03, lift: [0, 0, 0.001] } },
     reset() { a.reset(); b.reset(); pm.uniforms.uSprout.value = 0; }, set(o = {}) { a.set({ lit: o.lit ?? 0, frost: o.frost ?? 1 }); b.set({ lit: o.lit ?? 0, frost: o.frost ?? 1 }); pm.uniforms.uSprout.value = o.sprout || 0; } };
 }

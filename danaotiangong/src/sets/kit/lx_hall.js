@@ -22,7 +22,8 @@ export function farTree() {
   // 窗外是虚空，不吃殿里的雾
   const nofog = { value: new THREE.Vector4(0, 0, 0, 1) }, m = branchMat(), am = auraMat(), La = lamps({ items, cone: true, detail: 0 }); m.userData.u.uFogK = nofog; am.uniforms.uFogK = nofog; for (const k in La.mats) La.mats[k].uniforms.uFogK = nofog;
   const body = mesh(branchGeo(list), m, { cast: false, receive: false, cull: false }), halo = new THREE.Mesh(auraGeo(list), am); halo.frustumCulled = false; halo.renderOrder = 3; root.add(body, halo, La.root);
-  return { root, items, trunk, lamps: La, set({ lit = 1, cut = 0, k = 1, cone = 0.8 }) { m.userData.u.uGlow.value = k; am.uniforms.uAura.value = k; m.userData.u.uGone.value = am.uniforms.uGone.value = cut; La.set({ k: lit, cone, breath: 0.4 }); } };
+  const m0 = m.color.clone();
+  return { root, items, trunk, lamps: La, set({ lit = 1, cut = 0, k = 1, cone = 0.8 }) { body.visible = halo.visible = k > 0.02; m.color.copy(m0).multiplyScalar(Math.min(1, k * k)); m.userData.u.uGlow.value = k; am.uniforms.uAura.value = k; m.userData.u.uGone.value = am.uniforms.uGone.value = cut; La.set({ k: lit, cone, breath: 0.4 }); } };
 }
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;

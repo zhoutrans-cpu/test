@@ -19,14 +19,14 @@ uniform float uTime, uK; uniform vec2 uRes; varying vec3 vC; varying float vS;
 ${NOISE}
 ${decl}
 void main(){ vec3 p=position; float size=.01, k=1.; vec3 col=vec3(1.); vS=0.;
-${body}
+{ ${body} }
   vec3 transformed=p;
 #ifdef USE_SKINNING
   #include <skinbase_vertex>
   #include <skinning_vertex>
 #endif
   vec3 w=(modelMatrix*vec4(transformed,1.)).xyz;
-${post}
+{ ${post} }
   vec4 mv=viewMatrix*vec4(w,1.); gl_Position=projectionMatrix*mv; k*=uK;
   if(k<=.0005||mv.z>-.01){ gl_Position=vec4(9.,9.,9.,1.); gl_PointSize=1.; vC=vec3(0.); return; }
   float px=size*projectionMatrix[1][1]*uRes.y/max(-mv.z,.01); float mn=max(1.5,uRes.y/520.); float s=clamp(px,mn,mn*26.); k*=min(1.,px/mn*(px/mn)+.0); vS=smoothstep(mn*3.,mn*9.,s); gl_PointSize=s*2.2; vC=max(col*k,0.);
@@ -57,7 +57,7 @@ export const NEBULA = /* glsl */`
 uniform vec3 uNA, uNB, uNC; uniform vec4 uNk; /* 不透明度, 边光, 星点, 纹理频率 */
 vec3 nebulaBody(vec3 p, vec3 n, vec3 v, float cv, float ao, out float a){
   float f=uNk.w; vec3 q=p*f; float t=uTime*.05; vec3 w=vec3(fbm3(q*1.1+t),fbm3(q*1.1+7.3-t),fbm3(q*1.1+3.1))-.5; float d1=fbm(q*1.7+w*2.6), d2=fbm3(q*3.7-w*3.+9.); float fil=pow(1.-abs(d1*2.-1.),3.)*.8+pow(1.-abs(d2*2.-1.),5.)*.5;
-  float nv=clamp(dot(n,v),0.,1.); float rim=pow(1.-nv,2.4), edge=pow(1.-nv,6.); float mixv=smoothstep(.28,.72,d1+(p.y*.2)); vec3 c=mix(uNA,uNB,mixv)*(.10+.75*smoothstep(.3,.8,d1)*d2*1.6); c+=mix(uNB,uNC,.45)*fil*.32; c*=mix(.45,1.25,smoothstep(.3,.7,cv))*mix(.4,1.,ao);
+  float nv=clamp(dot(n,v),0.,1.); float rim=pow(1.-nv,3.), edge=pow(1.-nv,6.); float mixv=smoothstep(.28,.72,d1+(p.y*.2)); vec3 c=mix(uNA,uNB,mixv)*(.05+1.5*smoothstep(.34,.78,d1)*d2*d2*1.9); c+=mix(uNB,uNC,.45)*fil*.32; c*=mix(.45,1.25,smoothstep(.3,.7,cv))*mix(.4,1.,ao);
   c+=mix(uNA,uNC,.5)*(rim*.85+edge*1.6)*uNk.y; 
   /* 两层视差星点，像是在身子里面 */
   float st=0.; for(int i=0;i<2;i++){ vec3 g=(p-v*(.03+.05*float(i))/f*3.)*f*(9.+7.*float(i)); vec3 id=floor(g); vec3 r=h33(id+float(i)*17.); vec3 e=fract(g)-.25-.5*r; float on=step(.80,h31(id+3.7)); st+=on*exp(-dot(e,e)*160.)*(.6+.4*sin(uTime*(1.+3.*r.x)+r.y*40.)); }

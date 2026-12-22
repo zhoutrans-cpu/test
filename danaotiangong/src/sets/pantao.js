@@ -13,7 +13,7 @@ import { nieA } from './huaguo.js';
 
 const TT = ['bai', 'bai', 'qing', 'fen'], KD = ['cun', 'cun', 'tian', 'dao', 'an'];
 const LOOK = {
-  key: { dir: [-0.5, 0.55, -0.75], col: 0xdfe8ff, int: 1.5 }, fill: { dir: [0.5, 0.2, 0.7], col: 0x8fa4d8, int: 0.16 }, hemi: { sky: 0x8a9cd8, gnd: 0x3a3a5a, int: 0.32 }, env: { id: 'studio', k: 0.16 },
+  key: { dir: [-0.5, 0.55, -0.75], col: 0xf2f0f4, int: 1.45 }, fill: { dir: [0.5, 0.2, 0.7], col: 0xa4b0dc, int: 0.16 }, hemi: { sky: 0x8a9cd8, gnd: 0x3a3a5a, int: 0.32 }, env: { id: 'studio', k: 0.16 },
   fog: { col: 0x070b1c, sun: [0, 0, 0], dens: 0.00035, hk: 0, hy: 0, max: 0.75 }, rim: { col: 0xcfdcff, int: 0.9, dir: [-0.3, 0.5, -1], p: 2.8 }, bg: 0x02030a,
   post: { exposure: 1.06, bloom: 0.46, bloomThr: 1.0, bloomWide: 0.5, sat: 1.1, con: 1.06, vig: 0.34 },
 };
@@ -50,7 +50,7 @@ function growTree() {
   const fore = N([[-58, 46, 34], [-44, 33, 33], [-34, 27, 31.5], [-26, 25.4, 30], [-19.5, 24.8, 29.4]], 1.3, 0.12, 17, { seg: 50 });
   const tw = []; for (const [sp, n, len, sd, u0] of [[home, 22, 0.032, 1, 0.68], [up1, 8, 0.24, 2, 0.35], [up2, 9, 0.22, 3, 0.35], [up3, 7, 0.24, 4, 0.3], [lo1, 6, 0.26, 5, 0.3], [lo2, 6, 0.26, 6, 0.3], [fore, 6, 0.16, 7, 0.45]]) { const r = rng(sd * 77); for (let i = 0; i < n; i++) { const u = lerp(u0, 0.985, (i + r() * 0.7) / n), F = sp.frame(u), a = (i % 2 ? 1 : -1) * (0.7 + r() * 1.1), d = F.S.clone().multiplyScalar(Math.sin(a)).addScaledVector(F.U, Math.cos(a) * 0.55).addScaledVector(F.T, 0.6).normalize(), len2 = sp.len * len * (0.7 + r() * 0.7); if (sp === home && Math.abs(F.p.x) < 3.4) continue; const s = N(jog(F.p, d, len2, 0.5 + r() * 0.4, sd * 100 + i, 5, 0.12), Math.max(0.05, sp.rad(u) * 0.3), 0.022, i, { rad: 7, seg: 14, gnarl: 0.18 }); tw.push({ sp: s, host: sp }); } }
   // 4-3：挡在那颗橘红前面的叶影
-  { const s = N([[57.2, -6.3, 10.1], [58.0, -8.5, 12.4], [58.2, -10.0, 13.05], [58.16, -10.7, 13.2]], 0.05, 0.012, 77, { rad: 7, seg: 20, gnarl: 0.1 }), q = N([[58.75, -7.3, 10.7], [59.2, -9.2, 12.6], [58.95, -10.3, 13.0]], 0.04, 0.01, 78, { rad: 7, seg: 16 }); tw.push({ sp: s, host: home }, { sp: q, host: home }, { sp: s, host: home }); }
+  { const s = N([[57.2, -6.3, 10.1], [58.0, -8.5, 12.4], [58.2, -10.0, 13.05], [58.16, -10.7, 13.2]], 0.05, 0.012, 77, { rad: 7, seg: 20, gnarl: 0.1 }), q = N([[58.75, -7.3, 10.7], [59.2, -9.2, 12.6], [58.95, -10.3, 13.0]], 0.04, 0.01, 78, { rad: 7, seg: 16 }); tw.push(...[s, q, s, q, s, s].map((sp) => ({ sp, host: home }))); }
   const onHome = (x) => { let a = 0.05, b = 0.985; for (let i = 0; i < 26; i++) { const m = (a + b) / 2; home.at(m).x < x ? (a = m) : (b = m); } return (a + b) / 2; };
   return { onHome, L, trunk, mains, big, sub, hang, home, up1, up2, up3, lo1, lo2, fore, tw };
 }
@@ -82,7 +82,7 @@ defineSet('pantao', (stage) => {
   const Lf = add(lamps({ items: FL, detail: 0, body: false })), Wf = add(worlds({ items: FW, detail: 0, smoke: false }));
 
   // —— 近处的灯与世界：挂在小枝梢上
-  const NL = [], NW = [], blocked = (p, len) => (Math.abs(p.x) < 3.6 && Math.abs(p.z) < 3 && p.y > 0) || (p.x > -17 && p.x < 2 && p.z > -1 && p.z < 12) || HOPS.some((h) => Math.hypot(p.x - h._x, p.z - h._z) < 1.4);
+  const NL = [], NW = [], blocked = (p, len) => (Math.abs(p.x) < 3.6 && Math.abs(p.z) < 3 && p.y > 0) || (p.x > -34 && p.x < 2 && p.z > -1 && p.z < 12) || HOPS.some((h) => Math.hypot(p.x - h._x, p.z - h._z) < 1.4);
   const at = (k, u) => T[k].at(k === 'home' ? T.onHome(u) : u); HOPS.forEach((h) => { h.at = at(...h.foot); h._x = h.at.x + h.peach[0]; h._z = h.at.z + h.peach[2]; h.p = h.at.clone().add(V(...h.peach)); });
   for (const { sp, host } of T.tw) for (const u of [0.55, 0.99]) { if (u < 0.9 && R() < 0.35) continue; const s = 0.11 + R() * 0.08, p = sp.center(u).add(V(0, -s * 1.55, 0)), len = 6.5 + R() * 9.5, w = len * (0.095 + R() * 0.03); if (blocked(p, len) || p.distanceTo(NEST) < 5.5) continue; const tint = TT[Math.floor(R() * 4)]; NL.push({ p, s: host === T.fore ? s * 1.7 : s, len: host === T.fore ? len * 1.7 : len, w: host === T.fore ? w * 1.7 : w, tint, k: 0.85 + R() * 0.3 }); const o = NL[NL.length - 1]; NW.push({ p: p.clone().add(V(0, -o.len, 0)), s: o.w * 0.94, kind: KD[Math.floor(R() * 5)], tint, seed: Math.floor(R() * 4) }); }
   const Ln = add(lamps({ items: NL, detail: 1 })), Wn = add(worlds({ items: NW, detail: 0, smoke: true }));

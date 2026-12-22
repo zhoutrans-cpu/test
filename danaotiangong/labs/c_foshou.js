@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import './cast_kit.js';
 import '../src/cast/foshou.js';
+import '../src/fx/tianque.js';
 import { defineSet } from '../src/engine/registry.js';
 import { makeSky } from '../src/engine/sky.js';
 import * as N from '../src/sets/kit/nature.js';
@@ -25,9 +26,13 @@ S.push({ id: 'neb', dur: 3, run(t, u, c) { const h = base(c).aim([0.1, 1, 0], [0
 S.push({ id: 'neb2', dur: 3, run(t, u, c) { const h = base(c).aim([0.1, 1, 0], [-0.8, 0, -0.6]).at(0, 0, 0).mode('nebula').fade(1); h.pose('pinch').breathe(t); studio(c, h, [0.05, 0.4, 0], 0.62, 0, 0); } });
 S.push({ id: 'rock', dur: 3, run(t, u, c) { const h = base(c).aim([0, 0, -1], [0, 1, 0]).rot(0, 40, 0).at(0, 0, 0).rock(1); h.pose('bud'); studio(c, h, [0, 0.1, -0.35], 0.5, 0, 6); } });
 for (const [n, az] of [['a', 170], ['b', 0]]) S.push({ id: 'turn:' + n, dur: 3, run(t, u, c) { c.set('fs_night').isle.visible = false; const h = c.actor('foshou').aim([0, 0, -1], [0, 1, 0]).rot(0, az, 0).scale(60).palmAt([0, 30, 0]).rock(1).lamp(1, { r: 0.045 }); h.pose('peaks'); c.cam([0, 30, 190], [0, 44, 0], 22); lampLight(c, h, 1, 400); } });
-S.push({ id: '7-7', dur: 11, run(t, u, c) { const st = c.set('fs_night'), k = at(t, 1.2, 3.4), sh = at(t, 7.8, 8) * (1 - at(t, 9.4, 9.8)); st.isle.visible = true; st.isle.position.set(0, -34, 0); st.isle.scale.setScalar(1.45);
-  const h = c.actor('foshou').aim([0, 0, -1], [0, 1, 0]).rot(0, -4, 0).scale(66).palmAt([0, 22, 0]).rock(1).lamp(k, { r: 0.045, shake: sh, lift: 0.03 }); h.pose('peaks');
-  const z = at(t, 0, 4); c.cam([0, 14, 206 - 0 * z], [0, 17, 0], 31); lampLight(c, h, k, 0); c.light(0, [0, -10, 34], 0xff7a3c, 2000 * k); } });
+S.push({ id: '7-7', dur: 11, run(t, u, c) { const st = c.set('fs_night'), k = at(t, 1.2, 3.4), sh = at(t, 7.8, 8) * (1 - at(t, 9.4, 9.8)); st.isle.visible = true; st.isle.position.set(0, -30, 6); st.isle.scale.setScalar(1.15);
+  const h = c.actor('foshou').aim([0, 0, -1], [0, 1, 0]).rot(0, -4, 0).scale(74).palmAt([0, 22, 0]).rock(1).lamp(k, { r: 0.045, shake: sh, lift: 0.03, halo: 20 }); h.pose('peaks'); const p = h.point('lamp');
+  c.cam([0, 6, 206], [0, 17, 0], 30); c.rays(p, 0.17 * k, [1, 0.42, 0.16], 0.95, 1.4); c.light(0, [0, -13, 32], 0xff7a3c, 1900 * k); c.fx('tianque', { dir: [p.x, p.y - 6, p.z - 206], size: 0.055, seam: 0.11 * k * (1 - at(t, 5.2, 7.5)), reach: 1 + 11 * at(t, 3, 5.2, 'out'), fill: 99, gem: 0, glow: 0 }); c.key({ int: 0.55 }); } });
+// 7-4：掌心一个小黑点
+S.push({ id: '7-4', dur: 5, run(t, u, c) { c.set('fs_night').isle.visible = false; const h = c.actor('foshou').aim([-0.35, 0.05, -1], [0, 1, 0.12]).scale(60).palmAt([0, 0, 0]).fade(1); h.pose('hold').breathe(t); c.cam([14, 26, 74], [2, 9, -14], 40); c.key({ dir: [-0.5, 0.65, -0.55], col: 0xffc27a, int: 2.4 }); c.fill({ dir: [0.6, 0.2, 0.7], col: 0x4a6aa0, int: 0.25 }); c.rim({ col: 0xffb870, int: 0.8 }); c.shadow([0, 10, -14], 60); } });
+// 7-6：五指合拢，指节化成山岩
+S.push({ id: '7-6', dur: 4, run(t, u, c) { c.set('fs_night').isle.visible = false; const h = c.actor('foshou').aim([0, 0, -1], [0, 1, 0]).rot(0, -14, 0).scale(60).palmAt([0, 8, 0]).fade(1).rock(at(t, 1, 3.6), { heat: 0.25 * at(t, 3, 4) }).lamp(0.35 + 0.65 * at(t, 2.5, 4), { r: 0.012 + 0.03 * at(t, 2.5, 4), haze: 0.3 }); h.pose('hold').pose('cup', at(t, 0, 1.8)).pose('peaks', at(t, 1.4, 3.6)); c.cam([0, 22, 150], [0, 20, 0], 30); c.key({ dir: [-0.6, 0.6, 0.4], col: 0xffc890, int: 1.2 }); c.shadow([0, 10, 0], 60); } });
 S.push({ id: 'zoom', dur: 3, run(t, u, c) { c.set('fs_night').isle.visible = false; const h = c.actor('foshou').aim([0, 0, -1], [0, 1, 0]).scale(60).palmAt([0, 30, 0]).rock(1).lamp(1, { r: 0.045 }); h.pose('peaks'); c.cam([-10, 38, 100], [-8, 42, 0], 26); lampLight(c, h, 1, 0); } });
 // 0-1：正中一道窄缝，左右各两三道黑影
 S.push({ id: '0-1', dur: 7, run(t, u, c) { c.set('fs_night').isle.visible = false; const sh = at(t, 3.5, 3.7) * (1 - at(t, 4.9, 5.3)), k = (1 - at(t, 5.5, 6.2) * 0.9) * 0.62; const h = c.actor('foshou').aim([0, 0, -1], [0, 1, 0]).rot(0, 178, 0).scale(60).palmAt([0, 30, 0]).rock(1).lamp(k, { r: 0.045, shake: sh, lift: 0.0, halo: 11, haze: 0.1 }); h.pose('peaks').pose5({ fan: 0.68, yaw: [4, 4, 0, 6, -10] });

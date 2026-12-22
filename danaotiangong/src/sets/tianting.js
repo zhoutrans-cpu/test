@@ -4,13 +4,13 @@ import * as THREE from 'three';
 import { defineSet } from '../engine/registry.js';
 import { mat, fx, mesh } from '../engine/mat.js';
 import { makeSky } from '../engine/sky.js';
-import { V, clamp, lerp, smooth, rng, TAU, DEG } from '../lib/util.js';
-import { Geo, box, lathe, sweep, grid, M4, M4e, M4b, memo } from './kit/arch/prim.js';
+import { V, clamp, lerp, rng, TAU } from '../lib/util.js';
+import { Geo, box, lathe, sweep, grid, M4, memo } from './kit/arch/prim.js';
 
 const SUN = [0.0, 0.13, -1];
 export const LOOK = {
   key: { dir: [-0.75, 0.5, 0.18], col: 0xffe6b8, int: 4.4 }, fill: { dir: [0.8, 0.1, 0.5], col: 0x7fb0f4, int: 0.6 }, hemi: { sky: 0xc4dafc, gnd: 0xf4c884, int: 0.62 }, env: { id: 'tian', k: 0.6 },
-  fog: { col: 0xb4cce4, sun: [0.55, 0.42, 0.18], dir: SUN, dens: 0.00008, hk: 0, hy: 0, max: 0.9 }, rim: { col: 0xfff0d0, int: 0.8, dir: [0, 0.6, -1], p: 3 }, bg: 0xe8e4da,
+  fog: { col: 0xb4cce4, sun: [0.34, 0.28, 0.16], dir: SUN, dens: 0.00008, hk: 0, hy: 0, max: 0.9 }, rim: { col: 0xfff0d0, int: 0.8, dir: [0, 0.6, -1], p: 3 }, bg: 0xe8e4da,
   post: { exposure: 1.5, bloom: 0.55, bloomThr: 1.5, bloomWide: 0.35, bloomTint: [1, 0.93, 0.78], sat: 1.3, con: 1.28, vig: 0.25, grain: 0.02 },
 };
 /** 九环：[半径, 半宽, 高]，由外到内 */

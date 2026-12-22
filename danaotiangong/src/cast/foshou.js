@@ -57,15 +57,15 @@ const surfN = 'vec3 bumpN(vec3 wp, vec3 n, float h){ vec3 px=dFdx(wp), py=dFdy(w
 
 /** 皮肉与山岩同一个着色程序：uKind 0 皮肉（暗金佛掌） 1 山岩 */
 const handMat = (sh, kind, FR) => mat({
-  color: 0x8a6232, roughness: 0.5, bake: true, sss: 0x3a1408, rim: 1, uniforms: { ...sh, uKind: { value: kind } }, decl: `uniform float uKind, uRock, uFade, uClay, uHeat, uFrost; varying float vUp;${LAMP}${surfN}`,
+  color: 0x8a6232, roughness: 0.5, bake: true, sss: 0x3a1408, rim: 1, uniforms: { ...sh, uKind: { value: kind } }, decl: `uniform float uKind, uRock, uFade, uClay, uHeat, uFrost; varying float vUp;${FRONT}${LAMP}${surfN}`,
   // 岩石先藏在皮下，前沿爬到哪里，哪里的石块就顶破皮肤长出来
-  vdecl: `uniform float uKind, uRock, uPeak; attribute vec3 aPk; varying float vUp; ${FRONT}`, vert: `if(uKind>.5){ p+=aPk*uPeak; float g=front(p); p-=n*.075*(1.-g); } vUp=0.;`,
-  surf: `float al=1.; vec3 q=p;
+  vdecl: `uniform float uKind, uRock, uPeak; attribute vec3 aPk; varying float vUp; ${FRONT}`, vert: `if(uKind>.5){ p+=aPk*uPeak; float g=front(p); p-=n*.03*(1.-g); } vUp=0.;`,
+  surf: `vec3 q=p; float fr=uRock>0.&&uRock<1.?front(p):uRock; if(uKind>.5?fr<.12:fr>.93) discard; /* 皮褪到哪里，石头就长到哪里 */
   if(uKind<.5){
     /* 暗金：贴过金的旧皮肤。掌面与指节泛红，金箔在凸处磨亮，凹处露出暗朱的底 */
-    float cv=smoothstep(.3,.68,bk.y), v=vnoise(q*13.)*.6+vnoise(q*41.)*.4; float leaf=smoothstep(.28,.62,v*.55+cv*.55); vec3 lac=vec3(.17,.045,.022), gd=vec3(.50,.315,.125);
+    float cv=smoothstep(.3,.68,bk.y), v=vnoise(q*13.)*.6+vnoise(q*41.)*.4; float leaf=smoothstep(.34,.66,v*.62+cv*.50); vec3 lac=vec3(.12,.030,.016), gd=vec3(.40,.235,.085);
     vec3 c=mix(lac,gd,leaf); c=mix(c,vec3(.40,.17,.085),bk.z*.42*(1.-.5*cv)); c*=mix(.38,1.08,cv)*mix(.45,1.,smoothstep(.1,.95,bk.x)); c=mix(c,vec3(.62,.44,.24),bk.w*.7);
-    float ln=sin(dot(q,vec3(60.,420.,0.))+vnoise(q*30.)*7.)*.5+.5; float mic=lod(70.); s.col=c; s.metal=mix(.12,.62,leaf)*(1.-bk.z*.35)*(1.-bk.w*.4); s.rough=mix(.62,.40,leaf)+.1*(vnoise(q*160.)-.5)*lod(80.)-.14*bk.w; s.h=(vnoise(q*230.)*.0007*lod(115.)+ln*bk.z*(1.-bk.w)*.0005*mic+vnoise(q*52.)*.0007)*uSize; s.sss=vec3(.30,.09,.035)*mix(.5,1.,bk.z);
+    float ln=sin(dot(q,vec3(60.,420.,0.))+vnoise(q*30.)*7.)*.5+.5; float mic=lod(70.); s.col=c; s.metal=mix(.12,.62,leaf)*(1.-bk.z*.35)*(1.-bk.w*.4); s.rough=mix(.66,.44,leaf)+.1*(vnoise(q*160.)-.5)*lod(80.)-.14*bk.w; s.h=(vnoise(q*230.)*.0007*lod(115.)+ln*bk.z*(1.-bk.w)*.0005*mic+vnoise(q*52.)*.0007)*uSize; s.sss=vec3(.30,.09,.035)*mix(.5,1.,bk.z);
   } else {
     /* 山岩：青黛底、赭石断面、向天的一面积苔，石缝漆黑；uHeat 缝里透出家里那盏灯的橘红 */
     float cv=smoothstep(.3,.7,bk.y), v=fbm3(q*17.), v2=vnoise(q*vec3(90.,26.,90.)); vec3 st=mix(vec3(.050,.060,.075),vec3(.135,.125,.115),v*.7+v2*.3); st=mix(st,vec3(.20,.135,.085),smoothstep(.55,.8,vnoise(q*7.+4.))*.55);
@@ -76,6 +76,7 @@ const handMat = (sh, kind, FR) => mat({
     s.col=st; s.metal=0.; s.rough=.92-.1*cv; s.h=(v*.004+v2*.0022-cr*.0024*lod(60.)-cr2*.0011*lod(150.)+vnoise(q*170.)*.0010*lod(85.))*uSize; s.sss=vec3(.02); s.rim=.8;
     s.emit+=vec3(1.,.195,.045)*uHeat*pow(clamp(bk.z,0.,1.),1.6)*(.5+vnoise(q*8.+uTime*.12))*2.2*smoothstep(.35,.7,vnoise(q*5.+11.));
   }
+  s.emit+=vec3(1.,.195,.045)*.5*smoothstep(.0,.35,fr)*(1.-smoothstep(.35,.95,fr))*step(.001,uRock)*(1.-step(.999,uRock)); /* 交界处还烫着 */
   if(uClay>.5){ s.col=vec3(.42,.34,.29)*mix(.5,1.15,smoothstep(.25,.75,bk.y)); s.metal=0.; s.rough=.6; }
   vec3 tr, nn=bumpN(wp,n,s.h*(1.+uKind*.5)), li=lampLit(wp,nn,tr); s.emit+=li*(s.col*1.7+.03*(1.-uKind))*(1.+uKind*.9)+tr*mix(vec3(.55,.2,.1),s.col*vec3(1.,.8,.6),uKind)*mix(1.,.16,uKind);
   s.emit*=1.; if(uFade>0.){ float f=smoothstep(-.42,-.42+uFade*.6,p.y); s.col*=f; s.emit*=f; s.rim*=f; s.sss*=f; s.metal*=f; }`,
@@ -133,8 +134,8 @@ class Foshou {
     for (let q = 0; q < 60000 && pick.length < 74; q++) { const i = Math.floor(r() * P.count); p.fromBufferAttribute(P, i); n.fromBufferAttribute(Nn, i); const fing = p.y > 0.55 || p.x > 0.24; fing ? up.set(p.x > 0.24 ? 0.5 : 0, 1, 0.1).normalize() : up.set(0, 0, 1); if (n.dot(up) < (fing ? 0.45 : 0.8) || (!fing && (p.z < 0.02 || p.y > 0.12 && p.y < 0.45 && p.x > -0.1 && p.x < 0.12))) continue; if (fing && r() > sm(0.6, 0.95, p.y + (p.x > 0.24 ? 0.4 : 0)) * 0.8 + 0.2) continue; if (pick.some((o) => o.p.distanceTo(p) < 0.017)) continue; const b = S.getX(i); pick.push({ p: p.clone(), n: n.clone(), up: up.clone(), b, k: V(this.pk[i * 3], this.pk[i * 3 + 1], this.pk[i * 3 + 2]), s: 0.02 + 0.024 * r() * r(), y: r() * 6.28 }); }
     this.pick = pick; this.pines = [1, 2].map((sd) => { const g = instanced(farTreeGeo(sd), farTreeMat(), pick.filter((_, i) => i % 2 === sd - 1).map(() => new THREE.Matrix4())); g.frustumCulled = false; return g; }); this.restInv = this.bones.map((b) => b.matrixWorld.clone().invert());
   }
-  growPines(k) { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), u = V(), n = V(), w = V(), R = new THREE.Matrix3(), palm = this.dirOf('palm'); this.pines.forEach((x, h) => { this.pick.filter((_, i) => i % 2 === h).forEach((o, i) => { m.multiplyMatrices(this.bones[o.b].matrixWorld, this.restInv[o.b]); w.copy(o.p).addScaledVector(o.k, this.sk.uPeak.value).applyMatrix4(m); n.copy(o.n).transformDirection(m); u.copy(palm).multiplyScalar(1.1).add(n).normalize(); q.setFromUnitVectors(V(0, 1, 0), u).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), o.y)); const s = o.s * this.sc * clamp((k * 1.6 - o.p.y * 0.55) * 3); x.setMatrixAt(i, m.compose(w, q, u.setScalar(Math.max(s, 1e-5)))); }); x.instanceMatrix.needsUpdate = true; x.visible = k > 0; }); }
-  reset() { this.nk = 0; this.pineK = 0; this.P.set(HAND_POSES.flat); this.pos.set(0, 0, 0); this.q.identity(); this.sc = 1; this.wp = null; this.mode_ = { nebula: 0, rock: 0 }; this.lp = { k: 0, lift: 0, r: 0.05, at: null, shake: 0 }; for (const k of ['uFade', 'uClay', 'uHeat', 'uFrost', 'uRock']) this.sk[k].value = 0; this.sk.uLampC.value.set(HOME); for (const k of ['skin']) this.mats[k].userData.u.uDissolve.value = 0; this.busy = true; }
+  growPines(k) { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), u = V(), n = V(), w = V(), R = new THREE.Matrix3(), palm = this.dirOf('palm'); this.pines.forEach((x, h) => { this.pick.filter((_, i) => i % 2 === h).forEach((o, i) => { m.multiplyMatrices(this.bones[o.b].matrixWorld, this.restInv[o.b]); w.copy(o.p).addScaledVector(o.k, this.sk.uPeak.value).applyMatrix4(m); n.copy(o.n).transformDirection(m); u.copy(palm).multiplyScalar(1.1).add(n).normalize(); q.setFromUnitVectors(V(0, 1, 0), u).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), o.y)); const s = o.s * this.sc * clamp((k * 1.5 - (o.p.y + 0.06) * 1.06 - 0.2) * 3); x.setMatrixAt(i, m.compose(w, q, u.setScalar(Math.max(s, 1e-5)))); }); x.instanceMatrix.needsUpdate = true; x.visible = k > 0; }); }
+  reset() { this.nk = 0; this.fd = null; this.pineK = 0; this.P.set(HAND_POSES.flat); this.pos.set(0, 0, 0); this.q.identity(); this.sc = 1; this.wp = null; this.mode_ = { nebula: 0, rock: 0 }; this.lp = { k: 0, lift: 0, r: 0.05, at: null, shake: 0 }; for (const k of ['uFade', 'uClay', 'uHeat', 'uFrost', 'uRock']) this.sk[k].value = 0; this.sk.uLampC.value.set(HOME); for (const k of ['skin']) this.mats[k].userData.u.uDissolve.value = 0; this.busy = true; }
   // —— 摆放
   /** 腕根放在哪（世界坐标） */
   at(x, y, z) { this.pos.copy(x.isVector3 ? x : Array.isArray(x) ? V(...x) : V(x, y, z)); this.wp = null; return this.touch(); }
@@ -168,6 +169,8 @@ class Foshou {
   fade(k) { this.sk.uFade.value = k; return this; }
   /** 岩化 0..1：从腕根沿手指往上，石块顶破皮肤长出来；1 = 五行山。o: heat 石缝透出的橘红 0..1，frost 落霜 0..1，pines 松树 0..1（默认跟着长） */
   rock(k, o = {}) { this.sk.uRock.value = k; this.sk.uHeat.value = o.heat ?? 0; this.sk.uFrost.value = o.frost ?? 0; this.pineK = o.pines ?? k; return this.touch(); }
+  /** 前臂往哪边去（世界方向，自腕指向肘）；不给就顺着手直直接下去。手接在别人身上时用 */
+  forearm(dir) { this.fd = dir ? vec(dir).clone().normalize() : null; return this.touch(); }
   clay(k = 1) { this.sk.uClay.value = k; return this; }
   touch() { this.busy = true; return this; }
   // —— 解算
@@ -177,6 +180,9 @@ class Foshou {
     turn(b.fore, 0, 0, 0); turn(b.palm, P[WR], 0, P[WR + 1]); turn(b.mcR, P[HOL] * 0.45, 0, 0); turn(b.mcP, P[HOL], 0, -P[HOL] * 0.25); b.mcR.position.copy(b.mcR.userData.p).x -= 0.03 * P[FAN]; b.mcP.position.copy(b.mcP.userData.p).x -= 0.085 * P[FAN];
     // 指根弯下去以后，左右摆要改成绕指轴摆弯曲面，五指才能向中间聚
     FIN.forEach((f, i) => { for (let j = 0; j < 3; j++) { const x = P[i * 3 + j], w = j ? 0 : P[YAW + i], a = x * D, z = w * Math.cos(a), y = (i === 0 && j === 0 ? P[OP] : 0) - w * Math.sin(a); turn(b[f + j], x, y, z); const h = b[f + j + 'h']; if (!j) { const q = FANP[i], e = P[FAN]; for (const u of [b[f + j], h]) u.position.copy(u.userData.p).add(V(q[0] * e, q[1] * e, q[2] * e)); } h.quaternion.copy(h.userData.q).slerp(b[f + j].quaternion, 0.5); } });
+    if (this.fd) { // 前臂另有去处：转前臂骨，再把掌骨反转回来，手不动
+      const l = this.fd.clone().applyQuaternion(this.q.clone().invert()); if (this.flip) l.x *= -1; const a = V(0, -1, 0).angleTo(l), q = new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), l); if (a > 1.45) q.slerp(new THREE.Quaternion(), 1 - 1.45 / a); b.fore.quaternion.multiply(q); b.palm.quaternion.premultiply(q.invert());
+    }
     if (P[FAN] > 0) { // 五行山的拇指要立起来当第五座峰
       b.palm.updateWorldMatrix(true, true); const y = V(-0.10, -0.04, 1).normalize(), z = V(-1, 0.45, 0), T = b.thumb0; z.addScaledVector(y, -z.dot(y)).normalize(); const w = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(y, z), y, z)), pw = T.parent.getWorldQuaternion(new THREE.Quaternion()), pq = b.palm.getWorldQuaternion(new THREE.Quaternion());
       const old = T.quaternion.clone(), qn = pw.invert().multiply(pq).multiply(w); T.quaternion.slerp(qn, P[FAN]); const H = b.thumb0h; if (H && H.parent === T.parent) H.quaternion.copy(H.userData.q).slerp(qn, P[FAN] * 0.6);

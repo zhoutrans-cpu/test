@@ -122,14 +122,14 @@ export function stoneEgg({ seed = 9, back = [-0.93, 0.36], hole = [0.85, 0.26, 0
 
 // —————————————————— 上千道流星（被放跑的天马）
 /** 流星从高处斜着划满天空。each: 出生时刻均匀错开；set({ t 从几时开始算的秒数, k }) */
-export function starRain({ n = 1500, seed = 3, dir = [-0.62, -0.42, 0.16], box = [560, 210, 300], c = [40, 130, -330], life = [0.9, 2.2] } = {}) {
+export function starRain({ n = 2400, seed = 3, dir = [-0.62, -0.42, 0.16], box = [560, 210, 300], c = [40, 130, -330], life = [1.2, 2.6] } = {}) {
   const r = rng(seed), g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1, 8, 1); g.index = q.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, q.attributes[k]); g.instanceCount = n;
   const A = new Float32Array(n * 4), B = new Float32Array(n * 4); for (let i = 0; i < n; i++) { A.set([(r() - 0.5) * box[0] + c[0], (r() - 0.5) * box[1] + c[1], (r() - 0.5) * box[2] + c[2], r()], i * 4); B.set([lerp(life[0], life[1], r()), 0.25 + 1.1 * r() ** 4, 70 + r() * 120, r()], i * 4); }
   g.setAttribute('ra', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('rb', new THREE.InstancedBufferAttribute(B, 4)); const u = { uRt: { value: 0 }, uRk: { value: 0 }, uRd: { value: V(...dir).normalize() } };
-  const m = fx({ add: true, uniforms: u, fog: 0, vdecl: 'attribute vec4 ra, rb; uniform float uRt; uniform vec3 uRd; varying vec4 vS;', decl: 'uniform float uRk; varying vec4 vS;',
+  const m = fx({ add: true, side: THREE.DoubleSide, uniforms: u, fog: 0, vdecl: 'attribute vec4 ra, rb; uniform float uRt; uniform vec3 uRd; varying vec4 vS;', decl: 'uniform float uRk; varying vec4 vS;',
     vs: `float ps=ra.w*2.4; float tt=uRt-ps*.9; float cy=floor(max(tt,0.)/(rb.x+.35)); float lf=(tt-cy*(rb.x+.35))/rb.x; float on=step(0.,tt)*step(0.,lf)*step(lf,1.); vec3 d=normalize(uRd+(vec3(fract(ra.w*17.),fract(ra.w*31.),fract(ra.w*53.))-.5)*.10); vec3 hd=ra.xyz+vec3(fract(cy*.37+ra.w)*90.-45.,fract(cy*.73+ra.w)*60.-30.,0.)+d*rb.z*(lf*1.7-.6); float ln=mix(12.,38.,rb.w)*smoothstep(0.,.25,lf);
       vec3 c0=hd-d*ln*(.5-position.x); vec3 sd=normalize(cross(d,cameraPosition-c0)); float ds=distance(cameraPosition,c0); float wd=max(rb.y*.62,ds*.0016); p=c0+sd*position.y*wd*2.4; vS=vec4(on*sin(3.1416*clamp(lf,0.,1.)),rb.w,rb.y,0.);`,
-    fs: 'float x=vUv.x, y=abs(vUv.y-.5)*2.; float tl=x*x*x; float core=exp(-y*y*26.)*tl; float gl=exp(-y*y*5.)*tl*.22; float hd=exp(-(1.-x)*(1.-x)*900.-y*y*7.)*2.2; col=mix(vec3(.30,.55,1.),vec3(.72,.88,1.),vS.y)*(core*1.5+gl+hd)*(.4+1.5*vS.z)*vS.x*uRk; a=1.;' });
+    fs: 'float x=vUv.x, y=abs(vUv.y-.5)*2.; float tl=x*x*x; float core=exp(-y*y*26.)*tl; float gl=exp(-y*y*5.)*tl*.22; float hd=exp(-(1.-x)*(1.-x)*900.-y*y*7.)*2.2; col=mix(vec3(.30,.55,1.),vec3(.72,.88,1.),vS.y)*(core*1.5+gl+hd)*(.8+2.2*vS.z)*vS.x*uRk; a=1.;' });
   const root = new THREE.Mesh(g, m); root.frustumCulled = false; root.renderOrder = -600; return { root, u, set({ t = 0, k = 0 }) { u.uRt.value = t; u.uRk.value = k; root.visible = k > 0.001 && t > 0; } };
 }
 

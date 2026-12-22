@@ -29,7 +29,7 @@ export function robe(J, { fast } = {}) {
   const file = join(dir, 'yudirobe-' + createHash('md5').update(src + JSON.stringify(J) + !!fast).digest('hex').slice(0, 16) + '.v8'); if (existsSync(file)) return deserialize(readFileSync(file));
   const a = new Actor(null, { joints: J, geos: {}, height: YUDI_H, headH: YUDI_H / 7 }); a.reset(); a.alive(0);
   const pose = (t) => { a.reset(); a.alive(0); yudiPose(a, clamp((t - T0) / RISE), sstep(0, 1, (t - T1) / SIDE)); a.resolve(); }, at = (bone, p) => a.skin([0, 0, 0], INDEX[bone], p);
-  const g = fast ? 0.62 : 0.8;
+  const g = fast ? 0.62 : 0.74;
   // —— 下裳：腰间一圈捏满褶，正前方最长，向两侧、身后渐短
   const NU = Math.round(172 * g / 2) * 2, NV = Math.round(90 * g), wy = J.hips[1] + 0.17, D2 = Math.PI / 180, ang = (i) => (i / NU - 0.5) * 360, Lof = (d) => { const c = Math.abs(d); return c < 70 ? 3.1 - 0.55 * sstep(20, 70, c) : lerp(2.55, 0.52, sstep(70, 138, c)); };
   const ringR = (i, grow = 0) => { const r = ang(i) * D2; return [Math.sin(r) * (0.175 + grow), wy, Math.cos(r) * (0.145 + grow) - 0.012]; };
@@ -45,8 +45,10 @@ export function robe(J, { fast } = {}) {
     const pt = (i, j) => { const q = j / (SV - 1), { bn, p } = top(q), c = at(bn, p), an = (((i % SU) + SU) % SU / SU) * Math.PI * 2, r = rad(q), D = drop(q), k = 0.5 - 0.5 * Math.cos(an); // an=0 顶，π 底；开始时袖底朝外平铺，随后自己垂下来
       return [c[0] + m * (k * (D + r) - r * (1 - k)), c[1] + r * Math.sin(an) + r * (1 - k) + 0.05 * k, c[2] + 0.03 * k]; };
     const per = (j) => { let l = 0; for (let i = 0; i < SU; i++) l += v3.dist(pt(i, j), pt(i + 1, j)); return l; }, pr = Array.from({ length: SV }, (_, j) => (per(j) * 1.03) / SU), pin0 = [...Array(SV)].map((_, j) => null);
-    const local = (i, j) => { const q = j / (SV - 1), [bn, p, d] = ax(q), an = (i / SU) * Math.PI * 2, r = rad(q) + 0.004, up = [0, 0, 1], sd = v3.norm(v3.cross(d, up)), y = v3.mul(sd, m > 0 ? -1 : 1), yy = y[1] < 0 ? v3.mul(y, -1) : y; return [bn, v3.add(v3.add(p, yy, Math.cos(an) * r), up, -Math.sin(an) * r)]; };
-    return { nu: SU, nv: SV, closed: true, bend: 0.04, m, at: (u, v) => pt(Math.round(u * SU), Math.round(v * (SV - 1))), rest: (i, j) => ({ du: pr[j], dv: Math.max(tot / (SV - 1), v3.dist(pt(i, j), pt(i, Math.min(SV - 1, j + 1)))) }), pin: (i, j) => (j < 2 || ((i <= 2 || i >= SU - 2) && j < SV - 2) ? at(...local(i, j)) : null) };
+    const local = (i, j) => { const q = j / (SV - 1), [bn, p, d] = ax(q), r = rad(q) + 0.004, an = j < 2 ? (i / SU) * Math.PI * 2 : ((i > SU / 2 ? i - SU : i) * pr[j]) / r, up = [0, 0, 1], sd = v3.norm(v3.cross(d, up)), y = v3.mul(sd, m > 0 ? -1 : 1), yy = y[1] < 0 ? v3.mul(y, -1) : y; return [bn, v3.add(v3.add(p, yy, Math.cos(an) * r), up, -Math.sin(an) * r)]; };
+    // 肘弯处两根骨头揉着用，袖子才不会在肘尖绷裂；肘前后各 7 厘米只钉脊线一条
+    const pinAt = (i, j) => { const l = local(i, j), d = a0 + (j / (SV - 1)) * tot - la, k = sstep(-0.1, 0.1, d); return k <= 0 || k >= 1 ? at(...l) : v3.mix(at('arm' + s, l[1]), at('fore' + s, l[1]), k); }, elbow = (j) => Math.abs(a0 + (j / (SV - 1)) * tot - la) < 0.07;
+    return { nu: SU, nv: SV, closed: true, bend: 0.07, m, at: (u, v) => pt(Math.round(u * SU), Math.round(v * (SV - 1))), rest: (i, j) => ({ du: pr[j], dv: Math.max(tot / (SV - 1), v3.dist(pt(i, j), pt(i, Math.min(SV - 1, j + 1)))) * 1.06 }), pin: (i, j) => (j < 2 || ((elbow(j) ? i === 0 || i === SU : i <= 1 || i >= SU - 1) && j < SV - 2) ? pinAt(i, j) : null) };
   };
   // —— 蔽膝：腰带正中垂下的一幅朱色
   const BU = 13, BV = Math.round(40 * g), bw = 0.44, bl = 1.75, bib = { nu: BU, nv: BV, bend: 0.12, pinRows: 1, at: (u, v) => { const w = at('hips', [(u - 0.5) * 0.3, wy + 0.01, 0.147 - 1.2 * (u - 0.5) ** 2 * 0.3]); return [w[0] * (1 + 0.45 * v), w[1] + 0.02 + 0.34 * Math.min(1, v * 4.5) - 0.05 * v, w[2] + v * bl * 0.98]; }, rest: () => ({ du: bw / (BU - 1), dv: bl / (BV - 1) }), pin: (i, j) => (j < 1 ? at('hips', [(i / (BU - 1) - 0.5) * 0.3, wy + 0.004, 0.166 - 1.2 * (i / (BU - 1) - 0.5) ** 2 * 0.3]) : null) };

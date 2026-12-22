@@ -108,7 +108,7 @@ const TAIL = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => 'tail' + i), D2R = Math.PI / 18
 const MOODS = { // 小猴的脸：动作越小越好，全靠眼睑、眉与一点点嘴角
   平静: { brow: 0.12 }, 盼: { brow: 0.5, browIn: 0.4, wide: 0.3, open: 0.06, smile: 0.12 }, 怕: { brow: 0.75, browIn: 0.8, wide: 0.45, smile: -0.4, open: 0.05, pucker: 0.25 },
   好奇: { brow: 0.55, wide: 0.35, open: 0.1, smile: 0.12 }, 安心: { smile: 0.42, squint: 0.3, brow: 0.32, browIn: 0.2, lid: 0.1 }, 憋着不说: { brow: 0.55, browIn: 0.7, lid: 0.12, smile: -0.12, pucker: 0.45, mouthY: 0.12 },
-  想你: { brow: 0.6, browIn: 0.75, lid: 0.2, smile: 0.1, pucker: 0.1 }, 偷笑: { smile: 0.62, squint: 0.45, brow: 0.35, pucker: 0.12 }, 困: { lid: 0.58, brow: 0.3, smile: 0.12 }, 老: { squint: 0.35, smile: 0.35, brow: 0.35, browIn: 0.3 },
+  想你: { brow: 0.6, browIn: 0.75, lid: 0.2, smile: 0.1, pucker: 0.1 }, 偷笑: { smile: 0.62, squint: 0.45, brow: 0.35, pucker: 0.12 }, 困: { lid: 0.58, brow: 0.3, smile: 0.12 }, 老: { squint: 0.3, smile: 0.5, brow: 0.5, browIn: 0.35 },
   冷: { brow: 0.45, browIn: 0.65, squint: 0.3, lid: 0.18, smile: -0.25, pucker: 0.2 },
 };
 
@@ -126,7 +126,7 @@ export function makeHou(stage, d, o = {}) {
   const tm = tuftMat(body, { tip: o.furTip ?? 0xf6d8a4 }), rnd = (R, a, b) => a + (b - a) * R(), sg = (x) => (x < 0 ? -1 : 1);
   const style = o.tufts || {
     // 眉：小时候是两撇淡淡的短毛，老了变成垂过眼角的长寿眉
-    brow: (r, R) => { const m = sg(r.x), out = r.t; return { len: u * (0.15 + 0.44 * Math.pow(out, 0.8)) * rnd(R, 0.75, 1.1), dir: [m * (0.75 + 0.4 * out), 0.75 - 0.75 * out + rnd(R, -0.15, 0.15), 0.35], dir2: [m * 0.9, -0.15 - 0.45 * out, 0.12], w: u * rnd(R, 0.0055, 0.009), young: 0.42 / (0.75 + out * 1.3), old: 1.05, sag: 0.35 + 0.6 * out, dark: 0.85 }; },
+    brow: (r, R) => { const m = sg(r.x), out = r.t; return { len: u * (0.15 + 0.36 * Math.pow(out, 0.8)) * rnd(R, 0.75, 1.1), dir: [m * (0.75 + 0.4 * out), 0.75 - 0.75 * out + rnd(R, -0.15, 0.15), 0.35], dir2: [m * 0.9, -0.15 - 0.45 * out, 0.12], w: u * rnd(R, 0.0055, 0.009), young: 0.42 / (0.75 + out * 1.3), old: 1.05, sag: 0.35 + 0.6 * out, dark: 0.85 }; },
     lash: (r, R) => { const m = sg(r.x); return { len: u * (0.016 + 0.045 * r.t), dir: [r.n[0] + m * r.t * 0.35, r.n[1] * 0.5 - 0.35, r.n[2]], dir2: [r.n[0] + m * r.t * 0.9, 0.12, r.n[2] * 0.9], w: u * 0.0038, young: 1, old: 0.7, sag: 0, dark: 2 }; },
     cheek: (r, R) => ({ len: u * rnd(R, 0.1, 0.2), dir: [r.n[0] * 0.9, -0.5 + r.n[1] * 0.4, -0.8], dir2: [r.n[0] * 0.5, -0.9, -0.7], w: u * rnd(R, 0.006, 0.01), young: 0.8, old: 1.9, sag: 0.3 }),
     ear: (r, R) => ({ len: u * rnd(R, 0.05, 0.1), dir: [sg(r.x) * 0.8, (r.y - M.cy) / u * 4 + 0.35, -0.6 + rnd(R, -0.2, 0.2)], w: u * rnd(R, 0.004, 0.006), young: 0.8, old: 1.7, sag: 0.05 }),
@@ -169,7 +169,7 @@ export function makeHou(stage, d, o = {}) {
   // 老态与单眼叠加在导演给的姿态之上：解算前临时加、解算后还原，所以写在 pose 前后都一样
   w.resolve = function () {
     if (!this.dirty || this.busy) return this; const S = this.S, keep = (this._keep ??= new Float32Array(S.length)); keep.set(S); const g = smooth(A.grow), T = this._T ?? 0;
-    if (g > 0) { S[CH.spine] += 17 * g; S[CH.head] -= 11 * g; S[CH.head + 2] += 2 * g; S[CH.hips + 1] -= 0.05 * g * (S[CH.hips + 1] > -0.4 ? 1 : 0); const e = CH.expr; S[e + 3] = Math.min(1, S[e + 3] + 0.34 * g); S[e + 2] = Math.min(1, S[e + 2] + 0.12 * g * (1 - S[e + 2])); S[e + 4] *= 1 - 0.7 * g; S[CH.clavL] -= 6 * g; S[CH.clavR] -= 6 * g; }
+    if (g > 0) { S[CH.spine] += 17 * g; S[CH.head] -= 11 * g; S[CH.head + 2] += 2 * g; S[CH.hips + 1] -= 0.05 * g * (S[CH.hips + 1] > -0.4 ? 1 : 0); const e = CH.expr; S[e + 3] = Math.min(1, S[e + 3] + 0.22 * g); S[e + 2] = Math.min(1, S[e + 2] + 0.12 * g * (1 - S[e + 2])); S[e + 4] *= 1 - 0.7 * g; S[CH.clavL] -= 6 * g; S[CH.clavR] -= 6 * g; }
     if (A.shiver) { const q = A.shiver, t = stage_t(), j = (a, b) => Math.sin(t * a + b) * Math.sin(t * 1.7 + b); S[CH.spine + 1] += j(47, 0) * 1.3 * q; S[CH.head + 2] += j(53, 1) * 1.2 * q; S[CH.hips] += j(44, 2) * 0.004 * q; S[CH.clavL] += 3 * q; S[CH.clavR] += 3 * q; }
     P0.resolve.call(this); S.set(keep); return this;
   };

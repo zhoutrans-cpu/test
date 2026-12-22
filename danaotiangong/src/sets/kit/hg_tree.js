@@ -63,16 +63,16 @@ export function grove(trees, { fs = 0.11, dens = 1 } = {}) {
     for (const g of k.wood) { W.push({ geo: g, m }); for (let i = 0; i < g.attributes.position.count; i++) wt.push(...tr); }
     tips.push(k.puffs.map((o) => o.c.clone().add(P)));
     for (const o of k.puffs) {
-      const c = o.c.clone().add(P); if (o.s > f * 1.9) { const g = blob(q++, far ? 1 : o.s > 0.42 ? 2 : 1, 0.66, 0.5); setBake(g, 2, () => 1 / (f * 1.5)); setBake(g, 0, (x, y) => clamp(0.55 + y * 0.6)); C.push({ geo: g, m: M4(c, [0, k.r() * 6, 0], [o.s * (far ? 0.86 : 0.6), o.s * (far ? 0.8 : 0.6), o.s * (far ? 0.86 : 0.6)]) }); for (let i = 0; i < g.attributes.position.count; i++) ct.push(...tr); }
+      const c = o.c.clone().add(P); if (o.s > f * 1.9) { const g = blob(q++, far ? 1 : o.s > 0.62 ? 2 : 1, 0.66, 0.5); setBake(g, 2, () => 1 / (f * 1.5)); setBake(g, 0, (x, y) => clamp(0.55 + y * 0.6)); C.push({ geo: g, m: M4(c, [0, k.r() * 6, 0], [o.s * (far ? 0.86 : 0.6), o.s * (far ? 0.8 : 0.6), o.s * (far ? 0.86 : 0.6)]) }); for (let i = 0; i < g.attributes.position.count; i++) ct.push(...tr); }
       const n = Math.round((far ? 3.4 : 3.3) * dens * (t.bloom ?? 1) * (o.s / f) ** 2);
       for (let i = 0; i < n; i++) {
         const y = 1 - (i + 0.5) / n * 1.9, a = i * 2.39996 + k.r() * 0.8, w = Math.sqrt(Math.max(0, 1 - y * y)), d = V(Math.cos(a) * w, y, Math.sin(a) * w), R = o.s * (0.66 + 0.6 * noise3(d.x * 1.8 + c.x * 5, d.y * 1.8 + c.y, d.z * 1.8 + c.z)) * (i % 4 ? 0.84 + k.r() * 0.3 : 0.6 + k.r() * 0.2), p = c.clone().add(V(d.x * R, d.y * R * 0.7, d.z * R)); d.add(V(k.r() - 0.5, k.r() * 0.4, k.r() - 0.5));
         const id = k.r(); F[0].push(upTo(p, d, f * (0.8 + k.r() * 0.5), k.r() * 6)); F[1].push(id); F[2].push(...tr);
-        if (i % 2 === 0) { L[0].push(upTo(p.clone().addScaledVector(d, -f * 0.3), d.add(V(0, -0.25, 0)), f * (far ? 1.1 : 1.5) * (0.8 + k.r() * 0.6), k.r() * 6)); L[1].push(k.r()); L[2].push(...tr); }
+        if (i % 3 === 0) { L[0].push(upTo(p.clone().addScaledVector(d, -f * 0.3), d.add(V(0, -0.25, 0)), f * (far ? 1.2 : 1.7) * (0.8 + k.r() * 0.6), k.r() * 6)); L[1].push(k.r()); L[2].push(...tr); }
       }
     }
   }
-  const uBig = { value: 1 }, root = new THREE.Group(), w = merge(W); bakeAO(w, { res: 60, k: 0.5 }); put4(w, 'tr', wt); root.add(mesh(w, barkM()));
+  const uBig = { value: 1 }, root = new THREE.Group(), w = merge(W); bakeAO(w, { res: 60, k: 0.5 }); put4(w, 'tr', wt); { const o = mesh(w, barkM()); o.castShadow = false; root.add(o); }
   if (C.length) { const c = merge(C); put4(c, 'tr', ct); root.add(mesh(c, coreM())); }
   const inst = (geo, kind, [M, ids, tr]) => { const pr = M.map((_, i) => i).sort((a, b) => hash(a * 1.31 + 0.7) - hash(b * 1.31 + 0.7)); M = pr.map((i) => M[i]); ids = pr.map((i) => ids[i]); tr = pr.flatMap((i) => tr.slice(i * 4, i * 4 + 4)); const g = geo.clone(), m = leafyMat(kind, uBig), o = new THREE.InstancedMesh(g, m, M.length); g.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array(ids), 1)); put4(g, 'tr', tr, true); M.forEach((x, i) => o.setMatrixAt(i, x)); o.castShadow = false; o.receiveShadow = true; o.computeBoundingSphere(); root.add(o); return o; };
   const fo = inst(blossomGeo({ open: 0.75, seed: 3, stamen: false, lite: true }), 0, F), lo = inst(leafGeo({ w: 0.34, bend: 0.5, seg: 2 }), 1, L);

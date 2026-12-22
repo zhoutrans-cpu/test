@@ -43,18 +43,18 @@ defineSet('yaochi', (stage) => {
   for (const q of seats) k.inst('jade', 'cup', () => lathe([[0.022, 0], [0.024, 0.006], [0.012, 0.014], [0.014, 0.022], [0.036, 0.042], [0.041, 0.066], [0.037, 0.066], [0.03, 0.044], [0.001, 0.03]], 20, { sharp: 60 }), M4(q.s * (HALF - 0.42), TOP + 0.001, q.z - 0.34));
   // —— 御座：低矮的圆靠，好让身后的大圆光整个儿露出来；四级玉阶（尺寸按玉帝的坐姿来）
   const D = DAIS, Y0 = D.steps * D.rise, bx = (x0, x1, y0, y1, z0, z1, n = 'jade', m = 4) => k.put(n, box(x1 - x0, y1 - y0, z1 - z0, 0.03, m), M4((x0 + x1) / 2, Y0 + (y0 + y1) / 2, EMP + (z0 + z1) / 2));
-  bx(-3.2, 3.2, -Y0 - 0.1, 0, -2.2, D.edgeZ); for (let i = 1; i <= D.steps; i++) { bx(-3.2 - i * 0.16, 3.2 + i * 0.16, -Y0 - 0.1, -i * D.rise, -2, D.edgeZ + i * D.tread, 'jade', 5); bx(-3.2 - i * 0.16, 3.2 + i * 0.16, -i * D.rise - 0.012, -i * D.rise + 0.004, D.edgeZ + i * D.tread - 0.03, D.edgeZ + i * D.tread + 0.006, 'gold', 0); }
+  bx(-3.2, 3.2, -Y0 - 0.1, 0, -2.2, D.edgeZ, 'jade', 0); bx(-3.0, 3.0, -0.145, -0.02, D.edgeZ - 0.02, D.edgeZ + 0.012); for (let i = 1; i <= D.steps; i++) { bx(-3.2 - i * 0.16, 3.2 + i * 0.16, -Y0 - 0.1, -i * D.rise, -2, D.edgeZ + i * D.tread, 'jade', 0); bx(-3.2 - i * 0.16, 3.2 + i * 0.16, -i * D.rise - 0.012, -i * D.rise + 0.004, D.edgeZ + i * D.tread - 0.03, D.edgeZ + i * D.tread + 0.006, 'gold', 0); }
   bx(-0.98, 0.98, 0, D.seatY, -0.62, D.seatFront, 'jade', 0); bx(-D.footHalf, D.footHalf, -0.02, D.footY, ...D.footZ); const qy = []; for (let i = 0; i <= 28; i++) { const a = Math.PI * (i / 28); qy.push(V(Math.cos(a) * 0.98, D.seatY + 0.36 + 0.1 * Math.sin(a), -0.14 - Math.sin(a) * 0.5)); }
   k.put('gold', sweep(Array.from({ length: 10 }, (_, i) => [Math.cos((i / 10) * TAU) * 0.05, Math.sin((i / 10) * TAU) * 0.05]), qy, { up: V(0, 1, 0) }), M4(0, Y0, EMP)); for (let i = 0; i <= 8; i++) { const p = qy[2 + i * 3]; k.inst('jade', 'jz', () => lathe([[0.022, 0], [0.034, 0.1], [0.02, 0.2], [0.03, 0.3], [0.022, 0.46]], 12), M4(p.x, Y0 + D.seatY - 0.06, EMP + p.z)); }
   const zhuo = k.done('zhuo'); zhuo.traverse((o) => { if (/dish|cup|gaozu|rim|leg/.test(o.name)) o.castShadow = false; }); root.add(zhuo);
   // 两侧远处压一线云，把地平线收进白里
-  root.add(cloudBands([[-44, -62, 52, 7], [44, -62, 52, 7], [0, -70, 60, 4.4], [-30, -44, 34, 3.6], [31, -44, 34, 3.8], [-22, -26, 24, 2.2], [22, -27, 24, 2.3], [-15, -9, 17, 1.35], [15.5, -10, 17, 1.4]].map(([x, z, w, h], i) => ({ p: [x, -0.35, z], w, h, seed: i * 0.27 + 0.11 })), { top: 0xfffcf4, bot: 0xd3e6ee, gain: 1.45, flow: 0.08 }));
+  root.add(cloudBands([[-33, -46, 34, 2.6], [34, -46, 34, 2.7], [-22, -26, 24, 2.2], [22, -27, 24, 2.3], [-15, -9, 17, 1.35], [15.5, -10, 17, 1.4]].map(([x, z, w, h], i) => ({ p: [x, -0.35, z], w, h, seed: i * 0.27 + 0.11 })), { top: 0xfffcf4, bot: 0xd3e6ee, gain: 1.45, flow: 0.08 }));
 
   // —— 替身众仙：四种剪影，左右各一排
   const INK = mat({ color: 0x32444f, roughness: 0.85, sss: 0x16222a, surf: 'float fd=vnoise(vec3(atan(p.x,p.z-.05)*5.,p.y*1.1,2.)); s.col*=.62+.7*fd; s.col=mix(s.col*1.5+vec3(.02,.03,.035),s.col,smoothstep(.1,.9,p.y)); s.rim=.75;' });
-  const guests = new THREE.Group(); root.add(guests); const kinds = [0, 1, 2, 3], gi = kinds.map((q) => seats.filter((_, i) => Math.floor(hash(i * 7.7) * 4) === q));
-  const bods = kinds.map((q) => { const m = mesh(guest(q).build(), INK, { count: Math.max(1, gi[q].length), receive: false }); m.frustumCulled = false; guests.add(m); return m; }), arms = mesh(arm().build(), INK, { count: seats.length, receive: false }); arms.frustumCulled = false; guests.add(arms);
-  const STICK = mat({ color: 0xe8dcc0, roughness: 0.35, surf: 's.rim=1.4;' }), sticks = mesh(chop().build(), STICK, { count: seats.length, receive: false }); sticks.frustumCulled = false; guests.add(sticks);
+  const guests = new THREE.Group(); root.add(guests); const kinds = [0, 1, 2, 3], who = seats.map((q) => +(q.s < 0 ? '01320130213021301' : '20310213012031023')[q.i]), gi = kinds.map((q) => who.filter((x) => x === q));
+  const bods = kinds.map((q) => { const m = mesh(guest(q).build(), INK, { count: Math.max(1, gi[q].length), cast: false, receive: false }); m.frustumCulled = false; guests.add(m); return m; }), arms = mesh(arm().build(), INK, { count: seats.length, cast: false, receive: false }); arms.frustumCulled = false; guests.add(arms);
+  const STICK = mat({ color: 0xe8dcc0, roughness: 0.35, surf: 's.rim=1.4;' }), sticks = mesh(chop().build(), STICK, { cast: false, count: seats.length, receive: false }); sticks.frustumCulled = false; guests.add(sticks);
 
   root.add(farPalaces([[-52, 0, -110, 0.9, 4], [52, 0, -110, 0.9, 4], [-30, -4, -90, 0.42, 3], [30, -4, -90, 0.42, 3], [-86, 2, -140, 1.4, 5], [86, 2, -140, 1.4, 5]].map(([x, y, z, s, n]) => ({ p: [x, y, z], s, n }))));
 
@@ -70,7 +70,7 @@ defineSet('yaochi', (stage) => {
     set(o = {}, c) { Object.assign(S, o); disc.material.uniforms.uK.value = S.glow; guests.visible = S.guests; 
       if (c) { c.wind(1, 0, 0, 0); if (S.mirror) c.mirror(TOP, S.mirror); if (S.mist) c.vol('sea', { y: -0.7, h: 0.75, size: 3.2, softness: 2.4, dens: 0.8 * S.mist, billow: 0.7, cover: 0.7, flow: [0.3, 0, 0.35], far: 90, lit: 0xfff8ea, ambT: 0xd6e4ea, ambB: 0x9eb2bc, amb: 0.7 }); } },
     commit(t) {
-      const n = [0, 0, 0, 0]; seats.forEach((q, i) => { const kd = Math.floor(hash(i * 7.7) * 4), r = hash(i * 3.1), e = 0.5 - 0.5 * Math.cos((S.eat + 0) * TAU), nod = -0.03 + 0.05 * e + Math.sin(t * 9 + r * 6) * 0.006 * S.chew, sc = 0.96 + 0.08 * r;
+      const n = [0, 0, 0, 0]; seats.forEach((q, i) => { const kd = who[i], r = hash(i * 3.1), e = 0.5 - 0.5 * Math.cos((S.eat + 0) * TAU), nod = -0.03 + 0.05 * e + Math.sin(t * 9 + r * 6) * 0.006 * S.chew, sc = 0.96 + 0.08 * r;
         eu.set(nod, q.yaw, 0); m4.compose(V(q.x, 0, q.z), qt.setFromEuler(eu), V(sc, sc, sc)); bods[kd].setMatrixAt(n[kd]++, m4);
         eu.set(-0.74 * e + 0.12, 0.12, 0); m5.compose(V(-0.17, 1.02, 0.02), qt.setFromEuler(eu), one); m5.premultiply(m4); arms.setMatrixAt(i, m5);
         // 筷子绕着手转：落到盘上时斜指盘心，停在半空时平平地指向桌子对面，送到唇边时折回来
@@ -90,11 +90,11 @@ function guest(kind) {
     if (kind === 1) { d = smin(d, sdEll(x, y, z, [0, 1.41, 0.015], [0.092, 0.055, 0.108]), 0.012); d = smin(d, sdEll(x, y, z, [0, 1.485, -0.045], [0.078, 0.07, 0.055]), 0.02); d = smin(d, sdCap(x, y, z, [0, 1.225, 0.1], [0, 1.09, 0.13], 0.022, 0.005), 0.02); }
     if (kind === 2) { d = smin(d, sdEll(x, y, z, [0, 1.39, -0.005], [0.09, 0.075, 0.108]), 0.02); d = smin(d, sdCap(x, y, z, [0, 1.42, -0.05], [0, 1.56, -0.075], 0.052, 0.06), 0.03); d = smin(d, sdEll(x, y, z, [0, 1.6, -0.03], [0.05, 0.05, 0.085]), 0.03); }
     if (kind === 3) { d = smin(d, sdEll(x, y, z, [0, 1.45, 0.05], [0.09, 0.115, 0.105]), 0.04); d = smin(d, sdCap(x, y, z, [0, 1.225, 0.1], [0, 0.98, 0.16], 0.05, 0.016), 0.03); }
-    return d; }, g = nets(f, [-0.5, 0.04, -0.4], [0.5, 1.72, 0.52], 0.042);
+    return d; }, g = nets(f, [-0.5, 0.04, -0.4], [0.5, 1.72, 0.52], 0.045);
     if (kind === 0) { const pr = [[-0.115, 1.44], [0.1, 1.43], [0.088, 1.52], [0.02, 1.7], [-0.07, 1.79], [-0.135, 1.77], [-0.12, 1.6]]; g.add(prism(pr, 0.12, 0.02, { smoothDeg: 60 }), M4(0, 0, 0, -Math.PI / 2)); for (const s of [-1, 0, 1]) g.add(sweep([[0.007, 0], [0, 0.007], [-0.007, 0], [0, -0.007]], [[0.1, 1.44], [0.09, 1.52], [0.025, 1.7], [-0.07, 1.8], [-0.14, 1.77]].map(([z, y]) => V(s * 0.045, y, z)), { up: V(1, 0, 0) })); g.add(sweep([[0.007, 0], [0, 0.007], [-0.007, 0], [0, -0.007]], [V(-0.2, 1.5, -0.03), V(0.2, 1.5, -0.03)], { up: V(0, 1, 0) })); }
     if (kind === 1) for (const s of [1, -1]) g.add(sweep([[0.006, -0.02], [0.006, 0.02], [-0.006, 0.02], [-0.006, -0.02]], [V(s * 0.05, 1.47, -0.09), V(s * 0.18, 1.485, -0.1), V(s * 0.34, 1.475, -0.1), V(s * 0.45, 1.455, -0.095)], { up: V(0, 1, 0) }));
     if (kind === 2) { const o = (r, m = 8) => Array.from({ length: m }, (_, i) => [Math.cos((i / m) * TAU) * r, Math.sin((i / m) * TAU) * r]); for (const s of [1, -1]) { const L = []; for (let i = 0; i <= 20; i++) { const a = (i / 20) * TAU; L.push(V(s * (0.05 + 0.035 * Math.sin(a * 0.5)), 1.66 + 0.075 * Math.sin(a), -0.055 + 0.065 * Math.cos(a))); } g.add(sweep(o(0.017), L, { up: V(1, 0, 0) })); g.add(sweep(o(0.0045, 5), [V(s * 0.03, 1.57, -0.09), V(s * 0.1, 1.61, -0.17), V(s * 0.14, 1.6, -0.24)], { up: V(0, 1, 0) })); }
-      const B = []; for (let i = 0; i <= 34; i++) { const u = i / 34, a = Math.PI * (u * 1.24 - 0.12); B.push(V(Math.cos(a) * (0.36 + 0.05 * Math.sin(u * 9)), 1.02 + Math.sin(a) * 0.72, -0.2 - Math.sin(a) * 0.16)); } g.add(sweep([[0.004, -0.045], [0.004, 0.045], [-0.004, 0.045], [-0.004, -0.045]], B, { up: B.map((p) => V(0, 0.3, 1)) })); } // 披帛在脑后飘成一道环
+      const B = []; for (let i = 0; i <= 34; i++) { const u = i / 34, a = Math.PI * (u * 1.24 - 0.12); B.push(V(Math.cos(a) * (0.33 + 0.07 * Math.sin(u * 11 + 1)), 1.0 + Math.sin(a) * 0.66 + 0.05 * Math.sin(u * 17), -0.2 - Math.sin(a) * 0.12 - 0.07 * Math.sin(u * 13))); } g.add(sweep([[0.004, -0.045], [0.004, 0.045], [-0.004, 0.045], [-0.004, -0.045]], B, { up: V(0, 0.3, 1), scale: (u) => 0.45 + 0.75 * Math.sin(Math.PI * (0.1 + 0.8 * u)) })); } // 披帛在脑后飘成一道环
     return g; });
 }
 /** 执筷的手臂与垂袖，绕肩转；肩在原点，手伸向 +z */

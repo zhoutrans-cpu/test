@@ -26,7 +26,7 @@ export function makeErlang(stage) {
   const uE3 = { value: new THREE.Vector4(...e.c, 0) }, uE3r = { value: new THREE.Vector3(e.r[0], e.r[1], e.pw) };
   const skin = K.skinMat({ ...st, color: 0xf0d2bc, lip: 0xb0605a, hair: 0x14141a, sss: 0x5a2820, vert: E3, vdecl: E3V, uniforms: { uE3, uE3r } });
   const metal = (o = {}) => K.metalMat({ ...st, color: SILVER, trim: TRIM, inlay: AZURE, rough: .3, wear: .7, ...o });
-  const armor = metal(), lame = metal({ etch: 'lin', freq: 26, rough: .34 }), scale = metal({ color: 0x8f9cab, etch: 'lin', freq: 42, rough: .36 }), boot = metal({ inlay: 0x10141d, inlayRough: .5 }), eye = K.eyeMat({ iris: 0x6f8296, r: .45, pupil: .19, sclera: 0xdcd8d4 }), eye3 = K.eyeMat({ iris: 0x86bcff, r: .8, pupil: .2, sclera: 0xbfd4ee, spark: .6 });
+  const armor = metal(), lame = metal({ etch: 'lin', freq: 26, rough: .34 }), scale = metal({ color: 0x8f9cab, etch: 'lin', freq: 42, rough: .36 }), boot = metal({ inlay: 0x10141d, inlayRough: .5 }), eye = K.eyeMat({ iris: 0x40566e, r: .47, pupil: .23, sclera: 0xe2dedb, spark: 1.3 }), eye3 = K.eyeMat({ iris: 0x86bcff, r: .8, pupil: .2, sclera: 0xbfd4ee, spark: .6 });
   const robe = K.clothMat({ ...st, color: 0x20304a, trim: 0xb9c4d2, gold: 0xc9d2dc, pat: K.PAT.gui, freq: 16, gilt: .12, silk: .6 }), white = K.clothMat({ ...st, color: 0xdfe3e8, silk: .4 }), apron = K.clothMat({ ...st, color: AZURE, trim: 0xd5dbe2, gold: 0xd9e0e8, pat: K.PAT.yun, freq: 9, gilt: .55, silk: .9 });
   const hair = K.hairMat({ ...st, color: 0x0c0d12, tip: 0x1a1d28, gloss: .75, sss: 0x0a0c12, rim: 1.1, bake: true }), tail = K.hairMat({ ...st, color: 0x0c0d12, tip: 0x20242f, gloss: .75, sss: 0x0a0c12, rim: 1.1, rest: true });
   const cape = K.clothMat({ ...st, color: INK, silk: .85, pat: K.PAT.yun, freq: 5, bake: false, rest: true, rim: 1.3 }), skirt = K.clothMat({ ...st, color: 0x1a2740, silk: .7, pat: K.PAT.none, bake: false, rest: true }), rib = K.gauzeMat({ ...st, color: 0xcfd8e2, gold: 0x8fa3b8, sss: 0x5a6a80, rest: true, alpha: .96 });
@@ -60,6 +60,7 @@ export function makeErlang(stage) {
   /** 睁天眼：k 0 闭（一道竖纹）..1 全睁；glow 光强倍率 */
   w.eye3 = (k = 1, glow = 1) => { k = clamp(k); w.k3 = k; uE3.value.w = k * 1.04; lid.uEye.value = smooth(k * 3) * 1.6 * glow; halo.visible = k * glow > .004; halo.material.uniforms.uK.value = smooth(k * 1.6) * glow * .8; return w; };
   fixStrands(w);
+  const all = [...Object.keys(w.parts), ...Object.keys(w.strands), ...Object.keys(w.cloths)]; w.def.looks = { 披挂: all, 卸披风: all.filter((k) => k !== 'cape') };
   const R0 = w.reset.bind(w); w.reset = () => { R0(); w.eye3(0); return w; }; w.eye3(0);
   /** 一指抵物：side 手，p 世界点（指尖停在这里），k 权重；手臂伸直、食指立起 */
   w.poke = (side, p, k = 1) => { const q = w.pt(p).clone(), s = w.w.p, dx = new THREE.Vector3(q.x - s.x, 0, q.z - s.z).normalize(); q.addScaledVector(dx, -.215); return w.arm(side, { p: q, space: 'world', pole: [.5, -1, -.1], fingers: [0, .06, 1], palm: [0, -1, .06], hand: 'point' }, k); };

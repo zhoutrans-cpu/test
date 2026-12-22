@@ -19,6 +19,7 @@ export default castLab('nezha', {
     barefoot(w, t, c) { w.pose('neutral'); deck(c); c.orbit([0, .16, .03], 1.4, 35 * D, 14 * D, 18); },
   },
   extra: [
+    ...[[0, .35], [0, .9], [1, 0]].map(([lid, open], i) => ({ id: 'm' + i, dur: 3, run(t, u, c) { c.set('caststudio'); const w = c.actor('nezha').at(0, 0, 0).pose('neutral').expr({ lid, open, blink: false }); const e = w.point('eye'); c.orbit([e.x, e.y - .02, e.z], 1.6, 18 * D, 0, 8); c.shadow([0, 1.1, 0], .4); } })),
     { id: 'cu', dur: 3, run(t, u, c) { c.set('caststudio'); const w = c.actor('nezha').at(0, 0, 0).pose('neutral').mood('凶').gaze([.8, 1.2, 4]); deck(c); const e = w.point('eye'); c.orbit([e.x, e.y + .02, e.z - .06], 2, 22 * D, -2 * D, 11.5); c.shadow([0, 1.1, 0], .5); } },
     { id: 'cuh', dur: 3, run(t, u, c) { c.set('caststudio'); const w = c.actor('nezha').at(0, 0, 0).pose('neutral').gaze([.2, 1.1, 4]); const e = w.point('eye'); c.orbit([e.x, e.y + .02, e.z - .06], 2, 0, 0, 11.5); LIGHTS.hall(c, w); c.shadow([0, 1.1, 0], .5); } },
     { id: 'blink', dur: 3, run(t, u, c) { c.set('caststudio'); const w = c.actor('nezha').at(0, 0, 0).pose('neutral').expr({ lid: 1 }); const e = w.point('eye'); c.orbit([e.x, e.y + .02, e.z], 1.9, 15 * D, 0, 12); } },

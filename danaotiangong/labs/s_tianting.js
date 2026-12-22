@@ -1,9 +1,8 @@
 // 天庭全貌实验台：2-4
-import * as THREE from 'three';
 import { SHOTS } from '../src/script.js';
 import '../src/fx/index.js';
 import { BOTTOM } from '../src/sets/tianting.js';
-import { at, kf, V, clamp, lerp, smooth, wob2, hit, ease } from '../src/lib/util.js';
+import { at, kf, hit } from '../src/lib/util.js';
 import '../src/cast/wukong_gear.js';
 import { Q } from '../src/engine/globals.js';
 const S = (id) => { const s = SHOTS.find((s) => s.id === id); return { id, dur: s.dur, lines: s.lines }; };
@@ -21,7 +20,7 @@ export default {
         c.vol('gas', { near: 4, far: 150, size: 40, amount: 1.3 * at(t, 0.7, 1.2) * (1 - at(t, 2.3, 2.9) * 0.3), c1: 0x4fb0cc, c2: 0xb070d8, flow: [0, -60, 0] });
         c.post({ radial: 0.012 * at(t, 0.6, 2.8), radialC: [0.5, 0.62], mblur: 0 }); c.fade(at(t, 2.55, 2.98, 'in'), [1, 0.96, 0.88]); c.shake(0.05);
       } else {
-        const tau = t - HIT, st = c.set('tianting', { mode: 'city', tip: kf(t, [[BR, -520], [HIT, BOTTOM[1], 'in']]), tap: tau, tapAmp: 9 });
+        const tau = t - HIT; c.set('tianting', { mode: 'city', tip: kf(t, [[BR, -520], [HIT, BOTTOM[1], 'in']]), tap: tau, tapAmp: 9 });
         c.cam(kf(t, [[BR, [70, -455, 640], 'out'], [3.9, [130, -190, 1500], 'out'], [HIT + 0.2, [160, -60, 1800]], [6.6, [260, 350, 2060]]]), kf(t, [[BR, [0, -160, 0]], [HIT, [0, 20, 0]], [6.6, [0, 46, 0]]]), kf(t, [[BR, 56], [HIT, 41], [6.6, 37.5]])); c.clip(5, 12000); c.vol('sea', SEA); c.fade(1 - at(t, BR, BR + 0.7, 'out'), [1, 0.96, 0.88]);
         c.shake(2.2 * hit(t, HIT, 4)); c.hand(0.6, 0.3);
       }

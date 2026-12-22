@@ -43,27 +43,27 @@ defineSet('huaguo', (stage) => {
 
   // —— 山顶平台：略有起伏，朝太阳的那边高起一道石埂
   const lift = (x, z) => 0.55 * smooth((Math.hypot(x - 6.5, z + 6) < 9 ? 1 - Math.hypot(x - 6.5, z + 6) / 9 : 0)) + 0.5 * Math.max(0, 1 - Math.hypot(x + 7, z + 5) / 4.5) - 0.28 * Math.max(0, 1 - Math.hypot(x, z) / 5) + 0.1;
-  const top = N.cliff({ r: [11, 10], drop: 45, seed: 6, relief: 0.32, cut: 0.34, buttress: 12, lift, look: { ...ROCK, moss: 1 }, scale: 0.42 }), H = top.height; weather(cloneInto(top.root), 1); add(top, false);
+  const top = N.cliff({ r: [11, 10], drop: 45, seed: 6, relief: 0.32, cut: 0.34, buttress: 10, detail: 0.8, lift, look: { ...ROCK, moss: 1 }, scale: 0.42 }), H = top.height; weather(cloneInto(top.root), 1); add(top, false);
   const h0 = H(0, 0), height = (x, z) => H(x, z) - h0; top.root.position.y = -h0;
 
   // —— 群峰与台地。左后方的高峰挂瀑布；右边一级级低下去
   const pk = (p, H, R0, seed, style, detail = 2, extra = {}) => { const o = add(N.peak({ H, R: R0, seed, style, detail, scale: 0.36, look: { ...ROCK, ...extra } }), true, H > 50 ? 0 : -1); o.root.position.set(...p); o.root.rotation.y = seed; return o; };
-  const peaks = [pk([-13.5, -46, -20.5], 60, 7.6, 3, 'needle', 3, { hue: 0.12 }), pk([15, -46, -13], 41, 6.4, 8, 'needle', 2), pk([19, -46, 5], 33, 6.6, 12, 'dome', 2, { hue: -0.1 }), pk([3, -46, 19], 27, 6, 5, 'needle', 2), pk([-9, -46, 15], 19, 5, 21, 'dome', 2, { hue: -0.12 }), pk([16, -46, 17], 17, 5, 14, 'dome', 1), pk([1, -46, -18], 34, 5.4, 17, 'needle', 2)];
-  const ter = (p, r, drop, seed) => { const o = add(N.cliff({ r, drop, seed, relief: 0.4, cut: 0.4, buttress: 6, detail: 0.62, look: { ...ROCK, moss: 1, hue: -0.08 }, scale: 0.42 }), true, -1); o.root.position.set(...p); o.at = (x, z) => V(p[0] + x, p[1] + o.height(x, z), p[2] + z); return o; };
+  const peaks = [pk([-13.5, -46, -20.5], 60, 7.6, 3, 'needle', 2, { hue: 0.12 }), pk([10, -46, -15], 49.5, 5.2, 8, 'needle', 1), pk([18, -46, -8], 38, 6.2, 26, 'needle', 1), pk([20, -46, 5], 29, 6.6, 12, 'dome', 1, { hue: -0.1 }), pk([3, -46, 20], 30, 4.6, 5, 'needle', 1), pk([-9, -46, 16], 21, 5, 21, 'needle', 1, { hue: -0.12 }), pk([17, -46, 17], 22, 4.6, 14, 'needle', 1), pk([-3, -46, -19], 46, 4.2, 17, 'needle', 1), pk([-22, -46, -10], 24, 4.4, 41, 'needle', 1)];
+  const ter = (p, r, drop, seed) => { const o = add(N.cliff({ r, drop, seed, relief: 0.4, cut: 0.4, buttress: 6, detail: 0.5, look: { ...ROCK, moss: 1, hue: -0.08 }, scale: 0.42 }), true, -1); o.root.position.set(...p); o.at = (x, z) => V(p[0] + x, p[1] + o.height(x, z), p[2] + z); return o; };
   const T = [ter([-10.5, -15, 8], [6.5, 6], 28, 31), ter([-3, -25, 14.5], [8.5, 6], 19, 32), ter([11, -11, 9.5], [6, 5.5], 32, 33), ter([-13, -31, 6], [6, 6], 13, 34)];
   // 山脚与悬空的岩根
-  const base = add(N.island({ r: [26, 23], depth: 36, seed: 4, relief: 1.6, cut: 0.42, spikes: 24, look: { ...ROCK, moss: 1 }, scale: 0.3, detail: 0.95 }), true, -1); base.root.position.set(7, -43.5, -1);
-  const base2 = add(N.island({ r: [11.5, 11], depth: 25, seed: 13, relief: 0.8, cut: 0.4, spikes: 12, look: { ...ROCK, moss: 1 }, scale: 0.36, detail: 0.7 }), true, -1); base2.root.position.set(-13.5, -44, -23);
+  const base = add(N.island({ r: [26, 23], depth: 36, seed: 4, relief: 1.6, cut: 0.42, spikes: 22, look: { ...ROCK, moss: 1 }, scale: 0.3, detail: 0.7 }), true, -1); base.root.position.set(7, -43.5, -1);
+  const base2 = add(N.island({ r: [11.5, 11], depth: 25, seed: 13, relief: 0.8, cut: 0.4, spikes: 12, look: { ...ROCK, moss: 1 }, scale: 0.36, detail: 0.55 }), true, -1); base2.root.position.set(-13.5, -44, -23);
 
   // —— 石头：完整的石卵 / 裂开后的碎石壳
-  const EP = V(-2.4, height(-2.4, 0.6) - 0.1, 0.6), egg = add(stoneEgg({ back: [-0.9, 0.1] }), false); egg.root.position.copy(EP);
+  const EP = V(-2.4, height(-2.4, 0.6) - 0.1, 0.6), egg = add(stoneEgg({ back: [-0.9, 0.1], detail: 21 }), false); egg.root.position.copy(EP);
   const onH = (o) => N.scatter({ height, area: { c: [0, 0], r: 10.2 }, slope: [0, 0.35], ...o }), clear = [[-2.4, 0.6, 1.5]];
   add(N.pebbles({ points: onH({ n: 90, seed: 5, avoid: [[1.2, 1, 2]] }), size: [0.05, 0.2], look: { ...ROCK, scale: 1.4 }, cast: false }), true, 1);
   for (const [x, z, s, q] of [[-8.2, -3.2, 1.1, 4], [6.8, 5.2, 0.9, 7], [8.6, -2.4, 1.2, 2], [-6.4, 5.6, 0.7, 9], [3.6, -8.2, 0.8, 11]]) { const o = add(N.rock({ size: s, seed: q, detail: 12, look: { ...ROCK, moss: 1 } })); o.root.position.set(x, height(x, z) - 0.15, z); }
 
   // —— 草、灌木、蕨、垂藤
   const G = { a: 0x0b2f28, b: 0x1f6a4c, c: 0x6fa050, sss: 0x1f4a24 };
-  add(N.grass({ points: onH({ n: 3200, clump: 0.62, clumpSize: 1.9, seed: 2, avoid: [[-2.4, 0.6, 1.1], [0.6, 1, 0.9]] }), h: [0.1, 0.34], blades: 5, seg: 2, color: G }), true, 1);
+  add(N.grass({ points: onH({ n: 2300, clump: 0.62, clumpSize: 1.9, seed: 2, avoid: [[-2.4, 0.6, 1.1], [0.6, 1, 0.9]] }), h: [0.1, 0.34], blades: 4, seg: 2, color: G }), true, 1);
   add(N.ferns({ points: onH({ n: 26, seed: 3, clump: 0.6, clumpSize: 2.4, avoid: [[0, 0.5, 3.6]] }), size: [0.3, 0.6], color: { a: 0x12331d, b: 0x35784a, c: 0x86b04c } }), true, 1);
   add(N.shrubs({ points: onH({ n: 12, seed: 9, avoid: [[0, 1, 4.6]] }), size: [0.3, 0.65], color: { a: 0x0f2c1b, b: 0x2c6c4a, c: 0x7f9c42 } }), true, 1);
   const rimV = []; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU + R() * 0.1, d = top.edge(a) * 0.99; rimV.push([Math.cos(a) * d, height(Math.cos(a) * d * 0.96, Math.sin(a) * d * 0.96) - 0.3, Math.sin(a) * d]); }
@@ -77,10 +77,10 @@ defineSet('huaguo', (stage) => {
 
   // —— 桃林：山顶几棵近的，山腰粉云，山脚散着。born 是哪一年长出来
   const on = (x, z) => V(x, height(x, z) - 0.05, z), near = [{ p: on(6.4, -4.6), H: 4.6, S: 3.6, seed: 5, lean: [-0.32, 0.12] }, { p: on(-7.4, -4.4), H: 4.0, S: 3.2, seed: 8, lean: [0.3, 0.1] }, { p: on(7.6, 3.6), H: 3.6, S: 2.9, seed: 12, lean: [-0.3, 0] }, { p: on(-6.6, 6.0), H: 3.4, S: 2.8, seed: 15, lean: [0.2, -0.1], born: 0.45 }, { p: on(1.4, -8.4), H: 3.2, S: 2.6, seed: 19, born: 0.5 }, { p: on(-3.6, -7.6), H: 3.0, S: 2.5, seed: 23, born: 0.62 }, { p: on(3.8, -6.4), H: 2.6, S: 2.2, seed: 27, born: 0.72 }];
-  const mid = [], M = (o, x, z, H, born = 0) => mid.push({ p: o.at(x, z), H, S: H * 0.8, seed: mid.length * 3 + 40, det: 0.5, born });
+  const mid = [], M = (o, x, z, H, born = 0) => mid.push({ p: o.at(x, z), H: H * 1.25, S: H * 1.15, seed: mid.length * 3 + 40, det: 0.5, born });
   M(T[0], -2, 0.5, 6.2); M(T[0], 1.6, 3, 5); M(T[0], -3.4, -3, 4.6); M(T[0], 0.4, -3.2, 5, 0.5); M(T[1], -5, 1, 6); M(T[1], -1, 2.4, 6.6); M(T[1], 3.4, 1.2, 5.6); M(T[1], 6, 2.4, 4.8, 0.5); M(T[2], 0, 1, 6.2); M(T[2], 3, -1.6, 5); M(T[2], -2.6, 3, 4.6, 0.6); M(T[3], -2.6, 0, 6); M(T[3], 0.4, 3.2, 5.4); M(T[3], -1, -3.4, 4.8);
   base.at = (x, z) => V(7 + x, -43.5 + base.height(x, z), -1 + z); for (const [x, z, h, b] of [[-19, 6, 6.6, 0], [-14, 14, 6, 0], [-6, 19.5, 6.4, 0], [5, 19, 5.4, 0.45], [14, 15, 6, 0], [21, 5, 6, 0], [20, -8, 5.4, 0.5], [-20, 0.5, 5, 0.55], [-9, 18, 5, 0.6]]) M(base, x, z, h, b);
-  const gN = add(grove(near, { fs: 0.15, dens: 0.6 }), false), gM = add(grove(mid, { fs: 0.125, dens: 0.62 }), false, -1);
+  const gN = add(grove(near, { fs: 0.17, dens: 0.55 }), false), gM = add(grove(mid, { fs: 0.125, dens: 0.62 }), false, -1);
 
   // —— 瀑布：峰腰出水，在山脚石沿上撞一下，再往太空里落
   const FH = 74, ST = [[0.15, 0.6], [0.575, 4.6]], fg = new THREE.Group(); fg.position.copy(FP); fg.rotation.y = FY; root.add(fg);
@@ -108,11 +108,11 @@ defineSet('huaguo', (stage) => {
   const anchors = { sun: SUN, center: foot(0, 0), stone: EP, seat, fall: FP, fallDir: FD, fallBase: FP.clone().add(V(0, -42, 0)).addScaledVector(FD, 5), pool: foot(-8.6, -6.2), duo: foot(0.35, 0.4), rider, tower: foot(1.6, -1.6), group: foot(-0.6, 1.4), hand: V(16, 14, -58), behind: V(16, -6, -40), wish: V(10.2, 46.5, -58), islandC: V(2, -34, -2), trees: near.map((o) => o.p), crowd: [[-4.2, 3.2], [-5.2, 0.4], [2.8, 2.6], [4.6, 0.6], [-0.4, 4.4], [3.4, -3.4], [-4.6, -2.8], [5.4, -1.8]].map((q) => foot(...q)) };
   const cams = {
     '捏A': n1, '捏A坐': n2,
-    '全貌': { p: [-134, -2, 60], l: [7, -7, -27], fov: 45 },
+    '全貌': { p: [-134, -2, 60], l: [7, -13, -27], fov: 52 },
     '0-3': { a: { p: [-104, 16, 58], l: [-10, 6, -14], fov: 40 }, b: { p: [-4.9, height(-4.9, 5.6) + 0.5, 5.6], l: [1.9, 3.95, -8], fov: 46 } },
     '1-2': { p: [0.9, height(0.9, 7.0) + 1.15, 7.0], l: [-4.0, 1.75, -9], fov: 36 },
-    '1-3': { p: [-2.2, height(-2.2, 4.9) + 0.55, 4.9], l: [1.0, 3.55, -1.6], fov: 58 },
-    '8-1': { p: [0.4, height(0.4, 8.4) + 1.5, 8.4], l: [2.2, 4.3, -10], fov: 38 },
+    '1-3': { p: [-2.2, height(-2.2, 4.9) + 0.55, 4.9], l: [0.75, 3.95, -1.4], fov: 54 },
+    '8-1': { p: [-0.7, height(-0.7, 5.4) + 0.95, 5.4], l: [0.9, 3.6, -9], fov: 40 },
   };
   let st;
   const S0 = { mode: 'day', sun: null, sunAt: null, sunR: 1.6, sweep: 0, frost: 0, thaw: 0, lamp: 0, years: 0.45, season: null, stars: 0, seeds: 0, seedAt: null, laugh: 0, crack: 0, burst: 99, heart: 0, pop: -1, eggUp: 0, rain: 0, rainT: 0, petals: 1, dust: 1, mist: 1, air: 1, key: true, orb: true, twig: 1, moteAt: null, wish: 0, wishAt: null };
@@ -127,7 +127,7 @@ defineSet('huaguo', (stage) => {
       const at = st.sunAt ? V(...(st.sunAt.isVector3 ? st.sunAt.toArray() : st.sunAt)) : SUN.clone(), frost = m === 'frost' && !('frost' in o) ? 1 : st.frost, lampK = m === 'lamp' && !('lamp' in o) ? 1 : st.lamp, sk = st.sun ?? ({ day: 1, dusk: 0.8, night: 0, frost: 0, lamp: 0, stars: 0.75 }[m] ?? 1), k = Math.max(sk, lampK);
       E.sunPos = at; E.k = k;
       // 太阳、昼的气泡、银丝枝
-      sun.set({ p: at, r: st.sunR, k: st.orb ? k : 0, laugh: st.laugh, t }); air.u.uSp.value.copy(at); air.u.uAir.value = k * st.air * (m === 'day' ? 1.3 : m === 'lamp' ? 0.62 : m === 'stars' ? 0.35 : 1); air.root.visible = air.u.uAir.value > 0.001; tw.root.visible = st.twig > 0; tw.u.uTk.value = st.twig * (0.35 + 0.65 * sk); 
+      sun.set({ p: at, r: st.sunR, k: st.orb ? k : 0, laugh: st.laugh, t }); air.u.uSp.value.copy(at); air.u.uAir.value = k * st.air * (m === 'day' ? 1.55 : m === 'lamp' ? 0.62 : m === 'stars' ? 0.16 : 1); air.u.uAirT.value.setRGB(...(m === 'day' ? [0.045, 0.165, 0.20] : [0.018, 0.088, 0.125])); air.root.visible = air.u.uAir.value > 0.001; tw.root.visible = st.twig > 0; tw.u.uTk.value = st.twig * (0.35 + 0.65 * sk); 
       if (c && st.key && k > 0.001 && m !== 'night' && m !== 'frost') { const d = at.clone(); d.y = Math.max(d.y, 4); const q = (m === 'stars' ? LOOKS.stars : LOOKS[m]).key.int; c.key({ dir: d, int: m === 'stars' ? q : q * k }); }
       // 天时
       const y = st.years; let bl = 0.95, lf = 0.22, au = 0, sn = 0;

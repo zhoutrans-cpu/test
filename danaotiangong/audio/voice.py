@@ -130,20 +130,32 @@ def deghost(x, ref):
     if len(hz(ref)) > 7: return x
     hop = 240; e = np.sqrt(np.convolve(x ** 2, np.ones(480) / 480, 'same')[::hop] + 1e-12); e = np.convolve(todb(e), np.ones(3) / 3, 'same'); top = np.percentile(e, 96); on = np.nonzero(e > top - 34)[0]
     if len(on) < 12: return x
-    a, b = on[0], on[-1]; best = cer(ref, asr(x), True); low = [i for i in range(a + 4, b - 3) if e[i] <= e[i - 4:i + 5].min() + 1e-6 and e[i] < top - 11]; need = .11 * len(hz(ref)) * 100  # 每个字至少留 110ms
-    def ok(i, j):
+    a, b = on[0], on[-1]; best = cer(ref, asr(x), True); low = [i for i in range(a + 4, b - 3) if e[i] <= e[i - 4:i + 5].min() + 1e-6 and e[i] < top - 5]; need = .11 * len(hz(ref)) * 100  # 每个字至少留 110ms
+    def ok(i, j, loud_):  # 很轻的一截：不变差就切；够响的一截：听写必须明显变好才切
         nonlocal best
         if j - i < need: return False
-        c = cer(ref, asr(fade(x[i * hop:j * hop].copy(), .003, .01)), True)
-        if c <= best + 1e-6: best = c; return True
+        h = asr(fade(x[i * hop:j * hop].copy(), .003, .01)); c = cer(ref, h, True) if len(hz(h)) >= len(hz(ref)) else 9.
+        if c <= best - .05 or (not loud_ and c <= best + 1e-6): best = c; return True
         return False
     i, j = 0, len(e)
     for k in low:       # 尾巴：从最早的低谷试起，切得越干净越好
-        if k > (a + b) * .5 and e[k:b + 1].max() < top - 7 and ok(i, k): j = k; break
+        if k > (a + b) * .4 and (best > 0 or e[k] < top - 11) and ok(i, k, e[k:b + 1].max() > top - 7): j = k; break
     for k in low[::-1]:  # 开头
-        if k < (a + b) * .5 and k < j and e[a:k + 1].max() < top - 7 and ok(k, j): i = k; break
+        if k < (a + b) * .6 and k < j and (best > 0 or e[k] < top - 11) and ok(k, j, e[a:k + 1].max() > top - 7): i = k; break
     if (i, j) == (0, len(e)): return x
     y = x[i * hop:j * hop].copy(); m = min(len(y) // 4, 720); y[-m:] *= np.linspace(1, 0, m) ** 1.5; y[:72] *= np.linspace(0, 1, 72); return np.r_[np.zeros(480, np.float32), y, np.zeros(1200, np.float32)].astype(np.float32)
+def carry(text, sid, speed, lead='你听，'):
+    """垫字法：一两个字的句子单独念，开头容易糊。前面垫一句话一起念，再从停顿处把垫的切掉"""
+    x = raw(lead + text, sid, speed); hop = 240; e = np.convolve(np.sqrt(np.convolve(x ** 2, np.ones(240) / 240, 'same')[::hop] + 1e-12), np.ones(3) / 3, 'same'); q = e < np.percentile(e, 95) * .06; a, b = int(len(e) * .2), int(len(e) * .85); best = (0, 0); i = a
+    while i < b:
+        if q[i]:
+            j = i
+            while j < len(e) and q[j]: j += 1
+            if j < b and j - i > best[0]: best = (j - i, j)
+            i = j
+        i += 1
+    if best[0] < 4: return None
+    y = x[max(0, best[1] - 5) * hop:].copy(); y[:240] *= np.linspace(0, 1, 240); return np.r_[np.zeros(480, np.float32), y].astype(np.float32)
 FIX = {'大王': '大亡'}  # 词典把“大王”念成 dài wáng，听着像“代王”；改成观众熟的 dà wáng
 def variants(t):
     t = t.strip(); base = t if re.search(r'[。！？…]$', t) else t + '。'; o = [base]
@@ -178,9 +190,12 @@ def take(text, ref, sids, speed, want=4, most=10, many=False):
     C = []; V = variants(text)
     plan = [(sids[0], V[0], 1.), (sids[0], V[1], 1.), (sids[0], V[0], .95), (sids[0], V[-1], 1.04), (sids[0], V[0], 1.08), (sids[0], V[1], .9), (sids[0], V[-1], .86)] + [(s, V[k % len(V)], q) for s in sids[1:] for k, q in enumerate((1., .93, 1.05))]
     for h in homo(text): plan.append((sids[0], h, 1.))
-    for i, (sid, v, q) in enumerate(plan[:most + 4]):
-        x = deghost(raw(v, sid, speed * q), ref); r = score(x, ref); r.update(sid=sid, v=v, q=q); r['s'] -= (1.2 if many else 4.) * (sid != sids[0]); C.append((r['s'], i, r, x))  # 有名有姓的角色轻易不换嗓子
-        if i + 1 >= want and min(c[2]['per'] for c in C) < .02: break
+    if len(hz(ref)) <= 3: plan[3:3] = [(sids[0], c + V[k], q) for c, k, q in (('你听，@', 0, 1.), ('你听，@', 1, .92), ('我说，@', 0, 1.), ('老人家，@', 0, .95))]  # @ 之前是垫字
+    for i, (sid, v, q) in enumerate(plan[:most + 6]):
+        x = carry(v.split('@')[1], sid, speed * q, v.split('@')[0]) if '@' in v else raw(v, sid, speed * q)
+        if x is None: continue
+        x = deghost(x, ref); r = score(x, ref); r.update(sid=sid, v=v, q=q); r['s'] -= (1.2 if many else 4.) * (sid != sids[0]); C.append((r['s'], i, r, x))  # 有名有姓的角色轻易不换嗓子
+        if i + 1 >= want and C and min(c[2]['per'] for c in C) < .02: break
     C.sort(key=lambda c: (-c[0], c[1])); return C[0][2], C[0][3], [c[2] for c in C]
 def mouth(x, fps=25):
     """口型包络：每帧 0–9（响度，已按句归一），给动画的嘴用"""
@@ -215,7 +230,7 @@ def main():
     if '--only' in opt: ids = opt['--only'].split(','); L_ = [l for l in L if l['id'] in ids]
     else: L_ = L
     for l in L_:
-        key = hashlib.md5((json.dumps([l, merge(role(l['who']), l.get('style') or {})], ensure_ascii=False, sort_keys=True) + 'v4').encode()).hexdigest()[:10]
+        key = hashlib.md5((json.dumps([l, merge(role(l['who']), l.get('style') or {})], ensure_ascii=False, sort_keys=True) + 'v6').encode()).hexdigest()[:10]
         if l['id'] in old and old[l['id']][0].get('key') == key and os.path.exists(f"{dst}/{l['id']}.wav") and '--only' not in opt: continue
         t = time.time(); y, r, c = render(l, 2 if '--fast' in a else 4); r['key'] = key; save(f"{dst}/{l['id']}.wav", y); old[l['id']] = (r, c)
         print(f"{r['id']:>6} {r['who']:<5} sid{r['sid']}{'*' if r['alt'] else ' '} 读音错{r['per']:.2f} 字错{r['cer']:.2f} F0 {r['f0']}±{r['sd']} {r['dur']:.2f}s hf{r['hf']} 爆{r['click']}  {r['text']} → {r['hyp']}  ({time.time() - t:.0f}s)", flush=True)

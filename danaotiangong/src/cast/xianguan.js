@@ -14,17 +14,17 @@ const ROBES = { yuebai: [0xc3ced6, 0x2f4a66], qing: [0x9fc4bc, 0x23504e], jin: [
 
 // ————————————————————————————— 满殿站班
 defineFx('xianguan', (stage) => {
-  const d = decodeMesh(lo), H = 1.82, wind = { value: new THREE.Vector4() };
+  const d = decodeMesh(lo), H = 1.82, wind = { value: new THREE.Vector4() }, ck = d.meta.cuff, cl = d.meta.collar[0];
   // 风：先算出世界风向在每个人自己坐标里的方向，再按柔软度把袖子、下摆、帽翅掀过去；高频抖动让布活起来
   const blow = (amp, lift) => ({ uniforms: { uGust: wind }, vdecl: 'uniform vec4 uGust;', vert: `{ float fl=bk.w; vec3 wl=uGust.xyz*mat3(instanceMatrix); float g=length(wl); if(fl>.01&&g>.001){ float ph=id*40.+uTime*17.; float a=g*fl*(.82+.18*sin(ph+p.y*9.+p.x*14.)); p+=normalize(wl)*a*${amp.toFixed(3)}; p.y+=a*fl*${lift.toFixed(3)}*(1.+.25*sin(ph*1.3+p.x*20.+p.z*17.)); } }` });
-  const robe = { color: 0xffffff, roughness: 0.68, side: THREE.DoubleSide, sheen: 0.6, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xdfe8f0), rim: 0.8, ...blow(0.34, 0.3), surf: `
+  const robe = { color: 0xffffff, roughness: 0.68, side: THREE.DoubleSide, sheen: 0.6, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xdfe8f0), rim: 0.8, ...blow(0.27, 0.22), surf: `
     vec3 tr=mix(vec3(.028,.069,.133),vec3(.145,.069,.016),step(1.25,s.col.r/max(s.col.b,.01))); tr=mix(tr,vec3(.017,.08,.076),step(1.2,s.col.g/max(s.col.r,.01)));
-    float e=smoothstep(.45,.55,bk.z), ff=step(.03,p.z); vec2 bq=abs(p.xy-vec2(0.,${(H * 0.7).toFixed(3)})); 
+    vec3 ap=vec3(abs(p.x),p.yz); float e=max(max(step(p.y,.115),step(${ck[3].toFixed(4)},dot(ap,vec3(${ck.slice(0, 3).map((x) => x.toFixed(4))})))*step(.03,p.z)*step(p.y,1.36)*step(.62,p.y)),smoothstep(-.002,.002,p.y-${cl.toFixed(4)}+.034*smoothstep(-.02,.06,p.z))*step(length(p.xz),.098));
     vec2 q=vec2(atan(p.x,p.z+1e-5)*2.2,p.y*7.); float pa=yunwen(q)*lod(28.); s.col*=.86+.2*pa; s.col*=mix(vec3(.45,.44,.52),vec3(1.),smoothstep(.2,.62,bk.y))*mix(.62,1.,bk.x);
     float hm=huiwen(vec2(q.x*4.,p.y*20.))*lod(140.); s.col=mix(s.col,tr,e); s.col=mix(s.col,vec3(.62,.36,.08),e*hm*.8); s.metal=e*hm*.7; s.rough=mix(s.rough,.4,pa*.3+e*hm*.5); s.sss=s.col*.12;` };
   const un = 's.col/=max(vCrowd,vec3(.02));'; // 袍色只染袍子
   const skin = { color: 0xeabf9e, roughness: 0.55, sss: 0x7a2412, rim: 0.8, surf: `${un} s.col*=.92+.12*vnoise(p*60.); s.col=mix(s.col,vec3(.62,.18,.12),bk.w*.6); s.col=mix(s.col,vec3(.018,.016,.02),smoothstep(.4,.6,bk.z)); s.col*=mix(vec3(.62,.45,.42),vec3(1.),smoothstep(.15,.5,bk.y)); s.rough=.5;` };
-  const dark = { color: 0x17161d, roughness: 0.6, rim: 1, ...blow(0.2, 0.35), surf: `${un} s.col=mix(s.col,vec3(.72,.68,.58),smoothstep(.4,.6,bk.z)); s.col*=.85+.3*vnoise(p*vec3(200.,20.,200.));` };
+  const dark = { color: 0x17161d, roughness: 0.6, rim: 1, ...blow(0.17, 0.12), surf: `${un} s.col=mix(s.col,vec3(.72,.68,.58),step(p.y,.044)); s.col*=.85+.3*vnoise(p*vec3(200.,20.,200.));` };
   const eye = { color: 0x0c0706, roughness: 0.1, rim: 0.3, surf: 'float r=length(uv); s.col=mix(vec3(.006),vec3(.07,.035,.018),smoothstep(.24,.32,r)); s.col=mix(s.col,vec3(.62,.57,.5),smoothstep(.5,.56,r)); float g=1.-smoothstep(.1,.15,length(uv-vec2(-.2,.24))); s.emit+=vec3(.7)*g*(.2+uKeyCol*.1);' };
   const belt = { color: 0x8e2014, roughness: 0.5, surf: `${un} float a=atan(p.x,p.z)*12./6.28318; vec2 c=vec2(fract(a+.5)-.5,0.); float k=1.-smoothstep(.3,.34,abs(c.x)); s.col=mix(s.col,vec3(.72,.46,.13),k); s.metal=k*.8; s.rough=.35;` };
   const tab = { color: 0xe6d6b0, roughness: 0.42, sss: 0x4a3418, surf: `${un} s.col*=.86+.2*vnoise(p*vec3(90.,9.,90.));` }, lids = { color: 0xe4b896, roughness: 0.55, sss: 0x7a2412, surf: un };
@@ -56,7 +56,7 @@ defineActor('xianguan', (stage) => {
   const wd = (u) => (u < 0.1 ? 0.005 : 0.007 + 0.009 * u), cloths = { skirt: skirt(J, H, mt.waist, { mat: robeC }), sleeveL: sleeve(J, H, 'L', { mat: robeC, wide: 0.26 }), sleeveR: sleeve(J, H, 'R', { mat: robeC, wide: 0.26 }) };
   const w = new Actor(stage, { ...d, geos, name: 'xianguan', height: H, headH: mt.headH, seed: 31, cloths, strands: { wingL: wing(J, 1, mt.wing, 0.34, { width: wd, mat: blackS }), wingR: wing(J, -1, mt.wing, 0.34, { width: wd, mat: blackS }) },
     mats: { default: skin, head: skin, hands: skin, eyeL: eye, eyeR: eye, lidUL: lid, lidUR: lid, lidDL: lid, lidDR: lid, teethU: K.mouthMat(0xe6d8bc), teethD: K.mouthMat(0xe6d8bc), tongue: K.mouthMat(), stache: ink, goat: ink, brows: ink, hair: ink, robe, badge, inner: linen, belt: red, plaque: K.metalMat({ color: 0xd9a441, inlay: 0xd9a441, inlayRough: 0.3 }), boots: K.clothMat({ color: 0x1b1a22, trim: 0xe8e2d2, hemGold: 0, silk: 0.3 }) },
-    face: { lidClose: 42, lidCloseD: 14, jaw: 18, brow: 14 }, body: { hips: 0.08, spine: 0.076, chest: 0.073, leg: 0.034, shin: 0.03 }, looks: Object.fromEntries(NAMES.map((n) => [n, { }])),
+    face: { lidClose: 42, lidCloseD: 14, jaw: 18, brow: 14 }, body: { hips: 0.08, spine: 0.076, chest: 0.073, leg: 0.036, shin: 0.04 }, looks: Object.fromEntries(NAMES.map((n) => [n, { }])),
     moods: { 客气: { smile: 0.45, squint: 0.3, brow: 0.3 }, 目不斜视: { lid: 0.12, brow: -0.05 }, 品味: { smile: 0.25, lid: 0.45, brow: 0.45, squint: 0.2 }, 吃惊: { brow: 0.9, wide: 0.8, open: 0.4, blink: false }, 茫然: { brow: 0.6, browIn: 0.6, open: 0.1, smile: -0.15 } } });
   clothBake(w.cloths.skirt, (u, v) => [v > 0.93 ? 1 : 0, 0]); for (const s of 'LR') clothBake(w.cloths['sleeve' + s], (u, v) => [v > 0.9 ? 1 : 0, 0]); for (const n in w.strands) strandBake(w.strands[n]);
   const setHat = wearHat(w, [[hat, black], [hatjade, K.jadeMat({ color: 0xd6e4d2 })], [hattrim, gold]], mt.hatPivot, ['wingL', 'wingR']);
@@ -71,7 +71,7 @@ defineActor('xianguan', (stage) => {
   const look0 = w.look; w.look = function (n, ...a) { return typeof n === 'string' && sets[n] ? w.robe(n) : look0.call(w, n, ...a); };
   w.hat = (k, o = {}) => { setHat(7 * Math.abs(k) + (o.pitch || 0), 10 * k + (o.yaw || 0), -19 * k, 0.004 * Math.abs(k) + (o.up || 0), 0.012 * k); return w; };
   /** 捧笏肃立 */
-  w.attend = (k = 1) => { straight(k); return w.arm('R', { p: [0.035, -0.02, 0.5], space: 'mid', pole: [1, -1, -0.1], fingers: [-0.45, 0.55, 0.6], palm: [-0.8, 0, -0.4], hand: 'fist' }, k).arm('L', { p: [0.03, -0.05, 0.52], space: 'mid', pole: [1, -1, -0.1], fingers: [-0.5, 0.55, 0.55], palm: [-0.8, 0, -0.5], hand: 'fist' }, k).hold('hu', 'R', { aim: [0, 0.97, 0.22], grip: 0.16 }); };
+  w.attend = (k = 1) => { straight(k); return w.arm('R', { p: [0.035, -0.17, 0.5], space: 'mid', pole: [1, -1, -0.1], fingers: [-0.45, 0.55, 0.6], palm: [-0.8, 0, -0.4], hand: 'fist' }, k).arm('L', { p: [0.03, -0.2, 0.52], space: 'mid', pole: [1, -1, -0.1], fingers: [-0.5, 0.55, 0.55], palm: [-0.8, 0, -0.5], hand: 'fist' }, k).hold('hu', 'R', { aim: [0, 0.95, 0.32], grip: 0.16 }); };
   /** 抬头看天花板 k */
   w.gaze = (k = 1) => w.pose({ lean: [-2.5 * k, 0, 0], spine: [-5 * k, 0, 0], head: [-36 * k, 0, 0] });
   /** 端茶拦客：左手托盏，右手礼貌地向前一拦。k 拦的手伸出多少 */
@@ -82,7 +82,7 @@ defineActor('xianguan', (stage) => {
   w.sit = (k = 1) => w.pose({ hips: [0, -0.5, -0.05], lean: [3, 0, 0], spine: [4, 0, 0], head: [2, 0, 0], legL: { p: [0.03, 0, 0.42], pole: [0.25, 0.3, 1], foot: [0, 10] }, legR: { p: [0.03, 0, 0.42], pole: [0.25, 0.3, 1], foot: [0, 10] } }, k).arm('L', { p: [0.02, -0.42, 0.42], pole: [1, -0.4, -0.2], fingers: [-0.4, -0.15, 0.9], palm: [0, -1, 0], hand: 'relax' }, k);
   /** 夹空气吃：u 一轮 0..1（伸筷→夹→送到嘴边→抿进去→体面地嚼）。返回 w，表情也给了，可再叠 */
   w.eatAir = (u, k = 1) => { u = ((u % 1) + 1) % 1; const go = smooth(u / 0.18) * (1 - smooth((u - 0.24) / 0.2)), up = smooth((u - 0.24) / 0.2) * (1 - smooth((u - 0.58) / 0.14)), nip = smooth((u - 0.12) / 0.08) * (1 - smooth((u - 0.52) / 0.05)), bite = smooth((u - 0.4) / 0.07) * (1 - smooth((u - 0.5) / 0.05)), chew = u > 0.56 ? Math.max(0, Math.sin((u - 0.56) * 60)) * (1 - smooth((u - 0.9) / 0.08)) : 0;
-    const R = { pole: [1, -0.6, 0], hand: 'pinch' }; w.arm('R', { p: [0.1, -0.24, 0.46], space: 'mid', fingers: [-0.45, -0.1, 0.85], palm: [-0.55, -0.75, 0], ...R }, k).arm('R', { p: [0.08, -0.2, 0.74], space: 'mid', fingers: [-0.3, -0.25, 0.9], palm: [-0.5, -0.8, 0], ...R }, go * k).arm('R', { p: [0.5, -0.36, 0.78], space: 'head', fingers: [-0.85, 0.3, -0.2], palm: [-0.2, -0.45, -0.85], ...R }, up * k);
+    const R = { pole: [1, -0.6, 0], hand: 'pinch' }; w.arm('R', { p: [0.1, -0.24, 0.46], space: 'mid', fingers: [-0.45, -0.1, 0.85], palm: [-0.55, -0.75, 0], ...R }, k).arm('R', { p: [0.08, -0.2, 0.74], space: 'mid', fingers: [-0.3, -0.25, 0.9], palm: [-0.5, -0.8, 0], ...R }, go * k).arm('R', { p: [0.62, -1.02, 1.12], space: 'head', fingers: [-0.7, 0.5, -0.35], palm: [-0.45, -0.75, -0.4], ...R }, up * k);
     w.pose({ spine: [4 + 5 * go - 2 * up, 0, 0], head: [2 + 10 * go - 3 * up, -6 * go, 0] }, k); const a = 7 * (1 - nip) + 1.5; st[0].rotation.z = -a * Math.PI / 360; st[1].rotation.z = a * Math.PI / 360; chop.visible = true; return w.mood('品味', k).expr({ open: Math.max(0.5 * bite, 0.12 * chew), pucker: 0.25 * chew }); };
   const r0 = w.reset; w.reset = function () { r0.call(w); w.hat(0); w.robe('yuebai'); w.hatGroup.visible = true; for (const g of w.items) g.visible = false; return w; };
   w.reset(); return w;

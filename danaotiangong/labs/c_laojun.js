@@ -10,6 +10,7 @@ export default castLab('laojun', { poses: {
   beard5: (w, t, c) => { w.beard(0.45).mood('愣'); near(c, w, 'face', 0.36, 25); },
   beard: (w, t, c) => { w.beard(1).mood('愣'); near(c, w, 'face', 0.34, 12); furnace(c, w); },
   beards: (w, t, c) => { w.beard(1).mood('愣'); near(c, w, 'face', 0.36, 80); },
+  bagua: (w, t, c) => { near(c, w, 'chest', 0.4, 165); },
   plate: (w, t, c) => { w.servePlate(1).mood('好奇'); near(c, w, 'chest', 0.7, 35); },
   fan: (w, t, c) => { w.fanning(t); near(c, w, 'chest', 0.7, 25); },
 } });

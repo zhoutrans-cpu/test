@@ -53,7 +53,7 @@ export function elder(P) {
     ear = ear.sub(S.extrude(shape.map(([a, b]) => [a * 0.66 + 0.01 * u, b * 0.6 + 0.018 * u]), 0.03 * u, { smooth: true, round: 0.01 * u }).at(0, 0, 0.03 * u), 0.014 * u).add(S.tube([[0.028 * u, 0.075 * u, 0.008 * u], [0.042 * u, 0.02 * u, 0.009 * u], [0.018 * u, -0.035 * u, 0.008 * u]], [0.008 * u, 0.01 * u, 0.007 * u]), 0.012 * u).add(S.ellipsoid(r3(0.028, 0.034, 0.02), [0.026 * u, -0.128 * u * eh, 0]), 0.02 * u).sub(S.ellipsoid(r3(0.016, 0.024, 0.02), [-0.004 * u, 0.0, 0.014 * u]), 0.012 * u);
     s = s.add(ear.at(0.03 * u, 0, 0).rot(0, 90 - (P.ear?.out ?? 34), 0).rot(0, 0, -6).at(h((P.ear?.x ?? 0.3), P.ear?.y ?? -0.02, -0.03)).mirrorX(), 0.014 * u);
     // 脖子：两条胸锁乳突筋和喉结
-    const n0 = h(0, -0.3, -0.06), n1 = [0, J.neck[1] - 0.05 * H, J.neck[2] - 0.005 * H], nr = P.neckR ?? 0.033;
+    const n0 = h(0, -0.3, -0.06), n1 = [0, J.neck[1] - (P.neckDown ?? 0.05) * H, J.neck[2] - 0.005 * H], nr = P.neckR ?? 0.033;
     let neck = S.tube([n0, v3.mix(n0, n1, 0.5), n1], [nr * H * 1.05, nr * H, nr * H * 1.25]);
     if (F.age) neck = neck.add(S.tube([h(0.17, -0.2, -0.07), v3.add(v3.mix(n0, n1, 0.55), [0.022 * H, 0, 0.012 * H]), v3.add(n1, [0.008 * H, 0.01 * H, 0.03 * H])], [0.008 * H, 0.0075 * H, 0.006 * H]).mirrorX(), 0.014 * H).add(S.ellipsoid([0.009 * H, 0.012 * H, 0.009 * H], v3.add(v3.mix(n0, n1, 0.45), [0, 0, nr * H * 0.95])), 0.012 * H);
     s = s.add(neck, 0.05 * u);
@@ -125,7 +125,7 @@ export function elder(P) {
     const base = S.union(0.07, S.ellipsoid([0.073 * H * w, 0.1 * H, 0.058 * H], [0, yN - 0.09 * H, 0.0], [-9, 0, 0]), S.ellipsoid([0.068 * H * w, 0.07 * H, 0.054 * H], [0, yB + 0.03 * H, 0.004]), S.tube([[0, yN - 0.004 * H, -0.005 * H], [0.055 * H, yN - 0.022 * H, -0.006 * H], v3.add(A, [-0.004 * H, 0.0, 0])], [0.03 * H, 0.031 * H, 0.034 * H]).mirrorX(0.03))
       .add(S.tube([v3.add(A, [-0.01 * H, 0, 0]), v3.mix(A, E1, 0.2), mid], [0.032 * H, 0.0345 * H, 0.0375 * H]).mirrorX(), 0.04);
     let s = base.inter(S.box([1.2, yN + 0.02 * H - (yB - 0.02 * H), 0.8], 0.004, [0, (yN + 0.02 * H + yB - 0.02 * H) / 2, 0]), 0.004);
-    s = s.sub(S.tube([v3.add(J.neck, [0, -0.02 * H, 0]), v3.add(J.neck, [0, 0.06 * H, 0.004])], [0.036 * H, 0.05 * H]), 0.006);
+    s = s.sub(S.tube([v3.add(J.neck, [0, (o.neckLow ?? -0.02) * H, 0]), v3.add(J.neck, [0, 0.06 * H, 0.004])], [0.036 * H, 0.05 * H]), 0.006);
     for (const [i, wd] of [[0, 0.03], [1, 0.024], [2, 0.03]]) s = s.stroke2([[0.076 * H, yS - 0.035 * H - i * 0.022 * H, 0.02 * H], [0.045 * H, yS - 0.075 * H - i * 0.03 * H, 0.05 * H], [0.012 * H, yS - 0.095 * H - i * 0.035 * H, 0.055 * H]], wd, -0.0075, { sharp: true }).stroke2([[0.076 * H, yS - 0.03 * H - i * 0.024 * H, -0.02 * H], [0.04 * H, yS - 0.08 * H - i * 0.028 * H, -0.055 * H]], wd, -0.006, { sharp: true });
     s = s.displace((x, y, z) => { const a = Math.atan2(x, z); return 0.0042 * sstep(yB + 0.075 * H, yB + 0.005 * H, y) * (Math.sin(a * 15 + 2.2 * S.noise(x * 8, y * 6, z * 8)) + 0.4 * Math.sin(a * 27 + 1)) * (1 - 0.0); }, 0.007);
     return s;
@@ -152,7 +152,7 @@ export function wusha(e) {
   const { h, u, r3 } = e, by = (z) => 0.285 + (z - 0.3) * 0.26, cutN = v3.norm([0, -1, 0.26]);
   const cap = S.union(0.03 * u, S.ellipsoid(r3(0.365, 0.27, 0.42), h(0, 0.3, -0.05)), S.extrude([[-0.27, -0.2], [-0.285, 0.1], [-0.27, 0.27], [-0.215, 0.35], [-0.12, 0.375], [0, 0.35], [0.12, 0.375], [0.215, 0.35], [0.27, 0.27], [0.285, 0.1], [0.27, -0.2]].map(([a, b]) => [a * u, b * u]), 0.36 * u, { smooth: true, round: 0.05 * u, curve: 0.55 * u }).rot(-7, 0, 0).at(h(0, 0.42, -0.17)));
   const solid = cap.inter(S.plane(cutN, v3.dot(cutN, h(0, by(0.3), 0.3))), 0.003), band = S.tube(Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2, z = -0.05 + Math.cos(a) * 0.4; return h(Math.sin(a) * 0.35, by(z) + 0.012, z); }), [[0.013 * u, 0.03 * u]], { closed: true, seg: 100, up: [0, 1, 0] }), hat = solid.shell(0.02 * u).add(band, 0.004);
-  const pipe = S.tube(Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2, z = -0.05 + Math.cos(a) * 0.412; return h(Math.sin(a) * 0.362, by(z) + 0.042, z); }), [0.0062 * u], { closed: true, seg: 100 });
+  const pipe = S.tube(Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2, z = -0.05 + Math.cos(a) * 0.412; return h(Math.sin(a) * 0.367, by(z) + 0.042, z * 1.012); }), [0.0085 * u], { closed: true, seg: 100 });
   const jade = S.box([0.05 * u, 0.056 * u, 0.02 * u], 0.007 * u, [0, 0, 0]).add(S.sphere(0.019 * u, [0, 0, 0.008 * u]), 0.004).rot(-14, 0, 0).at(h(0, 0.385, 0.352));
   return { hat, solid: solid.add(band, 0.004), pipe, jade, wing: h(0.2, 0.42, -0.36), pivot: h(0, 0.25, -0.05) };
 }

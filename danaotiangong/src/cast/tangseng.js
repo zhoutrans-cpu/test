@@ -30,7 +30,7 @@ Object.assign(POSES, {
     base: 'sengStand', lean: [5, 0, 0], spine: [10, 0, 0], head: [2, -6, -6], armR: { p: [-0.06, -0.12, 0.42], pole: [1, -0.8, -0.1], fingers: [-0.55, 0.3, 0.7], palm: [-0.7, 0.1, -0.5], hand: 'grip' }, armL: { p: [0.02, -0.24, 0.5], pole: [1, -0.7, 0], fingers: [-0.4, 0.75, 0.4], palm: [-0.5, 0.2, 0.8], hand: 'sengPalm' }, aim: [0.05, 0.5, 0.85],
   },
   sengOops: { // 慌忙抬起一只脚：身子往后一仰，两手张开找平衡
-    hips: [-0.06, -0.06, -0.06], lean: [-9, 0, -8], spine: [10, 0, 8], head: [4, 0, 4], clavL: [10, 0], clavR: [10, 0],
+    hips: [-0.06, -0.06, -0.06], lean: [-9, 0, -8], spine: [10, 0, 8], head: [-10, 0, 4], clavL: [10, 0], clavR: [10, 0],
     armL: { p: [0.72, -0.12, 0.3], pole: [0.5, -0.6, -0.6], fingers: [0.75, 0.35, 0.4], palm: [0.1, -0.9, 0.2], hand: 'sengOut' }, armR: { p: [0.46, -0.16, 0.44], pole: [0.8, -0.6, -0.4], fingers: [-0.2, 0.2, 0.9], palm: [-0.7, 0, -0.5], hand: 'grip' }, aim: [0.1, 0.6, 0.8],
     legL: { p: [0.08, 0.2, -0.14], pole: [0.25, 0, 1], foot: [30, 12], air: 1 }, legR: { p: [-0.02, 0, 0.0], pole: [0.2, 0, 1], foot: [0, 10] },
   },
@@ -43,7 +43,7 @@ const MOODS = {
 /** 斗笠：竹篾编的浅锥，檐口一圈竹边。原点在帽口中心，+Y 向上 */
 function makeHat() {
   const R = 0.292, HH = 0.158, pt = []; for (let i = 0; i <= 14; i++) { const t = i / 14, r = R * t; pt.push(new THREE.Vector2(Math.max(1e-4, r), HH * (1 - Math.pow(t, 1.12)) - 0.012 * Math.pow(t, 6))); }
-  const lathe = new THREE.LatheGeometry(pt, 56), g = new THREE.Group(), m = strawMat({ size: [0.95, 0.33], cell: 78, radial: true, color: 0xb8a36c, dark: 0x5e4a26 }), cone = mesh(lathe, m); g.add(cone);
+  const lathe = new THREE.LatheGeometry(pt, 56), g = new THREE.Group(), m = strawMat({ size: [0.95, 0.33], cell: 78, radial: true, color: 0xc6a06a, dark: 0x5e4428 }), cone = mesh(lathe, m); g.add(cone);
   const wood = mat({ color: 0x8a6a3c, roughness: 0.6, surf: 's.col*=.7+.5*vnoise(vec3(atan(p.x,p.z)*30.,p.y*200.,1.));' }), rim = new THREE.TorusGeometry(R, 0.0052, 7, 64); rim.rotateX(Math.PI / 2); rim.translate(0, -0.012, 0); g.add(mesh(rim, wood)); const kn = new THREE.SphereGeometry(0.013, 12, 8); kn.scale(1, 0.7, 1); kn.translate(0, HH + 0.001, 0); g.add(mesh(kn, wood));
   const inn = new THREE.TorusGeometry(0.098, 0.005, 6, 40); inn.rotateX(Math.PI / 2); inn.translate(0, 0.052, 0.004); g.add(mesh(inn, wood)); return g;
 }
@@ -63,14 +63,16 @@ function makeLantern() {
 
 defineActor('tangseng', (stage) => {
   const d = decodeMesh(bin), J = d.joints, H = d.meta.H || 1.78, mt = d.meta, u = mt.u, hd = H / mt.heads, st = { chestP: [0, J.chest[1], 0.12] };
-  const skin = K.skinMat({ ...st, color: 0xf2cdb0, lip: 0xc4685a, hair: 0x4a3b34, sss: 0x7a2c1c }), eye = K.eyeMat({ iris: 0x6a4222, r: 0.52, pupil: 0.24, sclera: 0xe4dcd2 }), ink = K.hairMat({ color: 0x2c211b, tip: 0x4a3a30, gloss: 0.2, rim: 0.4, sss: 0 }), teeth = K.mouthMat(0xe8dcc8);
+  const skin = K.skinMat({ ...st, color: 0xf2cdb0, lip: 0xc4685a, hair: 0x6c5a52, sss: 0x4e2218 }), eye = K.eyeMat({ iris: 0x6e4826, r: 0.49, pupil: 0.23, sclera: 0xfff8ee, scleraRim: [1, 0.9, 0.86] }), ink = K.hairMat({ color: 0x46362c, tip: 0x6a5648, gloss: 0.2, rim: 0.4, sss: 0 }), teeth = K.mouthMat(0xe8dcc8);
   const cloth = { color: 0xe2ddd0, trim: 0xb9b4a8, gold: 0xb9b4a8, lining: 0xc9c3b4, silk: 0.05, gilt: 0, hemGold: 0, hemFreq: 1, pat: K.PAT.none, sss: 0x4a4638 }, robe = K.clothMat({ ...st, ...cloth }), robeC = K.clothMat({ ...st, ...cloth, rest: true, uv: true });
   const blue = K.clothMat({ ...st, color: 0x6e7f8c, silk: 0.05 }), pack = K.clothMat({ ...st, color: 0x4f6474, trim: 0x4f6474, silk: 0.05 }), shoe = K.clothMat({ ...st, color: 0x565a60, lining: 0xd6d0c0, silk: 0.05 }), wood = mat({ color: 0x5a3622, roughness: 0.38, bake: true, sss: 0x2a1408, surf: 's.col*=(.7+.6*vnoise(p*70.))*mix(.4,1.,bk.x);' }), sash = K.clothMat({ ...st, color: 0x8b8f92, silk: 0.05 }), sashS = K.clothMat({ ...st, color: 0x8b8f92, silk: 0.05, rest: true, uv: true });
   const mats = { default: robe, head: skin, hands: skin, eyeL: eye, eyeR: eye, lash: ink, brows: ink, teethU: teeth, teethD: teeth, tongue: K.mouthMat(), robe, inner: blue, belt: sash, legs: robe, cuff: robe, shoes: shoe, beads: wood, pack, strap: pack };
   const tail = (x, L) => ({ bone: 'hips', pts: [mt.knot, [mt.knot[0] + x * 0.4, mt.knot[1] - 0.06, mt.knot[2] + 0.045], [mt.knot[0] + x, mt.knot[1] - L * 0.55, mt.knot[2] + 0.075], [mt.knot[0] + x * 1.3, mt.knot[1] - L, mt.knot[2] + 0.098]], n: 9, kind: 'ribbon', width: 0.026, sideDir: [1, 0, 0.1], collide: false, stiff: [34, 14], gravity: 0.35, drag: 1.6, flutter: 0.35, pad: 0.05, skip: ['hips', 'spine', 'chest'], mat: sashS });
-  const cloths = { skirt: skirt(J, H, mt.waist, { mat: robeC, hem: 0.062 * H, flare: 0.128, pleat: 0.13 }), sleeveL: sleeve(J, H, 'L', { mat: robeC, wide: 0.2, over: 0.0, from: 0.24 }), sleeveR: sleeve(J, H, 'R', { mat: robeC, wide: 0.2, over: 0.0, from: 0.24 }) };
+  const cloths = { skirt: skirt(J, H, mt.waist, { mat: robeC, hem: 0.062 * H, flare: 0.128, pleat: 0.13 }), sleeveL: sleeve(J, H, 'L', { mat: robeC, wide: 0.2, over: 0.0, from: 0.15, nv: 14 }), sleeveR: sleeve(J, H, 'R', { mat: robeC, wide: 0.2, over: 0.0, from: 0.15, nv: 14 }) };
+  // 下裳左右两片更干脆地各跟一条腿走（蹲下、抬膝时前襟不落在膝盖后面）
+  { const k0 = cloths.skirt, y0 = mt.waist[0][1], y1 = 0.062 * H; k0.bone = (a, v) => { const x = clamp(Math.sin(a * Math.PI * 2) * 1.9, -1, 1), f = Math.cos(a * Math.PI * 2), k = (f > 0 ? 0.97 : 0.9) * Math.pow(v, 0.65), y = lerp(y0, y1, v), q = clamp((J.shinL[1] - y) / (0.12 * H) + 0.4) * (f > 0 ? 1 : 0.85), l = k * (0.5 + 0.5 * x), r = k * (0.5 - 0.5 * x); return [['hips', 1 - k], ['legL', l * (1 - q)], ['legR', r * (1 - q)], ['shinL', l * q], ['shinR', r * q]].filter((e) => e[1] > 0.001); }; k0.hold = [46, 6]; }
   const base = [...Object.keys(d.geos).filter((k) => k !== 'pack' && k !== 'strap'), 'skirt', 'sleeveL', 'sleeveR', 'sashA', 'sashB'], gan = new THREE.Group(); { const L = 0.62, c = new THREE.CylinderGeometry(0.0055, 0.008, L, 9); gan.add(mesh(c, mat({ color: 0x9a8448, roughness: 0.5, surf: 'float k=fract(p.y*9.); s.col*=(.75+.4*vnoise(vec3(p.x*90.,p.y*30.,p.z*90.)))*(1.-.4*(1.-smoothstep(.0,.06,abs(k-.5))));' }))); const hk = new THREE.TorusGeometry(0.008, 0.002, 5, 14); hk.translate(0, L / 2 - 0.004, 0); gan.add(mesh(hk, mats.beads)); gan.userData.len = L; }
-  const w = new Actor(stage, { name: 'tangseng', joints: J, geos: d.geos, mats, height: H, headH: hd, seed: 12, body: { chest: 0.082, spine: 0.078, hips: 0.08, neck: 0.036, arm: 0.036, fore: 0.028, leg: 0.057, shin: 0.046 }, face: { lidClose: 36, lidCloseD: 11, brow: 13, jaw: 12 },
+  const w = new Actor(stage, { name: 'tangseng', joints: J, geos: d.geos, mats, height: H, headH: hd, seed: 12, body: { chest: 0.082, spine: 0.078, hips: 0.08, neck: 0.036, arm: 0.036, fore: 0.028, leg: 0.062, shin: 0.05 }, face: { lidClose: 36, lidCloseD: 11, brow: 13, jaw: 12 },
     parts: { lash: { cast: false }, eyeL: { cast: false }, eyeR: { cast: false }, brows: { cast: false }, beads: { cast: false } }, props: { gan }, cloths, strands: { sashA: tail(-0.03, 0.34), sashB: tail(0.03, 0.27) }, sockets: { finger: { bone: 'indexL2' }, packTop: { bone: 'chest', pos: [0, mt.pack[1] + 0.12, mt.pack[2]] } },
     looks: { plain: base, pack: [...base, 'pack', 'strap'] }, defaultLook: 'pack', moods: MOODS });
   clothBake(w.cloths.skirt, (a, v) => [v > 0.965 ? 1 : 0, 0]); for (const s of 'LR') clothBake(w.cloths['sleeve' + s], (a, v) => [v > 0.93 ? 1 : 0, 0]); strandBake(w.strands.sashA); strandBake(w.strands.sashB);

@@ -26,7 +26,7 @@ defineActor('laojun', (stage) => {
   // —— 芭蕉扇与玉盘
   const fan = new THREE.Group(), N = 60, Mv = 10, pos = [], uv = [], idx = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= Mv; j++) { const a = (i / N - 0.5) * 5.75, r = (j / Mv) * 0.175 * (1 - 0.1 * Math.abs(Math.sin(a * 0.5)) + 0.12 * Math.exp(-a * a * 9)) * (0.97 + 0.03 * Math.cos(i * Math.PI)); pos.push(Math.sin(a) * r * 0.96, 0.16 + Math.cos(a) * r, (i % 2 ? 1 : -1) * 0.0035 * (j / Mv) + 0.03 * (r / 0.175) ** 2); uv.push(i / N, j / Mv); if (i < N && j < Mv) { const k = i * (Mv + 1) + j; idx.push(k, k + 1, k + Mv + 1, k + 1, k + Mv + 2, k + Mv + 1); } }
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); fg.setIndex(idx); fg.computeVertexNormals();
-  const wood = K.metalMat({ color: 0x5a3a20, trim: 0x5a3a20, inlay: 0x5a3a20, rough: 0.5, inlayRough: 0.4, bake: false }), rim = new THREE.CatmullRomCurve3(Array.from({ length: N + 1 }, (_, i) => { const k = (i * (Mv + 1) + Mv) * 3; return new THREE.Vector3(pos[k], pos[k + 1], pos[k + 2]); }));
+  const wood = K.metalMat({ color: 0x8a5c30, trim: 0x8a5c30, inlay: 0x8a5c30, rough: 0.5, inlayRough: 0.4, bake: false }), rim = new THREE.CatmullRomCurve3(Array.from({ length: N + 1 }, (_, i) => { const k = (i * (Mv + 1) + Mv) * 3; return new THREE.Vector3(pos[k], pos[k + 1], pos[k + 2]); }));
   fan.add(mesh(fg, K.hairMat({ color: 0xa88a4c, tip: 0xd8c48a, gloss: 0.4, streak: 120, rim: 0.5, sss: 0x4a3a14 })), mesh(new THREE.TubeGeometry(rim, 120, 0.0032, 6), wood), mesh(new THREE.CylinderGeometry(0.0055, 0.0075, 0.3, 12).translate(0, 0.005, 0), wood)); fan.userData.len = 0.31; w.addProp('fan', fan);
   const plate = mesh(new THREE.LatheGeometry([[0, 0.004], [0.05, 0.004], [0.055, 0], [0.062, 0], [0.066, 0.006], [0.12, 0.013], [0.158, 0.028], [0.161, 0.0315], [0.156, 0.033], [0.118, 0.0185], [0.066, 0.012], [0, 0.011]].map(([x, y]) => new THREE.Vector2(x, y)), 56), K.jadeMat({ color: 0xcfe0d2, bake: false, freq: 18 })); w.addProp('plate', plate); carry(w);
   // —— 胡子掀到脸上。静止折线逐节转过去，梢头落后，像被一口气吹翻的帘子
@@ -35,12 +35,12 @@ defineActor('laojun', (stage) => {
   s.follow = function () { const k = w.beardK; if (k <= 0) return f0.call(this); const n = T.length; for (let i = 0; i < n - 1; i++) { const q = smooth(clamp(k * 1.7 - (i / n) * 0.7)), a = rest[i] + (stuck[i] - rest[i]) * q, l = s.seg[i]; T[i + 1][0] = T[i][0] + (p0[i + 1][0] - p0[i][0]); T[i + 1][1] = T[i][1] + Math.cos(a) * l; T[i + 1][2] = T[i][2] + Math.sin(a) * l; } const keep = this.pts; this.pts = T; const has = this.has; this.has = false; f0.call(this); this.pts = keep; this.has = has; if (has) this.drive(); this.k = 1 + 5 * smooth(k * 1.2); };
   const base = elderMoves(w);
   /** 胡子：0 垂着，1 整把翻上来平平贴在自己脸上。中途值可用来做掀起与滑落 */
-  w.beard = (k) => { w.beardK = clamp(k); return w; };
+  w.beard = (k) => { w.beardK = clamp(k); s.d.bend = 0.97 - 0.47 * w.beardK; return w; };
   /** 伸着脖子凑近看。k 凑多近 */
   w.peer = (k = 1) => { base(); return w.pose({ lean: [6 + 16 * k, 0, 0], spine: [8 + 20 * k, 0, 0], head: [-10 - 22 * k, 0, 0], clavL: [5 * k, -4 * k], clavR: [5 * k, -4 * k] }); };
   /** 摇芭蕉扇。t 秒 */
   w.fanning = (t, k = 1) => { const q = Math.sin(t * 5.2); return w.arm('R', { p: [0.12, -0.3 + 0.03 * q, 0.62], pole: [1, -0.6, 0], roll: 10, hand: 'grip' }, k).hold('fan', 'R', { aim: [-0.25 + 0.3 * q, 0.9, 0.25 + 0.12 * q], grip: 0.18, roll: 20 }); };
   /** 双手捧玉盘 */
   w.servePlate = (k = 1) => w.offer(k).carry('plate', { up: 0.02 });
-  const r0 = w.reset; w.reset = function () { r0.call(w); w.beardK = 0; return w; }; w.reset(); return w;
+  const r0 = w.reset; w.reset = function () { r0.call(w); w.beard(0); return w; }; w.reset(); return w;
 });

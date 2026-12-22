@@ -33,7 +33,7 @@ const ATTR = /* glsl */`attribute vec4 aP; attribute vec4 aC; attribute vec4 aL;
 float breath(float s){ return 1.-uBreath*(.30+.30*sin(uTime*(.7+.7*s)+s*40.)); }
 vec3 swing(float s, float y){ return vec3(sin(uTime*.6+s*50.),0.,cos(uTime*.47+s*31.))*y*.05; }
 `;
-const PX = 'float wpp=2.*max(length(cameraPosition-(modelMatrix*vec4(aP.xyz,1.)).xyz),1e-3)/(projectionMatrix[1][1]*max(uRes.y,1.));';
+const PX = 'float wpp=2.*max(length(cameraPosition-(modelMatrix*vec4(aP.xyz,1.)).xyz),1e-3)/(projectionMatrix[1][1]*max(uRes.y,1.))/max(length(modelMatrix[0].xyz),1e-6);';
 
 let MATS;
 function mats() {
@@ -47,10 +47,10 @@ function mats() {
         
         // 里头点着灯的果肉：芯最亮、越往边越饱和越暗，腮红一侧重一侧轻，桃缝压得住，绒毛在边上勾一道
         float sat=1.-min(T.r,min(T.g,T.b))/max(T.r,max(T.g,T.b)); vec3 T2=T*mix(T,vec3(.92),smoothstep(.75,.95,sat)); vec3 rose=mix(T2,mix(vec3(.86,.34,.36)*dot(T,vec3(.4)),T2*.6,smoothstep(.75,.95,sat)),.45); float thick=pow(nv,1.35);
-        vec3 c=mix(rose*.20,mix(T2,rose,bl*.70)*.36,thick); c+=T2*core*.34+mix(T,mix(vec3(1.),vec3(1.,.45,.14),smoothstep(.75,.95,sat)),.4)*hot*.85; c*=1.-seam*.62*smoothstep(.04,.2,v)*(1.-.35*hot); c*=.80+.34*st;
+        vec3 c=mix(rose*.20,mix(T2,rose,bl*.70)*.36,thick); c+=T2*core*.34+mix(T,mix(vec3(1.),vec3(1.,.45,.14),smoothstep(.75,.95,sat)),.4)*hot*.85; c*=1.-seam*.62*smoothstep(.04,.2,v)*(1.-.35*hot); c*=.90+.18*st;
         c=mix(c,vec3(.46,.60,.26)*(.12+.45*thick),(1.-smoothstep(.02,.20,v))*.6); c*=mix(.55,1.,smoothstep(.0,.30,v));
         float fz=vnoise(q*90.)*(1.-smoothstep(.004,.012,px)), sp=smoothstep(.80,.92,vnoise(q*26.+5.))*(1.-smoothstep(.01,.03,px)); c+=T*sp*.10*thick; c+=mix(T,vec3(1.),.5)*pow(1.-nv,3.6)*(.30+.55*fz); c*=.92+.16*fz; c+=vec3(.55,.68,1.)*pow(clamp(N.y*.7+N.x*-.35+N.z*.25,0.,1.),5.)*.13;
-        col=c*k*1.18; }
+        col=c*k*mix(1.75,1.35,smoothstep(.75,.95,sat)); }
       else if(part<2.5&&part>1.5){ float e=abs(vUv.x-.5)*2.; float mid=exp(-e*e*160.); float side=pow(max(0.,.5+.5*sin((vUv.y*13.-e*2.6)*6.2831)),6.)*(1.-smoothstep(.01,.05,px)); float fr=.5+.5*dot(N,vec3(0.,-1.,0.)); vec3 lf=mix(vec3(.20,.34,.27),vec3(.62,.78,.62),fr*.7); col=(lf*T*(.25+.9*fr)+mid*.22+side*.07)*k*.9+pow(1.-nv,3.)*.12*T; }
       else { float s=vnoise(vec3(q.x*2.2,q.y*9.,q.z*9.))*.7+.3*vnoise(vec3(q.x*7.,q.y*30.,q.z*30.)); vec3 b=mix(vec3(.42,.46,.56),vec3(.86,.89,.95),smoothstep(.2,.8,s)); float under=.5-.5*N.y; col=b*(.16+.5*under*k+.2*pow(1.-nv,2.))*mix(vec3(1.),T,.6); if(part>2.5){ float e=smoothstep(.93,1.,max(vBake.w,1.-vBake.w)); col+=vec3(.9,.95,1.)*e*(.5+.6*s); col+=b*.22+vec3(.7,.8,1.)*pow(s,8.)*.8; } }
       col*=uInt;` });

@@ -65,7 +65,7 @@ export default ({ fast } = {}) => {
   // 交领：白中衣 + 石青外领
   const colR = (y, r, k) => Array.from({ length: 9 }, (_, i) => { const a = lerp(-2.9, 2.9, i / 8); return [Math.sin(a) * r, y - k * Math.max(0, Math.cos(a)) ** 1.5, Math.cos(a) * r * .95 - .014]; });
   const collar = S.tube(Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return [Math.sin(a) * .069, J.neck[1] + .016 - .017 * Math.cos(a), Math.cos(a) * .066 - .018]; }), [[.0055, .034]], { up: [0, 1, 0], seg: 56, closed: true }), collar2 = S.tube(colR(J.neck[1] - .04, .08, .07), [[.007, .032]], { up: [0, 1, 0], seg: 48 });
-  const neckFill = T.round(.011).add(collar2, .006).inter(S.box([.36, .2, .3], .02, [0, 1.7, 0]), .004).sub(T.round(-.004), 0), robe = S.union(0, sleeve.mirrorX(), pants.mirrorX(), neckFill), under = collar;
+  const neckFill = T.round(.005).add(collar2, .006).inter(S.box([.36, .13, .3], .02, [0, 1.715, 0]), .004).sub(T.round(-.004), 0), robe = S.union(0, sleeve.mirrorX(), pants.mirrorX(), neckFill), under = collar;
 
   // —— 胸甲：前后一整块，胸口的凤羽浮雕向两肩掠开，正中一枚竖杏核
   const cutTop = S.ellipsoid([.086, .125, .082], [0, 1.785, -.004]), armhole = S.tube([v3.add(A, [-.03, .02, 0]), al(A, El, .4)], [.082, .1]), low = (x) => 1.262 - .05 * Math.exp(-((x / .06) ** 2)) + .012 * Math.cos(x * 40);

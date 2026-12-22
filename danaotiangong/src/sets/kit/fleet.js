@@ -37,7 +37,7 @@ export class Fleet {
     const lampC = { value: new THREE.Color(0.8, 0.9, 1) }, lampK = { value: 1 }; this.lampC = lampC; this.lampK = lampK;
     this.lods = [1, 0, -1].map((d) => {
       const g = new THREE.InstancedBufferGeometry().copy(shipGeo(d).build()); g.instanceCount = 0;
-      console.log('LOD', d, g.index.count / 3); const own = { uN: V3(), uC0: V3(), uInC: V3(), uInH: V3() }, m = shipMat({ vert: VERT, vdecl: GL, uniforms: { ...this.sh, ...own, uLampC: lampC, uLampK: lampK } });
+      const own = { uN: V3(), uC0: V3(), uInC: V3(), uInH: V3() }, m = shipMat({ vert: VERT, vdecl: GL, uniforms: { ...this.sh, ...own, uLampC: lampC, uLampK: lampK } });
       const k = mesh(g, m, { cast: false, receive: d === 1, cull: false }); this.root.add(k); return { k, g, u: own };
     });
     // 船灯：细长的面片，从“刚才的位置”拉到“现在的位置”，就是灯光拖影；最小两三个像素，再远也是一粒

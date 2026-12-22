@@ -29,7 +29,7 @@ export default {
         b.at(x + 1.75, 0, z + 0.55).face(-90).stroll(A.walkA[0] - x).mood('体面'); c.say(b, '太白金星');
         h.at(f.p.x, f.p.y, f.p.z).face(lerp(112, 90, at(t, tw, tw + 0.3)) + f.yaw * D).mood(t < tb ? '木然' : '醒').u('uAlpha', 1); if (t > tb) h.unbraid(t, tb, 13); h.u('uGlow', 1.25 + 0.9 * hit(t, tb, 0.5)); if (run > 0) h.gallop(f.run * 5.2, {}, clamp(run * 4));
       } else {
-        const tp = tw + 1.5, q = at(t, tp + 0.35, tp + 2.0, 'in'), R = A.roll(q), g = c.actor('pangma').look('braided'), k = at(t, tp + 0.2, tp + 0.7);
+        const tp = tw + 1.5, q = at(t, tp + 0.35, tp + 1.8, 'in'), R = A.roll(q), g = c.actor('pangma').look('braided'), k = at(t, tp + 0.2, tp + 0.7);
         g.at(...R.p).face(90).pose('sit').mood(q > 0 ? '惊' : '不情愿'); if (q > 0) g.roll(R.dist / 3.1, { k: at(q, 0, 0.12) });
         w.at(A.push[0] + 0.45 * k, 0, A.push[2]).face(90).pose('push');
       }

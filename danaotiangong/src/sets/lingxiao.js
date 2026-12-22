@@ -77,11 +77,11 @@ defineSet('lingxiao', (stage) => {
   mk('zhi+isle');
   const order = items.map((o, i) => ({ i, d: Math.hypot(o.p[0], o.p[2] - D.dz) + (D.hc - o.p[1]) * 0.6 + hash(i) * 3 })).sort((a, b) => a.d - b.d); const rank = new Float32Array(items.length); order.forEach((o, j) => (rank[o.i] = j / items.length));
 
-  const st = {}, def = { lamps: 1, flow: 0, sway: 0, seatLamp: 1, tile: 0, broken: 0, dark: 0, wind: 0, glow: 1, lampK: 1, halo: 1, big: 0, roof: 0, lantern: 0, tree: 0.7, cut: 0, treeK: 1, cone: 0.6, zhi: 0, tao: null, isle: -1, home: 1, treeFar: 1 };
+  const st = {}, def = { lamps: 1, flow: 0, sway: 0, seatLamp: 1, tile: 0, broken: 0, dark: 0, wind: 0, glow: 1, lampK: 1, halo: 1, big: 0, roof: 0, lantern: 0, tree: 0.7, cut: 0, treeK: 1, cone: 0.6, zhi: 0, tao: null, isle: -1, home: 1 };
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), P = V(0, 0, 0), sc = V(1, 1, 1);
   const apply = (c) => {
     const t = c.T, br = clamp(st.broken), n = clamp(st.dark);
-    LX.uCrk.value = br > 0.001 ? 34 * (1 - (1 - clamp(br * 1.25)) ** 2) : 0; LX.uHole.value = br > 0.001 ? 5.6 * smooth(br / 0.22) : 0; LX.uNight.value = n; LX.uSeat.value = st.seatLamp; LX.uGlow.value = st.glow; LX.uLant.value = st.lantern; ext.visible = st.roof > 0; tree.root.scale.setScalar(st.treeFar); tree.set({ lit: st.tree, cut: st.cut, k: st.treeK, cone: st.cone });
+    LX.uCrk.value = br > 0.001 ? 34 * (1 - (1 - clamp(br * 1.25)) ** 2) : 0; LX.uHole.value = br > 0.001 ? 5.6 * smooth(br / 0.22) : 0; LX.uNight.value = n; LX.uSeat.value = st.seatLamp; LX.uGlow.value = st.glow; LX.uLant.value = st.lantern; ext.visible = st.roof > 0; tree.set({ lit: st.tree, cut: st.cut, k: st.treeK, cone: st.cone });
     // 灯：摇、随风、熄走
     const keep = clamp(st.lamps), fl = clamp(st.flow), sway = st.sway, wd = st.wind;
     const gone = fl >= 1 ? st.home : 1; Ls.forEach((L, g) => { L.root.visible = gone > 0.004; if (!L.root.visible) return; L.set({ k: st.lampK * gone, breath: 0.35, halo: st.halo, move: (j, o) => { const i = G[g][j];
@@ -131,15 +131,15 @@ defineSet('lingxiao', (stage) => {
     dome: hole, columnTops: columnTops(), branchTip: V(0.60, 4.18, -22.84), tao: V(0.58, 3.98, -22.83), hold: V(...TAO), isle: V(TAO[0], TAO[1] - 46.4, TAO[2]), kid: V(TAO[0] + 0.98, TAO[1] - 46.30, TAO[2] + 1.18), door: V(0, 0, D.zf), lamps: items,
   };
   // 5-11 的金柱：从洞里斜冲上来，柱端停在玉帝鼻尖前一寸；悟空坐在柱端右侧，头正好与玉帝并排
-  { const a = V(0, -1.2, 1.2), b = nose.clone().add(V(0, -0.33, 0.12)), d = b.clone().sub(V(0, 0, 0)).normalize(); a.set(0, 0, 0).addScaledVector(d, -2.2); anchors.pillar = { a, b, r: 0.24, dir: d, sit: V(0.42, 0, 0).add(b.clone().addScaledVector(d, -1.5)).add(V(0, -0.1, 0)) }; }
+  { const a = V(0, -1.2, 1.2), b = nose.clone().add(V(0, -0.33, 0.12)), d = b.clone().sub(V(0, 0, 0)).normalize(); a.set(0, 0, 0).addScaledVector(d, -2.2); anchors.pillar = { a, b, r: 0.24, dir: d, sit: V(0.50, 0, 0).add(b.clone().addScaledVector(d, -1.5)).add(V(0, -0.1, 0)) }; }
   anchors.taibaiBack = V(-0.42, D.ht, -17.0); anchors.wukong68 = V(3.0, D.ht, -7.6);
   const W = anchors.sill, hui = huiA([W.x, W.y, W.z], Math.PI);
   const cams = { 殿A: DIAN_A, 殿A推: { ...DIAN_A, p: [0, 2.2, 18.9], l: [0, 5.35, -22] }, 挥A: hui,
     '6-3': { a: { p: [-0.05, 3.42, -12.9], l: [0.16, 3.36, -20], fov: 11.5 } },
-    '6-5': { a: { p: [-0.62, 1.0, 3.2], l: [0.5, 4.9, -6], fov: 40 }, b: { p: [-0.62, 1.1, 3.1], l: [0.35, 3.3, -8], fov: 31 }, c: { p: [0.06, 2.35, -2.9], l: [0, 3.42, -8], fov: 17 } },
-    '6-6': { a: { p: [-2.75, 2.75, -4.35], l: [0.42, 3.05, -7.55], fov: 30 }, b: { p: [-3.5, 3.0, -3.5], l: [0.12, 3.22, -7.6], fov: 31 }, c: { p: [2.6, 2.3, -4.6], l: [0.4, 3.6, -6.6], fov: 40 }, d: { p: [2.0, 2.4, -2.2], l: [0.15, 27, -5.7], fov: 58 } },
+    '6-5': { a: { p: [-0.62, 1.0, 3.2], l: [0.5, 4.9, -6], fov: 40 }, deng: { p: [-4.0, 4.75, 2.3], l: [-6.15, 7.0, 4.8], fov: 25 }, deng2: { p: [-4.25, 4.7, 2.5], l: [-6.15, 7.12, 4.8], fov: 24 }, b: { p: [-0.62, 1.1, 3.1], l: [0.35, 3.3, -8], fov: 31 }, c: { p: [0.06, 2.35, -2.9], l: [0, 3.42, -8], fov: 17 } },
+    '6-6': { a: { p: [-2.75, 2.75, -4.35], l: [0.42, 3.05, -7.55], fov: 30 }, b: { p: [-3.5, 3.0, -3.5], l: [0.12, 3.22, -7.6], fov: 31 }, c: { p: [2.6, 2.3, -4.6], l: [0.4, 3.6, -6.6], fov: 40 }, d: { p: [2.0, 2.4, -2.2], l: [0.15, 27, -5.7], fov: 58 }, e: { p: [1.5, 6.4, -3.2], l: [0.1, 27, -5.6], fov: 58 } },
     '6-7': { p: [[0, [1.6, 2.6, 3.2]], [1.1, [3.8, 9, 0.6]], [2.0, [4.2, 23.5, -2.0]], [2.8, [9, 35, 14]], [4.0, [11, 42, 42]], [8.5, [13, 48, 66]]], l: [[0, [0, 24, -6.0]], [1.1, [0, 32, -6]], [2.0, [0, 52, -14]], [2.8, [1, 50, -30]], [4.0, [1, 47, -60]], [8.5, [-6, 52, -120]]], fov: 54 },
-    '6-9': { a: { p: [-0.66, 3.66, -23.95], l: [0.08, 3.62, -22.5], fov: 30 }, b: { p: [0.0, 4.35, -22.98], l: [0, -43, -23.9], fov: 36 }, b2: { p: [1.9, -40.3, -17.6], l: [0.35, -42.55, -22.1], fov: 40 }, c: { p: [-0.5, 3.7, -18.7], l: [0.35, 3.85, -26], fov: 34 }, d: { p: [-0.7, 3.5, -14.8], l: [0.5, 6.7, -30], fov: 46 } },
+    '6-9': { a: { p: [-0.66, 3.66, -23.95], l: [0.08, 3.62, -22.5], fov: 30 }, a2: { p: [-0.52, 3.68, -23.75], l: [0.06, 3.60, -22.5], fov: 29 }, b: { p: [0.0, 4.42, -23.0], l: [0, -43, -23.9], fov: 38 }, b2: { p: [1.9, -40.3, -17.6], l: [0.35, -42.55, -22.1], fov: 40 }, c: { p: [-0.5, 3.7, -18.7], l: [0.35, 3.85, -26], fov: 34 }, d: { p: [-0.7, 3.5, -14.8], l: [0.5, 6.7, -30], fov: 46 } },
     '7-1': { a: pullBack(0), b: pullBack(1) },
   };
   console.log(`# 构建 lingxiao ${(performance.now() - T0).toFixed(0)} ms　${tk.join(' ')}`);
