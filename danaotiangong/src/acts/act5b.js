@@ -232,10 +232,13 @@ export default {
     w.hide('guan', 'zhu').show('guanw', 'zhuw');
     const no = w.point('nose').clone(), ch = w.point('chestF').clone(), hd = w.point('head').clone(), tk = at(t, q0.end + 0.05, q0.end + 0.55, 'io'), P = no.clone().lerp(ch, 0.62).add(V(0.02, -0.03, 0.10));
     w.arm('R', { p: hd.clone().add(V(-0.05, -0.14, 0.02)), space: 'world', pole: [-0.5, -1, 0.3], fingers: [-0.9, 0.1, 0.3], palm: [0.1, 1, 0.1], hand: 'relax' }).arm('L', { p: P.clone().add(V(0.09, 0.03, 0.06)), space: 'world', pole: [0.9, -0.7, 0.7], fingers: [-0.9, 0.1, 0.1], palm: [-0.3, -0.3, -0.9], hand: 'relax' });
-    w.tailNose?.(1, 'L');
+    { // 尾巴从朝天的那侧绕过来，梢搭在下巴底下、桃的上沿：像掖着被角，鼻子和嘴都露着
+      const hb = w.dir('hips', [0, 0, -1]).clone(), hr = w.dir('hips', [1, 0, 0]).clone(), hp = w.point('hips').clone(), hf = w.dir('head', [0, 0, 1]).clone(), hq = w.dir('head', [1, 0, 0]).clone(), hu = w.dir('head', [0, 1, 0]).clone(), H = (b, l) => hp.clone().addScaledVector(hb, b).addScaledVector(hr, l), N = (f, q, u) => no.clone().addScaledVector(hf, f).addScaledVector(hq, q).addScaledVector(hu, u);
+      w.tailTo([H(0.10, 0.06), H(0.01, 0.13), H(-0.14, 0.14), N(0.03, 0.12, -0.17), N(0.03, 0.04, -0.17), N(0.03, -0.04, -0.16), N(0.01, -0.11, -0.13)], 1);
+    }
     c.fx('tao', { p: P, s: 0.066, tint: 'bai', k: 1.15, halo: 0.7 });
     // 他始终没醒：说“漏风”时只有一只眼睁开一条缝，眼里没有光
-    w.expr({ blink: 1 - 0.58 * slit, browIn: 0.8 * wake * (1 - calm), brow: -0.6 * wake * (1 - calm), smile: 0.42 * at(t, q1.end, q1.end + 0.5) }).wink('R', slit > 0 ? 1 : 0); c.say(w, '悟空');
+    w.expr({ blink: 1 - 0.42 * slit, lid: 1 - 0.42 * slit, browIn: 0.8 * wake * (1 - calm), brow: -0.6 * wake * (1 - calm), smile: 0.42 * at(t, q1.end, q1.end + 0.5) }).wink('L', slit > 0 ? 1 : 0); c.say(w, '悟空');
     w.u('uCrack', crack); w.strand('lingL')?.shape({ lift: -30, curl: 125, side: 180 }, 2.2); w.strand('lingR')?.shape({ lift: 0, curl: 30, side: 120 }, 2.2); // 两根翎子都往后、往画面左边倒，不横到老君脸前头
     c.light(0, [1.05, 1.42, -0.55], 0xe6fbff, 4.2 * fl).light(1, [-1.05, 1.42, -0.55], 0xfff3d6, 4.2 * fl).light(2, [0, 0.72, -2.25], 0xf4fcff, (5 + 3 * hold) * fl).light(3, [-0.75, 1.65, 1.5], 0xfff2e2, 1.9);
     c.shadow([0, 0.9, 0], 1.3).focus(no, 0.10);

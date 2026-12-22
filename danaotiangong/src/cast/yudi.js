@@ -42,11 +42,12 @@ class Curtain {
       surf: `float gd=step(.5,bk.z); vec3 q=p*150.+id*37.; float v=fbm3(q); vec3 c=s.col*mix(vec3(.88,.95,.88),vec3(1.05,1.03,.99),fract(id*7.31))*(.84+.3*v); vec3 V=normalize(cameraPosition-wp); float ndv=clamp(dot(n,V),0.,1.);
         /* 珠子透光：背着主光的一侧反而亮起一团，边缘比中心薄 */ vec3 hl=normalize(uKeyDir); float th=pow(clamp(dot(refract(-V,n,.7),hl),0.,1.),3.); s.emit+=uKeyCol*vec3(.95,1.,.86)*(th*.34+pow(1.-ndv,2.)*.07+.035)*mix(vec3(.9,1.,.88),vec3(1.05,1.,.92),v)*uThru*(1.-gd);
         s.emit+=vec3(.85,.93,1.)*uGlint*(1.-gd)*(pow(clamp(dot(reflect(-V,n),normalize(vec3(.3*sin(id*40.),1.,.5+.3*cos(id*23.)))),0.,1.),60.)*(2.+2.*sin(uTime*(1.+id*2.)+id*50.))+.06*pow(1.-ndv,2.));
-        s.col=mix(c*mix(.72,.95,pow(1.-ndv,1.5)),vec3(.78,.54,.2),gd); s.metal=gd; s.rough=mix(.16+.1*v,.3,gd); s.sss*=1.-gd;` });
+        s.col=mix(c*mix(.72,.95,pow(1.-ndv,1.5)),vec3(.78,.54,.2),gd); s.metal=gd; s.rough=mix(.16+.1*v,.3,gd); s.sss*=1.-gd;
+        /* 点了名的那一颗（curtain 的 mark）是朱砂红：白珠挂在白胡子前头，不换个颜色谁也看不见它在动 */ float mk=step(1.5,id)*(1.-gd); s.col=mix(s.col,vec3(.52,.016,.014),mk); s.emit=mix(s.emit,vec3(.055,.002,.002)*(1.+1.5*ndv),mk); s.rough=mix(s.rough,.12,mk); s.sss=mix(s.sss,vec3(.10,.004,.003),mk);` });
     const geo = (w, h) => { const b = new THREE.SphereGeometry(BR, w, h), c = new THREE.CylinderGeometry(0.0026, 0.0026, PITCH - BR * 1.86, 6, 1, true).translate(0, PITCH / 2, 0), P = [], N = [], UVs = [], B = [], I = []; let o = 0; for (const [g, z] of [[b, 0], [c, 255]]) { P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); UVs.push(...g.attributes.uv.array); const m = g.attributes.position.count; for (let i = 0; i < m; i++) B.push(255, 128, z, 0); I.push(...[...g.index.array].map((x) => x + o)); o += m; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UVs, 2)); g.setAttribute('bake', new THREE.BufferAttribute(new Uint8Array(B), 4, true)); g.setIndex(I); return g; };
     const grp = this.mesh = new THREE.Group(); grp.matrixAutoUpdate = false; this.im = [[front.length, geo(11, 7), 0], [back.length, geo(6, 4), front.length]].map(([c, g, off]) => { const m = new THREE.InstancedMesh(g, jade, c * BEADS), id = new Float32Array(c * BEADS); for (let i = 0; i < id.length; i++) id[i] = hash(i * 1.7 + off); g.setAttribute('iid', new THREE.InstancedBufferAttribute(id, 1)); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixWorldAutoUpdate = false; m.matrixAutoUpdate = false; m.instanceMatrix.usage = THREE.DynamicDrawUsage; m.userData.off = off; grp.add(m); return m; });
   }
-  reset() { this.o = { sway: 0.25, open: 0, side: 1, lift: 0, gust: 0, calm: 0, wind: 0, only: null, tip: null }; if (this.mesh) this.mesh.visible = this.on = true; }
+  reset() { this.o = { sway: 0.25, open: 0, side: 1, lift: 0, gust: 0, calm: 0, wind: 0, only: null, tip: null, bend: null, mark: -1 }; if (this.mesh) this.mesh.visible = this.on = true; }
   show(v) { this.on = v; if (this.mesh) this.mesh.visible = v; return this; }
   follow() {
     const a = this.a, h = INDEX.head, M = a.root.matrixWorld, T = [0, 0, 0]; this.sc = a.w.sc; this.pins.forEach((q, i) => { a.skin(T, h, q.p); _v.set(...T).applyMatrix4(M); this.g[i * 3] = _v.x; this.g[i * 3 + 1] = _v.y; this.g[i * 3 + 2] = _v.z; });
@@ -82,6 +83,17 @@ class Curtain {
   place() {
     const { x, sc } = this, P = [0, 0, 0], N2 = [0, 0, 0], u0 = 0.006 / (this.L * (NODE - 1)), at = (i, u, o) => { const f = clamp(u) * (NODE - 1), j = Math.min(NODE - 2, Math.floor(f)), t = f - j, b = i * NODE * 3, a = (k, z) => x[b + Math.max(0, Math.min(NODE - 1, k)) * 3 + z], t2 = t * t, t3 = t2 * t; for (let z = 0; z < 3; z++) o[z] = 0.5 * (2 * a(j, z) + (a(j + 1, z) - a(j - 1, z)) * t + (2 * a(j - 1, z) - 5 * a(j, z) + 4 * a(j + 1, z) - a(j + 2, z)) * t2 + (3 * a(j, z) - a(j - 1, z) - 3 * a(j + 1, z) + a(j + 2, z)) * t3); return o; };
     for (const m of this.im) { const n = m.count / BEADS, off = m.userData.off; for (let s = 0; s < n; s++) for (let b = 0; b < BEADS; b++) { const u = u0 + ((b + 0.5) / BEADS) * (1 - u0); at(off + s, u, P); at(off + s, u - 0.03, N2); if (this.o.tip && !off && b === BEADS - 1 && s === this.o.tip[0]) { const an = this.o.tip[1], r = PITCH * sc * (1 + (this.o.tip[2] || 0)); P[0] = N2[0] + this.R[0] * Math.sin(an) * r; P[1] = this.o.tip[2] ? N2[1] - Math.cos(an) * r : P[1] + (1 - Math.cos(an)) * r; P[2] = N2[2] + this.R[2] * Math.sin(an) * r; } _v.set(N2[0] - P[0], N2[1] - P[1], N2[2] - P[2]).normalize(); _q.setFromUnitVectors(UP, _v); const k = sc * (0.96 + 0.07 * hash(b * 3.3 + s * 11 + off)) * (this.o.tip?.[3] && !off && b === BEADS - 1 && s === this.o.tip[0] ? this.o.tip[3] : 1); _m.compose(_v.set(P[0], P[1], P[2]), _q, _s.set(k, k, k)); m.setMatrixAt(s * BEADS + b, _m); } m.instanceMatrix.needsUpdate = true; }
+    if (this.o.bend) this.bendTail(at, u0);
+    const mk = this.o.mark; if (mk !== this.mk) { const a = this.im[0].geometry.attributes.iid; for (let s = 0; s < this.im[0].count / BEADS; s++) { const i = s * BEADS + BEADS - 1; a.array[i] = s === mk ? 2 : hash(i * 1.7); } a.needsUpdate = true; this.mk = mk; }
+  }
+  /** 一串珠子最下面 n 颗连着线一起弯过去：每一节在原来的走向上多转一点，越往下转得越多。线是一节一节接着的，怎么弯都不断；弯的时候略往前翘，从旁边几串前头过去，不穿 */
+  bendTail(at, u0) {
+    const [s, a, n = 4] = this.o.bend, { sc, R, F } = this, m = this.im[0], P = [0, 0, 0], A = [0, 0, 0], B = [0, 0, 0], C = at(s, u0 + ((BEADS - n - 0.5) / BEADS) * (1 - u0), [0, 0, 0]);
+    for (let b = BEADS - n; b < BEADS; b++) {
+      const u = u0 + ((b + 0.5) / BEADS) * (1 - u0), q = ((b - BEADS + n + 1) / n) ** 1.25 * a, sn = Math.sin(q), cs = Math.cos(q), fw = 0.34 * Math.abs(sn); at(s, u, A); at(s, u - (1 - u0) / BEADS, B);
+      let l = 0; for (let z = 0; z < 3; z++) { P[z] = (A[z] - B[z]) * cs + R[z] * sn * PITCH * sc + F[z] * fw * PITCH * sc; l += P[z] * P[z]; } l = (PITCH * sc) / (Math.sqrt(l) || 1); _v.set(-P[0], -P[1], -P[2]).normalize(); _q.setFromUnitVectors(UP, _v); for (let z = 0; z < 3; z++) C[z] += P[z] * l;
+      const k = sc * (b === BEADS - 1 && this.o.mark === s ? 1.14 : 1); _m.compose(_v.set(C[0], C[1], C[2]), _q, _s.set(k, k, k)); m.setMatrixAt(s * BEADS + b, _m);
+    }
   }
 }
 

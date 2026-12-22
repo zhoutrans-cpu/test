@@ -118,7 +118,7 @@ function s02(t, u, c) {
   c.set('butian', { mode: 'sky' }); const C = cells(), T0 = PRESS[0][0], far = at(t, 4.4, 8, 'lin'), sp = (x, w) => w * Math.log(1 + Math.exp(x / w)), D = 13 * Math.exp(0.5 * t - 0.36 * (sp(t - 2.75, 0.25) - sp(t - 4.7, 0.3))), unit = UN * lerp(1, 2.5, at(t, 4.7, 7.9));
   const cell = (i) => V(S1.x + C[i].q[0] * unit, S1.y + C[i].q[1] * unit, S1.z), n = c.actor('nvwa').scale(100).at(-38, -52, 0), bow = at(t, 5.6, 7.8);
   // 头跟着手里那块走，慢半拍；最后整个人弓成一道弯
-  const down = at(t, 1.5, 3.45), nod = PRESS.reduce((v, [T], i) => v + (i ? 2.2 : 4) * hit(t, T, 4) * at(t, T, T + 0.14), 0), gh = at(t, 5.55, 6.45); n.face(80, 4 + 5 * bow, 0).torso(lerp(-7, 8, down) + 5 * bow, 6, 0).head(lerp(-9, 13, down) + nod - 4 * bow, 6, 4).ghost(gh);
+  const down = at(t, 1.5, 3.45), nod = PRESS.reduce((v, [T], i) => v + (i ? 2.2 : 4) * hit(t, T, 4) * at(t, T, T + 0.14), 0), gh = at(t, 5.55, 6.45); n.face(80, 4 + 5 * bow, 0).torso(lerp(-7, 8, down) + 5 * bow, 6, 0).head(lerp(-9, 13, down) + nod - 4 * bow, 6, 4).ghost(gh, { root: at(t, 4.5, 5.3) });
   n.wind([-1, 0.12 + 0.10 * far, -0.25], { len: lerp(1.9, 11, at(t, 4.4, 7.8)), spread: lerp(1, 6.5, at(t, 4.6, 7.8)), gain: lerp(0.10, 1, at(t, 2.6, 4.2)) * lerp(1, 0.7, at(t, 5, 7)), river: 3.6 * at(t, 5, 7.6), sway: lerp(1, 3, at(t, 5, 8)) }).tail([lerp(-0.5, 0.62, bow), -1, -0.3], { len: lerp(3.4, 2.7, bow), curl: lerp(1.3, 0.75, bow) });
   // 只有一只手（另一只在暗里）：第一块是她送上去的；后面的石头自己从黑里浮上来，她一块接一块地点过去，越点越快
   const K = [[0.6, V(-7, -5, 17)], [1.72, S0, 'out3'], [2.15, S0], [3.15, V(13.2, 19.4, 8.5)], [3.50, V(11.9, 18.9, 9.8)]]; // 第一下：拢上来拈住，送上去，停一口气，往回收，再按
@@ -168,7 +168,7 @@ function s03a(t, u, c) {
   c.set('butian', { mode: 'sky' }); const G = V(17, 9.5, 0), unit = 5.6, cup = at(t, 3.70, 4.38), send = at(t, 4.32, SWAP, 'in');
   let on = 0, pr = 0, sag = 0; TRY.forEach(([a, b], i) => { pr = Math.max(pr, at(t, a - 0.26, a - 0.02) * (1 - at(t, b, b + (i ? 0.40 : 0.22)))); on = Math.max(on, at(t, a, a + (i ? 0.08 : 0.24)) * (t < b ? 1 : 0), t >= b ? Math.max(0, 0.7 * Math.exp(-(t - b) * 16), 0.30 * win(t, b + 0.12, b + 0.22, 0.04)) : 0); sag = Math.max(sag, at(t, b + 0.1, b + 0.4) * (1 - at(t, (TRY[i + 1]?.[0] ?? 99) - 0.2, TRY[i + 1]?.[0] ?? 99))); });
   const warm = Math.max(on, cup * (0.40 + 0.08 * Math.sin(t * 5)) * at(t, 4.0, 4.35)), S = G.clone().add(V(0, -0.9 * sag * (1 - cup), 0.4 * pr)), blow = at(t, 1.52, 1.82) * (1 - at(t, 1.90, 2.30)), lean = at(t, 1.46, 1.84) * (1 - at(t, 1.92, 2.45));
-  const close = at(t, 2.95, 3.75) * (1 - at(t, 4.05, 4.75)), cp = V(3, 14, 64 - 3 * at(t, -0.5, 4.4, 'io')).lerp(V(0.5, 13.0, 50), close), look = V(-3.6, 14.6, 0).lerp(V(-7.2, 14.0, 0), close); // 她笑的那一下，镜头往她脸上靠过去
+  const close = at(t, 2.95, 3.75) * (1 - at(t, 4.05, 4.75)), cp = V(3, 14, 64 - 3 * at(t, -0.5, 4.4, 'io')).lerp(V(0.5, 13.0, 50), close), look = V(-3.6, 14.6, 0).lerp(V(-5.0, 14.0, 0), close); // 她笑的那一下，镜头往她脸上靠过去
   S.lerp(V(10.5, 12.6, 12), at(t, 3.95, 4.5)).lerp(cp.clone().add(V(2.4, 4.6, -3)), send); // 末了掌根正好堵住镜头
   const n = c.actor('nvwa').scale(100).at(-38, -52, 0).face(80, 5 + 2.0 * lean, 0).torso(6 + 3 * lean + 0.8 * Math.sin(t * 1.5), 6, 0).wind([-1, 0.14, -0.25], { gain: 0.8 }), tl = at(t, 3.15, 3.65), wait = at(t, 0.5, 0.9) * (1 - at(t, 1.45, 1.6)), stun = win(t, 2.86, 3.12, 0.14, 0.3);
   n.head(13 + 3 * wait + 6 * blow - 3 * stun - 5 * tl - 3 * cup, 8 - 30 * tl, 4 - 4 * wait + 17 * tl - 6 * cup).smile(at(t, 3.35, 3.95)); // 歪头时脸也转过来小半，嘴角才看得见
@@ -193,7 +193,7 @@ defineFx('a0_hui', () => {
   const u = { uX: { value: 0 }, uDd: { value: V(1, 0, 0) }, uLw: { value: new THREE.Vector2(26, 13) } }, m = fxMat({ add: false, side: THREE.DoubleSide, fog: 0, uniforms: u, vdecl: 'uniform vec3 uDd; uniform vec2 uLw;', vs: 'vec3 fw=normalize(cameraPosition-(modelMatrix*vec4(0.,0.,0.,1.)).xyz), a1=normalize(uDd-fw*dot(uDd,fw)), b1=cross(fw,a1); p=a1*(position.x+.5-.04)*uLw.x+b1*position.y*uLw.y;', decl: 'uniform float uX;',
     fs: `vec2 q=vec2(vUv.x*2.,(vUv.y-.5)*2.); float x=uX, pr=1.-exp(-x*2.5); float s=q.x*.5; /* 0..1 沿着气流 */
       vec2 o=vec2(q.x*3.2-pr*4.2,q.y*2.1/(.45+s*.9)); vec3 w=vec3(fbm3(vec3(o*1.2,x*.55)),fbm3(vec3(o*1.2+9.,x*.55)),0.)-.5; float n=fbm3(vec3(o*1.5+w.xy*2.6,x*.6+3.)), n2=fbm3(vec3(o*4.2+w.xy*3.4,x*1.1)); float wid=.16+.86*pow(s,.70)*(.45+.55*pr); float bd=exp(-pow(abs(q.y+(n-.5)*.35)/wid,2.)*2.2);
-      float fr=smoothstep(pr*1.02+.02,pr*.62-.05,s+(n-.5)*.30), tl=smoothstep(pr*.62-.34,pr*.95-.06,s+(n2-.5)*.22); float d=bd*fr*mix(1.,tl,smoothstep(.12,.5,x)); d*=smoothstep(.26,.72,n*.75+n2*.42)*1.35; d*=smoothstep(0.,.05,x)*(1.-smoothstep(.45,1.25,x))*smoothstep(0.,.03,s)*smoothstep(1.,.86,s)*smoothstep(1.,.75,abs(q.y));
+      float fr=smoothstep(pr*1.02+.02,pr*.62-.05,s+(n-.5)*.30), tl=smoothstep(pr*.62-.34,pr*.95-.06,s+(n2-.5)*.22); float d=bd*fr*mix(1.,tl,smoothstep(.12,.5,x)); d*=smoothstep(.16,.86,n*.80+n2*.34)*1.7; d*=smoothstep(0.,.05,x)*(1.-smoothstep(.45,1.25,x))*smoothstep(0.,.03,s)*smoothstep(1.,.86,s)*smoothstep(1.,.75,abs(q.y));
       float lt=smoothstep(.25,.85,n2+(q.y)*.30); col=mix(vec3(.52,.44,.42),vec3(1.55,1.22,.82),lt)*d+vec3(1.,.80,.50)*pow(d,2.5)*.7; a=clamp(d*.50,0.,.8); col*=uK; a*=uK;` });
   const o = mesh(new THREE.PlaneGeometry(1, 1), m, { cast: false, receive: false, cull: false, order: 16 }), root = new THREE.Group(); root.add(o);
   return { root, set({ pos = V(), dir = V(1, 0, 0), x = 0, k = 1, L = 23, W = 17 } = {}) { root.position.copy(pos); u.uDd.value.copy(dir).normalize(); u.uX.value = Math.max(0, x); u.uLw.value.set(L, W); m.uniforms.uK.value = k; root.visible = x > 0 && x < 1.3; } };
@@ -322,8 +322,8 @@ function s04(t, u, c) {
     w.at(sit).face(sit.clone().add(F)).pose('houSit').alive(0.35 * (1 - S.hold));
     w.mood('愣', (1 - at(t, 3.5, 3.9)) * (1 - 0.75 * peek) + at(t, BOOM + 0.45, BOOM + 0.8));
     if (S.inhale > 0 || S.burst > 0) w.mood('喷嚏', Math.max(S.inhale, 1 - at(q, 0.35, 0.75)) * (q < 0.8 ? 1 : 0));
-    const bl = Math.max(blink(t, [2.68, 5.9, 6.05, 7.5, 9.2]), rub * 0.8, 0.96 * S.hold, 0.16 * peek * (1 - S.sniff), q > 0 ? 1 - at(q, 0.35, 0.55) : 0, 0.55 * S.inhale);
-    w.u('uSpark', 1 - 0.65 * peek).expr({ squint: Math.min(0.92, 0.52 * peek + 0.5 * S.sniff * (1 - 0.8 * peek)), pucker: 0.5 * S.sniff, ...(bl > 0.01 ? { blink: bl } : {}) }); if (S.inhale > 0 && q < 0) w.expr({ open: 0.34, pucker: 0.05, teeth: 0, smile: -0.1 }, S.inhale); // 吸气时嘴是微张的圆，不撅成鸭嘴
+    const bl = Math.max(blink(t, [2.68, 5.9, 6.05, 7.5, 9.2]), rub * 0.8, 0.96 * S.hold, 0.10 * peek * (1 - S.sniff), q > 0 ? 1 - at(q, 0.35, 0.55) : 0, 0.55 * S.inhale);
+    w.u('uSpark', 1 - 0.65 * peek).expr({ squint: Math.min(0.92, 0.28 * peek + 0.5 * S.sniff * (1 - 0.8 * peek)), pucker: 0.5 * S.sniff, ...(bl > 0.01 ? { blink: bl } : {}) }); if (S.inhale > 0 && q < 0) w.expr({ open: 0.34, pucker: 0.05, teeth: 0, smile: -0.1 }, S.inhale); // 吸气时嘴是微张的圆，不撅成鸭嘴
     w.lean([-12 * S.inhale - 3 * S.sniff + 34 * S.burst + 3 * rub, 0, 0]).head({ pitch: -13 * S.inhale + 26 * S.burst - 6 * S.sniff - 5 * peek - 9 * rise * (1 - rub) + 10 * rub, yaw: 10 * peek, roll: 7 * peek - 7 * rub + 4 * back });
     if (shade > 0) w.arm('R', { space: 'head', p: [HX, -0.77, 1.5], pole: [0.9, -1, 0.1], fingers: [0.05, 1, 0.02], palm: [0, -0.1, 1], hand: [-10, -4, -6, 2, 4, 0, 6, 40] }, shade);
     if (peek > 0) c.light(1, w.point('palmR').add(V(0.12, 0.10, -0.26)), 0xffa868, 0.9 * peek, 0.9); // 太阳那一侧的一小盏：给指头和脸颊勾一道暖边，手才从脸上分得开

@@ -120,7 +120,8 @@ export default {
     const out = k1 * (1 - at(T, 1.9, 2.9)); c.focus(w.point('eye'), lerp(0.55, 0.05, out));
     // —— 光：殿里的灯压半档，人才从那片灯河前头站出来；脸由窗外那一片星光照亮
     // 殿里整个压暗，画面里最亮的是他的脸；人身后只剩一河灯，虚着
-    const q2 = at(T, 1.9, 3.6); c.fog({ col: cv(0xf3ebdd, 0x2c3350, q2) }); c.key({ dir: [0.55, 0.6, 0.75], col: 0xfff0d8, int: lerp(2.3, 0.18, q2) }); c.fill({ dir: [0.3, 0.2, -1], col: 0xcfdcff, int: (0.55 * at(T, 1, 2) + 0.2) * (1 - 0.72 * q2) }); c.rim({ col: 0xfff0d4, int: 1.5, dir: [0.2, 0.5, -1], p: 2.6 }); c.hemi({ int: lerp(0.80, 0.075, q2) }); c.look({ env: { k: lerp(0.34, 0.03, q2) } }); c.post({ con: 1.2, vig: lerp(0.34, 0.46, q2), hiTint: [0.03, 0.012, -0.03] });
+    const q2 = at(T, 1.9, 3.6); c.fog({ col: (Math.round(lerp(0xf2, 0x26, q2)) << 16) | (Math.round(lerp(0xec, 0x2c, q2)) << 8) | Math.round(lerp(0xe2, 0x46, q2)) }); // 殿里那层白雾也得跟着沉下去，不然灯压了墙还是亮的
+    c.key({ dir: [0.55, 0.6, 0.75], col: 0xfff0d8, int: lerp(2.3, 0.18, q2) }); c.fill({ dir: [0.3, 0.2, -1], col: 0xcfdcff, int: (0.55 * at(T, 1, 2) + 0.2) * (1 - 0.72 * q2) }); c.rim({ col: 0xfff0d4, int: 1.5, dir: [0.2, 0.5, -1], p: 2.6 }); c.hemi({ int: lerp(0.80, 0.075, q2) }); c.look({ env: { k: lerp(0.34, 0.03, q2) } }); c.post({ con: 1.2, vig: lerp(0.34, 0.46, q2), hiTint: [0.03, 0.012, -0.03] });
     c.light(0, [W.x - 1.6, W.y + 2.3, W.z - 2.2], 0xfff2de, 19 * at(T, 1.0, 2.8), 5.5); c.shadow([W.x, W.y + 0.9, W.z], 1.8);
     // 怀里那颗桃：光是橘红的，从领口甲缝里透出来，一小团
     const ch = w.point('chest').clone().addScaledVector(w.dir('chest', [0, 0, 1]), 0.17), fr = clamp(w.dir('chest', [0, 0, 1]).dot(c.stage.camPos.clone().sub(ch).normalize()) * 1.6 - 0.2), cp = 1 + 0.10 * Math.sin(t * 2.1); w.u('uChest', 0.05); c.light(1, ch.clone().add(V(0, 0.10, -0.06)), ORANGE_LIT, 0.42 * cp, 0.9); c.fx('lidian', { key: 'xiong', p: ch, col: ORANGE, k: 0.40 * cp * fr, px: 34 });
