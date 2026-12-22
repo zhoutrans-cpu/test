@@ -50,7 +50,7 @@ def mix(TL, dst, wav=False, rng_=None):
     if TL.get('sfx'):
         import sfx as X
         for e in TL['sfx']:
-            x = X.get(e['name'], e.get('dur'), e.get('seed', 0), **e.get('args', {})); 
+            a = dict(e.get('args') or {}); x = X.get(e['name'], a.pop('dur', e.get('dur')), a.pop('seed', e.get('seed', 0)), **a); 
             if e.get('pitch'): x = shift(x, e['pitch'])
             x = fit(x, {k: v for k, v in e.items() if k not in ('dur',)}); x = st(x, e['pan']) if e.get('pan') else x; s = where(e['t']); w = e.get('wet', s.get('wet', .12))
             if e.get('bare'): place(bare, reverb(x, s['room'], w, tail=False) if w else x, e['t']); continue

@@ -186,7 +186,7 @@ def _(d, s):
 @sfx('呐喊', '战阵呐喊：数百天兵“杀——”', 3.2, -16)
 def _(d, s): return crowd(['杀！', '杀啊！', '冲啊！', '喝！'], MALE, 90, d, s, (-2, 3), (-1, 1), shout=.9, spread=.16)
 @sfx('锁链', '锁链哗啦', 2.2, -21)
-def _(d, s): o = grains(d - .4, 34, lambda r: (bar(r.uniform(1400, 3300), .16, int(r.integers(30)), 5, .8, dur=.22), r.uniform(.1, .9)), s, lambda u: .35 + .65 * np.abs(np.sin(2.6 * np.pi * u)), .5); return reverb(o, 'plate', .1)[:N(d)]
+def _(d, s): o = grains(max(.12, d - .4), 34, lambda r: (bar(r.uniform(1400, 3300), .16, int(r.integers(30)), 5, .8, dur=.22), r.uniform(.1, .9)), s, lambda u: .35 + .65 * np.abs(np.sin(2.6 * np.pi * u)), .5); return reverb(o, 'plate', .1)[:N(d)]
 @sfx('剑出鞘', '兵刃出鞘', 1.3, -21)
 def _(d, s): n = N(d); m = N(.32); e = pad(band(white(m, s), 2000, 13000) * np.linspace(.1, 1, m) ** 1.5, n); y = modal(e * .02, [2130, 3240, 4710, 6350, 8800], [.9, .8, .6, .45, .3], [1, .8, .8, .6, .4], 1 + .1 * np.minimum(1, T(n) / .32)); return reverb(st(y / np.abs(y).max() + e * .25, 0, .6), 'plate', .22)[:n]
 # ——— 生灵
@@ -252,7 +252,7 @@ def _(d, s, bpm=62):
     return reverb(st(eq(sat(o, 1.8), ('lp', 700))), 'cave', .08)[:N(d + .4)]
 @sfx('针变柱', '定海神针由针长成巨柱：细鸣一路沉下去，最后大地一震', 5, -14)
 def _(d, s):
-    n = N(d); L = d - 1.4; m = N(L); u = np.linspace(0, 1, m); f = 2400 * (62 / 2400) ** (u ** .8); o = np.zeros((n, 2), np.float32); B = np.array([1, 2.756, 5.404, 8.933]); 
+    L = d - 1.4 if d > 1.9 else d * .7; n = N(max(d, L + 1.6)); m = N(L); u = np.linspace(0, 1, m); f = 2400 * (62 / 2400) ** (u ** .8); o = np.zeros((n, 2), np.float32); B = np.array([1, 2.756, 5.404, 8.933]); 
     for j, q in enumerate(B): x = np.sin(2 * np.pi * np.cumsum(f * q * (1 + .002 * wobble(m, 8, (s, j)))) / SR) * (f * q < 15000) * (.3 + .7 * u) / (j + 1) ** .8; place(o, st((x * (1 + .4 * np.sin(2 * np.pi * np.cumsum(6 + 18 * u) / SR))).astype(np.float32), (-.3, .4, -.5, .6)[j]), 0, .35)
     place(o, turb(m, s, 60 + 160 * u, 1.2, -5, .2, 3) * (u ** 2)[:, None] * 2., 0); place(o, grains(L, 30, lambda r: (stone(r.uniform(300, 2000), .06, int(r.integers(60)), .2), r.uniform(.1, .5)), s, lambda v: v ** 2), 0, .7); place(o, get('重击3', None, s) * 1.1, L); place(o, st(bar(92, 3.5, s, 7, .7, dur=1.4)), L, .5); return fade(reverb(sat(o, 1.3), 'cave', .2)[:n], .1, .5)
 @sfx('变小', '巨柱缩回绣花针：一路尖上去，叮', 1.6, -20)
@@ -315,7 +315,7 @@ def _(d, s, m=86): return reverb(st(bell(m, .6, 'chime', seed=s)), 'hall', .22)[
 @sfx('呼噜', '均匀的小呼噜（悟空在炉里）', 5.2, -26)
 def _(d, s):
     o = np.zeros(N(d), np.float32)
-    for i in range(int(d / 2.6)): m = N(1.05); u = np.linspace(0, 1, m); f = 52 + 6 * u; p = np.cumsum(f) / SR; g = (np.maximum(0, np.sin(2 * np.pi * p)) ** 6).astype(np.float32); place(o, (_air(m, (s, i), [(330, 1.2), (900, .7), (2100, .25)], 2) * (.25 + g * 2.2)) * np.sin(np.pi * u ** .8) ** 1.2, i * 2.6, 1); m = N(.8); u = np.linspace(0, 1, m); place(o, _air(m, (s, i, 1), [(1300 - 300 * u, 1), (2800, .4)], 3) * np.sin(np.pi * u) ** 2, i * 2.6 + 1.35, .35)
+    for i in range(max(1, int(d / 2.6))): m = N(1.05); u = np.linspace(0, 1, m); f = 52 + 6 * u; p = np.cumsum(f) / SR; g = (np.maximum(0, np.sin(2 * np.pi * p)) ** 6).astype(np.float32); place(o, (_air(m, (s, i), [(330, 1.2), (900, .7), (2100, .25)], 2) * (.25 + g * 2.2)) * np.sin(np.pi * u ** .8) ** 1.2, i * 2.6, 1); m = N(.8); u = np.linspace(0, 1, m); place(o, _air(m, (s, i, 1), [(1300 - 300 * u, 1), (2800, .4)], 3) * np.sin(np.pi * u) ** 2, i * 2.6 + 1.35, .35)
     return st(o)
 def _spin(modes, t6, r0, r1, amp, tail):
     """落地打转（欧拉圆盘）：越转越快、越来越低平，最后戛然而止"""

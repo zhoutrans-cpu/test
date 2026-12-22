@@ -7,11 +7,11 @@
 import { rough, HD, HC, HEADS, H } from './wukong_base.mjs';
 import * as S from '../lib/sdf.mjs';
 import * as Lid from '../../src/cast/wk_d_lids.js';
-const { v3, sstep, clamp } = S;
+const { v3, sstep, clamp } = S, smax = (a, b, k) => -S.smin(-a, -b, k);
 
 export default ({ fast } = {}) => {
   const R = rough(), J = R.J, u = HD, h = (x, y, z) => [HC[0] + x * u, HC[1] + y * u, HC[2] + z * u], r3 = (a, b, c) => [a * u, b * u, c * u], HL = (x, y, z) => [x / u, (y - HC[1]) / u, (z - HC[2]) / u];
-  const er = 0.171 * u, EY = [0.18, -0.052, 0.192]; // 眼球半径、眼心。眼心压低一点，冠箍下面才有眉毛的戏
+  const er = 0.171 * u, EY = [0.184, -0.052, 0.196]; // 眼球半径、眼心。眼心压低一点，冠箍下面才有眉毛的戏
   const W = 0.168, seamY = (x) => { const a = Math.min(1.2, Math.abs(x) / W); return -0.294 + 0.038 * a ** 2.3 - 0.004 * Math.exp(-((x / 0.03) ** 2)); }; // 嘴缝：一道又长又薄、两头上翘的弧
   for (const [s, m] of [['L', 1], ['R', -1]]) { J['eye' + s] = h(m * EY[0], EY[1], EY[2]); J['brow' + s] = h(m * 0.17, 0.12, 0.35); J['mouth' + s] = h(m * 0.158, -0.262, 0.35); J['lidU' + s] = h(m * 0.2, -0.26, 0.2); }
   J.lidDL = h(0, -0.262, 0.4); J.lidDR = h(0, -0.325, 0.39); J.jaw = h(0, -0.19, 0.03);
@@ -34,18 +34,21 @@ export default ({ fast } = {}) => {
   head = head.push2(h(0.2, -0.155, 0.33), r3(0.11, 0.06, 0.1), 0.014 * u); // 苹果肌
   head = head.push(h(0, -0.35, 0.36), r3(0.08, 0.02, 0.06), -0.007 * u); // 颏唇沟
   // 嘴缝与口腔。缝口细、往里渐宽：外面看只是一道墨线，里头上下唇彻底断开，张嘴才不会拉出一层膜
-  const TILT = 0.17, LZ = 0.42, lipT = fast ? 0.0062 : 0.0034, thick = (x) => lipT * Math.sqrt(Math.max(0, 1 - Math.abs(x / W) ** 3)), cav = [0.142, 0.078, 0.142], CV = [0, -0.286, 0.238]; // TILT：每往里 1，缝往上 0.17
+  const TILT = 0.17, LZ = 0.42, lipT = fast ? 0.0062 : 0.0034, thick = (x) => lipT * Math.sqrt(Math.max(0, 1 - Math.abs(x / W) ** 3)), cav = [0.128, 0.078, 0.142], CV = [0, -0.286, 0.238]; // TILT：每往里 1，缝往上 0.17
   head = head.stroke([h(0, -0.185, 0.45), h(0, -0.228, 0.45), h(0, -0.27, 0.44)], 0.018 * u, -0.003 * u, { taper: 0.4 }); // 人中
   const lipTab = []; for (let i = 0; i <= 20; i++) { const x = (i * W) / 20, p = head.hit(h(x, seamY(x) + 0.012, 0.8), [0, 0, -1]); lipTab.push(p ? (p[2] - HC[2]) / u : 0.35); } const lipZ0 = (X) => lipTab[clamp(Math.round((Math.abs(X) / W) * 20), 0, 20)];
   const slit = S.custom((x, y, z) => { const [X, Y, Z] = HL(x, y, z), a = Math.abs(X), dp = clamp(lipZ0(X) - 0.014 - Z, 0, 0.09), t = thick(X) + 0.13 * dp * (1 - sstep(W * 0.8, W, a)); return Math.max((Math.abs(Y - seamY(X) - (LZ - Z) * TILT) - t) * 0.95, a - W, 0.2 - Z) * u; }, [h(-W, -0.42, 0.18), h(W, -0.16, 0.56)]);
   const headSolid = head;
   head = head.sub(slit, 0.008 * u).sub(S.ellipsoid(r3(...cav), h(...CV)).inter(headSolid.round(-0.022 * u), 0.004 * u), 0);
   head = head.push2(h(0.196, -0.238, 0.29), r3(0.026, 0.034, 0.05), -0.003 * u); // 嘴角的小涡
+  // 眼窝：眼这么大，内眼角朝鼻梁与嘴吻那一侧会埋进肉里。绕着眼裂削一圈漏斗，眼皮才接得上皮，鼻梁两侧也有了该有的坡
+  const CYw = Math.cos((Lid.YAW * Math.PI) / 180), SYw = Math.sin((Lid.YAW * Math.PI) / 180), fun = S.custom((x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, X = (CYw * x - SYw * z) / r, Y = y / r, Z = SYw * x + CYw * z; if (Z < 0) return 0.02; const o = Math.max(0, Y - Lid.RIMU(X), Lid.RIMD(X) - Y, Lid.A0 - X, X - Lid.A1); const nz = (0.03 + 0.016 * sstep(-0.04, -0.1, y / u) - (x / u + EY[0])) * u; /* 鼻梁与鼻翼留着，漏斗只到它的侧壁 */ return smax(smax(((1.1 + 4 * o + 45 * o * o) * er - r) * 0.25, nz, 0.01 * u), r - 1.48 * er, 0.02 * u); }, [[-2.2 * er, -2.2 * er, 0], [2.2 * er, 2.2 * er, 2.2 * er]]);
+  head = head.sub(fun.at(J.eyeL).mirrorX(), 0.012 * u);
   const headBare = head; // 毛根、眉、眼眶都从这一层上量
 
   // ————————————————————————————————— 眼眶。先在没开口的皮上量出眼皮要接到哪儿，再开口
-  const outR = (x, y) => { const d = Lid.dir(x, y); for (let r = 1.0; r < 1.34; r += 0.004) if (headBare.d(v3.add(J.eyeL, d, r * er)) > 0) return r; return 1.34; }, cols = Array.from({ length: Lid.NU + 1 }, (_, i) => Lid.colA(i)), rim = { u: cols.map((a) => outR(a, Lid.RIMU(a))), d: cols.map((a) => outR(a, Lid.RIMD(a))) };
-  const CYw = Math.cos((Lid.YAW * Math.PI) / 180), SYw = Math.sin((Lid.YAW * Math.PI) / 180), win = S.custom((x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, X = (CYw * x - SYw * z) / r, Y = y / r, Z = SYw * x + CYw * z; return Math.max((Y - Lid.RIMU(X)) * r, (Lid.RIMD(X) - Y) * r, (Lid.A0 - X) * r, (X - Lid.A1) * r, 0.1 * er - Z, r - 1.5 * er); }, [[-1.5 * er, -1.5 * er, -0.4 * er], [1.5 * er, 1.5 * er, 1.5 * er]]);
+  const outR = (x, y) => { const d = Lid.dir(x, y); for (let r = 1.0; r < 1.9; r += 0.004) if (headBare.d(v3.add(J.eyeL, d, r * er)) > 0) return r; return 1.9; }, cols = Array.from({ length: Lid.NU + 1 }, (_, i) => Lid.colA(i)), rim = { u: cols.map((a) => outR(a, Lid.RIMU(a))), d: cols.map((a) => outR(a, Lid.RIMD(a))) };
+  const win = S.custom((x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, X = (CYw * x - SYw * z) / r, Y = y / r, Z = SYw * x + CYw * z; return Math.max((Y - Lid.RIMU(X)) * r, (Lid.RIMD(X) - Y) * r, (Lid.A0 - X) * r, (X - Lid.A1) * r, 0.1 * er - Z, r - 1.3 * er, (0.024 - (x / u + EY[0])) * u); }, [[-2 * er, -2 * er, -0.4 * er], [2 * er, 2 * er, 2 * er]]);
   head = head.sub(win.at(J.eyeL).mirrorX(), 0.0004);
 
   // ————————————————————————————————— 毛的大形：每一束“火苗”= 根、两个弯、梢。同一份数据既长出 SDF 里的体积，也长出毛束
@@ -152,7 +155,7 @@ export default ({ fast } = {}) => {
   const face = (x, y, z) => {
     const [X, Y, Z] = HL(x, y, z), ax = Math.abs(X), s = x > 0 ? 'L' : 'R', o = {}; if (Z < 0.02) return o;
     const dy = Y - seamY(Math.min(ax, W * 1.15)) - (LZ - Z) * TILT, out = sstep(W * 0.93, W + 0.1, ax), deep = sstep(0.06, 0.12, lipZ0(Math.min(ax, W)) - Z), wd = 0.0014 + 0.1 * out + 0.06 * deep * (1 - out);
-    let j = 1 - sstep(-wd, wd, dy + wd * 0.2); j *= sstep(0.04, 0.2, Z) * (1 - sstep(W * 1.5, W * 2.5, ax)) * sstep(-0.52, -0.44, Y); j *= 1 - 0.74 * sstep(W * 0.35, W * 1.04, ax) * (1 - sstep(0.02, 0.13, -dy));
+    let j = 1 - sstep(-wd, wd, dy + wd * 0.2); j *= sstep(0.04, 0.2, Z) * (1 - sstep(W * 1.5, W * 2.5, ax)) * sstep(-0.52, -0.44, Y); j *= 1 - 0.74 * sstep(W * 0.62, W * 1.04, ax) * (1 - sstep(0.02, 0.13, -dy));
     const de = Math.hypot(ax - EY[0], Y - EY[1]), ez = sstep(0.115, 0.205, de) /* 眼眶边上少拽，眼皮才跟得住 */, mm = 0.8 * bump(ax, Y, Z, [0.168, -0.262, 0.32], [0.14, 0.15, 0.2]) * (0.1 + 0.9 * ez) + 0.36 * bump(ax, Y, Z, [0.215, -0.15, 0.27], [0.12, 0.085, 0.16]) * ez;
     const lu = 0.9 * Math.exp(-((ax / 0.085) ** 2)) * (dy > 0 ? Math.exp(-((dy / 0.05) ** 2)) : 0) * sstep(0.12, 0.28, Z), ld = 0.9 * Math.exp(-((ax / 0.085) ** 2)) * (dy <= 0 ? Math.exp(-((dy / 0.045) ** 2)) : 0) * sstep(0.12, 0.28, Z), pf = 0.75 * bump(ax, Y, Z, [0.235, -0.245, 0.17], [0.11, 0.12, 0.17]) * ez;
     const b = 0.45 * bump(ax, Y, Z, [0.16, 0.12, 0.3], [0.2, 0.1, 0.18]) * sstep(0.05, 0.1, Y - 0.1 * (ax - 0.15)), m = Math.min(0.85, mm); let f = Math.max(0, 1 - m - b);
@@ -186,5 +189,6 @@ export default ({ fast } = {}) => {
   const occH = S.union(0, neckHead, ear.mirrorX(), R.torso);
   for (const k of ['head', 'ear', 'eyeL', 'eyeR', 'p_head', 'p_tuft']) parts[k].ao = { rays: k[1] === '_' ? 8 : 16, occluder: occH };
   const only = process.env.ONLY?.split(','); if (only) for (const k in parts) if (!only.some((o) => k.startsWith(o))) delete parts[k];
-  const n4 = (a) => Array.from(a, (v) => +v.toFixed(4)); return { H, joints: J, meta: { eyeR: er, heads: HEADS, HD, HC, ear: ec.map((v) => +v.toFixed(5)), cheek: h(0.2, -0.2, 0.3), rimU: n4(rim.u), rimD: n4(rim.d), browZ: GZ }, parts };
+  const rimN = (Y, r) => cols.flatMap((a, i) => { const d = Lid.dir(a, Y(a)); return headBare.normal(v3.add(J.eyeL, d, r[i] * er), 0.006 * u).map((v) => +v.toFixed(3)); });
+  const n4 = (a) => Array.from(a, (v) => +v.toFixed(4)); return { H, joints: J, meta: { eyeR: er, heads: HEADS, HD, HC, ear: ec.map((v) => +v.toFixed(5)), cheek: h(0.2, -0.2, 0.3), rimU: n4(rim.u), rimD: n4(rim.d), rimNU: rimN(Lid.RIMU, rim.u), rimND: rimN(Lid.RIMD, rim.d), browZ: GZ }, parts };
 };
