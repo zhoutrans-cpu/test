@@ -8,7 +8,7 @@ import '../fx/index.js';
 import '../cast/wukong.js';
 import '../cast/foshou.js';
 import '../cast/rulai.js';
-import { wk, kid, idle, blink, cv, mixCam, bareHands, giggle, cold, ORANGE, ORANGE_LIT } from './common.js';
+import { wk, kid, idle, blink, cv, mixCam, bareHands, giggle, ORANGE, ORANGE_LIT } from './common.js';
 import '../sets/huaguo.js';
 import '../sets/kit/wuxingshan.js';
 import '../sets/kit/peachbite.js';
@@ -195,7 +195,7 @@ export default {
     const go = l1.at + 1.72, z = l4.end; // z：“五百年”说完
     const home = t < C ? at(t, go, go + 0.42, 'io') * (1 - 0.55 * at(t, B - 0.22, B + 0.25, 'io')) : 0.42 * win(t, z + 0.40, z + 0.94, 0.26, 0.24), look = t < C ? at(t, go - 0.10, go + 0.12) : win(t, z + 0.34, z + 0.88, 0.10, 0.12);
     const nod = hit(t, l1.at + 0.20, 5) * at(t, l1.at + 0.08, l1.at + 0.2) + 0.75 * win(t, z + 0.84, z + 1.20, 0.15, 0.18), quiet = t > l4.at - 0.6 && t < z + 0.45;
-    const w = wu(c).at(S).floor(0).face(yawTo(S, RU) - 16 * home + 26).pose('stand').pose(TAN((quiet ? 0.05 : 0.22) * Math.sin(t * 2.1), 0), 1).spine([4, 0, 0]).tail({ lift: -34, curl: 150, side: 40 }).alive({ breathe: quiet ? 0.5 : 1, drift: quiet ? 0.1 : 0.6, blink: 0 });
+    const w = wu(c).at(S).floor(0).face(yawTo(S, RU) - 16 * home + 26).pose('stand').pose(TAN(0, 0), 1).spine([4 + (quiet ? 0.5 : 2.2) * Math.sin(t * 2.1), (quiet ? 0.3 : 1.5) * wob(t * 0.5, 3), 0]).tail({ lift: -34, curl: 150, side: 40 }).alive({ breathe: quiet ? 0.5 : 1, drift: quiet ? 0.1 : 0.6, blink: 0 });
     w.mood('平静').gaze(RU, 1).gaze(HM, t < C ? home : Math.max(look, home), { head: t < C ? 0.8 : 0.35, chest: t < C ? 0.3 : 0.06 }); w.head({ pitch: 9 * nod, roll: 6 * win(t, l3.at - 0.05, l4.end + 0.2, 0.3, 0.4) });
     { const q = quiet ? 0.35 : 1.3; w.head({ yaw: 1.6 * q * wob(t * 0.55, 5), pitch: 1.2 * q * wob(t * 0.5, 8), roll: 1.1 * q * wob(t * 0.4, 11) }); }
     w.expr({ brow: 0.45, browIn: 0.35 }, 0.8).mood('心疼', 0.45 * at(t, go + 0.2, go + 0.9) * (t < C ? 1 : 0)).expr({ wide: 0.8, brow: 0.8 }, t < C ? at(t, go + 0.15, go + 0.5) * 0.8 : 0).mood('听懂了', at(t, l4.at + 0.35, l4.at + 0.95)).expr({ blink: Math.max(blink(t, A + 0.12, 0.15), blink(t, go - 0.08, 0.16), blink(t, C + 0.75, 0.16), blink(t, z + 0.86, 0.18)) });

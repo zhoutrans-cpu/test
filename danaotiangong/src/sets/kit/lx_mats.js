@@ -65,9 +65,9 @@ const IVORY = /* glsl */`
 // 御座白玉：灯垫在底下，离灯越近越透亮，厚处发暗，雕纹处更薄更亮
 const SEAT = /* glsl */`
   float m=bk.y; vec3 L=wp-uHeart.xyz; float d=length(L*vec3(.72,.82,1.)); float nv=clamp(dot(n,normalize(cameraPosition-wp)),0.,1.);
-  float v=fbm3(wp*2.3); float ve=1.-smoothstep(0.,.12,abs(vnoise(wp*3.1+v*3.)-.5)); s.col*=(.86+.2*v)*mix(1.,.60,smoothstep(.2,2.6,wp.y-uHeart.y)); s.rough=.22+.15*v; float rel=0.;
-  if(m>.5&&m<1.5){ float k=1.-smoothstep(.03,.12,length(fwidth(uv))); rel=yunwen(uv*1.9)*k; s.h=rel*.018; }
-  else if(m>1.5&&m<2.5){ float a=atan(uv.x,uv.y+.001); float r=length(uv); float k=1.-smoothstep(.02,.1,length(fwidth(uv))); float ry=abs(fract(a*7.)-.5)*2.; rel=smoothstep(.35,.6,ry)*smoothstep(.55,.75,r)*k; float q=yunwen(uv*2.3)*k*smoothstep(1.,.7,r); rel=max(rel,q); s.h=rel*.014; }
+  float v=fbm3(wp*2.3); float ve=1.-smoothstep(0.,.12,abs(vnoise(wp*3.1+v*3.)-.5)); s.col*=(.86+.2*v)*mix(1.,.60,smoothstep(.2,2.6,wp.y-uHeart.y)); s.rough=.22+.15*v; float rel=0.; float ok=1.-smoothstep(1.5,2.4,length(fwidth(uv))/max(length(fwidth(wp)),1e-5)); /* 倒角把两个面的贴图坐标硬接在一起，纹样会挤成一条条碎线：那里不刻 */
+  if(m>.5&&m<1.5){ float k=ok*(1.-smoothstep(.03,.12,length(fwidth(uv)))); rel=yunwen(uv*1.9)*k; s.h=rel*.018; }
+  else if(m>1.5&&m<2.5){ float a=atan(uv.x,uv.y+.001); float r=length(uv); float k=ok*(1.-smoothstep(.02,.1,length(fwidth(uv)))); float ry=abs(fract(a*7.)-.5)*2.; rel=smoothstep(.35,.6,ry)*smoothstep(.55,.75,r)*k; float q=yunwen(uv*2.3)*k*smoothstep(1.,.7,r); rel=max(rel,q); s.h=rel*.014; }
   float th=exp(-d*d*1.5)*1.7+exp(-d*.95)*.72; vec3 c=mix(vec3(1.,.90,.70),vec3(1.,.97,.90),exp(-d*1.1));
   s.emit+=c*th*uSeat*(.62+.38*nv)*(.70+.55*rel)*(1.-.30*ve)*bk.x; s.sss=vec3(.30,.30,.25);
 `;

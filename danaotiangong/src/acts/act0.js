@@ -303,7 +303,7 @@ const puff = (w, k) => { w.u('uPuff', k); for (const m of w.mats) { const f = m.
  */
 const CRACK = 0.40, FALL4 = 1.55, BOOM = 4.50, TITLE = 5.25, GONE = 8.64;
 const SUN1 = [41.5, 17, -59]; // 片名那一刻的小太阳：再往右让开一点，离“宫”字远些
-const HX = -0.02, HY = -1.0; // 手掌正对鼻梁：四根指头张开，两只眼一左一右从指缝里露出来
+const HX = -0.10, HY = -0.81; // 手掌斜挡在脸前：指头张开压着一只眼，另一只从旁边露出来，瞳仁里都有一颗小太阳
 function s04(t, u, c) {
   const peek0 = t < FALL4 ? 0 : at(t, 1.8, 2.1) * (1 - at(t, 2.75, 3.1));
   const S = sneeze(t, BOOM), sunAt = V(...SUN0).lerp(V(...SUN1), t < BOOM ? 0 : 1), s = c.set('huaguo', { crack: at(t, 0.05, 1.5), pop: t - CRACK, burst: t < FALL4 ? -1 : 0.62 + (t - FALL4) * 1.7, heart: 0.03 * (1 - at(t, 1.2, 2.2)), petals: t < FALL4 ? 0 : 0.5 * (1 - S.hold), sunAt: sunAt.toArray(), orb: false, dust: t < FALL4 ? 0 : 1 }), O = s.anchors.stone, F = V(0.80, 0, 0.60).normalize(), H = V(s.egg.hole.x, 0, s.egg.hole.z).normalize(), SIT = V(O.x + 0.80, 0, O.z + 0.42); SIT.y = s.height(SIT.x, SIT.z) + 0.05; // 壳一裂他就滚了出来，坐在碎石前头
@@ -324,10 +324,10 @@ function s04(t, u, c) {
     w.mood('愣', (1 - at(t, 3.5, 3.9)) * (1 - 0.40 * peek) + at(t, BOOM + 0.45, BOOM + 0.8));
     if (S.inhale > 0 || S.burst > 0) w.mood('喷嚏', Math.max(S.inhale, 1 - at(q, 0.35, 0.75)) * (q < 0.8 ? 1 : 0));
     const bl = Math.max(blink(t, [2.68, 5.9, 6.05, 7.5, 9.2]), rub * 0.8, 0.96 * S.hold, 0.10 * peek * (1 - S.sniff), q > 0 ? 1 - at(q, 0.35, 0.55) : 0, 0.55 * S.inhale);
-    w.u('uSpark', 1 - 0.65 * peek).expr({ squint: Math.min(0.92, 0.28 * peek + 0.5 * S.sniff * (1 - 0.8 * peek)), pucker: 0.5 * S.sniff, ...(bl > 0.01 ? { blink: bl } : {}) }); if (S.inhale > 0 && q < 0) w.expr({ open: 0.34, pucker: 0.05, teeth: 0, smile: -0.1 }, S.inhale); // 吸气时嘴是微张的圆，不撅成鸭嘴
+    w.u('uSpark', 1 - 0.65 * peek).expr({ squint: Math.min(0.92, 0.36 * peek + 0.5 * S.sniff * (1 - 0.8 * peek)), pucker: 0.5 * S.sniff, ...(bl > 0.01 ? { blink: bl } : {}) }); if (S.inhale > 0 && q < 0) w.expr({ open: 0.34, pucker: 0.05, teeth: 0, smile: -0.1 }, S.inhale); // 吸气时嘴是微张的圆，不撅成鸭嘴
     w.lean([-12 * S.inhale - 3 * S.sniff + 34 * S.burst + 3 * rub, 0, 0]).head({ pitch: -13 * S.inhale + 26 * S.burst - 6 * S.sniff - 5 * peek - 9 * rise * (1 - rub) + 10 * rub, yaw: 10 * peek, roll: 7 * peek - 7 * rub + 4 * back });
     if (shade > 0) w.arm('R', { space: 'head', p: [HX, HY, 1.5], pole: [0.9, -1, 0.1], fingers: [0.05, 1, 0.02], palm: [0, -0.1, 1], hand: [-10, -4, -6, 2, 4, 0, 6, 48] }, shade);
-    if (peek > 0) c.light(1, w.point('palmR').add(V(0.16, 0.10, 0.12)), 0xffc890, 0.7 * peek, 0.9); // 太阳那一侧的一小盏：给指头和脸颊勾一道暖边，手才从脸上分得开
+    if (peek > 0) c.light(1, w.point('palmR').add(V(0.16, 0.10, 0.12)), 0xffc890, 0.45 * peek, 0.9); // 太阳那一侧的一小盏：给指头和脸颊勾一道暖边，手才从脸上分得开
     if (rub > 0) w.arm('R', { space: 'head', p: [0.02 + 0.10 * Math.sin((t - 7.6) * 17), -0.30, 0.98], pole: [1, -0.8, 0.1], fingers: [-0.9, 0.35, 0.1], palm: [0, 0.3, 1], hand: 'relax' }, rub);
     if (S.inhale > 0) w.arm('LR', { p: [0.32, 0.10, 0.42], pole: [1, -0.4, -0.3], fingers: [0.3, 0.7, 0.6], palm: [0, -0.6, 0.8], hand: 'wave' }, S.inhale * 0.8);
     w.gaze(t < BOOM ? V(SIT.x + 4.2, SIT.y + 1.3, SIT.z + 1.2) : V(O.x + 7, O.y + 1.4 + 2.6 * rise, O.z + 3.2), t < BOOM ? at(t, FALL4, FALL4 + 0.3) * (1 - S.inhale) : look * (1 - 0.7 * rub));

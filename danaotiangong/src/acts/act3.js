@@ -96,7 +96,7 @@ const tbLook = (T, A, yaw, pitch) => { const e = T.point('eye').clone(), f = Mat
 /** 珠帘：正中，微仰。整张画面只有玉帝的肩以上：要看得清最底下那一颗珠子 */
 const ZL = { p: [0, 3.02, -2.2], l: [0, 3.50, -8], fov: 7.0 }, ZL2 = { p: [0, 3.05, -2.4], l: [0, 3.52, -8], fov: 5.4 };
 /** 3-1 那颗自己晃的珠子要当主角：同一条轴线，再近一些 */
-const ZA = { p: [0, 3.02, -2.2], l: [0, 3.49, -8], fov: 6.0 }, ZB = { p: [0, 3.05, -2.4], l: [0, 3.46, -8], fov: 4.7 };
+const ZA = { p: [0, 3.02, -2.2], l: [0, 3.49, -8], fov: 6.0 }, ZB = { p: [0, 3.05, -2.4], l: [0, 3.49, -8], fov: 5.1 };
 /** 满殿仙官；慢的那一位单给一条时间 */
 const guan = (c, A, o, slow, each) => c.fx('xianguan', { stagger: 0, ...o, places: A.officials.map((q, i) => (each ? { ...q, ...each(i) } : i === SLOW && slow ? { ...q, ...slow } : q)) });
 

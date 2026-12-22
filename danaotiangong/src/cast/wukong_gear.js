@@ -271,7 +271,7 @@ export function gear(stage, base = {}) {
   const cuff = []; for (const [k, from, lo] of [['xiaobi', 'farm', 0.22], ['f_xiaobi', 'f_farm', 0.34]]) { const src = BG[from]; if (!src) continue; const g = trim(src.isMesh ? src.geometry : src, (x, y) => tF(x, y) > lo); cuff.push(k); mats[k] = src.isMesh ? src.material : def.mats[from]; if (src.isMesh) { const m = new THREE.SkinnedMesh(g, src.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos[k] = m; } else geos[k] = g; }
   if (BG.nail) { geos.zhijia = trim(BG.nail, (x, y) => y > 0.35); mats.zhijia = def.mats.nail; } // 穿靴时只留手指甲
   const props = { staff: makeRuyi(stage) };
-  const DS = ['guan', 'zhu', 'jia', 'jin', 'jian', 'dai', 'jinzi', 'ku', 'lv', 'hupi', 'hupiF', 'taoA', 'taoB', 'lingL', 'lingR', 'jinL', 'jinR'], swap = { guan: 'guanw', zhu: 'zhuw', lingL: 'lingLw', lingR: 'lingRw', jinL: 'jinLb', jinR: 'jinRb', jinzi: 'jinzib' };
+  const DS = ['guan', 'zhu', 'jia', 'jin', 'jian', 'dai', 'jinzi', 'ku', 'lv', 'hupi', 'hupiF', 'taoA', 'taoB', 'lingL', 'lingR', 'jinL', 'jinR'], swap = { guan: 'guanw', zhu: 'zhuw', /* 左翎烧短的 lingLw 不再自动换上：两根一长一短，看着像穿帮 */ lingR: 'lingRw', jinL: 'jinLb', jinR: 'jinRb', jinzi: 'jinzib' };
   const looks = { shihou: [...BARE, 'ye', 'cao'], dasheng: [...FACE, ...LIMB, ...elbow, ...DS], bagua: [...FACE, ...LIMB, ...elbow, ...DS.map((k) => swap[k] || k)], lu: [...FACE, ...LIMB, ...cuff, 'tuft', 'foot', 'nail', 'bu', 'ling', 'budai', 'kulu', 'hupi', 'hupiF', 'buT', 'buA', 'buB'] };
   function setup(w) {
     for (const k of ['jin', 'jian', 'jia']) if (w.parts[k]) w.parts[k].userData.lod = false; // 减面只管轮廓，不认得“这一圈嵌乌蓝、那一圈是金箍”，中远景里护腕就糊成一只纯金筒。甲一共一万七千面，一直用原网格
