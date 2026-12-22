@@ -30,10 +30,16 @@ class Wuxing extends Foshou {
   constructor(stage) {
     super(stage); this.parts.rock.visible = false; this.root.traverse((o) => { if (this.pines.includes(o)) o.visible = false; });
     this.wx = { value: new THREE.Vector4(1, 0, 0, 0) }; this.sk.uPeak.value = 0; const by = this.by, idx = (n) => this.bones.indexOf(by[n]), G = [], rest = (n) => by[n].getWorldPosition(V());
+    Object.assign(this, { by, idx, G, rest });
+  }
+  /** 长山：一根手指一段，后台准备时可以歇 */
+  *build() {
+    const { by, idx, G, rest } = this;
     // 静止姿态下把每根手指长成一座峰。this.root 此刻在单位矩阵上
     this.P.fill(0); this.pos.set(0, 0, 0); this.q.identity(); this.sc = 1; this.wp = null; this.busy = true; this.solve(); this.restInv = this.bones.map((b) => b.matrixWorld.clone().invert());
     const SPEC = [[0.64, 0.116, 3], [0.76, 0.116, 11], [0.92, 0.126, 7], [0.80, 0.118, 19], [0.66, 0.110, 23]]; // [峰高, 山脚半径, 种子]，以手长为 1
-    FIN.forEach((f, i) => {
+    for (let i = 0; i < FIN.length; i++) {
+      yield; const f = FIN[i];
       const J = [rest(f + 0), rest(f + 1), rest(f + 2), rest(f + 'Tip')], [H, R, sd] = SPEC[i], ax = J[3].clone().sub(J[0]).normalize(), nz = V(0, 0, 1).addScaledVector(ax, -ax.z).normalize(), sx = V().crossVectors(ax, nz), L = [J[0].distanceTo(J[1]), J[1].distanceTo(J[2])], id = [idx(f + 0), idx(f + 1), idx(f + 2)];
       const parts = [{ geo: fengGeo({ H: H * K, R: R * K, seed: sd, cols: 72, rows: 84, facets: 6, sharp: 0.92, ledge: 0.7, tone: 0.4 + 0.08 * i, foot: 0.30, rough: 0.92, lean: [0, 0] }) }], r = rng(sd * 5 + 1);
       for (let q = 0; q < 6; q++) { const a = q / 6 * 6.283 + r() * 0.7, d = R * K * (0.72 + 0.35 * r()), h = H * K * (0.20 + 0.34 * r()), w = R * K * (0.30 + 0.20 * r()); parts.push({ geo: fengGeo({ H: h, R: w, seed: sd * 9 + q, cols: 26, rows: 28, facets: 5, tone: r(), k: [0, 0.85], lean: [Math.cos(a) * w * 0.2, Math.sin(a) * w * 0.2] }), m: M4([Math.cos(a) * d, -1, Math.sin(a) * d]) }); }
@@ -44,13 +50,15 @@ class Wuxing extends Foshou {
         S.set([id[0], id[1], id[2], 0], j * 4); W.set([1 - w1, w1 * (1 - w2), w1 * w2, 0], j * 4);
       }
       g.setAttribute('skinIndex', new THREE.BufferAttribute(S, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); g.computeVertexNormals(); G.push(g);
-    });
+    }
+    yield;
     // 莲托：先摆出五峰的样子，量出五个峰脚的圆心，再在掌骨坐标里长一束倒垂的山根
     this.pose('peaks').pose5(BUD); this.solve(); const inv = by.palm.matrixWorld.clone().invert(), F = FIN.map((f) => rest(f + 0).applyMatrix4(inv)), C = F.reduce((a, b) => a.add(b), V()).multiplyScalar(0.2); this.hub = C.clone(); this.rad = F.reduce((a, b) => a + Math.hypot(b.x - C.x, b.y - C.y), 0) / 5;
     const R0 = this.rad * K, up = 0.02 * K, parts = [{ geo: luanGeo({ H: 52, R: R0 * 1.12, seed: 5, n: 17, wide: 0.98, inv: true, low: 0.3, detail: 1.05, foot: 0, sharp: 1.0, ledge: 0.3, ao: 0 }), m: M4([0, up, 0]) }, { geo: fengGeo({ H: 20, R: R0 * 1.0, seed: 61, cols: 60, rows: 18, cut: 9, k: [0, 0.4], foot: 0.1, sharp: 0.5 }), m: M4([0, up - 7, 0]) }], r = rng(8);
     for (let i = 0; i < 15; i++) { const a = i / 15 * 6.283 + r() * 0.3, d = R0 * (1.02 + 0.2 * r()), h = 14 + 18 * r(), w = 5 + 3.5 * r(); parts.push({ geo: fengGeo({ H: h, R: w, seed: 140 + i, cols: 24, rows: 24, facets: 5, tone: r(), k: [0, 0.8], lean: [Math.cos(a) * w * 0.35, Math.sin(a) * w * 0.35] }), m: M4([Math.cos(a) * d, up - 9, Math.sin(a) * d]) }); }
+    yield;
     { const g = merge(parts), fr = new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, 0, 1), V(0, 1, 0)).setPosition(C), m = new THREE.Matrix4().copy(this.restInv[idx('palm')]).invert().multiply(fr).multiply(new THREE.Matrix4().makeScale(1 / K, 1 / K, 1 / K)); g.applyMatrix4(m); const n = g.attributes.position.count; g.attributes.uv.array.fill(-1); const S = new Uint16Array(n * 4).fill(idx('palm')), W = new Float32Array(n * 4); for (let i = 0; i < n; i++) W[i * 4] = 1; g.setAttribute('skinIndex', new THREE.BufferAttribute(S, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); this.nRoot = n; G.push(g); }
-    const one = join(G); bakeCurv(one, 1.7, 2); { const q = one.clone(), P = q.attributes.position; const M = this.bones.map((b, i) => b.matrixWorld.clone().multiply(this.restInv[i])), p = V(), o = V(), si = one.attributes.skinIndex, sw = one.attributes.skinWeight; for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); o.set(0, 0, 0); for (let k = 0; k < 3; k++) { const w = sw.getComponent(i, k); if (w) o.addScaledVector(p.clone().applyMatrix4(M[si.getComponent(i, k)]), w); } P.setXYZ(i, o.x, o.y, o.z); } q.computeVertexNormals(); bakeAO(q, { res: 64, k: 0.95 }); this.pickPines(one, q); const a = one.attributes.bake, b = q.attributes.bake; for (let i = 0; i < a.count; i++) a.setX(i, b.getX(i)); }
+    yield; const one = join(G); bakeCurv(one, 1.7, 2); yield; { const q = one.clone(), P = q.attributes.position; const M = this.bones.map((b, i) => b.matrixWorld.clone().multiply(this.restInv[i])), p = V(), o = V(), si = one.attributes.skinIndex, sw = one.attributes.skinWeight; for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); o.set(0, 0, 0); for (let k = 0; k < 3; k++) { const w = sw.getComponent(i, k); if (w) o.addScaledVector(p.clone().applyMatrix4(M[si.getComponent(i, k)]), w); } P.setXYZ(i, o.x, o.y, o.z); } q.computeVertexNormals(); yield; bakeAO(q, { res: 64, k: 0.95 }); yield; this.pickPines(one, q); yield; const a = one.attributes.bake, b = q.attributes.bake; for (let i = 0; i < a.count; i++) a.setX(i, b.getX(i)); }
     const m = new THREE.SkinnedMesh(one, (this.mats.shan = wxMat(this.sk, this.wx))); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bind(this.skel, new THREE.Matrix4()); if (m.material.userData.depth) m.customDepthMaterial = m.material.userData.depth; this.hand.add(m); this.parts.shan = m; this.reset();
   }
   /** 松树：在合拢的样子上挑朝天的石台，记在静止姿态里 */
@@ -79,7 +87,7 @@ class Wuxing extends Foshou {
 function flip(g) { const P = g.attributes.position.array, N2 = g.attributes.normal.array, X = g.index.array, B = g.attributes.bake.array; for (let i = 1; i < P.length; i += 3) { P[i] *= -1; N2[i] *= -1; } for (let i = 0; i < X.length; i += 3) { const t = X[i]; X[i] = X[i + 1]; X[i + 1] = t; } for (let i = 2; i < B.length; i += 4) B[i] = 0.30 - B[i] * 0.3; return g; }
 /** 合并蒙皮几何 */
 function join(L) { const n = L.reduce((a, g) => a + g.attributes.position.count, 0), out = new THREE.BufferGeometry(), I = []; let o = 0; for (const g of L) { const x = g.index.array; for (let i = 0; i < x.length; i++) I.push(x[i] + o); o += g.attributes.position.count; } for (const k of ['position', 'normal', 'uv', 'bake', 'skinIndex', 'skinWeight']) { const s = L[0].attributes[k].itemSize, A = new (k === 'skinIndex' ? Uint16Array : Float32Array)(n * s); let p = 0; for (const g of L) { A.set(g.attributes[k].array.subarray(0, g.attributes[k].array.length), p); p += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(A, s)); } out.setIndex(I); return out; }
-defineActor('wuxingshan', (stage) => new Wuxing(stage));
+defineActor('wuxingshan', function* (stage) { const w = new Wuxing(stage); yield* w.build(); return w; });
 
 /** 山腰的云、两道细瀑。set({ at, S, A 同 stand, k 云量, fall 水量 0..1, amb 环境亮度 }) */
 defineFx('wuxing_yun', () => {

@@ -4,7 +4,7 @@ import { defineSet, defineFx } from '../engine/registry.js';
 import { makeSky, SKIES } from '../engine/sky.js';
 import { mat, fx, mesh } from '../engine/mat.js';
 import { V, clamp, lerp, smooth, rng, noise3, fbm3, ridge3, hash, TAU } from '../lib/util.js';
-import { hotRock, weave, cragH, plates } from './kit/crag.js';
+import { hotRock, weave, weaveG, cragH, plates } from './kit/crag.js';
 import { pebbleGeo } from './kit/shitou.js';
 import './kit/peachsprout.js';
 import { stoneSkin } from './kit/stonehand.js';
@@ -30,19 +30,19 @@ defineSet('wuxing', function* (stage) {
   yield;
   // —— 远：整面岩壁。右边收在画外不远处，露一条夜空
   const far = new THREE.Group(); root.add(far); const farM = hotRock({ fq: 0.17, tone: 1.15, heat: 1, center: [-16, 26, 0], radius: 60, bump: 1.3, moss: 0.9, ash: 1, rim: 0.25 });
-  const farG = weave(300, 210, (u, v) => { const x = lerp(-78, 46, u), y = lerp(-6, 74, v), edge = smooth((x - 24 - 7 * noise3(y * 0.06, 1, 2) - y * 0.10) / 17); const h = cragH(x / 9, y / 9, 4) * 6.5 + ridge3(x * 0.035 + 3, y * 0.012, 1, 3) * 11 - 34 * edge * edge - y * 0.05 + 3.5 * smooth(1 - y / 9); return [x, y, h]; }, { curv: 2.0 }); far.add(mesh(farG, farM, {}));
+  const farG = yield* weaveG(300, 210, (u, v) => { const x = lerp(-78, 46, u), y = lerp(-6, 74, v), edge = smooth((x - 24 - 7 * noise3(y * 0.06, 1, 2) - y * 0.10) / 17); const h = cragH(x / 9, y / 9, 4) * 6.5 + ridge3(x * 0.035 + 3, y * 0.012, 1, 3) * 11 - 34 * edge * edge - y * 0.05 + 3.5 * smooth(1 - y / 9); return [x, y, h]; }, { curv: 2.0 }); far.add(mesh(farG, farM, {}));
   const ground = hotRock({ fq: 0.5, tone: 0.7, moss: 1, bump: 1, rim: 0 }); const GY = (x, z) => 0.55 * (fbm3(x * 0.16, z * 0.16, 7, 3) - 0.5) + 0.22 * (fbm3(x * 0.9, z * 0.9, 2, 3) - 0.5);
   yield;
-  const gG = weave(150, 100, (u, v) => { const x = lerp(-60, 60, u), z = lerp(52, 2, v); return [x, GY(x, z) - 0.2, z]; }, { curv: 1.5 }); far.add(mesh(gG, ground, {}));
+  const gG = yield* weaveG(150, 100, (u, v) => { const x = lerp(-60, 60, u), z = lerp(52, 2, v); return [x, GY(x, z) - 0.2, z]; }, { curv: 1.5 }); far.add(mesh(gG, ground, {}));
   yield;
   // —— 近：石缝两侧加密，缝往里深两米多
   const near = new THREE.Group(); root.add(near); const nearM = hotRock({ fq: 1.05, tone: 1.35, heat: 0.8, center: [-0.7, 1.1, -0.9], radius: 2.6, moss: 1, ash: 1, bump: 1, rim: 0.3 });
   const su = (u) => { const k = 2 * u - 1; return 0.5 + 0.5 * Math.sign(k) * Math.abs(k) ** 1.9; };
   const nearZ = (x, y) => { const c = CL(y), d = Math.abs(x - c), w = CW(y); const wall = cragH(x / 1.5 + 3, y / 1.5, 8) * 0.62 + ridge3(x * 0.3, y * 0.1, 5, 3) * 0.7 - 0.5 + 0.35 * smooth(1 - y / 0.7), k = smooth((w * 1.35 - d) / (w * 0.75)); return lerp(wall, -2.3, k ** 0.8) + 0.10 * Math.exp(-(((d - w * 1.5) / 0.16) ** 2)); };
   yield;
-  const nearG = weave(216, 122, (u, v) => { const y = -0.25 + 5.6 * v, x = CL(y) + (u - 0.5) * 11.5; return [x, y, nearZ(x, y)]; }, { su, curv: 1.2 }); { const P = nearG.attributes.position.array, B = nearG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) B[i * 4] = 0.04 + 0.96 * smooth((P[i * 3 + 2] + 1.0) / 0.95); } near.add(mesh(nearG, nearM, {}));
+  const nearG = yield* weaveG(216, 122, (u, v) => { const y = -0.25 + 5.6 * v, x = CL(y) + (u - 0.5) * 11.5; return [x, y, nearZ(x, y)]; }, { su, curv: 1.2 }); { const P = nearG.attributes.position.array, B = nearG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) B[i * 4] = 0.04 + 0.96 * smooth((P[i * 3 + 2] + 1.0) / 0.95); } near.add(mesh(nearG, nearM, {}));
   yield;
-  const ngM = hotRock({ fq: 1.4, tone: 0.95, moss: 1, bump: 0.8, rim: 0 }), nG = weave(170, 120, (u, v) => { const x = lerp(-7, 9, u), z = lerp(7, -2.5, v); return [x, 0.4 * GY(x * 1.3 + 9, z * 1.3), z]; }, { curv: 1.6 }); near.add(mesh(nG, ngM, { cast: false }));
+  const ngM = hotRock({ fq: 1.4, tone: 0.95, moss: 1, bump: 0.8, rim: 0 }), nG = yield* weaveG(170, 120, (u, v) => { const x = lerp(-7, 9, u), z = lerp(7, -2.5, v); return [x, 0.4 * GY(x * 1.3 + 9, z * 1.3), z]; }, { curv: 1.6 }); near.add(mesh(nG, ngM, { cast: false }));
   yield;
   const pebM = hotRock({ fq: 3, tone: 1.2, moss: 0.7, bump: 0.7, rim: 0.2 }), pg = pebbleGeo(9, 5, 0.2), peb = mesh(pg, pebM, { count: 110 }); { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); for (let i = 0; i < 110; i++) { const x = -3.5 + 8 * R(), z = 0.45 + 3.4 * R() ** 1.6, s = 0.02 + 0.13 * R() ** 4; m.compose(V(x, 0.4 * GY(x * 1.3 + 9, z * 1.3) + s * 0.3, z), q.setFromEuler(e.set(R() * 6, R() * 6, R() * 6)), V(s, s * 0.7, s)); peb.setMatrixAt(i, m); } } near.add(peb);
   yield;
@@ -55,7 +55,7 @@ defineSet('wuxing', function* (stage) {
   yield;
   // —— 微距：石缝口。单位是米，整块不过一米
   const mac = new THREE.Group(); root.add(mac); const macM = hotRock({ fq: 9, tone: 1.5, heat: 0.5, center: [-0.22, 0, -0.10], radius: 0.16, moss: 0.6, ash: 1, bump: 1, rim: 0.35 });
-  const macG = weave(190, 110, (u, v) => { const y = lerp(-0.26, 0.26, v), c = -0.150 + 0.02 * Math.sin(y * 9), x = c + (u - 0.5) * 1.25, d = Math.abs(x - c), w = 0.062 + 0.016 * Math.sin(y * 17); const wall = cragH(x * 5.2 + 9, y * 5.2, 5) * 0.075 - 0.075 + 0.05 * smooth(-y * 6 - 0.4) + 0.05 * Math.max(0, x - 0.1), k = smooth((w * 1.4 - d) / (w * 0.8)); return [x, y, lerp(wall, -0.36, k ** 0.8)]; }, { su, curv: 1.4 }); { const P = macG.attributes.position.array, B = macG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) B[i * 4] = 0.05 + 0.95 * smooth((P[i * 3 + 2] + 0.26) / 0.2); } mac.add(mesh(macG, macM, {}));
+  const macG = yield* weaveG(190, 110, (u, v) => { const y = lerp(-0.26, 0.26, v), c = -0.150 + 0.02 * Math.sin(y * 9), x = c + (u - 0.5) * 1.25, d = Math.abs(x - c), w = 0.062 + 0.016 * Math.sin(y * 17); const wall = cragH(x * 5.2 + 9, y * 5.2, 5) * 0.075 - 0.075 + 0.05 * smooth(-y * 6 - 0.4) + 0.05 * Math.max(0, x - 0.1), k = smooth((w * 1.4 - d) / (w * 0.8)); return [x, y, lerp(wall, -0.36, k ** 0.8)]; }, { su, curv: 1.4 }); { const P = macG.attributes.position.array, B = macG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) B[i * 4] = 0.05 + 0.95 * smooth((P[i * 3 + 2] + 0.26) / 0.2); } mac.add(mesh(macG, macM, {}));
   const chip = mesh(pg, macM, { count: 26 }); { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); for (let i = 0; i < 26; i++) { const s = 0.003 + 0.010 * R() ** 2; m.compose(V(-0.26 + 0.6 * R(), -0.128 + 0.01 * R(), 0.02 + 0.10 * R()), q.setFromEuler(e.set(R() * 6, R() * 6, R() * 6)), V(s, s, s)); chip.setMatrixAt(i, m); } } mac.add(chip);
   yield;
   // 灯笼与微距的部件在镜头里另取：fx 'denglong'、'peachsprout'

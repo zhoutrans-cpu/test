@@ -6,7 +6,7 @@ import { defineSet } from '../engine/registry.js';
 import { makeSky } from '../engine/sky.js';
 import { mat, fx, mesh } from '../engine/mat.js';
 import { V, clamp, lerp, smooth, noise3, fbm3, TAU } from '../lib/util.js';
-import { weave } from './kit/crag.js';
+import { weave, weaveG } from './kit/crag.js';
 
 /**
  * 投射光斑：两只眼睛的光落在任何受光材质上。用法：
@@ -43,7 +43,7 @@ defineSet('zhangxin', function* (stage) {
   const M = palmSkin(), gy = (x, z) => { const [a, b] = creases(x, z), f = smooth((Math.hypot(x - PILLAR.x, z - PILLAR.z) - PILLAR.r) / 7); return 0.9 * (fbm3(x * 0.05 + 2, z * 0.05, 1, 3) - 0.5) + 0.22 * (fbm3(x * 0.4, z * 0.4, 6, 3) - 0.5) - 0.62 * a - 0.14 * b + 0.0009 * (x * x + z * z) * 0.6 + 1.5 * (1 - f) ** 2.6; }, y0 = gy(1.2, 0);
   const sq = (u) => { const k = 2 * u - 1; return 0.5 + 0.5 * Math.sign(k) * (0.35 * Math.abs(k) + 0.65 * Math.abs(k) ** 2.4); };
   yield;
-  const gG = weave(176, 176, (u, v) => { const x = (u - 0.5) * 130, z = (0.5 - v) * 130; return [x, gy(x, z) - y0, z]; }, { su: sq, sv: sq, curv: 1.8 }); { const P = gG.attributes.position.array, T = gG.attributes.uv.array, B = gG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) { const x = P[i * 3], z = P[i * 3 + 2], [a, b] = creases(x, z); T[i * 2] = Math.hypot(x + 26, (z - 30) * 0.8) / 0.34; T[i * 2 + 1] = Math.atan2(z - 30, x + 26) * 60; B[i * 4 + 2] = clamp(Math.max(a * a * 0.95, b * 0.95)); } }
+  const gG = yield* weaveG(176, 176, (u, v) => { const x = (u - 0.5) * 130, z = (0.5 - v) * 130; return [x, gy(x, z) - y0, z]; }, { su: sq, sv: sq, curv: 1.8 }); { const P = gG.attributes.position.array, T = gG.attributes.uv.array, B = gG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) { const x = P[i * 3], z = P[i * 3 + 2], [a, b] = creases(x, z); T[i * 2] = Math.hypot(x + 26, (z - 30) * 0.8) / 0.34; T[i * 2 + 1] = Math.atan2(z - 30, x + 26) * 60; B[i * 4 + 2] = clamp(Math.max(a * a * 0.95, b * 0.95)); } }
   near.add(mesh(gG, M, { cast: false }));
   yield;
   // 柱：指腹朝着悟空。棱是一圈圈的箕纹；高处有一道指节横纹

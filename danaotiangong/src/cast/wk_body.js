@@ -21,14 +21,14 @@ mat4 getBoneMatrix( const in float i );
 const ZONE = /* glsl */`
 float wTail(vec3 p){ return smoothstep(-.138,-.165,p.z)*step(.6,p.y); }
 float wBack(vec3 p){ return smoothstep(.055,-.05,p.z+(abs(p.x)-.1)*.35)*smoothstep(.5,.72,p.y); }
-float wPale(vec3 p, float w){ return w*(1.-step(.5,abs(p.x)))*step(.105,p.y); }
+float wPale(vec3 p, float w){ float ax=abs(p.x); return w*(1.-step(.5,ax))*step(.105,p.y)*(1.-smoothstep(1.07,1.15,p.y))*(1.-.6*smoothstep(.14,.2,ax)); }
 float wTailU(vec3 p){ return clamp(asin(clamp((-p.z-.075)/.614,0.,1.))*.6667,0.,1.); }`;
 /* 配色：背深金、肩梢亮金、腹部浅米；h 0 根 1 梢，pale 浅毛的程度，rv 每撮的随机数 */
 const MAO = /* glsl */`
 uniform vec3 uMa, uMb, uMc, uMd;
 vec3 mao(vec3 p, float h, float pale, float rv){
-  float tl=wTail(p), bk0=wBack(p)*(1.-tl), sh=smoothstep(.09,.2,abs(p.x))*smoothstep(.88,1.08,p.y)*(1.-tl), leg=smoothstep(.62,.2,p.y);
-  float n=vnoise(p*vec3(26.,9.,26.))*.6+vnoise(p*61.)*.4; float k=.42+.24*(n-.5)-bk0*.34-leg*.1+sh*.12+(rv-.5)*.24; k+=h*(.36+.4*sh-.12*leg);
+  float tl=wTail(p), bk0=wBack(p)*(1.-tl), sh=smoothstep(.09,.2,abs(p.x))*smoothstep(.88,1.08,p.y)*(1.-tl), leg=1.-smoothstep(.2,.62,p.y);
+  float n=vnoise(p*vec3(26.,9.,26.))*.6+vnoise(p*61.)*.4; float k=.44+.15*(n-.5)-bk0*.34-leg*.1+sh*.12+(rv-.5)*.24; k+=h*(.36+.4*sh-.12*leg); k-=.16*max(1.-smoothstep(.05,.3,p.y),smoothstep(.34,.6,abs(p.x)))*(1.-tl);
   float u=wTailU(p); k=mix(k,.2+.25*(n-.5)+(rv-.5)*.25+h*(.35+.4*u)+.22*smoothstep(.6,1.,u),tl);
   vec3 c=mix(uMa,uMb,smoothstep(0.,.45,k)); c=mix(c,uMc,smoothstep(.45,.95,k)); c=mix(c,uMd,pale*(.55+.35*h)); return c; }`;
 const MU = () => ({ uMa: C(0x6e360c), uMb: C(0xb06a1e), uMc: C(0xe9ac4a), uMd: C(0xf2c67e) });
@@ -38,7 +38,7 @@ const skinM = (share, mu, o) => mat({
   color: 0xffffff, roughness: 0.8, bake: true, sss: 0x5a1c10, uniforms: { ...share, ...mu, uSkin: C(o.skin), uBlush: C(o.blush) }, decl: `${K.STATE}${ZONE}${MAO}uniform vec3 uSkin, uBlush;`,
   surf: `float fk=smoothstep(.25,.75,bk.z+(vnoise(p*vec3(420.,160.,420.))-.5)*.5); float st=vnoise(p*vec3(300.,120.,300.))*lod(150.)+.5*(1.-lod(150.));
     vec3 fc=mao(p,0.,wPale(p,bk.w),.5)*(.5+.5*st);
-    float bl=bk.w*(1.-smoothstep(.85,.95,bk.w)), cr=smoothstep(.5,.26,bk.y), kn=smoothstep(.55,.8,bk.y); vec3 sk=mix(uSkin,uBlush,clamp(.36+bl*.62,0.,.88))*(.88+.2*vnoise(p*70.)); sk=mix(sk,uBlush*.42,cr*.75); sk=mix(sk,uSkin*vec3(1.04,.9,.82),kn*.35); sk*=mix(vec3(.5,.26,.22),vec3(1.),smoothstep(.12,.95,bk.x));
+    float bl=bk.w*(1.-smoothstep(.85,.95,bk.w)), cr=smoothstep(.5,.26,bk.y), kn=smoothstep(.55,.8,bk.y); vec3 sk=mix(uSkin,uBlush,clamp(.5+bl*.5,0.,.9))*(.88+.2*vnoise(p*70.)); sk=mix(sk,uBlush*.42,cr*.75); sk=mix(sk,uSkin*vec3(1.04,.9,.82),kn*.35); sk*=mix(vec3(.5,.26,.22),vec3(1.),smoothstep(.12,.95,bk.x));
     s.col=mix(sk,fc,fk); s.rough=mix(.5+.1*vnoise(p*240.),.92,fk); s.sss=mix(uSkin*vec3(.42,.12,.08),fc*vec3(.35,.2,.1),fk); s.h=st*.001*fk+(vnoise(p*760.)*.00007+vnoise(p*vec3(300.,300.,300.))*.00012)*(1.-fk); s.rim=mix(.5,.5,fk); bodyState(s,p,wp,n,bk,fk*.5);`,
 });
 
@@ -46,11 +46,11 @@ const skinM = (share, mu, o) => mat({
 const LEN = 'maoLen(p,n,bk)*bk.z*(.35+.65*bk.z)', FLOW = 'maoFlow(p)';
 const FUR_DECL = `${ZONE}
 float maoLen(vec3 p, vec3 n, vec4 bk){ float ax=abs(p.x), tl=wTail(p); vec2 ad=vec2(.643,-.766); float arm=smoothstep(.2,.26,ax), out1=dot(vec2(sign(p.x)*n.x,n.y),vec2(.766,.643))*.5-n.z*.35;
-  float a=mix(.4+.34*wBack(p)+.3*smoothstep(.12,.18,ax)*smoothstep(1.02,1.1,p.y), .34+.5*smoothstep(-.1,.6,out1), arm); a=mix(a,.36+.36*smoothstep(.3,-.7,n.z)+.1*smoothstep(0.,.8,sign(p.x)*n.x), smoothstep(.66,.56,p.y)*(1.-arm));
+  float a=mix(.4+.34*wBack(p)+.3*smoothstep(.12,.18,ax)*smoothstep(1.02,1.1,p.y), .34+.5*smoothstep(-.1,.6,out1), arm); a=mix(a,(.36+.36*smoothstep(.3,-.7,n.z)+.16*smoothstep(0.,.8,sign(p.x)*n.x))*(1.-.4*smoothstep(.2,.1,p.y)), smoothstep(.66,.56,p.y)*(1.-arm));
   a*=1.-.22*wPale(p,bk.w); a=mix(a,.42+.58*wTailU(p),tl); return a*(.82+.36*vnoise(p*34.)); }
 vec3 maoFlow(vec3 p){ float m=sign(p.x), arm=smoothstep(.17,.25,abs(p.x)); vec3 b=mix(vec3(p.x*3.,-1.,-.2),vec3(m*.64,-.77,-.16),arm); vec3 t=mix(vec3(0.,.7,-.72),vec3(0.,-.95,-.3),smoothstep(-.42,-.7,p.z)); return mix(b,t,wTail(p)); }`;
 const furM = (geo, share, mu, len, dens, clump) => K.furOn(geo, { color: new THREE.Color(0xffffff), userData: { u: share } }, {
-  length: len, density: dens, clump, lean: 0.8, rim: 1.5, dark: 0.34, tip: 0xffffff, comb: FLOW, mask: LEN, uniforms: mu, decl: FUR_DECL, frag: MAO, colorGLSL: 'c=mao(p,h*.85,wPale(p,bk.w),id)*(.72+.5*id);',
+  length: len, density: dens, clump, lean: 0.8, rim: 1.5, dark: 0.34, tip: 0xffffff, comb: FLOW, mask: LEN, uniforms: mu, decl: FUR_DECL, frag: MAO, colorGLSL: 'c=mao(p,h*min(.9,.25+vFl*1.35),wPale(p,bk.w),id)*(.72+.5*id);',
 });
 
 // —————————————————————————————— 毛束
@@ -63,7 +63,7 @@ vec3 sway(vec3 p, vec3 t, vec3 o, vec3 wp0, float L, float v, float k){
   mat4 fb=getBoneMatrix(skinIndex.x)*skinWeight.x+getBoneMatrix(skinIndex.y)*skinWeight.y+getBoneMatrix(skinIndex.z)*skinWeight.z+getBoneMatrix(skinIndex.w)*skinWeight.w; M=M*mat3(fb);
 #endif
   float sc=max(length(M[0]),1e-3); vec3 gr=(vec3(0.,-1.,0.)*M)/sc; float gt=dot(gr,t);
-  vec3 W=lagAt(p)*9.; float g0=vnoise(wp0*2.6+vec3(uTime*1.1,0.,uTime*.7)), g1=vnoise(wp0*11.+vec3(uTime*2.3,uTime*.6,uTime*1.9)), g2=vnoise(wp0*11.+vec3(uTime*1.7+9.,uTime*.9,uTime*2.1+4.)); W+=uWind.xyz*uWind.w*(.12+.75*g0*g0)+vec3(g1-.5,(g2-.5)*.6+.08,g1-g2)*uWind.w*.34;
+  vec3 W=lagAt(p)*9.; float g0=vnoise(wp0*2.6+vec3(uTime*1.1,0.,uTime*.7)), g1=vnoise(wp0*11.+vec3(uTime*2.3,uTime*.6,uTime*1.9)), g2=vnoise(wp0*11.+vec3(uTime*1.7+9.,uTime*.9,uTime*2.1+4.)); W+=uWind.xyz*uWind.w*(.06+.6*g0*g0)+vec3(g1-.5,(g2-.5)*.6+.08,g1-g2)*uWind.w*.26;
   vec3 d=(W*M)/sc*k+(gr-t*gt)*.42*k+o*max(0.,-gt)*.45*k; float ind=dot(d,o); d-=o*min(ind,0.)*.92; d/=1.+length(d)*.75; return d; }`;
 const HAIR_VERT = `vec2 oq=bk.zw*2.-1.; vec3 ht=vec3(oq,1.-abs(oq.x)-abs(oq.y)); if(ht.z<0.) ht.xy=(1.-abs(ht.yx))*vec2(ht.x<0.?-1.:1.,ht.y<0.?-1.:1.); ht=normalize(ht+1e-5);
   float v=uv.y, L=floor(uv.x/16.)*.02+.012, k=uLimp*(.35+.65*smoothstep(.02,.15,L))*(.8+.4*bk.y); vec3 d=sway(p,ht,n,wp0,L,v,k); float e=v*v*(1.4-.4*v), l2=dot(d,d); p+=L*e*(d-ht*l2*.5); ht=normalize(ht+d*1.5*v); n=normalize(n-ht*dot(n,ht)*.8+1e-4);
@@ -100,7 +100,7 @@ export function shen(def, { o, body, furry }) {
   const mu = MU(), lag = { value: Array.from({ length: 7 }, () => new THREE.Vector3()) }, skin = skinM(share, mu, o), hair = hairM(share, mu, lag), leaf = leafM(share, lag), { geos, mats } = def;
   for (const k of ['trunk', 'hand', 'foot', 'tail', 'torso', 'uarm', 'farm', 'thigh', 'shin']) mats[k] = skin; mats.nail = K.jadeMat({ color: 0x4a2016, rough: 0.32, sss: 0x2a0a05 });
   const refur = (k, src) => { const m = new THREE.SkinnedMesh(src.geometry, src.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos[k] = m; };
-  const ft = furM(join(geos.f_trunk.geometry, furry(geos.foot)), share, mu, 0.034, 480, 0.55); refur('f_trunk', ft); for (const k of ['torso', 'uarm', 'farm', 'thigh', 'shin']) if (geos['f_' + k]) refur('f_' + k, { geometry: geos['f_' + k].geometry, material: ft.material });
+  const ft = furM(join(geos.f_trunk.geometry, furry(geos.foot)), share, mu, 0.044, 440, 0.6); refur('f_trunk', ft); for (const k of ['torso', 'uarm', 'farm', 'thigh', 'shin']) if (geos['f_' + k]) refur('f_' + k, { geometry: geos['f_' + k].geometry, material: ft.material });
   geos.f_hand = furM(geos.f_hand.geometry, share, mu, 0.02, 640, 0.35); geos.f_tail = furM(geos.f_tail.geometry, share, mu, 0.034, 480, 0.5);
   geos.mao = join(G.mB, G.mT); geos.maoD = join(G.mE, G.mT); geos.maoL = G.mT; mats.mao = mats.maoD = mats.maoL = hair; def.shen = { G, leaf, lag }; def.parts = { ...def.parts, mao: { cast: false }, maoD: { cast: false }, maoL: { cast: false } };
   def.looks = { ...def.looks, bare: [...def.looks.bare, 'mao'] }; return def;
@@ -123,18 +123,18 @@ export function shenSkills(w) {
 
 // —————————————————————————————— 体态：猴不是缩小的人。常用的几个站坐姿势在这里换成他自己的：膝微屈、胯往后坐、背弓、头从肩前探出来、两手在身前垂着、尾巴翘成 S
 // 只换悟空自己的，姿势库不动。头的世界位置照原姿势锁住（误差 2 厘米内），导演按旧姿势定的机位都还对得上。
-const HAND = [18, 16, 14, 30, 26, 38, 32, 3], APE = { // d 叠加：lean 俯 spine 弓；y 头允许比原来低几米；arm 盖掉原来的手臂；S 尾梢往回翻几度
-  stand: { lean: 5, spine: 15, y: -0.016, legs: 0.035, S: 135, tail: { lift: 12, curl: 150, side: 14 }, armL: { p: [0.27, -0.8, 0.3], pole: [1, -0.15, -0.7], wrist: [22, 0], hand: HAND }, armR: { p: [0.2, -0.83, 0.2], pole: [1, -0.1, -0.8], wrist: [16, 0], hand: HAND } },
-  neutral: { lean: 4, spine: 13, y: -0.016, legs: 0.04, S: 135, tail: { lift: 12, curl: 150, side: 10 }, armL: { p: [0.25, -0.84, 0.24], pole: [1, -0.1, -0.8], wrist: [18, 0], hand: HAND }, armR: { p: [0.25, -0.84, 0.24], pole: [1, -0.1, -0.8], wrist: [18, 0], hand: HAND } },
-  relaxed: { lean: 3, spine: 9, y: -0.012, legs: 0, S: 130, armR: { p: [0.2, -0.82, 0.26], pole: [1, -0.15, -0.7], wrist: [18, 0], hand: HAND } },
-  proud: { lean: 2, spine: 5, y: -0.008, legs: 0, S: 120 }, sit: { lean: 4, spine: 12, y: -0.012, legs: 0, S: 100 }, squat: { lean: 0, spine: 0, y: 0, legs: 0, S: 120 },
+const HAND = [18, 16, 14, 30, 26, 38, 32, 3], APE = { // d 叠加：lean 俯 spine 弓；y 头允许比原来低几米；legs 脚跟着胯往后收多少；arm 盖掉原来的手臂；S 尾梢往回翻几度
+  stand: { lean: 3, spine: 13, y: -0.012, legs: -0.05, S: 105, tail: { lift: 12, curl: 150, side: 14 }, armL: { p: [0.16, -0.8, 0.36], pole: [0.55, -0.35, -1], wrist: [22, 0], hand: HAND }, armR: { p: [0.14, -0.87, 0.2], pole: [0.5, -0.3, -1], wrist: [14, 0], hand: HAND } },
+  neutral: { lean: 3, spine: 12, y: -0.012, legs: -0.05, S: 105, tail: { lift: 12, curl: 150, side: 10 }, armL: { p: [0.17, -0.85, 0.26], pole: [0.5, -0.3, -1], wrist: [18, 0], hand: HAND }, armR: { p: [0.17, -0.85, 0.26], pole: [0.5, -0.3, -1], wrist: [18, 0], hand: HAND } },
+  relaxed: { lean: 3, spine: 9, y: -0.012, legs: -0.03, S: 105, armR: { p: [0.15, -0.84, 0.26], pole: [0.5, -0.3, -1], wrist: [18, 0], hand: HAND } },
+  proud: { lean: 2, spine: 5, y: -0.008, legs: 0, S: 100, tail: { lift: 26, curl: 150, side: 30 } }, sit: { lean: 4, spine: 12, y: -0.012, legs: 0, S: 90 }, squat: { lean: 0, spine: 0, y: 0, legs: 0, S: 100 },
 };
 export function shenPose(w) {
   const base = { pose: w.pose, seq: w.seq, tail: w.tail, reset: w.reset }, B = {}, h = INDEX.head, t0 = v3(), LL = w.LL; let flick = 0;
   for (const [n, o] of Object.entries(APE)) {
     base.reset.call(w); w.alive(0); base.pose.call(w, n); w.resolve(); for (let j = 0; j < 3; j++) t0[j] = w.pos[h][j];
     for (const s of ['armL', 'armR']) if (o[s]) base.pose.call(w, { [s]: o[s] }); if (o.tail) base.tail.call(w, o.tail);
-    const Sx = w.S; Sx[CH.lean] += o.lean; Sx[CH.spine] += o.spine; Sx[CH.head] -= o.lean + o.spine; Sx[CH.legLp] += o.legs; Sx[CH.legRp] += o.legs;
+    const Sx = w.S; Sx[CH.lean] += o.lean; Sx[CH.spine] += o.spine; Sx[CH.head] -= o.lean + o.spine; Sx[CH.legLp + 2] += o.legs; Sx[CH.legRp + 2] += o.legs;
     for (let i = 0; i < 4; i++) { w.dirty = true; w.resolve(); Sx[CH.hips + 1] += (t0[1] + o.y - w.pos[h][1]) / LL; Sx[CH.hips + 2] += (t0[2] + 0.008 - w.pos[h][2]) / LL; }
     const m = new w.S.constructor(Sx.length); for (let i = 0; i < Sx.length; i++) if (i < CH.expr) m[i] = 1; B[n] = { v: w.S.slice(), m, S: o.S };
   }

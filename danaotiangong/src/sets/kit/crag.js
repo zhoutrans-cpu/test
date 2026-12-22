@@ -2,6 +2,7 @@
 // 补天 0-1 的黑影、五行山远壁、石缝、微距都用这一套几何与材质，只换尺度。
 import * as THREE from 'three';
 import { mat } from '../../engine/mat.js';
+import { run } from '../../engine/jobs.js';
 import { clamp, lerp, smooth, noise3, fbm3, ridge3, hash2 } from '../../lib/util.js';
 import { geoOf, bakeCurv, bakeAO } from './nature/core.js';
 
@@ -20,11 +21,13 @@ export function cragH(x, y, seed = 0) {
   return a * 0.52 + b * 0.17 + g * 0.42 + (fbm3(x * 3.1, y * 3.1, seed + 4, 3) - 0.5) * 0.12 - 0.2 * Math.exp(-ea * 13) - 0.07 * Math.exp(-eb * 12);
 }
 /** 由 f(u,v)→[x,y,z] 织一张网格；su/sv 可给不均匀的采样函数，让要紧的地方更密 */
-export function weave(nu, nv, f, { su = (u) => u, sv = (v) => v, close = false, curv = 2.2, ao = null, flip = false } = {}) {
+export const weave = (...a) => run(weaveG(...a));
+/** 分段版：布景的 function* 里写 yield* weaveG(...) */
+export function* weaveG(nu, nv, f, { su = (u) => u, sv = (v) => v, close = false, curv = 2.2, ao = null, flip = false } = {}) {
   const P = new Float32Array((nu + 1) * (nv + 1) * 3), I = [], T = new Float32Array((nu + 1) * (nv + 1) * 2); let k = 0;
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = su(i / nu), v = sv(j / nv), p = f(close && i === nu ? su(0) : u, v); P[k * 3] = p[0]; P[k * 3 + 1] = p[1]; P[k * 3 + 2] = p[2]; T[k * 2] = u; T[k * 2 + 1] = v; k++; }
+  for (let j = 0; j <= nv; j++, j % 24 === 0 && (yield)) for (let i = 0; i <= nu; i++) { const u = su(i / nu), v = sv(j / nv), p = f(close && i === nu ? su(0) : u, v); P[k * 3] = p[0]; P[k * 3 + 1] = p[1]; P[k * 3 + 2] = p[2]; T[k * 2] = u; T[k * 2 + 1] = v; k++; }
   const w = nu + 1; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * w + i, b = a + 1, c = a + w, d = c + 1; flip ? I.push(a, c, b, b, c, d) : I.push(a, b, c, b, d, c); }
-  const g = geoOf(P, I, { uv: T }); if (curv) bakeCurv(g, curv, 1); if (ao) bakeAO(g, ao); return g;
+  const g = geoOf(P, I, { uv: T }); yield; if (curv) bakeCurv(g, curv, 1); if (ao) yield; if (ao) bakeAO(g, ao); return g;
 }
 
 /** 石柱（0-1 的黑影、镜 7-7 的手指山若要占位也可用）：绕 y 轴，R 半径，H 高；略收分，有两道像指节的鼓起 */

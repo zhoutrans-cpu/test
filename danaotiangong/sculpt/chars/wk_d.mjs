@@ -38,7 +38,8 @@ export default ({ fast } = {}) => {
   head = head.stroke([h(0, -0.185, 0.45), h(0, -0.228, 0.45), h(0, -0.27, 0.44)], 0.018 * u, -0.003 * u, { taper: 0.4 }); // 人中
   const lipTab = []; for (let i = 0; i <= 20; i++) { const x = (i * W) / 20, p = head.hit(h(x, seamY(x) + 0.012, 0.8), [0, 0, -1]); lipTab.push(p ? (p[2] - HC[2]) / u : 0.35); } const lipZ0 = (X) => lipTab[clamp(Math.round((Math.abs(X) / W) * 20), 0, 20)];
   const slit = S.custom((x, y, z) => { const [X, Y, Z] = HL(x, y, z), a = Math.abs(X), dp = clamp(lipZ0(X) - 0.014 - Z, 0, 0.09), t = thick(X) + 0.13 * dp * (1 - sstep(W * 0.8, W, a)); return Math.max((Math.abs(Y - seamY(X) - (LZ - Z) * TILT) - t) * 0.95, a - W, 0.2 - Z) * u; }, [h(-W, -0.42, 0.18), h(W, -0.16, 0.56)]);
-  head = head.sub(slit, 0.008 * u).sub(S.ellipsoid(r3(...cav), h(...CV)), 0);
+  const headSolid = head;
+  head = head.sub(slit, 0.008 * u).sub(S.ellipsoid(r3(...cav), h(...CV)).inter(headSolid.round(-0.022 * u), 0.004 * u), 0);
   head = head.push2(h(0.196, -0.238, 0.29), r3(0.026, 0.034, 0.05), -0.003 * u); // 嘴角的小涡
   const headBare = head; // 毛根、眉、眼眶都从这一层上量
 
@@ -133,16 +134,17 @@ export default ({ fast } = {}) => {
   // ————————————————————————————————— 齿与舌：上排整整齐齐，他左边露一颗小虎牙
   const D = 180 / Math.PI, archP = [[-0.12, 0.2], [-0.103, 0.283], [-0.058, 0.33], [0, 0.344], [0.058, 0.33], [0.103, 0.283], [0.12, 0.2]], archD = archP.map((p) => [p[0] * 0.88, p[1] - 0.036]), arc = (A) => { const q = S.spline(A, 120), l = [0]; for (let i = 1; i < q.length; i++) l.push(l[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1])); const T = l[l.length - 1]; return { T, at: (s) => { const v = clamp(s, 0, T); let i = 1; while (i < l.length - 1 && l[i] < v) i++; const k = (v - l[i - 1]) / (l[i] - l[i - 1] + 1e-9), a = q[i - 1], b = q[i]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, Math.atan2(-(b[1] - a[1]), b[0] - a[0]) * D]; } }; };
   const AU = arc(archP), AD = arc(archD), tooth = (A, s, w, y0, y1, dz) => { const [x, z, a] = A.at(s); return S.box([w * u, Math.abs(y1 - y0) * u, 0.022 * u], 0.0052 * u).rot(0, a, 0).at(h(x, (y0 + y1) / 2, z + dz)); };
-  const TU = [], TD = [], WU = [0.033, 0.034, 0.035, 0.037, 0.043, 0.043, 0.037, 0.035, 0.034, 0.033]; { let s = AU.T / 2 - WU.reduce((a, b) => a + b) / 2; WU.forEach((w, i) => { const c = Math.abs(i - 4.5), can = i === 7; TU.push(tooth(AU, s + w / 2, w - 0.0012, -0.236, -0.303 + c * 0.0026 - (can ? 0.008 : 0), can ? 0.004 : 0)); if (can) { const [x, z] = AU.at(s + w / 2); TU.push(S.cone(0.0135 * u, 0.003 * u, 0.034 * u, 0.0025 * u).rot(180, 0, 0).at(h(x, -0.314, z + 0.004))); } s += w; }); s = AD.T / 2 - 0.03 * 5; for (let i = 0; i < 10; i++, s += 0.03) TD.push(tooth(AD, s + 0.015, 0.0288, -0.378, -0.33 - 0.0012 * Math.abs(i - 4.5), 0)); }
+  const TU = [], TD = [], WU = [0.033, 0.034, 0.035, 0.037, 0.043, 0.043, 0.037, 0.035, 0.034, 0.033]; { let s = AU.T / 2 - WU.reduce((a, b) => a + b) / 2; WU.forEach((w, i) => { const c = Math.abs(i - 4.5), can = i === 7; TU.push(tooth(AU, s + w / 2, w - 0.0012, -0.236, -0.303 + c * 0.0026 - (can ? 0.002 : 0), can ? 0.004 : 0)); if (can) { const [x, z] = AU.at(s + w / 2); TU.push(S.cone(0.0155 * u, 0.0045 * u, 0.03 * u, 0.0035 * u).rot(180, 0, 0).at(h(x, -0.3045, z + 0.004))); } s += w; }); s = AD.T / 2 - 0.03 * 5; for (let i = 0; i < 10; i++, s += 0.03) TD.push(tooth(AD, s + 0.015, 0.0288, -0.378, -0.33 - 0.0012 * Math.abs(i - 4.5), 0)); }
   const gum = (y, A = archP) => S.tube(A.map((p) => h(p[0] * 0.97, y, p[1] - 0.008)), [[0.013 * u, 0.02 * u]], { up: [0, 1, 0] });
   const teethU = S.union(0.0007, ...TU), teethD = S.union(0.0007, ...TD), tongue = S.union(0.004, S.tube([h(0, -0.36, 0.1), h(0, -0.338, 0.2), h(0, -0.35, 0.3)], [[0.075 * u, 0.034 * u], [0.082 * u, 0.028 * u], [0.055 * u, 0.017 * u]]), gum(-0.376, archD));
 
   // ————————————————————————————————— 遮罩
   const mouthIn = (X, Y, Z) => Math.hypot(X / cav[0], (Y - CV[1]) / cav[1], (Z - CV[2]) / cav[2]) < 1.1 || (Math.abs(X) < W * 1.01 && Math.abs(Y - seamY(X) - (LZ - Z) * TILT) < 0.014 && Z > 0.1 && Z < lipZ0(X) - 0.024);
+  const mouthM = (x, y, z) => { const q = HL(x, y, z); return mouthIn(...q) && headSolid.d([x, y, z]) < -0.014 * u ? 1 : 0; }; // 只认真正陷在皮里的，不然颏唇沟会被当成口腔涂黑
   /** 桃心：两瓣在眉上，当中一个美人尖，下面收到颏。与 cast/wk_d.js 里的 GLSL 同一个式子 */
   const heart = (x, y) => { const a = Math.abs(x), lobe = Math.hypot((a - 0.165) / 0.178, (y - 0.035) / 0.18) - 1, low = Math.hypot(a / 0.262, (y + 0.17) / 0.248) - 1; return S.smin(lobe, low, 0.35); };
-  const headM1 = (x, y, z) => { const [X, Y, Z] = HL(x, y, z); if (mouthIn(X, Y, Z)) return 0; const f = heart(X, Y), g = sstep(0.0, 0.14, Z); return Math.max(1 - g, 0.28 * sstep(-0.24, -0.12, f) + 0.72 * sstep(-0.04, 0.5, f)) * (1 - 0.45 * sstep(0.4, 0.55, Math.abs(X))); };
-  const headM2 = (x, y, z) => { const [X, Y, Z] = HL(x, y, z); return mouthIn(X, Y, Z) ? 1 : 0; };
+  const headM1 = (x, y, z) => { const [X, Y, Z] = HL(x, y, z); if (mouthM(x, y, z)) return 0; const f = heart(X, Y), g = sstep(0.0, 0.14, Z); return Math.max(1 - g, 0.28 * sstep(-0.24, -0.12, f) + 0.72 * sstep(-0.04, 0.5, f)) * (1 - 0.45 * sstep(0.4, 0.55, Math.abs(X))); };
+  const headM2 = mouthM;
 
   // ————————————————————————————————— 蒙皮。颈部切口与身体用同一条解析函数，绝不裂缝
   const bump = (X, Y, Z, c, r) => { const d = Math.hypot((X - c[0]) / r[0], (Y - c[1]) / r[1], (Z - c[2]) / r[2]); return d >= 1 ? 0 : (1 - d * d) ** 2; };
