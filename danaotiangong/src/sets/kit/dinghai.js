@@ -118,3 +118,7 @@ export function hoopGeo(n = 8, { every = 1, seg = 96, big = 1 } = {}) {
   const G = new Geo(), w = 0.040 * CELL * big, L = lathe([[0.995, -w * 1.75], [1 + w * 0.32, -w * 1.7], [1 + w * 0.42, -w * 1.35], [1 + w * 0.22, -w * 1.05], [1 + w * 0.62, -w * 0.82], [1 + w * 0.92, -w * 0.42], [1 + w, 0], [1 + w * 0.92, w * 0.42], [1 + w * 0.62, w * 0.82], [1 + w * 0.22, w * 1.05], [1 + w * 0.42, w * 1.35], [1 + w * 0.32, w * 1.7], [0.995, w * 1.75]], seg, { sharp: 60 });
   for (let i = 0; i < n; i++) G.add(L, M4(0, i * every * CELL, 0)); for (let j = 0; j < G.count; j++) G.b[j * 4 + 2] = 2; return G.build();
 }
+/** 细棍中段的云雷纹：金箍棒（wukong_gear.js）与 2-4 起手那根（jinxian.js 的 rushStaff）共用一笔。q 一格一个，一圈排两个 */
+export const YUNLEI = `/* 云雷纹：一格一个方里带圆的回旋，尾巴顺着底线接到下一格，隔行反着转，一整圈是连着的一笔。hw 线的半宽（格） */
+float yunlei(vec2 q, float hw, float aa){ float row=floor(q.y), m=mod(row,2.)<1.?1.:-1.; q.x+=.5*mod(row,2.); vec2 c=fract(q)-.5; c.x*=m; float r=length(c*vec2(1.,1.04)), a=fract(atan(c.y,c.x)/6.2831853+.25), P=.225, k=floor((r-.05-P*a)/P+.5), d=abs(r-.05-P*(a+k)); if(.05+P*(a+k)>.44||k<0.) d=1.; d=min(d,abs(c.y+.46)); return 1.-smoothstep(hw-aa,hw+aa,d); }
+`;

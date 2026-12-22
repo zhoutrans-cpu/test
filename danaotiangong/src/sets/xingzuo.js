@@ -120,9 +120,9 @@ defineSet('xingzuo', function* (stage) {
   const hm = starMat(1), hide = starMesh(1, hm); root.add(hide);
   yield;
   // 天眼的光：从眉心出去的一道极细的锥
-  const bm = fx({ fog: 0, side: THREE.DoubleSide, uniforms: { uO: { value: V() }, uD: { value: V() }, uL: { value: 420 }, uW: { value: 0.017 }, uCol: { value: new THREE.Color(0.66, 0.82, 1.0) } }, vdecl: 'uniform vec3 uO,uD; uniform float uL,uW;',
-    vs: 'float d0=pow(uv.y,2.2)*uL; vec3 m=uO+uD*d0; vec3 sd=cross(uD,normalize(cameraPosition-m)); sd/=max(length(sd),1e-4); p=m+sd*(uv.x-.5)*2.*(.018+d0*uW);', decl: 'uniform vec3 uCol; uniform float uL;',
-    fs: 'float x=abs(vUv.x-.5)*2.; float d0=pow(vUv.y,2.2)*uL; float n=.75+.25*vnoise2(vec2(d0*.05-uTime*.6,x*2.)); col=uCol*(exp(-x*x*34.)*1.25+exp(-x*x*3.)*.2)*(1.-smoothstep(.85,1.,x))*n*(.16+1.5*exp(-d0*.045))*(1.-smoothstep(.9,1.,vUv.y)); a=1.;' });
+  const bm = fx({ fog: 0, side: THREE.DoubleSide, uniforms: { uO: { value: V() }, uD: { value: V() }, uL: { value: 420 }, uW: { value: 0.017 }, uCol: { value: new THREE.Color(0.66, 0.82, 1.0) } }, vdecl: 'uniform vec3 uO,uD; uniform float uL,uW; varying vec2 vB;',
+    vs: 'float d0=pow(uv.y,2.2)*uL; vec3 m=uO+uD*d0; vec3 sd=cross(uD,normalize(cameraPosition-m)); sd/=max(length(sd),1e-4); float hw=.018+d0*uW; vB=vec2((uv.x-.5)*2.*hw,hw); p=m+sd*vB.x;', decl: 'uniform vec3 uCol; uniform float uL; varying vec2 vB;', /* 越来越宽的梯形直接插值 uv 会折成锯齿：横向改用“离轴多远 ÷ 半宽” */
+    fs: 'float x=abs(vB.x)/max(vB.y,1e-5); float d0=pow(vUv.y,2.2)*uL; float n=.75+.25*vnoise2(vec2(d0*.05-uTime*.6,x*2.)); col=uCol*(exp(-x*x*34.)*1.25+exp(-x*x*3.)*.2)*(1.-smoothstep(.85,1.,x))*n*(.16+1.5*exp(-d0*.045))*(1.-smoothstep(.9,1.,vUv.y)); a=1.;' });
   const beam = mesh(new THREE.PlaneGeometry(1, 1, 1, 40), bm, { cast: false, receive: false, cull: false, order: 5 }); root.add(beam);
   yield;
   // 前景：一排被推倒的天舟，只剩剪影。船头一粒将灭未灭的冷灯

@@ -91,12 +91,13 @@ export default {
       if (t < REL + 0.05) w.hold('staff', 'R', { len: 1.9, aimW: dirS, grip: 0.42 });
       else { const q = t - REL - 0.05, d = dirS.clone().applyAxisAngle(F, 0.5 * q * q * 2.2), o = G.clone().addScaledVector(U, 0.30 * q + 3.2 * q * q).addScaledVector(V(1, 0, 0), -0.25 * q); w.hold('staff', 'R', { len: 1.9, mode: 'free', open: true, pos: o.addScaledVector(d, -1.9 * 0.42), dir: d }); }
       // 扑：两手先出去，左右夹过来，搂到胸口。一只手只钉一个目标，前后两段用插值接，中间不松
-      const go = (m) => P.clone().add(V(m * lerp(0.20, 0.105, at(t, 2.2, 2.42)), lerp(-0.03, -0.075, hug), lerp(0.02, 0.075, hug)));
+      // 搂住以后两手错开：左手在下托着底，右手在上从旁边拢着，只有指尖一节交叠；桃从指缝和两手之间透出光来
+      const HUG = { 1: [0.080, -0.095, 0.035], [-1]: [-0.120, -0.015, 0.045] }, go = (m) => P.clone().add(V(m * lerp(0.20, 0.13, at(t, 2.2, 2.42)), -0.03, 0.02)).lerp(P.clone().addScaledVector(V(1, 0, 0), HUG[m][0]).addScaledVector(U, HUG[m][1]).addScaledVector(F, -HUG[m][2]), hug);
       w.arm('L', { p: [0.46, 0.26, 0.36], pole: [0.8, -0.4, -0.4], hand: 'palm' }, at(t, 0.35, 0.7)).arm('L', { p: [-0.28, -0.42, 0.34], pole: [1, -0.5, 0], fingers: [-1, 0.1, 0.1], palm: [0, 0, -1], hand: 'flat' }, win(t, 0.62, 1.02, 0.13)); // 摸一把怀里：空的
       const want = at(t, 1.18, 1.46), sh = P.clone().sub(HD).setLength(0.17).negate().add(P).add(V(0.02, 0.05, 0)); // 左手够着它，指尖就差那么一截
-      if (want > 0) w.arm('L', { p: sh.lerp(go(1), near), space: 'world', pole: [1, -0.6, 0], fingers: [lerp(0.15, -0.8, hug), lerp(0.5, 0.35, hug), lerp(0.8, 0.2, hug)], palm: [lerp(-0.4, -1, near), lerp(-0.6, 0, near), lerp(0.5, -0.8, hug)], hand: hug > 0.5 ? 'relax' : 'palm' }, want);
+      if (want > 0) w.arm('L', { p: sh.lerp(go(1), near), space: 'world', pole: [1, -0.6, 0], fingers: [lerp(0.15, -0.92, hug), lerp(0.5, 0.12, hug), lerp(0.8, 0.30, hug)], palm: [lerp(lerp(-0.4, -1, near), -0.25, hug), lerp(lerp(-0.6, 0, near), 0.9, hug), lerp(0.5, -0.35, hug)], hand: 'palm' }, want).hand('L', [10, 10, 10, 14, 18, 16, 22, 5], hug);
       w.arm('R', { p: G.clone().lerp(go(-1), near).addScaledVector(U, -0.20 * Math.sin(Math.PI * near)).addScaledVector(V(1, 0, 0), -0.10 * Math.sin(Math.PI * near)), space: 'world', grip: near <= 0, pole: [1, -0.6, 0] }, k0).hand('R', 'grip', k0).hand('R', 'palm', open);
-      if (near > 0) w.arm('R', { keepPole: true, fingers: [lerp(-0.35, -0.8, hug), lerp(0.5, 0.35, hug), lerp(0.8, 0.2, hug)], palm: [-1, 0, lerp(0.15, -0.8, hug)] }, near).hand('R', 'relax', hug);
+      if (near > 0) w.arm('R', { keepPole: true, fingers: [lerp(-0.35, -0.62, hug), lerp(0.5, 0.62, hug), lerp(0.8, 0.42, hug)], palm: [lerp(-1, -0.72, hug), lerp(0, -0.15, hug), lerp(0.15, -0.68, hug)] }, near).hand('R', [6, 12, 14, 20, 24, 22, 28, 6], hug);
       // 眼睛：桃（空了！）→ 棍子 → 桃。只看一眼
       const hand = G.clone().addScaledVector(dirS, 0.10).add(V(0, 0, 0.10)); w.gaze(P, at(t, 0.6, 0.78), { head: 0.6 }).gaze(hand, at(t, 0.92, 1.08), { head: 0.45, chest: 0 }).gaze(P, at(t, 1.24, 1.38), { head: lerp(0.6, 0.12, hug), chest: 0 }).gaze(W(-0.1, 0.9, 0.9), at(t, 3.0, 3.18), { head: 0.35, chest: 0 });
       w.alive({ blink: 0 }).mood('愣', at(t, 0.6, 0.75)).mood('心疼', 0.5 * at(t, 1.25, 1.5)).mood('用力', at(t, 1.8, 2.0) * (1 - hug)).mood('安心', at(t, 2.75, 3.0)).expr({ wide: 0.35 * win(t, 1.2, 1.85, 0.12), blink: Math.max(blink(t, 1.16), at(t, 2.42, 2.52) * (1 - at(t, 2.8, 2.95))) });
@@ -200,12 +201,13 @@ export default {
       else { cv(c, mixCam({ p: [0.10, D + 1.46, 3.75], l: [0.01, D + 1.40, 2.4], fov: 21 }, { p: [0.09, D + 1.45, 3.66], l: [0.01, D + 1.40, 2.4], fov: 21 }, at(t, C3, c.dur))); c.focus(ey, 0.12); lao.hide?.(); }
       c.clip(0.05, 2000); c.hand(0.004, 0.4);
       const rv = at(t, C3 - 0.3, C3 + 0.2); c.light(2, [-0.9, D + 2.2, 1.6], 0xe8f6ff, 0.9 + 5 * rv).light(3, close ? [0.8, D + 1.5, 4.2] : [-0.25, D + 1.75, 4.15], 0xfff0d8, lerp(0.42, 1.6, rv), close ? 0 : 1.6); c.look({ key: { int: lerp(0.10, 1.3, rv) }, fill: { int: 0.08 + 0.3 * rv }, hemi: { int: lerp(0.07, 0.3, rv) }, env: { k: lerp(0.09, 0.5, rv) } });
-      c.fx('smoke', { key: 'veil', pos: [0, D + 0.5, 1.6], area: 1.6, n: 26, size: [0.5, 1.4], speed: [0.12, 0.4], col: 0x6f7c84, k: 0.6 });
+      c.fx('smoke', { key: 'veil', pos: [0, D + 0.5, close ? 0.2 : 1.6], area: close ? 1.2 : 1.6, n: 26, size: [0.5, 1.4], speed: [0.12, 0.4], col: 0x6f7c84, k: 0.6 });
       if (!close) c.fx('smoke', { key: 'mian', pos: [-0.10, D + 0.55, 2.85], area: 0.5, n: 22, size: [0.35, 0.9], speed: [0.10, 0.35], col: 0x4c5860, k: 0.55 * (1 - 0.6 * at(t, E2, C3)) });
     }
     if (x > 0) {
+      const zb = two ? -2.6 : 0; // 近景里这团烟得整个退到他身后：烟的边缘切过胸甲、围巾，就是一道硬弧
       const G9 = t >= C1 ? 1 : 1 + 0.75 * at(x, 0, 0.3, 'out'); // 炸开的头半秒把烟撑大，镜头拉远了也压得住
-      c.vol('puff', { e0: [0, D + 1.2 + 0.5 * b, -0.9, (1.5 + 2.2 * b) * G9], e1: [1.6 + 1.6 * b, D + 1.3 + 0.8 * b, -0.6, (1.2 + 1.9 * b) * G9], e2: [-1.6 - 1.6 * b, D + 1.2 + b, -0.7, (1.2 + 2.0 * b) * G9], e3: [0.2, D + 3.0 + 1.6 * b, -1.0, (1.3 + 2.2 * b) * G9], flat: 0.98, softness: two ? 2.6 : 1.9, curl: 0.25, dens: 1.3, flow: [0.1, 0.45, 0.05], lit: two ? 0x8fa0aa : 0xffffff, ambT: two ? 0x5a6a74 : 0xf0f6fa, ambB: two ? 0x2a343c : 0xb4c4ce, amb: two ? 0.5 : 1.7 });
+      c.vol('puff', { e0: [0, D + 1.2 + 0.5 * b, -0.9 + zb, (1.5 + 2.2 * b) * G9], e1: [1.6 + 1.6 * b, D + 1.3 + 0.8 * b, -0.6 + zb, (1.2 + 1.9 * b) * G9], e2: [-1.6 - 1.6 * b, D + 1.2 + b, -0.7 + zb, (1.2 + 2.0 * b) * G9], e3: [0.2, D + 3.0 + 1.6 * b, -1.0 + zb, (1.3 + 2.2 * b) * G9], flat: 0.98, softness: two ? 2.6 : 1.9, curl: 0.25, dens: 1.3, flow: [0.1, 0.45, 0.05], lit: two ? 0x8fa0aa : 0xffffff, ambT: two ? 0x5a6a74 : 0xf0f6fa, ambB: two ? 0x2a343c : 0xb4c4ce, amb: two ? 0.5 : 1.7 });
       if (!two) { c.fx('shock', { pos: [0, s.FC.y, 0], at: X, r: 9, dur: 0.8, ground: 0, dust: 0.6, sparks: 0, dustCol: 0xf4f6f4 }); c.fx('debris', { kind: 'jade', pos: [0, s.FC.y, 0], at: X, n: 90, speed: [6, 24], size: 0.12, floor: 0, glow: 0.8, glowCol: 0xeafcff }); }
       c.fx('emitter', { key: 'sparks', burst: true, at: X, over: 0.1, n: 420, pos: [0, s.FC.y, 0], shape: 'ball', area: 1.6, dir: [0, 0.4, 1], cone: 180, speed: [5, 26], drag: 1.6, grav: 3, life: [0.5, 1.8], sprite: 'spark', size: [0.01, 0.03], stretch: 0.05, colors: [0xffffff, 0xeafcff, 0x9fd8ea], int: 9 });
     }

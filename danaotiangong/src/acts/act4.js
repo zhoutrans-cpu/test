@@ -33,7 +33,7 @@ defineFx('a4_deng', () => {
 defineFx('a4_jia', () => {
   const root = new THREE.Group(); let L, W;
   return { root, reset() { L?.reset(); W?.reset(); }, set({ p, w, s, on = 1, lit = 1, win = 1 }) {
-    if (!L) { L = lamps({ items: [{ p: V(...arr(p)), s: 0.115, tint: 'bai', len: 1, w: 0.1, seed: 0.31 }], detail: 2, cone: false }); W = worlds({ items: [{ p: V(...arr(w)), s, kind: 'cun', seed: 1, yaw: -0.22, tint: 'bai' }], detail: 2 }); root.add(L.root, W.root); } // 转过来，让镜头看到的是 4-1 看过的那一面，窗都朝外
+    if (!L) { L = lamps({ items: [{ p: V(...arr(p)), s: 0.115, tint: 'bai', len: 1, w: 0.1, seed: 0.31 }], detail: 2, cone: false }); W = worlds({ items: [{ p: V(...arr(w)), s, kind: 'cun', seed: 1, yaw: 1.01, tint: 'bai' }], detail: 2 }); root.add(L.root, W.root); } // 转过来，让镜头看到的是 4-1 看过的那一面，窗都朝外
     L.set({ breath: 0.2, each: () => on, k: 1.25 }); W.set({ lit: 1, each: () => lit, win, spot: 0.75, spotR: 0.66, frost: 0.4, gain: 2.1, cold: 0.95, smoke: lit });
   } };
 });
@@ -175,7 +175,7 @@ export default {
     const halt = over(t, stop - 0.1, 0.4, 0.2) * (1 - at(t, B(1), B(1.3))); x.hips([0, -0.02, -0.07], halt * 0.8).spine([2, -16, 0], halt * 0.7);
 
     // —— 揣桃
-    const cam0 = V(-0.3, 0, 1).normalize(), reach0 = win(t, 0.34, 1.28, 0.32, 0.2), pull = at(t, 0.74, 0.98), tuck = at(t, 1.12, 1.36), hold = Pk[0].clone().lerp(x.point('mouth').add(V(0.10, -0.06, 0.24)), pull).lerp(x.point('chestP').add(V(0, 0.02, 0.02)), tuck);
+    const cam0 = V(-0.3, 0, 1).normalize(), reach0 = win(t, 0.34, 1.52, 0.32, 0.16), pull = at(t, 0.74, 0.98), tuck = at(t, 1.12, 1.36), hold = Pk[0].clone().lerp(x.point('mouth').add(V(0.10, -0.06, 0.24)), pull).lerp(x.point('chestP').add(V(0, 0.02, 0.02)), tuck);
     if (t < 1.6) { x.arm('L', { space: 'world', p: hold.clone().add(V(0.03, -0.07, 0)), grip: true, pole: [1, -0.6, 0], hand: 'claw' }, reach0); }
     const pat = win(t, 1.36, 1.86, 0.1, 0.16), pt = 0.5 + 0.5 * cos(clamp((t - 1.40) / 0.21, 0, 2) * 2 * PI); x.arm('R', { p: [-0.10, -0.42, 0.30 + 0.12 * pt], pole: [1, -0.3, -0.1], fingers: [-0.9, 0.25, 0.2], palm: [-0.1, 0, -1], hand: 'flat' }, pat);
     if (t > 0.70 && t < 1.40) c.fx('tao', { key: 'big', p: t < 0.74 ? Pk[0] : hold, s: lerp(0.17, 0.09, at(t, 0.8, 1.3)), tint: 'bai', k: 1.4 * (1 - at(t, 1.30, 1.40)) });
@@ -312,7 +312,7 @@ export default {
     const dn = at(t, gulp + 0.08, gulp + 0.55, 'io'), glow = max(cud * (t < stopT ? 0.75 : 1.25), t > b3 ? at(t, b3 + 0.05, b3 + 0.2) * 1.25 * (1 - at(t, gulp + 0.25, gulp + 0.62)) : 0, 0.55 * doubt); x.u('uCheek', glow).u('uCheekC', ORANGE).u('uChest', 0.4); if (dn > 0) x.u('uCheekP', [lerp(CHEEK[0], 0, min(1, dn * 2)), lerp(CHEEK[1], 1.05, dn), lerp(CHEEK[2], 0.06, dn)]);
     x.he(t >= ear ? 'ear' : false);
     // 核：对着镜头停住，沟纹给一盏侧前的小灯打出来，沟底还剩一点余光
-    if (pinch && t < ear) { const g = gapWk(x), q = at(t, show0, show1), hp = g.clone().add(V(0, 0.020, 0)); c.fx('taohezi', { p: hp, s: 0.034, rot: [0.12, Math.atan2(o.x, o.z) + 0.55, 0.22], glow: 1, wet: lerp(1, 0.35, q) }); c.light(2, hp.clone().addScaledVector(o, 0.24).addScaledVector(camR, -0.20).add(V(0, 0.16, 0)), 0xfff0dc, 0.30 * at(t, b4 + 0.2, show0), 0.9); }
+    if (pinch && t < ear) { const g = gapWk(x), q = at(t, show0, show1), hp = g.clone().add(V(0, 0.020, 0)); c.fx('taohezi', { p: hp, s: 0.034, rot: [0.12, Math.atan2(o.x, o.z) + 0.55, 0.22], glow: 2.4, wet: lerp(1, 0.35, q) }); c.light(2, hp.clone().addScaledVector(o, 0.24).addScaledVector(camR, -0.20).add(V(0, 0.16, 0)), 0xfff0dc, 0.30 * at(t, b4 + 0.2, show0), 0.9); }
     // —— 太白：远远的一团云上，跟帽子过不去
     c.cam(C, l, 16); c.hand(0.003); c.clip(0.1, 4000);
     const TB = V(P.x - 6.45, P.y - 1.15, P.z - 8.7), b = taibai(c).at(TB).face(50).pose('stand').floor(TB.y); idle(b, t, 0.8, 3); b.hat(0.55 - 0.4 * at(t, 1.0, 1.7) + 0.55 * hit(t, 2.0, 3) + 0.3 * hit(t, 4.6, 2)).fixHat(max(win(t, 0.3, 1.9, 0.3), win(t, 2.4, 4.4, 0.4), win(t, 4.9, 7, 0.4))); c.vol('puff', { e0: [TB.x, TB.y - 0.5, TB.z, 0.85], e1: [TB.x + 0.9, TB.y - 0.45, TB.z + 0.2, 0.55], e2: [TB.x - 0.9, TB.y - 0.5, TB.z, 0.6], lit: [0.7, 0.78, 1], ambT: [0.16, 0.2, 0.32], ambB: [0.05, 0.06, 0.1] });

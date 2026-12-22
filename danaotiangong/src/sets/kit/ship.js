@@ -160,6 +160,6 @@ ${DENG_SURF(10, 11).replaceAll('uLampK', 'lampK')}  if(m>11.5&&m<12.5){ // 军�
   s.emit+=s.col*vec3(.70,.84,1.)*uNear.z*(m>1.5&&m<2.5?.55:1.-.55*s.metal)*pow(clamp(dot(n,vec3(.62,-.10,.78))*.5+.5,0.,1.),3.)*s.ao*bk.x; /* 从镜头这边、下方托上来的一层冷光：贴脸仰看的那艘，朝下的肚皮和颈子才不会沉成死黑 */
   { float d=length(p-vec3(0.,10.02,16.95)); float hz=uHaze.w*(1.-exp(-max(d-3.5,0.)/13.)); s.col*=1.-hz; s.emit=s.emit*(1.-.6*hz)+uHaze.rgb*hz; s.rim*=1.-.7*hz; } // 越往船尾越沉进天色里：大，靠的是远
 `;
-export function shipMat({ vert = '', vdecl = '', uniforms = {} } = {}) {
-  return mat({ color: 0xffffff, bake: true, side: THREE.DoubleSide, rim: 0.9, vert, vdecl, decl: 'uniform vec3 uLampC; uniform float uLampK; uniform vec4 uHaze; uniform vec4 uNear;', uniforms: { uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uHaze: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampC: { value: new THREE.Color(0.80, 0.90, 1.0) }, uLampK: { value: 1 }, ...uniforms }, surf: SURF });
+export function shipMat({ vert = '', vdecl = '', uniforms = {}, decl = '', surf = '' } = {}) {
+  return mat({ color: 0xffffff, bake: true, side: THREE.DoubleSide, rim: 0.9, vert, vdecl, decl: 'uniform vec3 uLampC; uniform float uLampK; uniform vec4 uHaze; uniform vec4 uNear;' + decl, uniforms: { uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uHaze: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampC: { value: new THREE.Color(0.80, 0.90, 1.0) }, uLampK: { value: 1 }, ...uniforms }, surf: SURF + surf });
 }

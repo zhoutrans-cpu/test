@@ -37,7 +37,7 @@ void bodyState(inout Surf s, vec3 p, vec3 wp, vec3 n, vec4 bk, float fur){
   else if(uDust>0.){ float d=smoothstep(1.02-uDust*1.05,1.25-uDust*1.05,vnoise(p*38.)*.45+vnoise(p*9.)*.35+max(n.y,0.)*.35); s.col=mix(s.col,vec3(.42,.4,.37)*(.75+.4*vnoise(p*160.)),d*.92); s.rough=mix(s.rough,.98,d); s.sss*=1.-d*.8; }
   if(uSoot>0.){ float d=smoothstep(1.-uSoot*.8,1.3-uSoot*.8,vnoise(p*14.+7.)*.6+vnoise(p*47.)*.35+.15); s.col*=mix(1.,.16,d); 
     /* 毛梢先焦：越靠梢越黑，一片一片的；熏得重的时候（>.4，刚出炉）焦梢上还剩几点没灭的火星，淡米金，不是橘红 */
-    float tp=smoothstep(.5,.95,fur); if(tp>0.){ float a=tp*min(1.,uSoot*2.4)*smoothstep(.34,.6,vnoise(p*17.+3.)); s.col*=mix(1.,.2,a); s.sss*=1.-.8*a; float e=smoothstep(.4,.6,uSoot)*tp*smoothstep(.955,.985,vnoise(p*88.+5.)); s.emit+=vec3(1.,.74,.42)*e*2.6*(.35+.65*vnoise(vec3(p.xy*40.,uTime*2.2))); } }
+    float tp=smoothstep(.42,.9,fur); if(tp>0.){ float a=tp*min(1.,uSoot*2.6)*smoothstep(.40,.56,vnoise(p*23.+3.)); s.col*=mix(1.,.10,a); s.sss*=1.-.8*a; float e=smoothstep(.4,.6,uSoot)*tp*a*smoothstep(.84,.90,vnoise(p*125.+5.)); float bz=vnoise(vec3(p.xy*40.,uTime*2.2)); s.emit+=mix(vec3(1.,.52,.16),vec3(1.,.78,.42),bz)*e*(.5+4.*bz*bz); } }
   if(uFrost>0.){ float d=smoothstep(.95-uFrost*.9,1.2-uFrost*.75,max(n.y,0.)*.75+vnoise(p*30.)*.35+vnoise(p*120.)*.2); s.col=mix(s.col,vec3(.72,.8,.9),d*.9); s.rough=mix(s.rough,.7,d); s.emit+=vec3(.03,.045,.06)*d*step(.93,vnoise(p*520.))*6.*lod(260.); }
   /* 怀里揣着的光：只在心口巴掌大一团。金属板自己几乎不亮（1 成），光从甲片缝、领口、护心镜边上漏出来；布和毛被它透亮，透出来的是自己的颜色，不是一片白 */
   if(uChest>0.){ vec3 q=p-uChestP; float d2=dot(q,q); float mt=smoothstep(.3,.7,s.metal), k=(exp(-d2*494.)*1.4+exp(-d2*60.)*.12)*mix(1.,.1+1.1*smoothstep(.72,.35,bk.x),mt); s.emit+=mix(vec3(1.,.9,.7),vec3(1.2,.95,.7),mt)*uChest*smoothstep(-.24,-.1,q.z)*k*mix(vec3(.06),vec3(.35),max(mt,fur))+mix(vec3(1.),vec3(1.,.9,.7),mt)*uChest*smoothstep(-.24,-.1,q.z)*k*.8*s.col/(max(max(s.col.r,s.col.g),max(s.col.b,.04))); }
@@ -159,7 +159,7 @@ float pattern(vec2 q){ int k=int(uPat.x+.5); if(k==1) return tuan(q); if(k==2) r
     c*=mix(vec3(.42,.4,.48),vec3(1.),fold*.55+.45)*mix(.55,1.,smoothstep(0.,.75,bk.x)); c=mix(c,c*1.12+.012,smoothstep(.62,.85,bk.y));${o.art ? 'vec3 ar=texture2D(uArt,(uArtK.x>.5?p.xy:uv)*uArtM.xy+uArtM.zw).rgb*(1.-tr); float sh=mix(.5,1.,fold)*mix(.55,1.,smoothstep(0.,.75,bk.x)); c=mix(c,uArtR*sh,ar.g*.9); c=mix(c,uArtB*sh,ar.b*.9); gd=max(gd,ar.r*uArtK.y*(.72+.4*vnoise(p*150.)));' : ''}
     c=mix(c,uG*(.8+.4*vnoise(p*300.)),gd*.92); s.col=c; s.metal=gd*.85; s.rough=mix(mix(.86,.5,uPat.w)-pa*.1*uPat.w,.36,gd); s.h=wv*.00008+gd*.0004+vnoise(p*46.)*.0007*(1.-uPat.w); s.sss=max(s.sss,c*.18);
     if(uBurn>0.){ float e=vnoise(p*34.)*.5+vnoise(p*90.)*.2+m.y*0.; float d=smoothstep(1.-uBurn,1.15-uBurn,e+uBurn*.2); s.col*=mix(1.,.08,d); }
-    bodyState(s,p,wp,n,bk,0.);`,
+    bodyState(s,p,wp,n,bk,0.);${o.tail || ''}`,
 });
 /** 半透明纱（飘带、混天绫、披帛）。需要 uv：v 沿长度 */
 export const gauzeMat = (o = {}) => mat({

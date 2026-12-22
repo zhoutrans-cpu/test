@@ -45,16 +45,19 @@ const HAND_SURF = `void hand(inout Surf s, inout vec3 sk, vec3 p, vec4 bk, float
   float e=th?dot(q-.68*hd-vec3(0.,0.,.76),sx):z-zc; vec2 k=vec2(x-jt.z+.13,e*1.3); float r=length(k)+1e-4, pad=pal*smoothstep(jt.y+.05,jt.y+.11,x)*lod(1100.); s.g+=(ax*k.x+sx*k.y)/r*(.20*cos(r*640.+(vnoise(p*260.)-.5)*3.))*pad*w; /* 指腹上一圈圈的纹 */
   vec3 c=mix(vec3(.42,.245,.16),vec3(.40,.205,.14),pal); c*=.86+.28*vnoise(p*vec3(110.,60.,110.)); c=mix(c,vec3(.40,.16,.11),.45*fin*pal); c*=1.-.24*max(j1,j2)*(1.-pal)-.30*ln; c=mix(c,vec3(.13,.058,.038),cr*.9); c*=mix(vec3(.42,.24,.2),vec3(1.),smoothstep(.1,.9,bk.x));
   { float mk=smoothstep(.03,.75,bk.z)*lod(950.)*(1.-pal*.8), b0=a*7.+vnoise(p*60.)*2.5; float s1=vnoise(vec3((z+a*.12)*150.,nn*150.,b0)), s2=vnoise(vec3((z-a*.10)*210.+7.,nn*210.,b0*1.4+3.)); float mo=max(smoothstep(.60,.80,s1),.8*smoothstep(.62,.82,s2)); c*=1.-.38*mk*smoothstep(.55,.25,s1); c=mix(c,vec3(.66,.42,.205),mo*mk*.85); } /* 伏在手背上的短毛是画上去的：一丝丝顺着指头走。壳层毛正对着镜头时只看得见一个个断头，成了黑点，只留给轮廓 */
-  sk=mix(sk,c,w); s.sss=mix(s.sss,vec3(.30,.085,.045)*(.35+.65*fin),w); s.rough+=(.07*ln-.05*pad)*w; }
+  float hk=smoothstep(.2,.36,z)*(1.-smoothstep(.80,1.02,a)); /* 虎口那片皮薄，照指尖那样透光就是一块粉红的肉：压到和手背一样 */ sk=mix(sk,c,w); s.sss=mix(s.sss,vec3(.30,.085,.045)*(.35+.65*fin*(1.-hk)),w); s.rough+=(.07*ln-.05*pad)*w; }
 `;
-const skinM = (share, mu, o) => mat({
-  color: 0xffffff, roughness: 0.8, bake: true, sss: 0x5a1c10, uniforms: { ...share, ...mu, uSkin: C(o.skin), uBlush: C(o.blush) }, decl: `${K.STATE}${ZONE}${MAO}${K.KEEP}uniform vec3 uSkin, uBlush;${HAND_SURF}`,
+// 捏东西时指腹被压平：右手拇指、食指的指腹各是一块垫子，压下去的那一层往两边挤。uPress 0 松手 → 1 捏紧（nieTao 自己会给）。落点与 common.js 的 PAD 同一处
+const PRESS = `if(uPress>0.&&p.x<-.55&&p.y>.3) for(int i=0;i<2;i++){ vec3 A=i==0?vec3(-.6857,.4845,.0556):vec3(-.6341,.529,.0978), o=i==0?vec3(.9664,-.2488,-.0638):vec3(.8069,-.589,-.0432), q=p-A; float h=dot(q,o); vec3 l=q-o*h; float r=length(l), w=1.-smoothstep(.0045,.0088,r), a=-.0014*uPress, e=(r-.0056)/.0021;
+  if(h>-.008){ float k=smoothstep(a-.0004,a+.0008,h)*w; p+=o*(max(h-a,0.)*-.9*w); p+=l/max(r,1e-4)*.0010*uPress*exp(-e*e)*smoothstep(-.006,-.001,h); n=normalize(mix(n,o,.8*k*uPress)); } }`;
+const skinM = (share, mu, o) => { const m = mat({
+  color: 0xffffff, roughness: 0.8, bake: true, sss: 0x5a1c10, uniforms: { ...share, ...mu, uSkin: C(o.skin), uBlush: C(o.blush), uPress: F(0) }, vdecl: 'uniform float uPress;', vert: PRESS, decl: `${K.STATE}${ZONE}${MAO}${K.KEEP}uniform vec3 uSkin, uBlush;${HAND_SURF}`,
   surf: `float fk=smoothstep(.25,.75,bk.z+(vnoise(p*vec3(620.,260.,620.))-.5)*.6+(vnoise(p*95.)-.5)*.35); float st=vnoise(p*vec3(300.,120.,300.))*lod(150.)+.5*(1.-lod(150.));
     vec3 fc=mao(p,0.,wPale(p,bk.w),.5)*(.5+.5*st);
     float bl=bk.w*(1.-smoothstep(.85,.95,bk.w)), cr=sr(.52,.3,bk.y), kn=smoothstep(.54,.74,bk.y); vec3 sk=mix(uSkin,uBlush,clamp(.08+bl*.34,0.,.6))*(.88+.2*vnoise(p*70.)); sk=mix(sk,uBlush*.36,cr*.85); sk=mix(sk,uSkin*vec3(1.04,.86,.76),kn*.42); sk*=mix(vec3(.46,.23,.2),vec3(.86),smoothstep(.12,.95,bk.x));
     s.rough=.5+.1*vnoise(p*240.); s.sss=uSkin*vec3(.32,.09,.06); float hw=smoothstep(.55,.62,abs(p.x))*step(.3,p.y); if(hw>0.) fk=mix(fk,smoothstep(.62,1.12,bk.z+.22*(vnoise(vec3(p.x*sign(p.x)*766.+p.y*643.,(p.x*sign(p.x)*.643-p.y*.766)*110.,p.z*900.))-.5)),hw); /* 毛从手腕到指节是一丝丝疏下去的 */ if(hw>0.) hand(s,sk,p,bk,cr,hw); s.col=mix(sk,fc,fk); s.rough=mix(s.rough,.92,fk); s.sss=mix(s.sss,fc*vec3(.35,.2,.1),fk); s.g*=1.-fk; s.h=st*.001*fk+(vnoise(p*760.)*.00007+vnoise(p*vec3(300.,300.,300.))*.00012)*(1.-fk)*(1.-.6*hw); s.rim=.4+.25*hw; bodyState(s,p,wp,n,bk,fk*.5);`,
   fin: 'outgoingLight=keep(outgoingLight,totalEmissiveRadiance,S.col,.5,.015);',
-});
+}); delete m.userData.depth; return m; }; // 指腹压平一毫米，影子里看不出来：不为它多要一种影子材质
 
 // —————————————————————————————— 壳层毛
 const LEN = 'maoLen(p,n,bk)*bk.z*(.35+.65*bk.z)', FLOW = 'maoFlow(p)';
@@ -117,8 +120,8 @@ function join(...gs) { const g = new THREE.BufferGeometry(); for (const k in gs[
 export function shen(def, { o, body }) {
   const G = decodeMesh(bytes).geos, bu = body.userData.u, share = {}; for (const k of ['uGrey', 'uChest', 'uCrack', 'uDust', 'uFrost', 'uSoot', 'uCheek', 'uChestP', 'uCheekP', 'uCheekC']) share[k] = bu[k];
   const mu = MU(), lag = { value: Array.from({ length: 7 }, () => new THREE.Vector3()) }, skin = skinM(share, mu, o), hair = hairM(share, mu, lag), leaf = leafM(share, lag), { geos, mats } = def;
-  for (const k of ['trunk', 'hand', 'foot', 'tail', 'torso', 'uarm', 'farm', 'thigh', 'shin']) mats[k] = skin; mats.nail = mat({ color: 0x8a5a44, roughness: 0.4, specularIntensity: 0.45, rim: 0.3, bake: true, sss: 0x3a1a0c, uniforms: share, decl: K.STATE + K.KEEP, surf: `float al=bk.z, cx=bk.w*2.-1.; vec3 c=mix(vec3(.205,.098,.064),vec3(.115,.058,.036),smoothstep(.12,.62,al)); /* 甲床透着肉色，越往前越是厚厚的深褐 */
-    c=mix(c,vec3(.33,.225,.14),smoothstep(.80,.93,al)*.75); c*=1.-.35*smoothstep(.55,1.,abs(cx)); float rd=vnoise2(vec2(bk.w*26.,al*1.5)); c*=.86+.28*rd; s.col=c; s.rough=.3+.16*rd; s.sss=vec3(.20,.075,.03)*(1.-.5*al); s.h=rd*.00006*lod(700.); bk=vec4(bk.x,.5,0.,0.); bodyState(s,p,wp,n,bk,0.);`, fin: 'outgoingLight=keep(outgoingLight,totalEmissiveRadiance,S.col,.5,.01);' }); // 半透的角质：顺着甲长有极细的纵纹，前缘一线发白
+  for (const k of ['trunk', 'hand', 'foot', 'tail', 'torso', 'uarm', 'farm', 'thigh', 'shin']) mats[k] = skin; mats.nail = mat({ color: 0x8a5a44, roughness: 0.4, specularIntensity: 0.45, rim: 0.3, bake: true, sss: 0x3a1a0c, uniforms: share, decl: K.STATE + K.KEEP, surf: `float al=bk.z, cx=bk.w*2.-1.; vec3 c=mix(vec3(.330,.170,.112),vec3(.215,.118,.074),smoothstep(.12,.70,al)); /* 甲床透着肉色，越往前角质越厚、越褐；再深就成了指尖上贴的一片黑瓜子 */
+    c=mix(c,vec3(.44,.32,.21),smoothstep(.80,.93,al)*.75); c*=1.-.35*smoothstep(.55,1.,abs(cx)); float rd=vnoise2(vec2(bk.w*26.,al*1.5)); c*=.86+.28*rd; s.col=c; s.rough=.3+.16*rd; s.sss=vec3(.30,.115,.05)*(1.-.4*al); s.h=rd*.00006*lod(700.); bk=vec4(bk.x,.5,0.,0.); bodyState(s,p,wp,n,bk,0.);`, fin: 'outgoingLight=keep(outgoingLight,totalEmissiveRadiance,S.col,.5,.01);' }); // 半透的角质：顺着甲长有极细的纵纹，前缘一线发白
   const refur = (k, src) => { const m = new THREE.SkinnedMesh(src.geometry, src.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos[k] = m; };
   const ft = furM(G.pB, share, mu, 0.041, 430, 0.3); refur('f_trunk', ft); for (const k of ['torso', 'uarm', 'farm', 'thigh', 'shin']) if (geos['f_' + k]) refur('f_' + k, { geometry: geos['f_' + k].geometry, material: ft.material });
   geos.f_hand = furM(geos.f_hand.geometry, share, mu, 0.0125, 1700, 0.3); geos.f_tail = furM(geos.f_tail.geometry, share, mu, 0.04, 460, 0.3);
