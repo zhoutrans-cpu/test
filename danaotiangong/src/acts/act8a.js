@@ -186,14 +186,14 @@ export default {
 
   // 8-3　全片最后一个扣子。100 毫米微距，机位不动，只有手在动
   //  0–0.9      黑里先有一只拳头的轮廓；灯笼凑近，米黄的光从右边漫上来                 手：和石头一个颜色，有青苔
-  //  0.4–1.7    “手里是什么？”缝里那张脸，一只眼睛虚着看过来
+  //  0.4–1.7    “手里是什么？”缝里那张脸虚着，眼睛里带笑，看过来
   //  2.1–2.7    “桃核。”
   //  2.8–5.0    “五百年，没敢看。”小指、无名指、中指、食指、拇指，一根一根：先绷，粘住，扯开一点，又粘住，才起来。眼睛挪开，闭上
   //  5.0–5.3    核躺在掌心，没有动静                                               核
   //  5.3        一道细缝
   //  5.45–6.3   芽弯着腰拱出来
   //  6.35       芽尖亮了，一粒米大。磬。石头退进暗处，只剩这点橘红照着掌心的纹路            芽尖
-  //  6.6–8      停住看它：灯笼晃了一下（和尚先看见的）；子叶张开；背后那只眼睛这才慢慢睁开，看它
+  //  6.6–8      停住看它：灯笼晃了一下（和尚先看见的）；子叶张开；背后那双眼睛这才慢慢睁开，看它
   '8-3': (t, u, c) => {
     const L = c.line(1), s = c.set('wuxing', { mode: 'macro', heat: 0.6, hole: true }), cam = s.cams['8-3']; cv(c, cam); c.hand(0.0005, 0.35); c.clip(0.05, 60); c.shadow([0, 0, 0.03], 0.17);
     const T = [L.at + 0.72, L.at + 1.12, L.at + 1.52, L.at + 1.92, L.at + 2.24], f = (a) => kf(t, [[a - 0.22, 0], [a - 0.02, -0.035, 'io'], [a + 0.10, 0.13, 'out'], [a + 0.24, 0.15, 'lin'], [a + 0.56, 1.045, 'io'], [a + 0.80, 1, 'io']]), op = [f(T[4]), f(T[3]), f(T[2]), f(T[1]), f(T[0])], sh = 0.75 * win(t, T[0] - 0.3, T[4] + 0.3, 0.2, 0.3);
@@ -203,7 +203,7 @@ export default {
     const near = at(t, 0.05, 0.9), jolt = hit(t, lit + 0.18, 3.5) * Math.sin((t - lit - 0.18) * 17) * (t > lit + 0.18 ? 1 : 0), lp = V(lerp(0.40, 0.17, near), lerp(-0.02, 0.055, near) + 0.008 * jolt, 0.21);
     c.key({ dir: [lerp(1.2, 0.7, near), 0.75 + 0.05 * jolt, 0.6], col: LANTERN, int: (0.7 + 0.9 * near) * (1 - 0.72 * dim) }).fill({ dir: [-0.7, 0.2, 0.5], col: 0x4a5c96, int: 1.0 - 0.55 * dim }).hemi({ int: 1 - 0.6 * dim }); c.light(0, tip.clone().add(V(0, 0.004, 0.012)), ORANGE, 0.021 * on * (1 + 0.5 * hit(t, lit + 0.08, 4))).light(1, [-0.16, 0.10, -0.46], 0xffcf98, 0.034).look({ bg: 0x030306 });
     c.light(2, lp, 0xffd690, 0.40 * near * (1 - 0.72 * dim), 0); if (on > 0) c.fx('a8_guang', { p: tip.clone().add(V(0.001, lerp(0.013, 0.003, at(t, lit + 0.25, c.dur)), 0.004)), r: 0.0021 * (0.6 + 0.4 * on), k: on * (0.9 + 0.7 * hit(t, lit + 0.08, 4)), halo: 13 });
-    // —— 缝里的他：一只眼睛虚着看灯，看别处，闭上；芽尖亮了，这才敢慢慢睁开，看它
+    // —— 缝里的他：看问话的人，看拳头，看别处，闭上；芽尖亮了，这才敢慢慢睁开，看它
     const eo = kf(t, [[0.5, 0], [1.05, 0.80], [L.at + 1.25, 0.80, 'lin'], [L.at + 1.6, 0.50], [L.end - 0.30, 0.42, 'lin'], [L.end + 0.10, 0], [lit + 0.22, 0, 'lin'], [lit + 0.70, 0.40, 'io'], [lit + 1.25, 0.95, 'io']]), fist = win(t, L.at - 0.12, L.at + 0.86, 0.16, 0.16), away = at(t, L.at + 1.30, L.at + 1.55) * (1 - at(t, L.end + 0.2, L.end + 0.4)), see = at(t, lit, lit + 0.2), sad = at(t, L.at + 1.0, L.at + 1.6);
     // 先看问话的人，眼睛里有笑；说“桃核”时瞄一眼自己的拳头，又看回来；说到“没敢看”，笑没了，眼睛挪开，闭上
     const w = inside(c, '石缝', EYE3, { ...FACE3, open: eo * (1 - Math.max(blink(t, 1.55), blink(t, L.at - 0.20), blink(t, L.at + 0.80), blink(t, lit + 1.42, 0.2))), look: V(0.75, 0.10, 0.9).lerp(s.anchors.pit, fist).lerp(V(-0.75, -0.45, 0.4), away).lerp(tip, see), warm: 0.55 * (1 - sad) + 0.8 * at(t, lit + 0.7, lit + 1.3), lips: 0.16 * (1 - sad) + 0.10 * at(t, lit + 0.9, lit + 1.5), brow: 0.25 + 0.45 * sad, dark: lerp(0.62, 0.36, near) + 0.12 * dim }); c.say(w, '悟空');
@@ -267,6 +267,7 @@ function bloom(t, c, a, pull, end) {
   // —— 机位：贴着那粒光从指缝里钻出来 → 退到看得见整座家 → 一口气推到他跟前 → 弹开
   const W0 = { p: [pm.x - 0.10 * S, pm.y + 0.10 * S, pm.z + 1.10 * S], l: [LP.x, LP.y - 0.11 * S, LP.z], fov: 32 }, W1 = { p: [-86, -3, 65], l: [2, 22, -30], fov: 49 }, W2 = { p: [-80, 0, 61], l: [3, 23, -31], fov: 48 }, N = { p: P0.clone().addScaledVector(dir, 10.2).add(V(0, 2.2, 0)).toArray(), l: P0.clone().add(V(0, 3.95, 0)).toArray(), fov: 32 };
   const x = at(t, 2.92, 3.52, 'io'), e = (1 - Math.exp(-2.7 * x)) / (1 - Math.exp(-2.7)), wide = mixCam(mixCam(W0, W1, at(t, a + 0.05, 2.35, 'io')), W2, at(t, 2.2, 3.2, 'lin')), near = { p: V(...wide.p).lerp(V(...N.p), e).add(V(0, 17 * Math.sin(Math.PI * x), 0)).toArray(), /* 从掌沿上头翻进去：看得见掌心和他，看不见掌底 */ l: V(...wide.l).lerp(V(...N.l), at(t, 2.88, 3.36, 'io')).toArray(), fov: lerp(wide.fov, N.fov, x) }, far = at(t, pull - 0.02, end + 0.02, 'in3');
+  c.fx('wuxing_yun', { key: '掌心', at: pm.clone().add(V(0, 0.035 * S, 0.02 * S)).toArray(), S: S * 0.62, A: SHAN.A + 40, k: 0.45 * dawn * (1 - at(x, 0.45, 0.8) * (1 - at(t, pull - 0.02, pull + 0.05))), fall: 0, amb: 2.6 }); // 掌心里也浮着一圈薄云，盖住峰脚和掌面的接缝；推到跟前就散开
   cv(c, far > 0 ? mixCam(near, { p: V(...N.p).addScaledVector(dir, 900).add(V(0, 120, 0)).toArray(), l: N.l, fov: 46 }, far) : near); c.clip(1, 3500); c.fog({ dens: lerp(0.0022, 0.0012, dawn) }); c.focus(w.point('eye'), 0.5 * x * (1 - far));
   if (x > 0.5) c.shadow(P0.clone().add(V(0, 2.4, 0)), 11); else c.shadow([2, 5, -30], 80);
   c.key({ dir: V(...(s.FAR_KEY.toArray?.() ?? s.FAR_KEY)).lerp(V(-0.62, 0.62, 0.45), x).toArray(), col: 0xffcf9e, int: lerp(lerp(0.7, 9.5, dawn), 4.6, x) }).fill({ dir: [-0.75, 0.15, 0.65], col: 0xffd9c4, int: lerp(0.15, 1.7, dawn) * (1 - 0.45 * x) }).hemi({ sky: 0xb9c8ea, gnd: 0x7a5a48, int: lerp(0.12, 0.42, dawn) }); c.light(1, P0.clone().add(V(-4, 6, 6)), 0xffbf8a, 34 * x, 30);

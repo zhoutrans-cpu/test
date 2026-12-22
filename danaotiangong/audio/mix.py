@@ -42,8 +42,12 @@ def gate(n, W):
         a, b, k, q = N(w['t']), N(w['end']), max(1, N(w.get('in', .04))), max(1, N(w.get('out', .15))); h = np.ones(n, np.float32); h[a:min(n, a + k)] = np.linspace(1, 0, k)[:max(0, min(n, a + k) - a)] ** 1.5; h[a + k:b] = 0; m = max(0, min(n, b + q) - b); h[b:b + m] = np.linspace(0, 1, q)[:m] ** 1.5; g = np.minimum(g, h)
     return g
 def mp3(x, path, kbps, mono=False):
-    w = path[:-4] + '.tmp.wav'; sf.write(w, x, SR, subtype='PCM_24')
-    subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-i', w, '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', '-compression_level', '0'] + (['-ac', '1'] if mono else ['-joint_stereo', '1']) + [path]); os.remove(w)
+    """编码器按码率档位会自作主张把音量乘 0.9 几（两条轨乘的还不一样）：编完解出来量一下，差多少补多少再编一次"""
+    def go(g):
+        w = path[:-4] + '.tmp.wav'; sf.write(w, x * g, SR, subtype='FLOAT')
+        subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-i', w, '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', '-compression_level', '0'] + (['-ac', '1'] if mono else ['-joint_stereo', '1']) + [path]); os.remove(w)
+    go(1.); y = dec(path); u = (x if x.ndim == 2 else x[:, None]).astype(np.float64); m = min(len(u), len(y)); q = float((u[:m] * y[:m]).sum() / max(1e-9, (u[:m] ** 2).sum()))
+    if .5 < q < 1.5 and abs(q - 1) > .003: go(1 / q)
 STEMS = ('mu', 'fx', 'keep', 'bare', 'vo')
 def stems(TL):
     """把总表里的声音全部摆到时间线上：配乐 mu、音效连混响 fx、不让路的 keep、静默里放行的 bare、人声 vo。这里不做任何闪避"""
@@ -121,6 +125,6 @@ def mix(TL, dst, wav=False, rng_=None, again=False):
 def midcut(mu, n, spans, cut=-3.5):
     """配音时再把配乐的 1–4k 让开几分贝，语音清晰度的要害频段"""
     w = 1 - ducker(n, spans, -20.); w = np.clip(w / .9, 0, 1)[:, None]; return mu * (1 - w) + eq(mu, ('peak', 2200, cut, .6)) * w
-def dec(p): o = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-f', 'f32le', '-ar', str(SR), '-'], capture_output=True, check=True).stdout; ch = 1 if 'voice' in p else 2; return np.frombuffer(o, np.float32).reshape(-1, ch).copy()
+def dec(p): o = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-f', 'f32le', '-ar', str(SR), '-'], capture_output=True, check=True).stdout; ch = 1 if 'voice' in os.path.basename(p) else 2; return np.frombuffer(o, np.float32).reshape(-1, ch).copy()
 if __name__ == '__main__':
     a = sys.argv[1:]; g = lambda k, d=None: float(a[a.index(k) + 1]) if k in a else d; TL = json.load(open(a[0], encoding='utf8')); t = time.time(); o, vo, rep = mix(TL, a[1], '--wav' in a, (g('--from'), g('--to')) if '--from' in a else None, '--again' in a); print(json.dumps(rep, ensure_ascii=False)); spec_png([('score', o), ('voice', vo), ('合成', o + vo[:, None])], WORK + '/mix/mix.png', w=1500, h=300); print(f'{time.time() - t:.0f}s')

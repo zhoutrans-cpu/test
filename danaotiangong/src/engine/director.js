@@ -130,7 +130,7 @@ export class Film {
   }
   /** 柔体步进。镜头中途才露面的、一帧之内瞬移的（镜内硬切、闪回），先重置再原地沉降一会儿，胡子披风不会从僵直开始甩 */
   sim(dt, reset) {
-    const f = (this.simNo = (this.simNo || 0) + 1), h = dt || 1 / 30, cut = this.camCut(h);
+    const f = (this.simNo = (this.simNo || 0) + 1), h = dt || 1 / 30, cut = (this.cutNow = this.camCut(h));
     for (const e of this.pool.used) {
       if (!e.simStep) continue; e.near?.(this.pool.used); const fresh = reset || e._simNo !== f - 1; if (fresh && e.jp) e.jp.s = null;
       if (e.jumped?.(h, cut) || fresh) { e.simReset?.(); if (!reset) for (let i = 0; i < 22; i++) e.simStep(1 / 30); } if (dt > 0) e.simStep(dt); e._simNo = f;
@@ -158,6 +158,7 @@ export class Film {
       this.stage.post.hasPrev = false;
     }
     this.pose(shot, t); this.stage.commit(); this.sim(cont ? dt : 1 / 30, false);
+    if (this.cutNow) this.stage.post.hasPrev = false; // 镜内换机位的头一格不带运动模糊：后期自己那套只看对焦点，两个近景对切时会漏
     this.cur = shot; this.ct = t;
     if (render) { this.stage.r.info.reset(); this.stage.render(out); }
   }
