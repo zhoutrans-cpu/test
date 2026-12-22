@@ -162,7 +162,7 @@ export default {
     if (t > J[1][0] - 0.3 && t < B(6)) { const on = t < dark ? 1 : 0, q = (CV.z - F1.z - 1.0) / (CV.z - Pk[2].z), top = CV.clone().lerp(Pk[2], q), V0 = V(top.x, F1.y + 0.17, top.z); c.fx('a4_jia', { p: Pk[2], w: V0, s: 0.60, on, lit: t < dark ? 1 : 0.34 * (1 - at(t, dark, dark + 0.46)), win: t < dark ? 1 : 0.60 * (1 - at(t, dark + 0.02, dark + 0.42, 'lin')) }); if (on) c.fx('a4_guang', { key: 'jia', p: add(top, 0, -0.075, 0), len: top.y - 0.075 - V0.y - 0.02, r0: 0.045, r1: 0.31, k: 0.62 }); }
 
     // —— 身体
-    const x = wk(c).at(P), yF = 8, yW = 62, yaw = kf(t, [[0, 34], [0.35, yF], [turn - 0.05, yF], [stop, yW, 'io'], [B(1), yW], [B(1.7), 78, 'io'], [B(2.6), 74], [B(4.7), 70], [B(5.2), 88, 'io'], [B(6.1), 82], [B(6.7), 46, 'io'], [c.dur, 42]]); x.face(yaw).pose('stand').floor(P.y);
+    const x = wk(c).at(P), yF = 8, yW = 62, yaw = kf(t, [[0, 34], [0.35, yF], [turn - 0.05, yF], [stop, yW, 'io'], [B(1), yW], [B(1.7), 78, 'io'], [B(2.6), 74], [B(4.7), 70], [B(5.2), 88, 'io'], [B(5.68), 85], [B(6.24), 48, 'io'], [c.dur, 42]]); x.face(yaw).pose('stand').floor(P.y);
     const step = (t > turn && t < stop + 0.05) ? F0.distanceTo(Fa) * at(t, turn, stop) : 0; if (t > turn - 0.05 && t < stop + 0.2) x.walk(step, { stride: 1.25, bounce: 0.03 }, win(t, turn - 0.02, stop + 0.18, 0.12, 0.2));
     if (j >= 0) x.pose('leap', j === 2 ? 0 : air);
     for (let i = 1; i < 3; i++) x.pose('crouchJump', 0.9 * win(t, J[i][0] - 0.2, J[i][0] + 0.03, 0.15, 0.05)); x.pose('squat', 0.75 * sink);
@@ -181,7 +181,7 @@ export default {
     if (t > 0.70 && t < 1.40) c.fx('tao', { key: 'big', p: t < 0.74 ? Pk[0] : hold, s: lerp(0.17, 0.09, at(t, 0.8, 1.3)), tint: 'bai', k: 1.4 * (1 - at(t, 1.30, 1.40)) });
 
     // —— 眼神与脸（先定头，手才知道嘴在哪儿）
-    const tree = add(Fa, -2.6, 1.7, 1.2), ahead = add(P, 6, 0.6, 1.6), far3 = add(F2, 2.5, 1.5, 1.2), camP = add(P, -0.5, 1.35, 3); x.gaze(Pk[0], 1 - at(t, 1.02, 1.25)).gaze(hold, win(t, 0.80, 1.45, 0.15)).gaze(ahead, at(t, turn - 0.05, turn + 0.2) * (1 - at(t, stop - 0.05, stop + 0.1))).gaze(tree, at(t, stop + 0.02, stop + 0.32) * (1 - at(t, B(-0.30), B(-0.05))), { head: 0.9, chest: 0.3 });
+    const tree = add(Fa, -2.6, 1.7, 1.2), ahead = add(P, 6, 0.6, 1.6), far3 = add(F2, 2.5, 1.5, 1.2), camP = add(P, -0.5, 1.35, 3); x.gaze(Pk[0], 1 - at(t, 1.02, 1.25)).gaze(hold, win(t, 0.80, 1.45, 0.15), { head: 0.45 }).gaze(ahead, at(t, turn - 0.05, turn + 0.2) * (1 - at(t, stop - 0.05, stop + 0.1))).gaze(tree, at(t, stop + 0.02, stop + 0.32) * (1 - at(t, B(-0.30), B(-0.05))), { head: 0.9, chest: 0.3 });
     x.gaze(camP, 0.75 * win(t, B(-0.25), B(1.2), 0.2, 0.15), { head: 0.8 }).gaze(Pk[2], win(t, B(1.45), B(2.0), 0.1), { head: 0.5 }).gaze(far3, win(t, B(2.1), B(4.3), 0.2)).gaze(camP, 0.55 * win(t, B(4.2), B(5.1), 0.12), { head: 0.8 }).gaze(far3, win(t, B(5), B(6.0), 0.12)).gaze(Pk[3], win(t, B(5.9), B(6.7), 0.12), { head: 0.6 }).gaze(camP, 0.8 * at(t, B(6.6), B(6.9)) * (1 - at(t, B(7.55), B(7.85))), { head: 0.8 }).gaze(add(P, 5, 0.2, 2.6), at(t, B(7.55), B(7.85)));
     x.mood('得意').mood('馋', win(t, stop + 0.1, T0 - 0.1, 0.25)).mood('坏笑', at(t, B(-0.4), B(0)) * (1 - 0.6 * at(t, B(5), B(5.6)))).mood('得意', at(t, B(6.3), B(6.8))); if (t > stop - 0.2 && t < T0) x.expr({ blink: false }, 0);
 
@@ -198,7 +198,7 @@ export default {
     x.ears(-14 * at(t, stop, stop + 0.2) + 12 * hit(t, stop + 0.05, 5) * at(t, stop, stop + 0.06)); c.say(x, '悟空'); x.gulp(t - swal, 1.2);
 
     // —— 太白：远远站在枝子靠根的那头
-    const TB = up.at(0.565), b = taibai(c, '4-2').at(TB).face([P.x, 0, P.z + 2]).pose('stand').floor(TB.y), ding = B(1.5); idle(b, t, 0.7, 4); b.back(1 - at(t, ding + 0.15, ding + 0.45)).gaze(x, 0.9).mood('体面').hat(0.42 * over(t, ding, 0.12, 0.6)); b.fixHat(win(t, ding + 0.22, ding + 1.6, 0.3)).mood('装没看见', at(t, ding + 0.3, ding + 0.6)); if (t > ding) b.head({ pitch: 9 * hit(t, ding, 7), roll: 5 * hit(t, ding, 6) });
+    const TB = up.at(0.565), b = taibai(c, '4-2').at(TB).face([F1.x, 0, F1.z + 2]).pose('stand').floor(TB.y), ding = B(1.5); idle(b, t, 0.7, 4); b.back(1 - at(t, ding + 0.15, ding + 0.45)).gaze(x, 0.9).mood('体面').hat(0.42 * over(t, ding, 0.12, 0.6)); b.fixHat(win(t, ding + 0.22, ding + 1.6, 0.3)).mood('装没看见', at(t, ding + 0.3, ding + 0.6)); if (t > ding) b.head({ pitch: 9 * hit(t, ding, 7), roll: 5 * hit(t, ding, 6) });
 
     // —— 桃核：第一颗打在帽子上；第二回吐一串，他从上头跃过去，核在枝背上叮、叮、叮；末一颗朝着镜头边上去
     const mth = (q) => V(...arr(pos(q))).add(V(0.22, 1.22, 0.16)), hatP = b.point('crown').add(V(0, 0.06, 0)), on = (k) => add(up.at(k), 0, 0.03, 0.10), hits = [[spit[1], ding, hatP], [ding, B(2.75), add(TB, 0.7, 0.05, 0.25)], [spit[2], B(5.5), on(0.830)], [spit[2] + 0.10, B(6), on(0.862)], [spit[2] + 0.20, B(6.5), on(0.892)]];
