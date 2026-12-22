@@ -88,7 +88,7 @@ export default {
     if (t > stop) c.say(x, '旁白'); x.gaze(LT, see).head({ yaw: 0, roll: -5 * win(t, 7.4, 8.4, 0.3) });
     c.focus(e0, 0.10); c.post({ sat: lerp(0.95, 0.82, calm) }); c.light(2, [K.x + 1.3, K.y + 1.6, K.z - 1.6], 0xffb888, 1.6, 0); c.light(1, [e0.x + lerp(0.55, -0.10, see), e0.y + lerp(0.35, -0.12, see), e0.z + lerp(0.55, 0.85, see)], 0xffa870, 0.75 + 0.5 * calm - 0.25 * see, 0);
     // —— 马：趴在老地方，一年比一年圆
-    c.actor('pangma').scale(0.70).at(K.x + 2.45, s.height(K.x + 2.45, K.z - 3.1), K.z - 3.1).face(-56).pose('lie').pose('sleep', at(t, 5.0, 6.6, 'inOut')).mood(t > 5 ? '睡' : '平静').fat(y).pulse(t, 0.2, 0.25);
+    c.actor('pangma').scale(0.70).at(K.x + 2.45, s.height(K.x + 2.45, K.z - 3.1), K.z - 3.1).face(-56).pose('lie').pose('sleep', at(t, 5.0, 6.6, 'inOut')).pose({ neck: [66, -12, 6], head: [-34, -6, 6] }, at(t, 5.0, 6.6, 'inOut')).mood(t > 5 ? '睡' : '平静').fat(y).pulse(t, 0.2, 0.25);
     // —— 三茬小猴子：跑进来，闹一阵，又跑出去。跑得快，是因为日子过得快
     const q = c.fx('houqun', {}); for (let g = 0; g < 3; g++) { const T0 = [0.75, 1.8, 2.85][g], z = (t - T0) / 1.12; if (z < 0 || z > 1) continue; q.free(5, (i, o, r) => {
       const c0 = V(K.x + 1.15 + 1.5 * r(1), 0, K.z - 0.55 - 1.5 * r(2)), A = V(K.x + 5.2, 0, K.z - 1 - 2 * r(3)), B = g === 1 ? V(K.x - 2.2, 0, K.z - 3.6 - r(4)) : V(K.x + 5.6, 0, K.z - 0.2 - 2.5 * r(5)), i1 = clamp(z / 0.30 - 0.12 * r(6)), o1 = clamp((z - 0.68) / 0.32 - 0.1 * r(7)), P = o1 > 0 ? c0.clone().lerp(B, o1) : A.clone().lerp(c0, i1), M = o1 > 0 ? B.clone().sub(c0) : c0.clone().sub(A), run = i1 < 1 || o1 > 0;

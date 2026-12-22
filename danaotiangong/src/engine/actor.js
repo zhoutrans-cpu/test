@@ -514,6 +514,12 @@ export class Actor {
     M[o + 12] = p[0] - (a * r[0] + d * r[1] + g * r[2]); M[o + 13] = p[1] - (b * r[0] + e * r[1] + h * r[2]); M[o + 14] = p[2] - (c * r[0] + f * r[1] + j * r[2]); M[o + 15] = 1;
   }
   tailShape() { const S = this.S, i = CH.tail, T = U.uTime.value, o = (this.ts ??= {}); o.lift = S[i]; o.curl = S[i + 1]; o.side = S[i + 2]; o.wave = S[i + 3]; o.stiff = S[i + 4]; o.t = T + this.seed * 1.7; return o; }
+  /** 一帧之内换了地方或转了向（镜内硬切、闪回借人）：上一帧还慢，这一帧忽然快得不像人在动。cut：镜头也恰在这一帧硬切，门槛放低 */
+  jumped(dt, cut) {
+    const J = (this.jp ??= { q: [v3(), v3(), v3()], s: null }), h = this.pos[INDEX.hips], M = this.root.matrixWorld, F = [this.pos[INDEX.head], h, vmad(v3(), h, qrot(T1, this.rot[INDEX.hips], [0, 0, 1]), this.H * 0.5)]; let d = 0;
+    for (let i = 0; i < 3; i++) { const q = J.q[i]; _p.set(...F[i]).applyMatrix4(M); d = Math.max(d, Math.hypot(_p.x - q[0], _p.y - q[1], _p.z - q[2])); vset(q, _p.x, _p.y, _p.z); }
+    const s = d / dt / Math.max(1, (this.H * this.w.sc) / 1.4), p = J.s; J.s = s; return p !== null && s > (cut ? 5 : 20) && s > p * (cut ? 3 : 6) + 2;
+  }
   simReset() { for (const k in this.strands) this.strands[k].simReset(); for (const k in this.cloths) this.cloths[k].simReset(); }
   simStep(dt) { for (const k in this.strands) this.strands[k].simStep(dt); for (const k in this.cloths) this.cloths[k].simStep(dt); }
 }

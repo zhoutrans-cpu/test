@@ -104,7 +104,7 @@ export function tufts(roots, style, { seg = 5 } = {}) {
  
 }
 /** 毛束材质：颜色与 bodyMat/furOn 同一口径，共用同一份 uGrey、uAge、uFrost 等 */
-export const tuftMat = (body, o = {}) => { const u = body.userData.u; return mat({
+export const tuftMat = (body, o = {}) => { const u = body.userData.u, m = mat({
   color: body.color.getHex(), roughness: 0.7, side: THREE.DoubleSide, sss: 0x4a2408, rim: 1.1,
   uniforms: { uTipC: { value: new THREE.Color(o.tip ?? 0xf0c890) }, uDown: { value: new THREE.Vector3(0, -1, 0) }, uGrey: u.uGrey, uAge: u.uAge, uFrost: u.uFrost },
   vdecl: 'attribute vec3 aRoot; attribute vec4 aGr; attribute vec4 aSide; uniform vec3 uDown; uniform float uAge; uniform vec2 uRes; varying vec3 vDk;',
@@ -115,8 +115,10 @@ export const tuftMat = (body, o = {}) => { const u = body.userData.u; return mat
     vec3 sv=aSide.xyz*min(1.,g*3.); float sl=length(sv); if(uRes.y>0.&&sl>1e-7){ float px=distance(wp0,cameraPosition)/(uRes.y*projectionMatrix[1][1])*1.05*min(1.,g*6.); float q=px/sl*min(1.,(1.-v)*4.), q0=px/max(length(aSide.xyz),1e-6); sv*=max(1.,q); if(v<.9&&v>.0) q0*=pow(1.-v,.6); q0=max(q0,1.); sv*=smoothstep(-.12,.12,1.5/q0-(aSide.w-.72)*2.5+.12); vDk.z=min(1.,1.3/q0); } p+=sv;`,
   decl: 'uniform vec3 uTipC; uniform float uGrey, uAge, uFrost; varying vec3 vDk;',
   surf: `float st=vnoise(vec3(p.x*900.,p.y*60.,p.z*900.)); vec3 c=mix(s.col,uTipC,smoothstep(.1,1.,uv.y)*.75); c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.62,1.64,1.68)+.16,uGrey*(1.-step(1.5,vDk.x))); c*=mix(1.,.34,min(vDk.x,1.)*(1.-uGrey*.9)); c=mix(c,vec3(.022,.012,.008),step(1.5,vDk.x)); c*=(.8+.25*st)*mix(vDk.y,1.,uGrey*.35)*(1.1+.3*uGrey); c*=mix(.6+.25*uGrey,1.,smoothstep(0.,.35,uv.y));
-    c=mix(c,vec3(.74,.82,.92),uFrost*.6*smoothstep(.3,1.,uv.y+st*.4)); s.col=c; s.rough=.68; s.sss=c*mix(vec3(.4,.26,.16)*(1.-.8*min(vDk.x,1.)),vec3(.2),uGrey); s.sss*=vDk.z; s.rim=.8*vDk.z*(1.-.7*min(vDk.x,1.)*(1.-uGrey));`,
-}); };
+    c=mix(c,vec3(.74,.82,.92),uFrost*.6*smoothstep(.3,1.,uv.y+st*.4)); s.col=c; s.rough=.68; s.sss=c*mix(vec3(.4,.26,.16)*(1.-.8*min(vDk.x,1.)),vec3(.2),uGrey); float far=mix(vDk.z,1.,uGrey); s.sss*=far; s.rim=.8*far*(1.-.7*min(vDk.x,1.)*(1.-uGrey));`,
+});
+  // 每根毛片的朝向是随机转的，双面材质会把背面的法线翻过去，一半的毛就成了黑线。毛没有“背面”，不许翻
+  const base = m.onBeforeCompile; m.onBeforeCompile = (x) => { base(x); x.fragmentShader = x.fragmentShader.replace('#include <normal_fragment_begin>', '#undef DOUBLE_SIDED\n#include <normal_fragment_begin>'); }; const key = m.customProgramCacheKey; m.customProgramCacheKey = () => key() + '|单面法线'; return m; };
 /** 发际那一圈的绒毛：从毛皮网格上、桃心边内外一条带子里撒根（面积均匀），让皮肤到长毛之间有一根根看得见的过渡。骨权重抄网格的，张嘴鼓腮都跟着走 */
 function edgeRoots(pelt, cy, u, n) {
   const P = pelt.attributes.position, N = pelt.attributes.normal, I = pelt.index, SI = pelt.attributes.skinIndex, SW = pelt.attributes.skinWeight, R = rng(67), out = [], tri = []; let sum = 0; const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), nn = new THREE.Vector3(), t = new THREE.Vector3();
@@ -149,7 +151,7 @@ export function makeHou(stage, d, o = {}) {
   // 毛流：头上从脸往后梳，四肢顺着肢体往下，尾巴顺着尾巴
   // 体形的尺寸走 uniform（uHz = 头大小, 身量, 头心高, 0），大小猴子共用一个着色程序
   const comb = `(p.z<-.56*uHz.x||(p.z<-.09*uHz.y&&p.y<uHz.z-.55*uHz.x))?vec3(0.,.55,-1.):(p.y>uHz.z-.5*uHz.x?normalize(vec3(p.x*2.2,p.y-uHz.z+.02*uHz.x,-.42*uHz.x))+vec3(0.,-.35,0.):(abs(p.x)>.1*uHz.y?vec3(sign(p.x)*.8,-1.,-.25):vec3(p.x*3.,-1.,-.12)))`;
-  geos.fur = K.furOn(geos.pelt, body, { length: o.fur ?? 0.024 * k, layers: Math.round(Q.fur * 1.6), density: o.density ?? 760, tip: o.furTip ?? 0xf2cf94, decl: 'uniform vec4 uHz; uniform float uAge;' + K.HAIRLINE, uniforms: { uHz: { value: new THREE.Vector4(u, k, M.cy, 0) }, uAge: body.userData.u.uAge }, mask: 'bk.z*hairLen((p-vec3(0.,uHz.z,0.))/uHz.x,uAge)', comb, lean: 0.74, clump: 0.26, faceGLSL: `{ vec3 hf=(p-vec3(0.,uHz.z,0.))/uHz.x; s.ao*=1.+.8*uAge*smoothstep(-.28,-.38,hf.y)*smoothstep(-.62,-.5,hf.y)*smoothstep(.1,.2,hf.z); s.col/=mix(1.,mix(uFk.y,1.12,smoothstep(0.,.85,h)),fine*.65); s.ao=mix(s.ao,1.,fine*.55); float cv=hairCov(hf,uAge); if(cv<1.){ s.a*=h<.001?smoothstep(.6,1.,cv):smoothstep(-.06,.06,cv-.04-t.g*.9); if(s.a<.05) discard; } }`, wind: 0.8, rim: 0.85, dark: 0.42,
+  geos.fur = K.furOn(geos.pelt, body, { length: o.fur ?? 0.024 * k, layers: Math.round(Q.fur * 1.6), density: o.density ?? 760, tip: o.furTip ?? 0xf2cf94, decl: 'uniform vec4 uHz; uniform float uAge;' + K.HAIRLINE, uniforms: { uHz: { value: new THREE.Vector4(u, k, M.cy, 0) }, uAge: body.userData.u.uAge }, mask: 'bk.z*hairLen((p-vec3(0.,uHz.z,0.))/uHz.x,uAge)', comb, lean: 0.74, clump: 0.26, faceGLSL: `{ vec3 hf=(p-vec3(0.,uHz.z,0.))/uHz.x; s.ao*=1.+.8*uAge*smoothstep(-.28,-.38,hf.y)*smoothstep(-.62,-.5,hf.y)*smoothstep(.1,.2,hf.z); s.col/=mix(1.,mix(uFk.y,1.12,smoothstep(0.,.85,h)),fine*.65); s.ao=mix(s.ao,1.,fine*.55); float cv=hairCov(hf,uAge); if(hf.z<.06||hf.y<-.6) cv=smoothstep(.03,.34,vFl+(vnoise(p*150.)-.5)*.12); /* 手腕、脚背、耳根：同样一根根地稀下去 */ if(cv<1.){ s.a*=h<.001?smoothstep(.6,1.,cv):smoothstep(-.06,.06,cv-.04-t.g*.9); if(s.a<.05) discard; } }`, wind: 0.8, rim: 0.85, dark: 0.42,
     // 毛一短，粗丝就成了一粒粒的鳞片：短毛处换两倍细的丝，根梢明暗也收窄，看上去才是绒
     strandGLSL: `float fine=1.-smoothstep(.2,.62,vFl); if(fine>0.){ vec3 q2=q*2.1+.13; t=mix(t,texture2D(uFurT,q2.zy)*w.x+texture2D(uFurT,q2.xz+.37)*w.y+texture2D(uFurT,q2.xy+.71)*w.z,fine); }`, roughness: 0.82, spec: 0.7 }); const furU = geos.fur.material.userData.u.uFur.value, fur0 = furU.clone(); const edge = edgeRoots(geos.pelt, M.cy, u, 1200); delete geos.pelt;
   const tm = tuftMat(body, { tip: o.furTip ?? 0xf6d8a4 }), rnd = (R, a, b) => a + (b - a) * R(), sg = (x) => (x < 0 ? -1 : 1);
@@ -181,7 +183,7 @@ export function makeHou(stage, d, o = {}) {
   w.gait = function (n, dist, g = {}, q) { return P0.gait.call(this, n, dist, { ...(n === 'walk' ? { crouch: -0.17, lean: 13, spine: 13, head: -20, wide: 0.05, toe: 20, stride: 1.35, sway: 0.075, roll: 7, armF: [0.18, -0.7, 0.52], armB: [0.26, -0.88, 0.0] } : {}), ...g }, q); };
   w.scale = function (s) { A.us = s; this.w.sc = s * (1 + (o.oldScale ?? 0.118) * A.grow); this.dirty = true; return this; };
   /** 年纪 0 小猴 … 1 老猴：毛灰白、长眉长须长出来、皮起皱、背驼、眼睛眯、个头 0.85→0.95 */
-  w.age = function (q) { q = clamp(q); A.grow = q; const g = smooth(q); this.u('uAge', g).u('uGrey', smooth((q - 0.12) / 0.8) * 0.96); this.u('uIris', new THREE.Color(o.iris ?? 0x7a3d12).lerp(new THREE.Color(0x7a5a34), g * 0.7)); furU.x = fur0.x * (1 + 0.35 * g); furU.y = fur0.y * (1 - 0.18 * g); return this.scale(A.us); };
+  w.age = function (q) { q = clamp(q); A.grow = q; const g = smooth(q); this.u('uAge', g).u('uGrey', smooth((q - 0.12) / 0.8) * 0.96); this.u('uIris', new THREE.Color(o.iris ?? 0x7a3d12).lerp(new THREE.Color(0x7a5a34), g * 0.7)); furU.x = fur0.x * (1 + 0.24 * g); furU.y = fur0.y * (1 - 0.06 * g); return this.scale(A.us); };
   /** 闭上一只眼瞄。side 是角色自己的左右；k 0..1 */
   w.wink = function (side = 'L', q = 1) { A.wink[side] = clamp(q); this.dirty = true; return this; };
   /**

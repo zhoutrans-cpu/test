@@ -26,7 +26,7 @@ export class Prep {
   ready(shot) { const s = this.shots.get(shot); return !s || s.st === DONE; }
   get done() { return this.list.every((s) => s.st === DONE || (this.save && s.st === UP)); }
   /** 备好了几成（只看给定的几个镜头） */
-  part(list = this.list) { let a = 0; for (const s of list) a += s.st === DONE ? 1 : [0.4 * (s.k / KS.length), 0.45, 0.6, 0.75, 0.85][s.st]; return list.length ? a / list.length : 1; }
+  part(list = this.list) { let a = 0; for (const s of list) a += s.st === DONE ? 1 : [0.4 * (s.k / this.keys(s).length), 0.45, 0.6, 0.75, 0.85][s.st]; return list.length ? a / list.length : 1; }
   /** 从正在放的镜头往后排，放过的排最后 */
   focus(shot) { const i = this.list.findIndex((s) => s.shot === shot); if (i >= 0) this.at = i; }
 
@@ -44,14 +44,16 @@ export class Prep {
   lod(end, id) { const n = lodPending(); if (!n) return null; return lodWork(Math.max(1, end - now())) < n || this.lodN !== (this.lodN = n) ? `减面 ${id}` : null; }
   gpuFree() { const gl = this.r.getContext(); if (!this.sync) return true; const s = gl.clientWaitSync(this.sync, 0, 0); if (s === gl.TIMEOUT_EXPIRED && now() - this.syncAt < 500) return false; gl.deleteSync(this.sync); this.sync = null; return true; }
   fence() { const gl = this.r.getContext(); if (this.sync) gl.deleteSync(this.sync); this.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); this.syncAt = now(); gl.flush(); }
-  pose(s, k) { this.film.pose(s.shot, s.shot.dur * KS[k]); return !this.film.halted; }
+  /** 备料时摆哪几秒：四个固定比例，加上剧本里 prep:[秒…] 点名的（闪回、镜内硬切只露面零点几秒的布景） */
+  keys(s) { return (s.keys ??= [...KS.map((k) => k * s.shot.dur), ...(s.shot.prep || [])]); }
+  pose(s, k) { this.film.pose(s.shot, this.keys(s)[k]); return !this.film.halted; }
   /** 推进某个镜头一小步；此刻推不动（在等编译、等显卡）返回空 */
   run(s, end) {
     const { film, st, r } = this, a = now(), id = s.shot.id;
     if (s.st === BUILD) {
       film.pool.brake = { end, units: 0 }; let ok; try { ok = this.pose(s, s.k); } finally { film.pool.brake = null; } s.cost += now() - a; if (!ok) return `建模 ${id}`;
       for (const e of film.pool.used) { s.ents.add(e); this.scan(e.root, s); } for (const [v] of st.post.vol?.list || []) s.vol.add(v);
-      if (++s.k >= KS.length) { s.k = 0; s.st = COMPILE; this.log.build.push([id, Math.round(s.cost)]); } return `摆姿势 ${id}`;
+      if (++s.k >= this.keys(s).length) { s.k = 0; s.st = COMPILE; this.log.build.push([id, Math.round(s.cost)]); } return `摆姿势 ${id}`;
     }
     if (s.st === COMPILE) {
       const v = [...s.vol].find((x) => !this.vols.has(x)); if (v) { this.vols.add(v); this.compile(this.quad(st.post.vol.mat(v)), st.post.scene, s); return `编译 体积云 ${v}`; }
@@ -64,11 +66,11 @@ export class Prep {
     }
     if (s.st === PLAN) {
       if (lodPending()) return this.lod(end, id);
-      if (s.k >= KS.length) { s.k = 0; s.st = UP; return `减面 ${id}`; } this.pose(s, s.k); st.commit(); st.plan(); if (!st.passes.starved && !lodPending()) s.k++; return `取舍 ${id}`;
+      if (s.k >= this.keys(s).length) { s.k = 0; s.st = UP; return `减面 ${id}`; } this.pose(s, s.k); st.commit(); st.plan(); if (!st.passes.starved && !lodPending()) s.k++; return `取舍 ${id}`;
     }
     if (jobs.n || !this.gpuFree()) return null;
     if (this.asleep?.size) { let any = false; for (const e of s.ents) if (this.asleep.delete(e)) { any = true; for (const f of e.redo || []) f(); } if (any) return `叫醒 ${id}`; }
-    this.pose(s, s.k); st.commit(); if (!this.upload()) { if (++s.k >= KS.length) { this.trial(); s.st = DONE; s.k = 0; } } this.fence(); return `上传 ${id}`;
+    this.pose(s, s.k); st.commit(); if (!this.upload()) { if (++s.k >= this.keys(s).length) { this.trial(); s.st = DONE; s.k = 0; } } this.fence(); return `上传 ${id}`;
   }
   /** 这棵树上还没编译过的“材质 × 物件种类” */
   scan(root, s) {

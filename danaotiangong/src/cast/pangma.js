@@ -13,8 +13,8 @@ const _f = new THREE.Vector3();
 // 卧与坐不靠腿骨硬折（四条短腿折到底，皮会扯成一片片碎面），而是各换一身已经把腿收好、褶子捏好的肉（sculpt/chars/pangma_zi.mjs）。LIE = 卧时躯干下沉多少米，与雕刻里的地面高度同一个数
 const LIE = 0.195, FORM = { lie: 'lie', sleep: 'lie', sit: 'sit' }, SKIN = { stand: ['body', 'fur', 'hooves'], lie: ['lie', 'lieFur', 'lieHoof'], sit: ['sit', 'sitFur', 'sitHoof'] };
 // 半透的冰糯米：肚皮薄，光从里头透得最亮，往背上渐渐沉成深蓝；轮廓一圈毛梢兜着光
-const GLOW = `{ vec3 V2=normalize(cameraPosition-wp); float nv=clamp(dot(normalize(vFn),V2),0.,1.), by=smoothstep(.66,.24,p.y)*smoothstep(.04,.21,p.y)*smoothstep(.62,.25,abs(p.z+.06)), th=.55+.45*vnoise(p*5.+vec3(0.,-uTime*.10,uTime*.16));
-  s.emit+=(mix(uDeep,uIce,.35+.5*by)*(by*th*(.35+.65*nv)*1.5)+mix(uDeep,uIce,.55)*pow(max(1.-nv,0.),2.2)*(.25+.5*h)*.75)*(.07+uGlow/(1.+.6*uGlow))*smoothstep(.1,.6,bk.z); s.col=mix(s.col,s.col*vec3(.62,.80,1.06),(1.-by)*.55); }`;
+const GLOW = `{ vec3 V2=normalize(cameraPosition-wp); float nv=clamp(dot(normalize(vFn),V2),0.,1.), by=smoothstep(.66,.24,p.y)*smoothstep(.17,.36,p.y)*smoothstep(.62,.25,abs(p.z+.06)), th=.55+.45*vnoise(p*5.+vec3(0.,-uTime*.10,uTime*.16));
+  s.emit+=(mix(uDeep,uIce,.35+.5*by)*(by*th*(.35+.65*nv)*1.5)+mix(uDeep,uIce,.55)*pow(max(1.-nv,0.),2.2)*(.25+.5*h)*.75)*(.15+uGlow/(1.+.7*uGlow))*smoothstep(.1,.6,bk.z); s.col=mix(s.col,s.col*vec3(.62,.80,1.06),(1.-by)*.55); }`;
 /** 毛底下的皮：毛的最里一层本来就不透明，皮只该在鼻唇、耳内这些裸处露面。两层网格疏密不同，一弯就东一块西一块地戳出来，
  *  所以主画面里只留裸处的三角；影子和倒影（倒影里短毛不画）仍用整张 */
 function bare(geo) {

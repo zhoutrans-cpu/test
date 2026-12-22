@@ -59,6 +59,17 @@ export class Ctx {
     return w;
   }
 
+  /**
+   * 借别的镜头的一格（闪回、对叠用）：把那个镜头在它自己第 t 秒的样子整个搬来。之后直接 return，别再动机位和光。
+   *   import A1 from './act1.js';   if (t > 2.9 && t < 3.3) return c.peek(A1['1-1'], '1-1', 3.4 + t - 2.9);
+   * 还要在 script.js 里给本镜写 { prep: [那几秒] }，开演前才会把要用到的布景备好。
+   */
+  peek(run, id, t) {
+    const s = this.film.shots.find((x) => x.id === id), k = [this.shot, this.t, this.dur, this.u, this.T]; if (!s) return this;
+    this.begin(s, t, s.start + t); U.uTime.value = this.T;
+    try { (run.run || run).call(run, t, this.u, this); } finally { [this.shot, this.t, this.dur, this.u, this.T] = k; } return this;
+  }
+
   // —— 摄影机
   cam(pos, look, fov = 35, roll = 0) { const s = this.stage; s.camPos.copy(v3(pos)); s.camLook.copy(v3(look)); s.fov = fov; s.roll = roll; return this; }
   /** 用现成机位（布景返回的 cams、复用机位）：{ p:[x,y,z], l:[看向], fov, roll }。给两个机位和进度 k 就从 A 推到 B */
@@ -117,7 +128,19 @@ export class Film {
     try { shot.run(t, clamp(t / shot.dur), this.c); } catch (e) { if (e === HALT) { this.halted = true; return; } if (!this.errors[shot.id]) { this.errors[shot.id] = e; console.error(`[镜头 ${shot.id} @${t.toFixed(2)}] ${e.stack || e}`); } }
     for (const e of this.pool.used) e.commit?.(t, this.c);
   }
-  sim(dt, reset) { const f = (this.simNo = (this.simNo || 0) + 1); for (const e of this.pool.used) { if (!e.simStep) continue; if (reset || e._simNo !== f - 1) e.simReset?.(); if (dt > 0) e.simStep(dt); e._simNo = f; } }
+  /** 柔体步进。镜头中途才露面的、一帧之内瞬移的（镜内硬切、闪回），先重置再原地沉降一会儿，胡子披风不会从僵直开始甩 */
+  sim(dt, reset) {
+    const f = (this.simNo = (this.simNo || 0) + 1), h = dt || 1 / 30, cut = this.camCut(h);
+    for (const e of this.pool.used) {
+      if (!e.simStep) continue; const fresh = reset || e._simNo !== f - 1; if (fresh && e.jp) e.jp.s = null;
+      if (e.jumped?.(h, cut) || fresh) { e.simReset?.(); if (!reset) for (let i = 0; i < 22; i++) e.simStep(1 / 30); } if (dt > 0) e.simStep(dt); e._simNo = f;
+    }
+  }
+  /** 镜头是不是恰在这一帧硬切的：视向或机位忽然大跳，而上一帧还稳 */
+  camCut(dt) {
+    const { camPos: p, camLook: l } = this.stage, L = (this.cam0 ??= { p: V(0, 0, 0), d: V(0, 0, 1), s: null }), d = l.clone().sub(p), r = Math.max(0.5, d.length()); d.normalize();
+    const m = (Math.acos(clamp(d.dot(L.d), -1, 1)) + p.distanceTo(L.p) / r) / dt, cut = L.s !== null && m > 6 && m > L.s * 4 + 2; L.p.copy(p); L.d.copy(d); L.s = m; return cut;
+  }
   /** 按影片绝对时间显示 */
   show(T, o) { T = clamp(T, 0, this.total - 1e-3); const shot = this.at(T); this.frame(shot, T - shot.start, o); this.T = T; return shot; }
   /** 显示正片之外的镜头（片头页背景、片尾页背景） */
