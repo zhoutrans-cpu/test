@@ -97,7 +97,7 @@ export default {
     const sq = se % 4, sw = clamp(1.3 - Math.min(Math.abs(sq - 3), 4 - Math.abs(sq - 3)) * 1.3), aw = clamp(1.2 - Math.abs(sq - 2.1) * 2.0), fw = clamp(1.2 - Math.min(sq, 4 - sq) * 1.3) * (1 - at(t, 1.0, 1.4)), h = c.actor('wuxingshan').stand().age({ moss: at(t, 0.5, 4.6), snow: sw, autumn: aw, heat: 0.10 * (1 - at(t, 0.3, 2)), pines: at(t, 0.8, 4.8) }), LP = h.point('lamp').clone();
     h.lamp(0.8, { r: 0.040, at: LP, halo: 13 }); s.set({ sunAt: LP, orb: false }, c); c.fx('wuxing_yun', { k: 0.42, fall: at(t, 2.0, 4.8) * (1 - 0.8 * sw), amb: 0.6 }); c.rays(LP, 0.10, [1, 0.42, 0.16], 0.95, 1.4); c.fog({ dens: 0.0009, sun: [0.07, 0.035, 0.03] }); const calm = at(t, stop - 0.3, stop + 0.5); c.fill({ dir: [-0.4, 0.35, 0.8], col: 0x9a9ca4, int: lerp(0.95, 0.62, calm) });
     // —— 日影飞转：灯不动，动的是云影
-    const f = 24 * at(t, 0.45, stop + 0.3, 'inOut'), cloud = 1 - fly * 0.55 * smooth(0.5 + 0.5 * Math.sin(f * 1.7)); c.key({ dir: [0.62 + 0.55 * Math.sin(f) * fly, 0.72, -0.42 + 0.30 * Math.cos(f) * fly], col: 0xffac74, int: 3.1 * cloud * (1 - 0.35 * calm) }); c.shadow([K.x + 0.6, 0.6, K.z - 0.6], lerp(4.2, 2.2, near));
+    const f = 24 * at(t, 0.45, stop + 0.3, 'inOut'), cloud = 1 - fly * 0.55 * smooth(0.5 + 0.5 * Math.sin(f * 1.7)); c.key({ dir: [0.62 + 0.55 * Math.sin(f) * fly, 0.72, -0.42 + 0.30 * Math.cos(f) * fly], col: 0xffac74, int: 3.1 * cloud * (1 - 0.35 * calm) }); c.shadow([K.x + 0.6, 0.6, K.z - 0.6], lerp(4.2, 3.2, near));
     // —— 他：一天一个姿势，换姿势只用一眨眼的工夫
     const x = c.actor('xiaohou').at(K).face([K.x + 2.6, 0, K.z + 2.0]).pose('houSit').age(old).alive({ blink: 0 }), LK = V(K.x + 2.2, K.y + 1.75, K.z + 0.75);
     x.mood('盼').mood('老', at(t, 2.6, 3.8)).gaze(LK, 0.9);
