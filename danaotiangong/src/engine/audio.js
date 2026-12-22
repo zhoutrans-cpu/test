@@ -18,40 +18,49 @@ export class Sound {
    * new Sound({ score, voice, end }, total)
    * @param {{score?:string, voice?:string, end?:string, total?:number, volume?:number, muted?:boolean, voiceOn?:boolean, onState?:(s)=>void}} o
    * 地址可为相对路径、http(s)、blob: 或 data:；缺哪条就只放另一条，都缺就是无声放映。
+   * els：正片脚本还没到时观众就点过“开演”，页面在那一下里已经建好并点过火的 { score, voice, end }（见 index.html 的 __prime），直接接着用
    */
-  constructor({ score, voice, end, total = Infinity, volume = 1, muted = false, voiceOn = true, onState } = {}, len) {
+  constructor({ score, voice, end, total = Infinity, volume = 1, muted = false, voiceOn = true, onState } = {}, len, els = {}) {
     this.total = len ?? total; this.volume = volume; this.muted = muted; this.voiceOn = voiceOn; this.onState = onState;
     this.playing = false; this.clock = 'system'; this.blocked = false; this.pos = 0; this.w = wall(); this.seekW = -9; this.fixW = 0; this.stallW = 0; this.goal = 0;
-    this.score = this._track(score); this.voice = this._track(voice); this.tail = this._track(end, 'metadata'); this.tracks = [this.score, this.voice].filter(Boolean); this.all = [...this.tracks, this.tail].filter(Boolean);
-    this.endPos = 0; this.ending = false;
+    this.score = this._track(score, 'auto', els.score); this.voice = this._track(voice, 'auto', els.voice); this.tail = this._track(end, 'metadata', els.end); this.tracks = [this.score, this.voice].filter(Boolean); this.all = [...this.tracks, this.tail].filter(Boolean);
+    this.endPos = 0; this.ending = false; this.hops = 0; this.ahead = 0.05;
     // 两条轨都能播（或确定不能播、或等太久）就放行，绝不无限等声音
     const one = (t) => new Promise((r) => { if (t.el.readyState >= 3 || t.bad) return r(); for (const e of ['canplay', 'canplaythrough', 'error']) t.el.addEventListener(e, () => r(), { once: true }); });
     this.ready = Promise.race([Promise.all(this.tracks.map(one)), new Promise((r) => setTimeout(r, 9000))]).then(() => this);
     this._ramp();
   }
 
-  _track(url, preload = 'auto') {
+  _track(url, preload = 'auto', had = null) {
     if (!url) return null;
-    const el = new Audio(), t = { el, bad: false, want: false, gain: 0 }; el.preload = preload; el.playsInline = true; el.volume = 0;
-    el.addEventListener('error', () => { t.bad = true; this._emit(); });
+    const el = had || new Audio(), t = { el, bad: false, want: false, gain: 0 }; el.preload = preload; el.playsInline = true; el.volume = 0;
+    // iPhone 遇上不支持“从中间取”的站点会直接报错：先整条取下来试一次，还不行才算没有这条轨
+    el.addEventListener('error', () => { if (!t.whole && /^http/.test(el.currentSrc || el.src)) return void this._whole(t, el.currentSrc || el.src); t.bad = true; this._emit(); });
     // 有的站点不支持“从中间取”，进度条一拖声音就回到开头：发现了就在后台整条取下来，换成内存里的那份再放
-    el.addEventListener('loadedmetadata', () => { const s = el.seekable; if (!t.whole && /^http/.test(el.currentSrc) && !(s.length && s.end(s.length - 1) > el.duration * 0.5)) this._whole(t, el.currentSrc); });
+    const look = () => { const s = el.seekable; if (!t.whole && /^http/.test(el.currentSrc) && !(s.length && s.end(s.length - 1) > el.duration * 0.5)) this._whole(t, el.currentSrc); }; el.addEventListener('loadedmetadata', look);
+    // 不是我们让它停的：耳机摘了、按了媒体键、来电话、别的应用抢走了声音。告诉界面，让画面一起停下来等人，别自己哑着往下走
+    el.addEventListener('pause', () => { if (t.mine) return void (t.mine = false); if (t === this.lead && t.want && this.playing && el.paused && !el.ended && !this.seekT && !this.stopT && !this.blocked && el.currentTime < (el.duration || Infinity) - 0.4) this.onHalt?.(); });
+    if (had) { t.primed = true; if (el.error) { if (/^http/.test(el.src)) this._whole(t, el.src); else t.bad = true; } else if (el.readyState >= 1) look(); el.__lit?.then(() => this._lit(t), () => { t.primed = false; el.muted = false; }); return t; }
     try { el.src = playable(url); el.load(); } catch { t.bad = true; }
     return t;
   }
   async _whole(t, url) {
-    t.whole = true; try { const b = await (await fetch(url)).blob(), on = !t.el.paused; t.gain = 0; this._vol(t); t.el.src = URL.createObjectURL(b.type ? b : new Blob([b], { type: 'audio/mpeg' })); t.el.load(); t.ds = undefined;
-      t.el.addEventListener('canplay', () => { if (t !== this.tail) this._jump(t, this.pos + (on ? 0.05 : 0)); if (on && t.want) this._playEl(t); this._ramp(); }, { once: true }); } catch { /* 取不到就算了：还能从头放，只是跳转以后没有声音 */ }
+    t.whole = t.fetching = true; try { const r = await fetch(url); if (!r.ok) throw 0; const b = await r.blob(), on = !t.el.paused; t.gain = 0; this._vol(t); t.el.src = URL.createObjectURL(b.type ? b : new Blob([b], { type: 'audio/mpeg' })); t.el.load(); t.fetching = false; t.ds = undefined;
+      t.el.addEventListener('canplay', () => { if (t !== this.tail) this._jump(t, this.pos + (on ? 0.05 : 0)); if (t.want && (on || this.playing)) this._playEl(t); this._ramp(); }, { once: true }); } catch { t.fetching = false; if (t.el.error) { t.bad = true; this._emit(); } else t.stuck = true; /* 取不到：还能从头放，只是跳转以后没有声音（见 _jump） */ }
   }
+  /** 我们自己让它停 */
+  _halt(t) { if (!t.el.paused) { t.mine = true; t.el.pause(); } }
   /** 等两条轨能播（最多 9 秒，失败也算完成，绝不抛错） */
   load() { return this.ready; }
   /** 在点击里调用：把三条轨各“点一下火”。有的浏览器只认手指按下那一刻的播放，而正片要等一秒半才开声、片尾曲要等八分钟 */
   prime() {
+    if (navigator.userActivation?.isActive === false) return; // 不在手势里：静音着也能放得起来，看着像点着了，其实没有
     for (const t of this.all) {
       if (t.bad || t.primed) continue; t.primed = true; t.el.muted = true;
-      t.el.play()?.then(() => { if (!t.want) { t.el.pause(); if (t !== this.tail) this._jump(t, this.pos); } t.el.muted = false; this._ramp(); }, () => { t.primed = false; t.el.muted = false; });
+      t.el.play()?.then(() => this._lit(t), () => { t.primed = false; t.el.muted = false; });
     }
   }
+  _lit(t) { if (!t.want) { this._halt(t); if (t !== this.tail) this._jump(t, this.pos); } t.el.muted = false; this._ramp(); }
   _emit() { this.onState?.(this.state); }
   /** 给界面用的状态：{ playing, clock, blocked, muted, voiceOn, hasScore, hasVoice } */
   get state() { return { playing: this.playing, clock: this.clock, blocked: this.blocked, muted: this.muted, voiceOn: this.voiceOn, hasScore: !!this.score && !this.score.bad, hasVoice: !!this.voice && !this.voice.bad, hasEnd: !!this.tail && !this.tail.bad }; }
@@ -85,9 +94,12 @@ export class Sound {
   _to(c) { if (this.clock !== c) { this.clock = c; this.stallW = 0; this._emit(); } }
   /** 声音追上了：把轨道对到画面的时间，再把钟交还给声音 */
   _adopt(L) {
-    if (Math.abs(L.el.currentTime - this.pos) > 0.3) { // 差得不多就不跳，让 now() 慢慢追平
-      if (wall() - (this.adoptW || -9) < 0.8) return; this.adoptW = wall();
-      for (const t of this.tracks) if (!t.bad && t.want) { t.gain = 0; this._vol(t); this._jump(t, this.pos + 0.05); } // 两条轨一起跳：只跳主轨的话，配音会错位响上一小会儿
+    const gap = this.pos - L.el.currentTime;
+    if (Math.abs(gap) > 0.3) { // 差得不多就不跳，让 now() 慢慢追平
+      const w = wall(), ago = w - (this.adoptW ?? -99); if (ago < 0.8) return; this.adoptW = w;
+      // 有的手机定位一次要大半秒，跳过去画面又走远了：记住要提前多少，下次就准；连跳两次还差一点，就让画面等声音
+      if (ago < 3) { this.hops++; this.ahead = clamp(this.ahead + gap, 0.05, 1.5); if (this.hops > 2 && gap > 0 && gap < 1.1) { this.hops = 0; return this._to('audio'); } } else this.hops = 0;
+      for (const t of this.tracks) if (!t.bad && t.want) { t.gain = 0; this._vol(t); this._jump(t, this.pos + this.ahead); } // 两条轨一起跳：只跳主轨的话，配音会错位响上一小会儿
       this._ramp(); return; }
     this._to('audio');
   }
@@ -118,7 +130,7 @@ export class Sound {
     clearTimeout(this.stopT); this.stopT = setTimeout(() => { this.stopT = 0; if (!this.playing) this._park(); }, 80);
   }
   /** 停住并定位到画面的时间：下次按播放就不用再跳 */
-  _park() { for (const t of this.tracks) { t.want = false; t.el.pause(); this._rate(t, 1); if (!t.bad && Math.abs(t.el.currentTime - this.pos) > 0.002) this._jump(t, this.pos); } }
+  _park() { for (const t of this.tracks) { t.want = false; this._halt(t); this._rate(t, 1); if (!t.bad && Math.abs(t.el.currentTime - this.pos) > 0.002) this._jump(t, this.pos); } }
   toggle() { this.playing ? this.pause() : this.play(); }
   /** 跳到 T 秒。拖动进度条时可以每次 pointermove 都调：声音先收掉，手停 0.12 秒后才重新定位、响起。 */
   seek(T) {
@@ -126,7 +138,7 @@ export class Sound {
     clearTimeout(this.seekT); clearTimeout(this.stopT); this.stopT = 0;
     this.seekT = setTimeout(() => { this.seekT = 0; this._park(); if (this.playing) this._start(); }, 120);
   }
-  _jump(t, T) { t.ds = undefined; try { if (T < (t.el.duration || Infinity)) t.el.currentTime = Math.max(0, T); } catch { /* 元数据还没到：放起来以后会再对一次 */ } }
+  _jump(t, T) { t.ds = undefined; if (t.stuck && Math.abs(T - t.el.currentTime) > 0.3) { t.bad = true; this._halt(t); this.onStuck?.(); return this._emit(); } try { if (T < (t.el.duration || Infinity)) t.el.currentTime = Math.max(0, T); } catch { /* 元数据还没到：放起来以后会再对一次 */ } }
   /** 两条轨都定好位、都攒够了数据再一起放，差得最少；等不齐就不等了 */
   _start() {
     clearTimeout(this.stopT); this.stopT = 0; const id = (this.startId = (this.startId || 0) + 1), t0 = wall(); this.waitW = t0; this._to('wait');
@@ -139,7 +151,7 @@ export class Sound {
   }
   _playEl(t) {
     t.el.muted = false; const p = t.el.play(); if (!p) return;
-    p.catch((e) => { if (e?.name === 'NotAllowedError') { if (!this.blocked) { this.blocked = true; this._to('system'); this._emit(); } } else if (e?.name === 'NotSupportedError') { t.bad = true; this._emit(); } }); // AbortError 是正常的“播放被暂停打断”
+    p.then(() => { if (this.blocked) { this.blocked = false; this._emit(); } }, (e) => { if (e?.name === 'NotAllowedError') { if (!this.blocked) { this.blocked = true; this._to('system'); this._emit(); } } else if (e?.name === 'NotSupportedError' && !t.fetching) { t.bad = true; this._emit(); } /* 正在整条取的不算坏，取到了会自己接上 */ }); // AbortError 是正常的“播放被暂停打断”
   }
   /** 自动播放被拦下之后，在下一次点击或按键里调用；真的救回来了返回 true */
   unblock() { if (!this.blocked) return false; this.blocked = false; if (this.playing) this._start(); else if (this.ending) this._playEl(this.tail); this._emit(); return true; }
@@ -150,7 +162,7 @@ export class Sound {
   /** 片尾走到第几秒（从剧终那一刻算起，片尾曲在第 1 秒响）；hold 时停住 */
   endNow(hold = false) {
     const w = wall(), dt = Math.min(0.25, w - this.endW); this.endW = w; const t = this.tail; if (!this.ending) return this.endPos;
-    if (hold) { if (t && !t.el.paused) t.el.pause(); return this.endPos; } this.endPos += dt;
+    if (hold) { if (t) this._halt(t); return this.endPos; } this.endPos += dt;
     if (t && !t.bad && !t.el.ended && !this.blocked) {
       if (this.endPos >= TAIL && t.el.paused && w - (t.tryW || -9) > 0.5) { t.tryW = w; t.want = true; this._playEl(t); this._ramp(); }
       else if (!t.el.paused && t.el.readyState >= 3 && t.el.currentTime > 0) { const e = t.el.currentTime + TAIL - this.endPos; this.endPos += Math.abs(e) > 0.5 ? e : clamp(e, -0.08, 0.08) * Math.min(1, dt * 4); }
@@ -159,7 +171,7 @@ export class Sound {
   }
   /** 片尾曲多长（秒）；没有就返回 0 */
   get endLen() { const t = this.tail; return t && !t.bad && t.el.duration < 1e5 ? t.el.duration : 0; }
-  stopEnd() { if (!this.ending) return; this.ending = false; const t = this.tail; if (!t) return; t.want = false; this._ramp(); setTimeout(() => { if (!this.ending) t.el.pause(); }, 700); }
+  stopEnd() { if (!this.ending) return; this.ending = false; const t = this.tail; if (!t) return; t.want = false; this._ramp(); setTimeout(() => { if (!this.ending) this._halt(t); }, 700); }
 
   // —— 音量：每条轨自己渐强渐弱，静音、关配音、暂停、跳转都走这一条路，所以都不会“啪”
   setMuted(m) { this.muted = !!m; this._ramp(); this._emit(); }
@@ -173,5 +185,5 @@ export class Sound {
     const f = () => { const k = Math.min(0.03, wall() - w); w = wall(); let busy = false; for (const t of this.all) { const g = this._goal(t), up = g > t.gain, s = k / (t === this.tail ? (up ? 0.25 : 0.6) : up ? UP : DOWN); if (t.gain !== g) { t.gain = up ? Math.min(g, t.gain + s) : Math.max(g, t.gain - s); busy = true; } this._vol(t); } if (!busy) clearInterval(this.rampT); };
     this.rampT = setInterval(f, 10); f();
   }
-  dispose() { clearInterval(this.rampT); clearTimeout(this.seekT); clearTimeout(this.stopT); for (const t of this.all) { t.el.pause(); t.el.removeAttribute('src'); t.el.load(); } this.all = this.tracks = []; this.playing = false; }
+  dispose() { clearInterval(this.rampT); clearTimeout(this.seekT); clearTimeout(this.stopT); for (const t of this.all) { this._halt(t); t.el.removeAttribute('src'); t.el.load(); } this.all = this.tracks = []; this.playing = false; }
 }

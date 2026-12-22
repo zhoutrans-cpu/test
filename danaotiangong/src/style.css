@@ -47,7 +47,8 @@ body.is-paused #still { animation: still 1.3s ease-out both; } body.is-paused.is
 @keyframes still { 0%, 45% { opacity: .8; } 100% { opacity: 0; } }
 
 /* 开演的接缝：一整屏家里那盏灯的暖光，往回收成石缝里的一点。颜色照片头推光最后一帧量的——界面里只有这里是橘红，因为它就是那盏灯 */
-#veil { position: absolute; left: -200vmax; top: -200vmax; width: 400vmax; height: 400vmax; border-radius: 50%; background: radial-gradient(circle closest-side, #ffa864 0, #ffa864 38%, #ff8a48 46%, rgba(214, 70, 22, .72) 60%, rgba(120, 26, 8, .3) 78%, transparent 100%); opacity: 0; visibility: hidden; pointer-events: none; mix-blend-mode: screen; will-change: transform, opacity; }
+/* 只铺一屏大，动的是渐变的圆心和半径：原先是一张四百 vmax 的大图层去缩放，高分屏上光它就要占几百兆显存 */
+#veil { position: absolute; inset: 0; background: radial-gradient(circle var(--r, 200vmax) at var(--x, 50%) var(--y, 50%), #ffa864 0, #ffa864 38%, #ff8a48 46%, rgba(214, 70, 22, .72) 60%, rgba(120, 26, 8, .3) 78%, transparent 100%); opacity: 0; visibility: hidden; pointer-events: none; mix-blend-mode: screen; }
 
 /* 幕名：左侧竖排，自上而下写出来。毛边滤镜贵，所以 .ink 单独成一层、只画一次；每帧只动 .pen 上的遮罩 */
 #card { --s: clamp(34px, calc(var(--fh, 100vh) * .122), 128px); --l: clamp(22px, calc(var(--fw, 100vw) * .062), 130px); position: absolute; left: var(--l); top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; display: flex; align-items: center; white-space: nowrap; pointer-events: none; opacity: 0; }
@@ -138,7 +139,7 @@ body.is-end #end { opacity: 1; visibility: visible; pointer-events: auto; transi
 #roll { --pad: 30vh; --w: clamp(300px, calc(var(--t) * 27), 40vw); position: absolute; left: calc(clamp(20px, 5vw, 96px) + var(--sl)); top: 0; bottom: 29vh; width: var(--w); overflow: auto; scrollbar-width: none; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(180deg, transparent 4%, #000 26%, #000 78%, transparent 99%); mask-image: linear-gradient(180deg, transparent 4%, #000 26%, #000 78%, transparent 99%); } #roll::-webkit-scrollbar { display: none; }
 #roll:focus-visible { outline-offset: -4px; } #roll .in { padding: var(--pad) 0 27vh; text-align: center; text-shadow: 0 0 8px var(--ink), 0 1px 3px var(--ink); }
 #roll .fin { font-family: var(--brush); font-size: clamp(58px, 12.6vh, 118px); line-height: 1; letter-spacing: .1em; text-indent: .1em; color: #fbf0d8; filter: url(#rough); margin-bottom: 30vh; }
-#roll h2 { font-family: var(--head); font-weight: 400; font-size: calc(var(--t) * 1.16); letter-spacing: .6em; text-indent: .6em; color: var(--gold); margin: 0 0 22px; } #roll dl { display: grid; grid-template-columns: 5.4em 1fr; gap: 13px 1.5em; margin-bottom: 88px; line-height: 1.55; } #roll dt { text-align: right; font-family: var(--head); font-size: calc(var(--t) * 1.03); line-height: 1.6; letter-spacing: .1em; color: var(--gold-hi); } #roll dd { text-align: left; font-size: var(--t); color: var(--shell); text-wrap: balance; }
+#roll h2 { font-family: var(--head); font-weight: 400; font-size: calc(var(--t) * 1.16); letter-spacing: .6em; text-indent: .6em; color: var(--gold); margin: 0 0 22px; } #roll dl { display: grid; grid-template-columns: calc(var(--t) * 5.6) 1fr; gap: 13px 1.5em; margin-bottom: 88px; line-height: 1.55; } #roll dt { white-space: nowrap; text-align: right; font-family: var(--head); font-size: calc(var(--t) * 1.03); line-height: 1.6; letter-spacing: .1em; color: var(--gold-hi); } #roll dd { text-align: left; font-size: var(--t); color: var(--shell); text-wrap: balance; }
 #roll .last { font-size: calc(var(--t) * 1.34); letter-spacing: .12em; display: grid; gap: 14px; padding-top: 10vh; } #roll .last span + span { color: var(--gold-hi); }
 #again { position: absolute; left: calc(clamp(20px, 5vw, 96px) + var(--sl) + clamp(300px, calc(var(--t) * 27), 40vw) / 2); transform: translateX(-50%); bottom: calc(clamp(20px, 6vh, 64px) + var(--sb)); font-family: var(--head); font-size: calc(var(--t) * 1.16); letter-spacing: .34em; text-indent: .34em; padding: 0 1.6em; min-height: max(44px, 2.7em); border: 1px solid rgba(223, 181, 102, .5); border-radius: 2px; color: var(--gold-hi); background: rgba(8, 7, 12, .3); transition: background .3s, border-color .3s; white-space: nowrap; } #again:hover { background: rgba(223, 181, 102, .16); border-color: var(--gold); }
 
@@ -167,5 +168,11 @@ noscript { position: absolute; inset: auto 0 12px; text-align: center; font-size
 @media (max-height: 519px) and (min-aspect-ratio: 1/1) {
   :root, #end { --t: 13px; } #title h1 { --h: 86vh; } #start { width: 72px; } .voice { min-height: 32px; }
   #again { bottom: 14px; min-height: 40px; } #card span { font-size: 15px; } #drawer header { padding: 8px 10px 6px 22px; }
+}
+/* 手机的地址栏露着时，vh 按收起后的大窗口算，片名会顶到屏幕上沿；认得 dvh 的浏览器改用真实高度 */
+@supports (height: 1dvh) {
+  #title h1 { --h: min(80dvh, 62vw); }
+  @media (max-aspect-ratio: 1/1) { #title h1 { --h: min(47dvh, 100vw); } }
+  @media (max-height: 519px) and (min-aspect-ratio: 1/1) { #title h1 { --h: 86dvh; } }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }

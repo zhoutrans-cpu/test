@@ -114,6 +114,8 @@ export class Ctx {
   vol(name, o = {}) { this.stage.post.vol?.use(name, o); return this; }
 }
 
+const ROLL = 60; // 放映时换镜头，预滚最多花几毫秒
+
 export class Film {
   /** shots: [{ id, act, dur, run, lines, ... }]，start 由这里累加 */
   constructor(stage, shots, extras = {}) {
@@ -129,11 +131,11 @@ export class Film {
     for (const e of this.pool.used) e.commit?.(t, this.c);
   }
   /** 柔体步进。镜头中途才露面的、一帧之内瞬移的（镜内硬切、闪回），先重置再原地沉降一会儿，胡子披风不会从僵直开始甩 */
-  sim(dt, reset) {
+  sim(dt, reset, most = 1) {
     const f = (this.simNo = (this.simNo || 0) + 1), h = dt || 1 / 30, cut = (this.cutNow = this.camCut(h));
     for (const e of this.pool.used) {
       if (!e.simStep) continue; e.near?.(this.pool.used); const fresh = reset || e._simNo !== f - 1; if (fresh && e.jp) e.jp.s = null;
-      if (e.jumped?.(h, cut) || fresh) { e.simReset?.(); if (!reset) for (let i = 0; i < 22; i++) e.simStep(1 / 30); } if (dt > 0) e.simStep(dt); e._simNo = f;
+      if (e.jumped?.(h, cut) || fresh) { e.simReset?.(); if (!reset) for (let i = 0; i < 22; i++) e.simStep(1 / 30); } if (dt > 0) e.simStep(Math.min(dt, most)); e._simNo = f;
     }
   }
   /** 镜头是不是恰在这一帧硬切的：视向或机位忽然大跳，而上一帧还稳 */
@@ -145,19 +147,27 @@ export class Film {
   show(T, o) { T = clamp(T, 0, this.total - 1e-3); const shot = this.at(T); this.frame(shot, T - shot.start, o); this.T = T; return shot; }
   /** 显示正片之外的镜头（片头页背景、片尾页背景） */
   extra(id, t, o) { const s = this.extras[id]; if (s) { s.start ??= 20000; this.frame(s, t, o); this.T = -1; } return s; }
-  frame(shot, t, { render = true, out = null } = {}) {
-    const dt = shot === this.cur ? t - this.ct : -1, cont = dt >= 0 && dt < 0.12;
+  /**
+   * live：真的在放（ui.js、备片时的片头）。机器再慢也要往前走：
+   *   两帧隔到一秒以内都当作连着的，不重新预滚——不然预滚自己就把下一帧拖过了时限，这一镜从头到尾都在预滚；
+   *   换镜头时预滚也有时限，算不动就少滚几步、每步跨大一点，免得画面冻住、声音照走。
+   * 截图工具不传 live，同样的时刻永远是同样的画面。
+   */
+  frame(shot, t, { render = true, out = null, live = false } = {}) {
+    const dt = shot === this.cur ? t - this.ct : -1, cont = dt >= 0 && dt < (live ? 1 : 0.12); this.rolled = !cont;
     if (!cont) {
       // 换镜头或跳转：从约 1 秒前预滚，让布料、尾巴、飘带自然跟上（此时 t 会是负数，镜头函数要能容忍）
-      const n = Math.ceil((shot.preroll ?? 0.9) * 30);
-      for (let i = n; i > 0; i--) {
-        this.pose(shot, t - i / 30); this.stage.commit();
-        if (i === n && ![...this.pool.used].some((e) => e.simStep)) break;
-        this.sim(i === n ? 0 : 1 / 30, i === n);
+      const n = Math.ceil((shot.preroll ?? 0.9) * 30), a = performance.now(); let i = n, s = 1;
+      while (i > 0) {
+        const first = i === n; this.pose(shot, t - i / 30); this.stage.commit();
+        if (first && ![...this.pool.used].some((e) => e.simStep)) break;
+        this.sim(first ? 0 : 1 / 30, first);
+        if (first && live) { const k = Math.max(4, Math.floor((ROLL * 5) / (performance.now() - a))); if (k < n - 1) { s = Math.min(3, (n - 1) / k); i = k * s + s; } } // 头一步里柔体各自沉降了四到六步，拿它估一步多久
+        i -= s;
       }
       this.stage.post.hasPrev = false;
     }
-    this.pose(shot, t); this.stage.commit(); this.sim(cont ? dt : 1 / 30, false);
+    this.pose(shot, t); this.stage.commit(); this.sim(cont ? dt : 1 / 30, false, live ? 0.1 : 1);
     if (this.cutNow) this.stage.post.hasPrev = false; // 镜内换机位的头一格不带运动模糊：后期自己那套只看对焦点，两个近景对切时会漏
     this.cur = shot; this.ct = t;
     if (render) { this.stage.r.info.reset(); this.stage.render(out); }

@@ -79,7 +79,7 @@ function feibai(ch) {
     return `<path d="${d}"/>`; }).join('');
 }
 const mins = SHOTS.reduce((s, x) => s + x.dur, 0), long = `${Math.floor(mins / 60)} 分 ${Math.floor(mins % 60)} 秒`;
-const html = readFileSync(join(src, 'index.html'), 'utf8').replace('<!--SEARCH-->', `<meta name="claude:search" content="${META.search}">\n<meta name="description" content="${META.search}">`).replace('/*FONTS*/', () => fonts).replace('/*CSS*/', () => css).replace(/<!--字:(.)-->/g, (_, c) => glyph(c)).replace(/<!--飞白:(.)-->/g, (_, c) => feibai(c)).replaceAll('<!--片长-->', long);
+const html = readFileSync(join(src, 'index.html'), 'utf8').replace('<!--SEARCH-->', `<meta name="claude:search" content="${META.search}">\n<meta name="description" content="${META.search}">`).replace('/*FONTS*/', () => fonts).replace('/*CSS*/', () => css).replace(/<!--字:(.)-->/g, (_, c) => glyph(c)).replace(/<!--飞白:(.)-->/g, (_, c) => feibai(c)).replaceAll('<!--片长-->', long).replace(/\/\*字节\*\/[\de.]+/, () => existsSync(join(dist, 'app.js')) ? statSync(join(dist, 'app.js')).size : '14e6');
 const audio = ['score', 'voice', 'end'].map((n) => [n, join(tracks, n + '.mp3')]);
 for (const [n, p] of audio) existsSync(p) ? copyFileSync(p, join(dist, n + '.mp3')) : rmSync(join(dist, n + '.mp3'), { force: true }); // 没有就把上次留下的也删掉，免得放出旧声音
 const have = audio.filter(([, p]) => existsSync(p));

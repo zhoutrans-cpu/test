@@ -34,7 +34,7 @@ float lodw(float f){ return 1.-smoothstep(.22,.6,f*length(fwidth(vWPos))); }
 /* 平面镜反射：在 surf 里 s.emit += mirror(wp, n, 模糊) * 强度; 需要镜头里 c.mirror(y, k) 打开，否则返回 0 */
 const MIRROR = /* glsl */`
 uniform sampler2D uMir; uniform mat4 uMirVP; uniform float uMirK;
-vec3 mirror(vec3 wp, vec3 n, float blur){ if(uMirK<=0.) return vec3(0.); vec4 q=uMirVP*vec4(wp+vec3(n.x,0.,n.z)*1.2,1.); vec2 u=q.xy/q.w*.5+.5; vec2 e=smoothstep(vec2(0.),vec2(.04),u)*smoothstep(vec2(0.),vec2(.04),1.-u); vec3 c=vec3(0.); float w=0.; float b=blur*.03; for(int i=0;i<7;i++){ float a=float(i)*2.4; float r=sqrt(float(i)/7.)*b; vec3 z=texture2D(uMir,clamp(u+vec2(cos(a)*.5,sin(a))*r,.002,.998)).rgb; c+=min(z,vec3(20.)); w+=1.; } float f=.08+.92*pow(1.-clamp(dot(normalize(cameraPosition-wp),vec3(0.,1.,0.)),0.,1.),4.); return c/w*f*uMirK*mix(.4,1.,e.x*e.y); }
+vec3 mirror(vec3 wp, vec3 n, float blur){ if(uMirK<=0.) return vec3(0.); vec4 q=uMirVP*vec4(wp+vec3(n.x,0.,n.z)*1.2,1.); vec2 u=q.xy/q.w*.5+.5; vec2 e=smoothstep(vec2(0.),vec2(.04),u)*smoothstep(vec2(0.),vec2(.04),1.-u); vec3 c=vec3(0.); float w=0.; float b=blur*.03; for(int i=0;i<7;i++){ float a=float(i)*2.4; float r=sqrt(float(i)/7.)*b; vec3 z=texture2D(uMir,clamp(u+vec2(cos(a)*.5,sin(a))*r,.002,.998)).rgb; c+=min(max(z,vec3(0.)),vec3(20.)); w+=1.; } float f=.08+.92*pow(1.-clamp(dot(normalize(cameraPosition-wp),vec3(0.,1.,0.)),0.,1.),4.); return c/w*f*uMirK*mix(.4,1.,e.x*e.y); }
 `;
 
 function patch(s, o) {
@@ -127,7 +127,7 @@ ${/\bs\.g\s*[+=]/.test(o.surf || '') ? '	{ vec3 px = dFdx(-vViewPosition), py = 
 }
 
 /** patch() 的写法一改就把它加一：截图工具的常驻浏览器跨版本共用着色程序，键不变就会拿到旧程序，看见的是别人的画面 */
-const PATCH_V = 6;
+const PATCH_V = 7;
 /**
  * 受光材质。
  *   mat({ color, roughness, metalness, side, ... three 的 MeshPhysical/Standard 参数,
@@ -167,7 +167,7 @@ function depthMat({ vert, vdecl, bake, iid, uniforms }) {
 	vert(transformed, nn, uv, toWorld(position).xyz, idd, bb); }`);
     Object.assign(s.uniforms, { uTime: U.uTime, uWind: U.uWind }, uniforms);
   };
-  m.customProgramCacheKey = () => 'depth|' + vert + vdecl + bake + iid; m.userData.bind = Object.keys(uniforms).filter((k) => vert.includes(k) || vdecl.includes(k)).map((k) => uniforms[k]); // 引擎把写法与 uniform 都相同的部件的影子合成一次画，见 passes.js
+  m.customProgramCacheKey = () => 'depth|' + PATCH_V + vert + vdecl + bake + iid; m.userData.bind = Object.keys(uniforms).filter((k) => vert.includes(k) || vdecl.includes(k)).map((k) => uniforms[k]); // 引擎把写法与 uniform 都相同的部件的影子合成一次画，见 passes.js
   return m;
 }
 

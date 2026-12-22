@@ -1,6 +1,8 @@
 // GLSL 片段库。凡是自写着色器都从这里取噪声与图案，保证全片质感一致。
 
+// 头一行的宏：规范没说底数为负时 pow 得几，不少显卡（苹果、手机）算成 NaN，一格 NaN 就是一块黑。统一按绝对值算，全片的着色器都从这里带上它，画高斯的 pow(差, 2.) 就到哪儿都对。
 export const HASH = /* glsl */`
+#define pow(a,b) pow(abs(a),b)
 float h11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
 float h21(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
 float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }

@@ -20,7 +20,8 @@ export const postDefaults = () => ({
 });
 
 const VS = 'varying vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }';
-const SAFE = 'vec3 safe(vec3 c){ return (c.r>=0.&&c.g>=0.&&c.b>=0.) ? min(c,vec3(400.)) : vec3(0.); }\n';
+// 防坏像素的闸：后期每一步第一次读主画面都过它。比较那一句可能被驱动的“快速数学”优化掉，所以外头再套一层 max/min：显卡上 max(NaN,0) 得 0，正常颜色原样通过
+const SAFE = 'vec3 safe(vec3 c){ c=(c.r>=0.&&c.g>=0.&&c.b>=0.) ? c : vec3(0.); return min(max(c,vec3(0.)),vec3(400.)); }\n';
 const DEPTH = `uniform sampler2D tDepth; uniform vec2 uNF; float lin(float d){ float z=d*2.-1.; return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x)); }\n`;
 
 export class Post {
@@ -31,6 +32,7 @@ export class Post {
     this.quad = new THREE.Mesh(g, null); this.quad.frustumCulled = false; this.scene.add(this.quad);
     this.p = postDefaults(); this.rt = {}; this.w = 0; this.h = 0; this.prevVP = new THREE.Matrix4(); this.hasPrev = false;
     this.vol = null; // 由 volume.js 注入
+    this.off = {}; // 显卡编不过的步骤，跳过不做（见 check）
     this.build();
   }
   m(fs, u, defines = {}) { return new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: `varying vec2 vUv;\n${HASH}${SAFE}${fs}`, uniforms: u, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false }); }
@@ -54,7 +56,7 @@ export class Post {
         for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ ivec2 q=clamp(ivec2(b)+ivec2(i,j),ivec2(0),m); vec2 e=abs(vec2(i,j)-f); float zq=texelFetch(tZ,q,0).r; float r=abs(zq-z)/min(zq,z); float g=exp(-dot(e,e)*1.9)/(1.+r*r*9e3)+1e-6*exp(-dot(e,e)); v+=texelFetch(tV,q,0)*g; w+=g; }
         v/=w; gl_FragColor=vec4(c.rgb*clamp(v.a,0.,1.)+safe(v.rgb),1.); }`, { t: T(), tV: T(), tZ: T(), tDepth: T(), uNF: V2(), vs: V2() }),
       coc: this.m(`uniform sampler2D t; ${DEPTH} uniform float foc,ap,nr; uniform vec2 px; void main(){ vec3 c=safe(texture2D(t,vUv).rgb); float d=lin(texture2D(tDepth,vUv).r); float k=(d-foc)/max(d,.01); k=k<0.?k*nr:k; gl_FragColor=vec4(min(c,vec3(30.)),clamp(k*ap*14.,-14.,14.)); }`, { t: T(), tDepth: T(), uNF: V2(), foc: F(10), ap: F(1), nr: F(1), px: V2() }),
-      dof: this.m(`uniform sampler2D t; uniform vec2 px; uniform float maxR; void main(){ vec4 c0=texture2D(t,vUv); float cs=abs(c0.a); vec3 col=c0.rgb; float tot=1.,nearA=max(-c0.a,0.); float r=.7; float rs=STEP; for(int i=0;i<96;i++){ if(r>maxR) break; float an=float(i)*2.39996323; vec4 s=texture2D(t,vUv+vec2(cos(an),sin(an))*px*r); float ss=abs(s.a); if(s.a>c0.a) ss=clamp(ss,0.,cs*2.); float m=smoothstep(r-.6,r+.6,ss); col+=mix(col/tot,s.rgb,m); tot+=1.; nearA=max(nearA,max(-s.a,0.)*step(r,-s.a+.6)); r+=rs/r; } gl_FragColor=vec4(col/tot,max(cs,nearA)); }`, { t: T(), px: V2(), maxR: F(14) }, { STEP: '1.35' }),
+      dof: this.m(`uniform sampler2D t; uniform vec2 px; uniform float maxR,rs; void main(){ vec4 c0=texture2D(t,vUv); float cs=abs(c0.a); vec3 col=c0.rgb; float tot=1.,nearA=max(-c0.a,0.); float r=.7; for(int i=0;i<96;i++){ if(r>maxR) break; float an=float(i)*2.39996323; vec4 s=texture2D(t,vUv+vec2(cos(an),sin(an))*px*r); float ss=abs(s.a); if(s.a>c0.a) ss=clamp(ss,0.,cs*2.); float m=smoothstep(r-.6,r+.6,ss); col+=mix(col/tot,s.rgb,m); tot+=1.; nearA=max(nearA,max(-s.a,0.)*step(r,-s.a+.6)); r+=rs/r; } gl_FragColor=vec4(col/tot,max(cs,nearA)); }`, { t: T(), px: V2(), maxR: F(14), rs: F(1.35) }),
       dofMix: this.m(`uniform sampler2D t,tB; void main(){ vec4 b=texture2D(tB,vUv); vec3 s=safe(texture2D(t,vUv).rgb); gl_FragColor=vec4(mix(s,b.rgb,smoothstep(.5,2.2,b.a)),1.); }`, { t: T(), tB: T() }),
       mb: this.m(`uniform sampler2D t; ${DEPTH} uniform mat4 inv,prev; uniform float k; uniform vec2 asp; uniform vec4 sc; uniform vec3 sd; void main(){ float d=texture2D(tDepth,vUv).r; vec4 w=inv*vec4(vUv*2.-1.,d*2.-1.,1.); w/=w.w; w.xyz-=sd*(1.-smoothstep(sc.w,sc.w*1.5,distance(w.xyz,sc.xyz))); vec4 q=prev*w; vec2 v=(vUv-(q.xy/q.w*.5+.5))*k; float L=length(v*asp); v*=min(1.,.05/max(L,1e-5)); vec3 c=vec3(0.); float j=h21(gl_FragCoord.xy)-.5; for(int i=0;i<9;i++){ c+=safe(texture2D(t,vUv+v*((float(i)+j)/8.-.5)).rgb); } gl_FragColor=vec4(c/9.,1.); }`, { t: T(), tDepth: T(), uNF: V2(), inv: { value: new THREE.Matrix4() }, prev: { value: new THREE.Matrix4() }, k: F(1), asp: { value: new THREE.Vector2(1.78, 1) }, sc: { value: new THREE.Vector4() }, sd: { value: new THREE.Vector3() } }),
       comp: this.m(COMPOSITE, {
@@ -78,6 +80,8 @@ export class Post {
     this.rt.r0 = mk(w / 4, h / 4); this.rt.r1 = mk(w / 4, h / 4);
     this.hasPrev = false;
   }
+  /** 备片时查一遍：哪几步的着色器显卡编不过。主干（辉光链、合成）坏了返回 false，那就真放不成了；其余的少一样效果照样放 */
+  check() { const bad = (m) => this.r.properties.get(m).currentProgram?.diagnostics?.runnable === false; for (const k in this.M) this.off[k] = bad(this.M[k]); const o = this.off; o.merge ||= !!this.vol && (bad(this.vol.mZ) || bad(this.vol.mB)); return !(o.pre || o.down || o.up || o.comp); }
   pass(m, target) { this.quad.material = m; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam); }
   set(m, o) { const u = m.uniforms; for (const k in o) { const v = o[k]; if (Array.isArray(v)) u[k].value.set(...v); else if (v && v.isMatrix4) u[k].value.copy(v); else u[k].value = v; } return m; }
   px(rt) { return [1 / rt.width, 1 / rt.height]; }
@@ -105,19 +109,19 @@ export class Post {
     const r = this.r, R = this.rt, M = this.M, nf = [camera.near, camera.far], depth = R.main.depthTexture;
     r.setRenderTarget(R.main); r.clear(); r.render(scene, camera);
     let cur = R.main; const swap = () => (cur === R.a ? R.b : R.a);
-    if (this.vol?.active) {
+    if (this.vol?.active && !this.off.merge) {
       const v = this.vol.render(this, camera, depth);
       const dst = swap(); this.pass(this.set(M.merge, { t: cur.texture, tV: v.texture, tZ: v.z, tDepth: depth, uNF: nf, vs: [v.width, v.height] }), dst); cur = dst;
     }
-    if (p.aperture > 0.001) {
-      const s = this.h / 720; M.dof.defines.STEP = Q.dofTaps >= 1 ? '1.35' : Q.dofTaps > 0.6 ? '1.9' : '2.8';
+    if (p.aperture > 0.001 && !this.off.coc && !this.off.dof && !this.off.dofMix) {
+      const s = this.h / 720;
       this.pass(this.set(M.coc, { t: cur.texture, tDepth: depth, uNF: nf, foc: p.focus, ap: p.aperture, nr: p.near, px: [1 / this.w, 1 / this.h] }), R.h0);
-      this.pass(this.set(M.dof, { t: R.h0.texture, px: [s / R.h0.width, s / R.h0.height], maxR: 14 }), R.h1);
+      this.pass(this.set(M.dof, { t: R.h0.texture, px: [s / R.h0.width, s / R.h0.height], maxR: 14, rs: Q.dofTaps >= 1 ? 1.35 : Q.dofTaps > 0.6 ? 1.9 : 2.8 }), R.h1); // 疏密走 uniform：放映中途降档立刻生效，不用重编译
       const dst = swap(); this.pass(this.set(M.dofMix, { t: cur.texture, tB: R.h1.texture }), dst); cur = dst;
     }
     const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const mo = this.hasPrev && !this.prevVP.equals(vp) ? this.motion(vp, camera, p) : null;
-    if (mo && p.mblur > 0.01) {
+    if (mo && p.mblur > 0.01 && !this.off.mb) {
       const dst = swap(); this.pass(this.set(M.mb, { t: cur.texture, tDepth: depth, uNF: nf, inv: vp.clone().invert(), prev: this.prevVP, k: p.mblur, asp: [this.w / this.h, 1], sc: mo.sc, sd: mo.sd }), dst); cur = dst;
     }
     if (!this.hasPrev) this.gap0 = this.zoom0 = undefined;
@@ -129,14 +133,14 @@ export class Post {
     let up = R['d' + (n - 1)]; const wide = 0.55 + p.bloomWide * 0.65;
     for (let i = n - 2; i >= 0; i--) { this.pass(this.set(M.up, { t: up.texture, t2: R['d' + i].texture, px: this.px(up), a: 1 - 0.45 * p.bloomWide, b: wide }), R['u' + i]); up = R['u' + i]; }
     let norm = 1; { let s = 1; for (let i = n - 2; i >= 0; i--) s = (1 - 0.45 * p.bloomWide) + s * wide; norm = 1 / s; }
-    if (p.streak > 0.001) {
+    if (p.streak > 0.001 && !this.off.streak) {
       const px = this.px(R.s0);
       this.pass(this.set(M.streak, { t: R.d2.texture, px, d: 1, thr: 0.35 }), R.s0);
       this.pass(this.set(M.streak, { t: R.s0.texture, px, d: 4, thr: 0 }), R.s1);
       this.pass(this.set(M.streak, { t: R.s1.texture, px, d: 13, thr: 0 }), R.s0);
     }
     let rays = 0;
-    if (p.rays > 0.001 && p.raysPos) {
+    if (p.rays > 0.001 && p.raysPos && !this.off.mask && !this.off.rays) {
       const s = p.raysPos.clone().project(camera), front = s.z < 1 && s.z > -1;
       if (front) {
         const c = [s.x * 0.5 + 0.5, s.y * 0.5 + 0.5], edge = 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(s.x), Math.abs(s.y)), 1.0, 1.7);
@@ -151,7 +155,7 @@ export class Post {
     const c = M.comp;
     this.set(c, {
       t: cur.texture, tB: up.texture, tS: R.s0.texture, tR: R.r0.texture, tDepth: depth, uNF: nf, px: [1 / this.w, 1 / this.h], time: U.uTime.value % 61.7,
-      exposure: p.exposure, bloom: p.bloom * norm * 2.2, bloomTint: p.bloomTint, streak: p.streak, streakCol: p.streakCol, rays, raysCol: p.raysCol, radial: p.radial, radialC: p.radialC, heat: p.heat,
+      exposure: p.exposure, bloom: p.bloom * norm * 2.2, bloomTint: p.bloomTint, streak: this.off.streak ? 0 : p.streak, streakCol: p.streakCol, rays, raysCol: p.raysCol, radial: p.radial, radialC: p.radialC, heat: p.heat,
       ca: p.ca, vig: p.vig, vigSoft: p.vigSoft, grain: p.grain, sat: p.sat, con: p.con, power: p.power, lift: p.lift, gain: p.gain, shTint: p.shTint, hiTint: p.hiTint,
       flash: p.flash, flashCol: p.flashCol, fade: p.fade, fadeCol: p.fadeCol, bw: p.bw, ink: p.ink, asp: this.w / this.h, uSrgb: 1,
     });

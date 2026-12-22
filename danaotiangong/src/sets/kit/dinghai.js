@@ -79,8 +79,11 @@ float foot(vec2 x){ float A=uK.y; vec2 p=vec2(x.x,x.y*A); /* 与 x 同单位 */ 
   for(int i=0;i<4;i++){ float k=float(3-i); float w=.125; vec2 u=vec2(fract(x.x/w+.5*mod(k,2.))-.5,0.)*w; u.y=p.y-(k*.034-.022); float r=length(u*vec2(1.,1.15)); float m=1.-ss(.064,.067,r); float rg=abs(fract(r/.0168+.12)-.5); h=mix(h*(ss(.066,.074,r)*.4+.6),.45+.10*(3.-k)*.5+.34*ss(.12,.32,rg),m); }
   h=max(h,bead(p.y-H,.020)*1.2); h=max(h,bead(p.y,.014)*1.2); return h; }
 float hh(vec2 x){ return uK.x<.5?body(x):foot(x); }
-void main(){ vec2 e=vec2(.0011,0.), sy=vec2(1.,uK.y); float h=hh(q); float A=.0125; vec2 g=vec2(hh(q+e.xy)-hh(q-e.xy),(hh(q+e.yx/uK.y)-hh(q-e.yx/uK.y)))*A/(2.*e.x);
-  float av=0.; for(int i=0;i<16;i++){ float a=float(i)*2.4, r=.004+.018*sqrt(float(i)/16.); av+=hh(q+vec2(cos(a),sin(a)/uK.y)*r); } av/=16.; gl_FragColor=vec4(clamp(g/3.+.5,0.,1.),clamp(h/1.4,0.,1.),clamp((h-av)*.9+.5,0.,1.)); }`;
+/* 21 次求高并进一个循环，hh 只写一处：显卡驱动会把它整个内联，原先写了六处，Windows 上要编译很久 */
+void main(){ vec2 e=vec2(.0011,0.); float A=.0125, h=0., av=0.; vec2 g=vec2(0.);
+  for(int i=0;i<21;i++){ vec2 o=vec2(0.); if(i==1) o=e.xy; else if(i==2) o=-e.xy; else if(i==3) o=e.yx/uK.y; else if(i==4) o=-e.yx/uK.y; else if(i>4){ float a=float(i-5)*2.4, r=.004+.018*sqrt(float(i-5)/16.); o=vec2(cos(a),sin(a)/uK.y)*r; }
+    float v=hh(q+o); if(i==0) h=v; else if(i==1) g.x+=v; else if(i==2) g.x-=v; else if(i==3) g.y+=v; else if(i==4) g.y-=v; else av+=v; }
+  g*=A/(2.*e.x); av/=16.; gl_FragColor=vec4(clamp(g/3.+.5,0.,1.),clamp(h/1.4,0.,1.),clamp((h-av)*.9+.5,0.,1.)); }`;
 
 const TEX = {};
 /** 烘好的浮雕图：RG 坡度，B 高，A 凹凸（.5 平，低凹高凸）。which 0 柱身 1 柱脚 */

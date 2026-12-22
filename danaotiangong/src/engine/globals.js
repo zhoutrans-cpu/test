@@ -24,6 +24,7 @@ export const MIR = { uMir: { value: null }, uMirVP: { value: new THREE.Matrix4()
 /** 画质档：由 gl.js 在启动时按设备和 ?q= 决定。 */
 export const Q = {
   name: 'high',      // draft | low | mid | high
+  mobile: false,     // 手机或平板（gl.js 判断）：离开的布景从显存里放掉，远处的镜头先不建
   msaa: 4,
   shadow: 2048,
   maxPx: 2560 * 1440, // 主目标像素上限

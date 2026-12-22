@@ -41,7 +41,7 @@
     <svg class="big" viewBox="40 -40 830 3170" aria-hidden="true"><mask id="dry" maskUnits="userSpaceOnUse" x="0" y="-80" width="920" height="3260"><path fill="#fff" d="M0-80h920v3260H0z"/><g fill="#000" transform="translate(0 -273)"><!--飞白:大--></g><g fill="#000" transform="translate(0 462)"><!--飞白:闹--></g><g fill="#000" transform="translate(0 1246)"><!--飞白:天--></g><g fill="#000" transform="translate(0 2050)"><!--飞白:宫--></g></mask><g class="dry"><g mask="url(#dry)" fill="url(#gold)"><path transform="translate(0 -273)" d="<!--字:大-->"/><path transform="translate(0 462)" d="<!--字:闹-->"/><path transform="translate(0 1246)" d="<!--字:天-->"/><path transform="translate(0 2050)" d="<!--字:宫-->"/></g></g></svg>
   </h1>
   <div class="go">
-    <button id="start" type="button" aria-label="开演（还在备片，备好自动开始）" onclick="__wish=1;document.body.classList.add('is-wish');document.getElementById('loadA').textContent='备好就开演'">
+    <button id="start" type="button" aria-label="开演（还在备片，备好自动开始）" onclick="__wish=1;window.__prime&&__prime();document.body.classList.add('is-wish');document.getElementById('loadA').textContent='备好就开演'">
       <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="56"/><circle class="arc" cx="60" cy="60" r="56" pathLength="100"/><path class="tri" d="M51.5 42 L79 60 L51.5 78 Z"/></svg>
     </button>
     <div class="say">
@@ -76,16 +76,31 @@
 <div id="fail" role="alert" hidden></div>
 <noscript>这部动画需要打开 JavaScript 才能放映。</noscript>
 <script>
+// 声音要在手指按下的那一刻点着火，苹果的浏览器只认这一下；正片脚本这时可能还没到，所以三条轨先在这里建好、点着，交给 engine/audio.js 接着用
+window.__prime = function () {
+  var A = window.__AUDIO; if (!A || window.__els || window.__ui) return; window.__els = {};
+  ['score', 'voice', 'end'].forEach(function (n) {
+    if (!A[n]) return; var e = window.__els[n] = new Audio(); e.preload = n === 'end' ? 'metadata' : 'auto'; e.muted = true; e.src = A[n];
+    var p = e.__lit = e.play(); if (p) p.then(function () { if (!window.__ui) e.pause(); }, function () {});
+  });
+};
+// 走不下去时说清楚，并给一个能按的按钮
+window.__stop = function (h, t) { if (window.__app) return; clearInterval(window.__dog); var f = document.getElementById('fail'), b = document.createElement('button'); f.hidden = false; f.innerHTML = '<b>' + h + '</b><p>' + t + '</p>'; b.type = 'button'; b.textContent = '重新放映'; b.onclick = function () { location.reload(); }; f.appendChild(b); };
+// 脚本取到了却跑不起来（浏览器太旧，或是应用里自带的那种）：别让进度停在那儿不动
+addEventListener('error', function (e) { if (window.__app || !e.message || !(!e.filename || /app\.js/.test(e.filename) || e.filename.split('#')[0] === location.href.split('#')[0])) return; window.__broke = true; window.__stop('这个浏览器放不了', '它可能太旧了，或者是别的应用里自带的。请用新一点的 Chrome、Edge、Safari 或 Firefox 打开这个网址。'); });
 // 正片脚本有十来兆，慢网要等一阵：先一边取一边走进度圈（占前两成），取完直接写进页面运行。
 // 有的框架不许页面自己取文件，双击打开的本地页面也取不了：那就退回普通的 <script src>，只是没有进度。
 window.__dl = function (k) { var a = document.querySelector('#start .arc'); if (a) a.style.strokeDasharray = (k * 20).toFixed(1) + ' 100'; var b = document.getElementById('loadB'); if (b) b.textContent = Math.floor(k * 20) + '%'; };
 window.__load_app = function (url) {
-  function plain() { if (window.__app) return; var s = document.createElement('script'); s.src = url; s.onerror = function () { var f = document.getElementById('fail'); f.hidden = false; f.innerHTML = '<b>片子没取到</b><p>网络断了一下，刷新页面再试一次。</p>'; }; document.body.appendChild(s); }
+  var lost = function () { window.__stop('片子没取到', '网络断了一下，再试一次就好。'); }, idle = 0, cut = null, dead = false, blind = false;
+  // 看着点：二十秒没有新动静就说一声，一分半还没有就算断了。按跳数算、不按钟点算：手机切走时计时也停着，回来不会一上来就误报。用 <script src> 取的看不见进度（blind），只说慢，不断它
+  window.__dog = setInterval(function () { if (window.__app) return clearInterval(window.__dog); idle++; if (idle > 90 && !blind) { dead = true; if (cut) cut(); lost(); } else if (idle > 20) { var b = document.getElementById('loadB'); if (b) b.textContent = '网慢，还在取'; } }, 1000);
+  function plain() { if (window.__app || window.__broke || dead) return; idle = 0; blind = true; var s = document.createElement('script'); s.src = url; s.onerror = lost; document.body.appendChild(s); }
   if (!/^http/.test(location.protocol) || !window.fetch || !window.ReadableStream) return plain();
   fetch(url).then(function (r) {
-    if (!r.ok || !r.body) throw 0; var all = +r.headers.get('content-length') || 0, zip = r.headers.get('content-encoding'), got = 0, bits = [], rd = r.body.getReader(); if (zip || !all) all = 12.5e6; // 压缩传输时给的是压缩后的大小，按常见体积估
-    return (function next() { return rd.read().then(function (x) { if (x.done) return new Blob(bits).text(); bits.push(x.value); got += x.value.length; __dl(Math.min(1, got / all)); return next(); }); })();
-  }).then(function (t) { var s = document.createElement('script'); s.textContent = t; document.body.appendChild(s); if (!window.__app) plain(); }).catch(plain);
+    if (!r.ok || !r.body) throw 0; var all = +r.headers.get('content-length') || 0, zip = r.headers.get('content-encoding'), got = 0, bits = [], rd = r.body.getReader(); cut = function () { rd.cancel(); }; if (zip || !all) all = /*字节*/14e6; // 压缩传输时给的是压缩后的大小，用打包时量好的
+    return (function next() { return rd.read().then(function (x) { if (x.done) return new Blob(bits).text(); idle = 0; bits.push(x.value); got += x.value.length; __dl(Math.min(1, got / all)); return next(); }); })();
+  }).then(function (t) { if (dead) return; var s = document.createElement('script'); s.textContent = t; document.body.appendChild(s); if (!window.__app) plain(); }).catch(plain);
 };
 </script>
 <!--DATA-->

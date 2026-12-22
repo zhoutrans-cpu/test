@@ -44,7 +44,7 @@ export class Stage {
       side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: col(d.top) }, b: { value: col(d.mid) }, c: { value: col(d.bot) }, g: { value: d.gain ?? 1 }, sd: { value: (d.soft || []).map((s) => vec(s.dir).normalize()) }, sc: { value: (d.soft || []).map((s) => col(s.col).clone().multiplyScalar(s.int ?? 5)) }, ss: { value: (d.soft || []).map((s) => s.size ?? 0.3) }, sp: { value: d.sharp ?? 2.2 } },
       vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `varying vec3 d; uniform vec3 a,b,c; uniform float g,sp; ${n ? `uniform vec3 sd[${n}]; uniform vec3 sc[${n}]; uniform float ss[${n}];` : ''}
-        void main(){ vec3 q=normalize(d); vec3 o=q.y>0.?mix(b,a,1.-pow(1.-q.y,sp)):mix(b,c,1.-pow(1.+q.y,sp*1.6)); o*=g;
+        void main(){ vec3 q=normalize(d); vec3 o=q.y>0.?mix(b,a,1.-pow(max(1.-q.y,0.),sp)):mix(b,c,1.-pow(max(1.+q.y,0.),sp*1.6)); o*=g;
         ${n ? `for(int i=0;i<${n};i++){ float w=acos(clamp(dot(q,sd[i]),-1.,1.)); o+=sc[i]*(1.-smoothstep(ss[i]*.72,ss[i],w)); }` : ''} gl_FragColor=vec4(o,1.); }`,
     });
     const s = new THREE.Scene(), b = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 32), m); s.add(b);

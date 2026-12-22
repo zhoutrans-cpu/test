@@ -84,7 +84,7 @@ export function hotRock({ fq = 1, heat = 0, moss = 0, tone = 1, center = [0, 0, 
     float chip=(g1-.5)*.052+(g0-.5)*.040+(vnoise(q*19.+2.)-.5)*.022*ft, on1=smoothstep(.50,.62,k1.y)*k1.z, on2=smoothstep(.66,.76,k2.y)*k2.z*smoothstep(.40,.62,vnoise(q*1.1+77.));
     float w1=(.016+.070*smoothstep(.25,.75,vnoise(q*1.9+51.)))*on1, w2=(.008+.018*g0)*on2, z1=fz, z2=fz;
     float d1=k1.x+chip*on1, d2=k2.x+chip*.22*on2, c1=(1.-smoothstep(w1*.45,w1+z1+.004,d1))*clamp(w1/(z1+.006),0.,1.), c2=(1.-smoothstep(w2*.3,w2+z2+.006,d2))*clamp(w2/(z2+.010),0.,1.)*.8;
-    float r1=smoothstep(w1*.5,w1,d1)*(1.-smoothstep(w1,w1*2.3+.014,d1))*on1, r2=smoothstep(w2*.5,w2,d2)*(1.-smoothstep(w2,w2*2.2+.006,d2))*on2, ck=max(c1,c2);
+    float r1=smoothstep(w1*.5,w1+1e-5,d1)*(1.-smoothstep(w1,w1*2.3+.014,d1))*on1, r2=smoothstep(w2*.5,w2+1e-5,d2)*(1.-smoothstep(w2,w2*2.2+.006,d2))*on2, ck=max(c1,c2);
     vec3 c=mix(vec3(.022,.021,.025),vec3(.105,.092,.086),clamp(m*.62+st*.28+g2*.25-.08,0.,1.)); c=mix(c,vec3(.13,.060,.040),smoothstep(.52,.8,vnoise(q*1.3+7.))*.55); c*=.80+.35*k1.w;
     c*=mix(.34,1.35,cv)*mix(.72,1.25,g2); c+=vec3(.16,.15,.14)*(smoothstep(.72,.95,bk.y+(g1-.5)*.25)*.35+(r1*.16+r2*.08)*g1); /* 崩口是新茬，比老石面浅一点 */
     float up=smoothstep(.05,.75,n.y+(m-.5)*.9+(.5-cv)*.35); float ms=uMoss*up*smoothstep(.36,.6,vnoise(q*3.3+3.)*.6+g1*.4)*(1.-c1); vec3 mc=mix(vec3(.020,.040,.014),vec3(.085,.125,.030),g2); c=mix(c,mc,ms); c*=bk.x*bk.x;

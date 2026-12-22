@@ -52,7 +52,7 @@ defineFx('starfall', () => {
   const m = streaks(260, `if(i>=uN) k=0.; else { float t0=uDur*(i+h(i+uSeed)*3.)/uN; float g=floor(i/9.); float lf=uLife*(.75+.5*h(i*2.3+uSeed)); float f=(uT-t0)/lf; if(f<=0.||f>=1.) k=0.; else {
       float an=h(g*5.1+uSeed)*6.283+(h(i+4.)-.5)*1.3; float rr=uSpr*sqrt(h(g*3.7+1.+uSeed)*.7+h(i*1.9)*.3); vec3 out_=vec3(cos(an),0.,sin(an))*rr; vec3 tn=vec3(-out_.z,0.,out_.x); float z=pow(h(i*7.7+uSeed),4.); float fa=uFall*(.55+.6*h(i*1.3+uSeed));
       #define AT(x) (uFrom+out_*(1.-exp(-(x)*2.6))+uDirM*uFall*(x)+vec3(0.,-fa*((x)*.35+(x)*(x)*.65),0.)+tn*sin((x)*5.+g)*.12*uSway)
-      H=AT(f); T=AT(max(f-.07-.07*z,0.)-1e-4); w=uW*(.4+1.1*z); float die=.55+.4*h(i*9.1); float tw=.7+.3*sin(uT*(17.+9.*h(i))+i*4.); k=uInt*(.75+z*1.8)*smoothstep(0.,.05,f)*(1.-smoothstep(die-.1,die,f))*tw; k+=uInt*.9*exp(-pow((f-die+.05)*28.,2.)); vS=.3+z; } }`, u);
+      H=AT(f); T=AT(max(f-.07-.07*z,0.)-1e-4); w=uW*(.4+1.1*z); float die=.55+.4*h(i*9.1); float tw=.7+.3*sin(uT*(17.+9.*h(i))+i*4.); k=uInt*(.75+z*1.8)*smoothstep(0.,.05,f)*(1.-smoothstep(die-.1,die,f))*tw; float dq=(f-die+.05)*28.; k+=uInt*.9*exp(-dq*dq); vS=.3+z; } }`, u);
   root.add(m);
   return { root, set(o) { u.uFrom.value.copy(v3(o.from || [0, 60, -60])); u.uDirM.value.copy(v3(o.dir || [0, 0, 0])); u.uT.value = o.t ?? 0; u.uDur.value = o.dur ?? 6; u.uN.value = Math.min(260, o.n ?? 160); u.uLife.value = o.life ?? 3; u.uFall.value = o.fall ?? 60; u.uSpr.value = o.spread ?? 6; u.uSway.value = o.sway ?? 1; u.uW.value = o.w ?? 0.14; u.uInt.value = o.int ?? 3; u.uSeed.value = o.seed ?? 0; col(u.uCol, o.col ?? 0xffb050); col(u.uHot, o.hot ?? 0xfff0d0); } };
 });
