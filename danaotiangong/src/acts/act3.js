@@ -77,7 +77,7 @@ const dianA = (c, s) => { c.view(s.cams['殿A']); c.mirror(0, 1); c.shadow([0, 2
 /** 太白在殿上的近景：从御座那边看过来，他身后虚着一排仙官。长焦、平视 */
 const TB = { p: [2.2, 1.46, -3.6], l: [-2.55, 1.40, -1.80], fov: 12 }, TB2 = { p: [2.0, 1.47, -3.52], l: [-2.55, 1.41, -1.80], fov: 11.4 };
 /** 太白近景的光：主光压低、放到画面左前，袖上的堆褶和脸的转折才照得出来 */
-const TBL = { key: { dir: [0.60, 0.40, 0.70], int: 2.3, shadow: 0.62, soft: 3 }, fill: { int: 0.22 }, hemi: { int: 0.95 } };
+const TBL = { key: { dir: [0.60, 0.40, 0.70], int: 3.3, shadow: 0.72, soft: 3 }, fill: { int: 0.10 }, hemi: { int: 0.58 } };
 /** 太白冲着御座站；头微微抬着，看玉帝 */
 const TF = [1.4, 0, -3.4], YU = [1.7, 2.3, -5.6];
 /** 珠帘：正中，微仰。整张画面只有玉帝的肩以上：要看得清最底下那一颗珠子 */
@@ -209,7 +209,7 @@ export default {
       const w = wk(c), b = taibai(c), h = c.actor('tianma'), m = c.actor('tianma', 'mao'), pull = at(t, tb - 0.75, tb - 0.35), yank = at(t, tb, tb + 0.12, 'out'), blow = t > tb ? exp(-(t - tb) * 1.1) : 0;
       const HS = A.stalls[HERO], MS = A.stalls[CAP];
       h.at(HS[0], 0, HS[2]).face(90).mood('木然').alive({ blink: 0, breathe: t < tb ? 0.2 : 1, drift: 0 }); m.at(MS[0], 0, MS[2]).face(90).mood('木然').alive({ blink: 0, breathe: 0.2, drift: 0 }); h.u('uInk', t < C1 ? 1 : 0.85); m.u('uInk', 1);
-      if (t < CB) { const q = c.actor('tianma', 'qian').at(0, 0, 0).face(14).mood('木然').alive({ blink: 0, breathe: 0, drift: 0 }), bq = q.point('bow').clone(); if (Math.abs(t-1)<.02) console.warn('BOW', bq.toArray().join(',')); q.at(X0 - 0.35 - bq.x, 1.62 - bq.y, 1.66 - bq.z); for (const n in q.parts) if (n !== 'braid' && n !== 'bow') q.parts[n].visible = false; q.maneLight.mesh.visible = false; } // 靠镜头这一侧也有一排：只见一条辫梢、一个蓝蝴蝶结从镜头前划过去
+      if (t < CB) { const q = c.actor('tianma', 'qian'), hb = h.point('bow'), zl = hb.x - HS[0]; q.at(X0 - 0.35 - zl * sin(14 * DEG), 1.62 - hb.y, 1.66 - zl * cos(14 * DEG)).face(14).mood('木然').alive({ blink: 0, breathe: 0, drift: 0 }); for (const n in q.parts) if (n !== 'braid' && n !== 'bow') q.parts[n].visible = false; q.maneLight.mesh.visible = false; } // 靠镜头这一侧也有一排：只见一条辫梢、一个蓝蝴蝶结从镜头前划过去
       // 炸开以后：先愣，回头看尾巴，再转回来，眼睛亮
       if (t > tb) { const back = at(t, C1 + 0.02, C1 + 0.2, 'out') * (1 - at(t, C1 + 0.34, C1 + 0.5)); h.unbraid(t, tb, 22).mood('愣', at(t, tb + 0.05, tb + 0.15)).mood('醒', at(t, C1 + 0.36, C1 + 0.48)).head({ yaw: 62 * back, pitch: -6 * at(t, C1 + 0.36, C1 + 0.5) }).ears({ fwd: at(t, tb + 0.03, tb + 0.12) }).u('uGlow', 1.0 + 1.0 * hit(t, tb, 3) + 1.4 * at(t, C1 + 0.36, C1 + 0.5)); }
       // 悟空
@@ -322,9 +322,9 @@ export default {
   '3-5': (t, u, c) => {
     const L = c.line(0), C1 = L.end + 0.1, D1 = 4.15, D2 = 4.62, near = t < C1, EAR = 5.16, SN = 5.56;
     // 流星的节奏：一颗颗从左上掠过去，每颗亮一下；峰值比环境高两档
-    const BEAT = 0.46, beat = (q) => { const f = q / BEAT + 0.35, i = Math.floor(f), x = f - i, g = 0.55 + 0.45 * hash(i * 7.3 + 2); return { x, k: g * Math.pow(sin(PI * clamp(x * 1.15)), 2) }; }, mt = beat(t), fl = mt.k * at(t, -0.1, 0.4);
+    const BEAT = 0.46, beat = (q) => { const f = q / BEAT + 0.35, i = Math.floor(f), x = f - i, g = 0.55 + 0.45 * hash(i * 7.3 + 2); return { x, k: 0.26 + 0.74 * g * Math.pow(sin(PI * clamp(x * 1.05)), 1.6) }; }, mt = beat(t), fl = mt.k * at(t, -0.1, 0.4);
     const s = c.set('huaguo', { mode: 'night', petals: 0, rain: 0 });
-    c.key({ dir: near ? [-0.80, 0.62, 0.30] : [-0.72, 0.62, 0.34], col: 0x9cc8ff, int: near ? 1.5 + 0.9 * fl : 2.7 + 2.2 * fl }); c.fill({ int: near ? 0.05 : 0.25 }); c.hemi({ sky: near ? 0x6f9cf0 : 0x86b0f4, gnd: near ? 0x0c1638 : 0x1c2a4c, int: near ? 0.62 : 0.95 }); c.rim({ col: 0xb4d6ff, int: near ? 0.7 + 1.2 * fl : 1.4 + 1.4 * fl }); c.fog({ col: 0x142a50, dens: 0.0075 });
+    c.key({ dir: near ? [-0.80, 0.62, 0.30] : [-0.72, 0.62, 0.34], col: 0x9cc8ff, int: near ? 2.0 + 0.9 * fl : 2.7 + 2.2 * fl }); c.fill({ int: near ? 0.05 : 0.25 }); c.hemi({ sky: near ? 0x6f9cf0 : 0x86b0f4, gnd: near ? 0x0c1638 : 0x1c2a4c, int: near ? 0.8 : 0.95 }); c.rim({ col: 0xb4d6ff, int: near ? 0.7 + 1.2 * fl : 1.4 + 1.4 * fl }); c.fog({ col: 0x142a50, dens: 0.0075 });
     const Z = 1.9, X = 0.55, G = s.height(X, Z), PS = V(2.0, 0, -2.0), low = at(t, 4.86, 5.62, 'io'), stop = at(t, D1 + 0.02, D1 + 0.30); PS.y = s.height(PS.x, PS.z);
     const jump = near ? at(t, L.at - 0.04, L.at + 0.12, 'out') * (1 - at(t, L.at + 0.12, L.at + 0.32, 'in')) : max(0, sin((t - C1) * 8.6)) * (1 - at(t, D1 - 0.35, D1)), up = at(t, 0.85, 1.35);
     const x = kid(c).at(X, G + 0.16 * jump, Z).face(near ? [-6, 0, 12] : [-4, 0, -9]).pose('houSit').pose('houStand', up).pose('houLookup', up * 0.8 * (1 - at(t, D1, D2))).mood('好奇').mood('盼', at(t, 0.3, 0.9)).alive({ blink: 0 });
@@ -348,7 +348,7 @@ export default {
     if (g && t < D2) { g.at(pp.x, pp.y - 0.6, pp.z).face(90).pose('ball').mood('惊').alive({ blink: 0 }); g.roll((t - 3.1) * 1.3); g.u('uGlow', 2.2); }
     else if (g) { // 坐在花里。先只是个圆影子，头上直直支着两根；抖一抖，原来是耳朵；仰头，“阿嚏”
       const tw = win(t, EAR, EAR + 0.30, 0.04, 0.08) * sin((t - EAR) * 46), inh = at(t, SN - 0.26, SN - 0.03, 'io') * (1 - at(t, SN - 0.02, SN + 0.05)), sn = at(t, SN - 0.02, SN + 0.05, 'out') * (1 - at(t, SN + 0.16, SN + 0.42, 'io')), sq = hit(t, D2, 7);
-      g.at(PS.x, PS.y + 0.20 - 0.10 * sq, PS.z).face(212).pose('sit').mood('困惑').alive({ blink: 0 }).ears({ fwd: 0.9 - 0.5 * wake, droop: 0.05 }).pose({ earL: [0, 0, 26 * tw], earR: [0, 0, -26 * tw] }).gaze(V(PS.x - 4, PS.y + 1.1, PS.z + 1.0), at(t, EAR + 0.10, EAR + 0.30, 'io')).head({ pitch: -20 * inh + 30 * sn }).expr({ blink: max(inh, sn), open: 0.7 * inh }).u('uGlow', lerp(2.6, 0.02, open) + 0.95 * wake + 0.5 * hit(t, SN, 6) * (t > SN ? 1 : 0));
+      g.at(PS.x, PS.y + 0.20 - 0.10 * sq, PS.z).face(212).pose('sit').mood('困惑').alive({ blink: 0 }).ears({ fwd: 0.9 - 0.5 * wake, droop: 0.05 }).pose({ earL: [0, 0, 26 * tw], earR: [0, 0, -26 * tw] }).gaze(V(PS.x - 4, PS.y + 1.1, PS.z + 1.0), at(t, EAR + 0.10, EAR + 0.30, 'io')).head({ pitch: -20 * inh + 30 * sn }).expr({ blink: max(inh, sn), open: 0.7 * inh }).u('uGlow', lerp(2.6, 0.02, open) + 0.62 * wake + 0.25 * hit(t, SN, 6) * (t > SN ? 1 : 0));
       if (sn > 0) g.pose({ neck: [16 * sn, 0, 0] }); const dk = at(t, 4.66, 4.82) * (1 - wake); g.tint(0x050c1e, 0.93 * dk).u('uRim', 0.5); for (const n of ['indexL1', 'indexR1']) g.bone(n, 1, 1 + 0.75 * dk, 1); if (wake > 0) g.lamp(c, 2, 0.7 * wake); // 剪影时耳朵支得格外直，像冠上那两根；一抖就露馅
     }
     if (t > 3.1) c.fx('huaguo_dian', { p: t < D2 ? pp.clone().add(V(0, 0, t < D1 ? -1.0 : 0.6)) : V(PS.x, PS.y + 0.85, PS.z + lerp(0.8, -1.3, at(t, 4.64, 4.70))), r: t < D2 ? lerp(1.2, 0.8, h) : lerp(0.9, 1.75, open), k: t < D2 ? 0.8 : lerp(1.5, 0.62, open) * (1 - 0.45 * wake), col: [0.45, 0.75, 1] });

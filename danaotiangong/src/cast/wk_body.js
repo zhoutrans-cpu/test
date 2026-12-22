@@ -75,7 +75,7 @@ const furM = (geo, share, mu, len, dens, clump) => K.furOn(geo, { color: new THR
 });
 
 // —————————————————————————————— 毛束
-const HAIR_V = `${BONE}uniform vec3 uLag[7]; uniform float uLimp, uPuff; varying vec3 vHt; varying float vUp; ${ZONE}
+const HAIR_V = `${BONE}uniform vec3 uLag[7]; uniform float uLimp, uPuff, uArmF; varying vec3 vHt; varying float vUp; ${ZONE}
 vec3 lagAt(vec3 p){ if(wTail(p)>.5) return uLag[6]; float l=step(0.,p.x); if(abs(p.x)>.27) return mix(uLag[2],uLag[1],l); if(p.y<.52) return mix(uLag[4],uLag[3],l); return mix(uLag[5],uLag[0],smoothstep(.68,.95,p.y)); }
 /* 推梢：q 静止姿态下的点，t 毛流，o 朝外，L 毛长，v 根梢，k 软硬。返回位移 */
 float gUp=0.; /* 毛流有几分是逆着重力的（倒挂时近 1），HAIR_VERT 拿它收短 */
@@ -88,7 +88,7 @@ vec3 sway(vec3 p, vec3 t, vec3 o, vec3 wp0, float L, float v, float k){
   vec3 W=lagAt(p)*9.; float g0=vnoise(wp0*2.6+vec3(uTime*1.1,0.,uTime*.7)), g1=vnoise(wp0*11.+vec3(uTime*2.3,uTime*.6,uTime*1.9)), g2=vnoise(wp0*11.+vec3(uTime*1.7+9.,uTime*.9,uTime*2.1+4.)); W+=uWind.xyz*uWind.w*(.45+.55*uWind.w)*(.06+.8*g0*g0)+vec3(g1-.5,(g2-.5)*.6+.08,g1-g2)*uWind.w*.26;
   float up=max(0.,-gt)*(1.-.93*wTail(p)); gUp=up; if(wTail(p)>.5) k*=.62; vec3 d=(W*M)/sc*k+(gr-t*gt)*.42*k+((gr-t)*.95*up*up+o*.65*up)*k; float ind=dot(d,o); d-=o*min(ind,0.)*.92; d/=1.+length(d)*mix(.75,.12,up); return d; }`;
 const HAIR_VERT = `vec2 oq=bk.zw*2.-1.; vec3 ht=vec3(oq,1.-abs(oq.x)-abs(oq.y)); if(ht.z<0.) ht.xy=(1.-abs(ht.yx))*vec2(ht.x<0.?-1.:1.,ht.y<0.?-1.:1.); ht=normalize(ht+1e-5);
-  float v=uv.y, L=floor(uv.x/16.)*.02+.012; { float pf=uPuff-1.; p+=(ht*.75+n*.95)*L*v*pf; ht=normalize(ht+n*pf*.8); L*=uPuff; } /* 炸毛：每绺变长、往外立 */ float k=uLimp*(.35+.65*smoothstep(.02,.15,L))*(.8+.4*bk.y); vec3 d=sway(p,ht,n,wp0,L,v,k); float e=v*v*(1.4-.4*v), l2=dot(d,d), sh=.75*gUp; vUp=gUp; p-=ht*L*v*sh; L*=1.-sh; /* 整绺倒过来垂会盖住下巴，像一挂白胡子：倒挂时只留四分之一长 */ p+=L*e*(d-ht*min(l2*.5,.45)); { /* 倒挂时腰侧的短绺会折成一截一截的白屑，让它们缩回绒里 */ float fk=smoothstep(.15,.7,dot(d,-ht))*(1.-smoothstep(.94,1.02,p.y))*step(.66,p.y)*step(abs(p.x),.2)*smoothstep(-.06,.0,p.z)*(1.-wTail(p)); p-=(ht*L*v*.8+n*.012)*fk; } /* 剩下的也贴回皮上去，只当一层乱绒 */ p-=n*L*e*.55*gUp; ht=normalize(ht+d*1.5*v); n=normalize(n-ht*dot(n,ht)*.8+1e-4);
+  float v=uv.y, L=floor(uv.x/16.)*.02+.012; { float af=mix(1.,uArmF,smoothstep(.22,.32,abs(p.x))*step(.3,p.y)); p-=ht*L*v*(1.-af); L*=af; } /* 手臂上的长毛单独收短：倒挂着抬手时它们全往下掉，会炸成一把扇子 */ { float pf=uPuff-1.; p+=(ht*.75+n*.95)*L*v*pf; ht=normalize(ht+n*pf*.8); L*=uPuff; } /* 炸毛：每绺变长、往外立 */ float k=uLimp*(.35+.65*smoothstep(.02,.15,L))*(.8+.4*bk.y); vec3 d=sway(p,ht,n,wp0,L,v,k); float e=v*v*(1.4-.4*v), l2=dot(d,d), sh=.75*gUp; vUp=gUp; p-=ht*L*v*sh; L*=1.-sh; /* 整绺倒过来垂会盖住下巴，像一挂白胡子：倒挂时只留四分之一长 */ p+=L*e*(d-ht*min(l2*.5,.45)); { /* 倒挂时腰侧的短绺会折成一截一截的白屑，让它们缩回绒里 */ float fk=smoothstep(.15,.7,dot(d,-ht))*(1.-smoothstep(.94,1.02,p.y))*step(.66,p.y)*step(abs(p.x),.2)*smoothstep(-.06,.0,p.z)*(1.-wTail(p)); p-=(ht*L*v*.8+n*.012)*fk; } /* 剩下的也贴回皮上去，只当一层乱绒 */ p-=n*L*e*.55*gUp; ht=normalize(ht+d*1.5*v); n=normalize(n-ht*dot(n,ht)*.8+1e-4);
 #ifdef USE_SKINNING
   { mat4 fb=getBoneMatrix(skinIndex.x)*skinWeight.x+getBoneMatrix(skinIndex.y)*skinWeight.y+getBoneMatrix(skinIndex.z)*skinWeight.z+getBoneMatrix(skinIndex.w)*skinWeight.w; ht=mat3(fb)*ht; }
 #endif
@@ -98,7 +98,7 @@ const HAIR_SURF = `float q=fract(uv.x), id0=floor(uv.x), v=uv.y, ed=min(q,1.-q),
   float belly=smoothstep(.02,.1,p.z)*(1.-smoothstep(.06,.12,abs(p.x)))*smoothstep(.6,.7,p.y); vec3 c=mao(p,v*.85*(1.-.35*vUp),belly*.62*(1.-.6*vUp),bk.y); c*=.78+.44*bk.y; float st=vnoise2(vec2(q*17.+id0*3.,v*2.)); c*=mix(1.,.66+.62*st,.8*fw); c*=mix(.45,1.,bk.x);
   vec3 T=normalize(vHt+1e-5), V=normalize(cameraPosition-wp), H=normalize(V+uKeyDir+1e-4); float tl=dot(T,uKeyDir), th=dot(T,H)+(st-.5)*.24; c*=.72+.42*sqrt(max(0.,1.-tl*tl)); c+=.4*(1.-.85*vUp)*(c+.02)*pow(max(0.,1.-th*th),22.)*smoothstep(.05,.45,v)*(1.-.4*v);
   s.col=c; s.rough=.74; s.ao=mix(.4,1.,bk.x); s.sss=c*vec3(.5,.3,.14)*smoothstep(.1,.8,v)*(1.-.7*vUp); s.rim=.4*bk.x*(.35+.65*v)*(1.-.75*vUp); bk=vec4(bk.x,.5,0.,0.); bodyState(s,p,wp,n,bk,v);`;
-const hairM = (share, mu, lag) => mat({ color: 0xffffff, roughness: 0.74, side: THREE.DoubleSide, bake: true, sss: 0x4a2408, uniforms: { ...share, ...mu, uLag: lag, uLimp: F(1), uPuff: F(1) }, vdecl: HAIR_V, vert: HAIR_VERT, decl: `${K.STATE}${ZONE}${MAO}${K.KEEP}varying vec3 vHt; varying float vUp;`, surf: HAIR_SURF, fin: FINB });
+const hairM = (share, mu, lag) => mat({ color: 0xffffff, roughness: 0.74, side: THREE.DoubleSide, bake: true, sss: 0x4a2408, uniforms: { ...share, ...mu, uLag: lag, uLimp: F(1), uPuff: F(1), uArmF: F(1) }, vdecl: HAIR_V, vert: HAIR_VERT, decl: `${K.STATE}${ZONE}${MAO}${K.KEEP}varying vec3 vHt; varying float vUp;`, surf: HAIR_SURF, fin: FINB });
 
 // —————————————————————————————— 藤叶。m1：0 叶 1 藤草；m2：每片叶的枯荣（小 = 新绿，中 = 老绿，大 = 枯黄）
 const leafM = (share, lag) => mat({

@@ -61,7 +61,7 @@ defineFx('a7_zhan', () => {
   const b0 = [br(0, { pts: [[6.5, 2.7, -3.0], [3.4, 1.45, -1.5], [1.3, 0.72, -0.4], [0.0, 0.17, 0]], r0: 0.17, r1: 0.026, seed: 3, twigs: 5, twigLen: 0.16, droop: 0.6 }), br(0, { pts: [[13, 1.6, -9], [8.5, 0.6, -8.4], [5.2, 1.0, -8], [2.4, 0.5, -7.6]], r0: 0.34, r1: 0.05, seed: 5, twigs: 9, twigLen: 0.3, droop: 0.7 }), br(0, { pts: [[-15, 5.4, -9.5], [-9.4, 3.2, -8.6], [-6.0, 2.5, -8], [-3.4, 1.4, -7.6]], r0: 0.34, r1: 0.05, seed: 8, twigs: 9, twigLen: 0.3, droop: 0.7 })];
   const it = b0.flatMap((b, j) => (j ? b.tips : b.tips.filter((p) => p.x > 0.9)).map((p) => ({ p: p.clone().add(V(0, -0.1, 0)), s: j ? 0.10 + 0.04 * R() : 0.05, tint: ['bai', 'bai', 'qing', 'bai', 'fen'][Math.floor(R() * 5)], len: (j ? 2.4 : 1.2) * (1 + R()), w: (j ? 0.26 : 0.13) + 0.08 * R(), seed: R(), k: 0.7 }))), X = lamps({ items: it, twig: true, detail: 1 }); G[0].X = X; const lai = new THREE.Group(); lai.add(b0[1].root, b0[2].root, X.root); root.add(lai); // 远处这两根枝和上面的灯单成一组：到了后两站，它就落在身后很远的地方
   br(1, { pts: [[3.4, 1.05, -0.9], [2.0, 0.66, -0.5], [0.9, 0.44, -0.2], [0.0, 0.16, 0]], r0: 0.036, r1: 0.012, seed: 4, twigs: 1, twigLen: 0.18, droop: 0.4, aura: 0.8 });
-  return { root, set({ i = 0, at = O, lit = 1, cone = 1.5, k = 1, gain = 1.7, far = null }) { lai.visible = i === 0 || !!far; if (far) lai.position.set(...far); else lai.position.set(0, 0, 0); if (i) { const q = i === 1 ? 1 : 0.42; X.set({ k: 1.3 * q, cone: 1.6 * q, breath: 0.4 }); b0[1].set({ k: q }); b0[2].set({ k: q }); } G.forEach((z, j) => { z.g.visible = i === j; }); const z = G[i]; root.position.copy(at); z.L.set({ k, cone: cone * k, breath: 0.12 }); z.W.set({ lit, gain, frost: 0, smoke: 0 }); z.B.forEach((b) => b.set({ k: 1 })); z.X?.set({ k: 1, cone: 1.2, breath: 0.4 }); } };
+  return { root, set({ i = 0, at = O, lit = 1, cone = 1.5, k = 1, gain = 1.7, far = null }) { lai.visible = i === 0 || !!far; b0[1].root.visible = b0[2].root.visible = i < 2; if (far) lai.position.set(...far); else lai.position.set(0, 0, 0); if (i) { const q = i === 1 ? 1 : 0.42; X.set({ k: 1.3 * q, cone: 1.6 * q, breath: 0.4 }); b0[1].set({ k: q }); b0[2].set({ k: q }); } G.forEach((z, j) => { z.g.visible = i === j; }); const z = G[i]; root.position.copy(at); z.L.set({ k, cone: cone * k, breath: 0.12 }); z.W.set({ lit, gain, frost: 0, smoke: 0 }); z.B.forEach((b) => b.set({ k: 1 })); z.X?.set({ k: 1, cone: 1.2, breath: 0.4 }); } };
 });
 
 /** 石头上那只鸟。朝 +x，站高约 1（乘 scale）。{ p 脚, yaw, s, head 1 埋着头打盹 → 0 抬起来, turn 头往旁边转, puff 蓬毛 0..1, shake 抖 0..1 } */
@@ -98,9 +98,9 @@ const loud = (c, who) => { for (const l of c.shot.lines || []) if (l.who === who
   return clamp(0.62 * g(5) + 2.6 * (g(1.5) - g(5)) * smooth(g(5) * 4)); } return 0; };
 /** 坐在窗沿上：臀落实，两手撑在身侧，指头搭着沿口；小腿垂到窗外去。x 坐在哪，out 往窗外坐多少，turn 身子偏多少度 */
 const sitSill = (w, W, x, { t = 0, yaw = 0, bow = 0, hand = [0.27, 0.27] } = {}) => {
-  idle(w.at(x, W.y, W.z - 0.19).turn(180 + yaw).pose('sit'), t, 0.5).hips([0.006 * wob(t * 0.45), -0.93, 0]) /* idle 会把重心写回站高，坐姿的重心要写在它后面 */.lean([2 + 5 * bow, 0, 0]).spine([9 + 9 * bow, 0, 0]);
+  idle(w.at(x, W.y, W.z - 0.24).turn(180 + yaw).pose('sit'), t, 0.5).hips([0.006 * wob(t * 0.45), -0.93, 0]) /* idle 会把重心写回站高，坐姿的重心要写在它后面 */.lean([2 + 5 * bow, 0, 0]).spine([9 + 9 * bow, 0, 0]);
   const a = w.w.yaw, f = V(Math.sin(a), 0, Math.cos(a)), l = V(f.z, 0, -f.x), P = w.w.p;
-  ['L', 'R'].forEach((h, i) => w.arm(h, { p: P.clone().addScaledVector(l, (i ? -1 : 1) * hand[i]).addScaledVector(f, 0.05).add(V(0, 0.052, 0)), space: 'world', pole: [0.5, 0.1, -1], fingers: [0.18, -0.22, 1], palm: [0, -1, -0.1], hand: 'relax' }));
+  ['L', 'R'].forEach((h, i) => w.arm(h, { p: P.clone().addScaledVector(l, (i ? -1 : 1) * hand[i]).addScaledVector(f, -0.10).add(V(0, 0.040, 0)), space: 'world', pole: [0.5, 0.1, -1], fingers: [0.18, -0.22, 1], palm: [0, -1, -0.1], hand: 'relax' }));
   return w;
 };
 
@@ -118,18 +118,18 @@ export default {
       zhi: sh === 2 ? 0 : 1, zhiAt: sh === 1 ? { d: [SIT, 0, 0], yaw: -0.62 } : null, tao: sh === 2 ? null : { cone: sh ? 0.3 : 0.4 * (1 - at(t, 1.7, 2.9)), p: [0.58 + (sh ? SIT : 0), 3.98, -22.83] } }), A = s.anchors, W = A.sill;
     const swing = 1 - at(t, a.at + 0.05, a.at + 0.55) + 0.25 * at(t, b.end + 0.1, b.end + 0.7);
     if (sh < 2) {
-      const w = sitSill(wu(c), W, W.x + (sh ? SIT : 0), { t, yaw: sh ? 10 : 0, bow: sh ? 1 : 0, hand: sh ? [0.25, 0.25] : [0.26, 0.27] }), up = at(t, d.at + 0.55, d.end + 0.1); // 两手撑着窗沿
+      const w = sitSill(wu(c), W, W.x + (sh ? SIT : 0), { t, yaw: sh ? 10 : 0, bow: sh ? 1 : 0, hand: sh ? [0.25, 0.25] : [0.29, 0.30] }), up = at(t, d.at + 0.55, d.end + 0.1); // 两手撑着窗沿
       w.head({ pitch: sh ? 2 - 22 * up : 2, yaw: sh ? 16 * up : -20 }).eyes({ yaw: -6, pitch: 4 }).mood('平静');
-      for (const h of 'LR') { const x = sh ? 0 : Math.sin(t * 3.3 + (h === 'L' ? 0 : 2.5)) * swing; w.leg(h, { p: [0.05, -0.42 + 0.05 * Math.abs(x), 0.50 + 0.17 * x], pole: [0.12, 1, 0.7], foot: [16 + 16 * x, 6], air: true }); } // 小腿垂在窗外，一前一后地晃；一听见问话就停
+      for (const h of 'LR') { const x = sh ? 0 : Math.sin(t * 3.3 + (h === 'L' ? 0 : 2.5)) * swing; w.leg(h, { p: [0.05, -0.42 + 0.05 * Math.abs(x), 0.59 + 0.15 * x], pole: [0.12, 1, 0.7], foot: [16 + 16 * x, 6], air: true }); } // 小腿垂在窗外，一前一后地晃；一听见问话就停
       w.tail(sh ? { lift: -34, curl: 40, side: 26 } : { lift: -8, curl: 95, side: 34 }).floor(W.y);
-      w.ears({ L: 0, R: 14 * win(t, a.at + 0.35, a.end + 0.5, 0.14) }).expr({ blink: Math.max(blink(t, a.end + 0.12, 0.2), blink(t, b.end + 0.5, 0.2)) }); c.say(w, '悟空');
+      w.ears({ L: 0, R: 14 * win(t, a.at + 0.35, a.end + 0.5, 0.14) }).expr({ blink: Math.max(blink(t, a.end + 0.12, 0.2), blink(t, b.at - 0.3, 0.2)) }).alive({ blink: 0 }); /* 眨眼只在这两下：认出那张脸的时候他得睁着眼 */ c.say(w, '悟空');
       if (sh === 0) {
-        cv(c, mixCam({ p: [2.75, 2.76, -22.86], l: [0.0, 2.94, -23.02], fov: 44 }, { p: [1.74, 2.86, -22.40], l: [0.0, 3.26, -23.25], fov: 35 }, at(t, 0.1, b.at + 0.2))); // 先从窗外看见悬着的脚，再推到他答话的嘴；桃灯跟着推近从上缘出画
+        cv(c, mixCam({ p: [2.75, 2.76, -22.86], l: [0.0, 2.94, -23.02], fov: 44 }, { p: [1.74, 2.84, -22.40], l: [0.0, 3.29, -23.25], fov: 35 }, at(t, 0.1, b.at + 0.2))); // 先从窗外看见悬着的脚，再推到他答话的嘴；桃灯跟着推近从上缘出画
         c.light(0, A.tao.clone().add(V(-0.05, 0.05, 0.12)), WARM, 2.6, 5); c.light(2, [0.6, 4.2, -24.0], 0xa9c0ff, 3.4, 4.2); c.rim({ col: COLD, int: 2.6, dir: [0.4, -0.15, -1], p: 2.0 }); /* 边光压低一点：朝上的窗沿不吃它，脸旁边才没有那块白 */ c.focus(w.point('head'), 0);
       } else { const h = w.point('head').clone(); c.light(0, h.clone().add(V(-0.7, 0.30, -0.6)), 0xe6b468, 5, 1.5); c.light(2, h.add(V(0.5, 0.35, -0.55)), 0xe6b468, 2.5, 1.2); } // 如来的光给他勾一圈暗金
     }
-    c.key({ int: sh === 2 ? 0.05 : 0.12 }); c.shadow([0, 3, -21], 4); c.fill({ dir: [-0.4, 0.5, 1], col: 0x7f9ad8, int: sh === 2 ? 0.42 : 0.30 });
-    if (sh === 0) { const form = kf(t, [[-1, 0.02], [a.at, 0.16, 'lin'], [b.at, 0.50, 'lin'], [T1, 0.80, 'lin']]); c.fx('rulai', { at: [-1500, 270, -880], scale: 1000, rot: [4, 60, 0], form, eyes: 0.25, k: 0.85, sky: 1, say: say * 1.2 }); }
+    c.key({ int: sh === 2 ? 0.05 : 0.12 }); c.shadow(sh ? [0, 3, -21] : [0, 2.8, -22.2], sh ? 4 : 1.5); c.fill({ dir: [-0.4, 0.5, 1], col: 0x7f9ad8, int: sh === 2 ? 0.42 : 0.30 });
+    if (sh === 0) { const form = kf(t, [[-1, 0.02], [a.at, 0.16, 'lin'], [b.at, 0.50, 'lin'], [T1, 0.80, 'lin']]); c.fx('rulai', { at: [-1500, 300, -880], scale: 1000, rot: [4, 60, 0], form, eyes: 0.25, k: 0.85, sky: 1, say: say * 1.2 }); }
     if (sh === 1) {
       const v = pullBack(kf(t, [[T1, 0.30], [d.end + 0.35, 0.462, 'io'], [c.dur, 0.466, 'lin']])), z = v.p[2], q = at(t, T1, d.end + 0.35); c.cam([v.p[0], v.p[1] + 1.1 * smooth((z + 9) / 12), z], v.l, v.fov); c.clip(0.3, 9000); c.rim({ col: COLD, int: 2.6, dir: [0.1, 0.5, -1], p: 2.0 });
       c.fx('motes', { pos: [0, 5, -6], area: [16, 9, 30], n: 260, colors: [0xcfdcff, 0xe8ecff, 0xcfdcff], int: 0.9 });
@@ -161,7 +161,7 @@ export default {
     const P = P3(stand).add(off).addScaledVector(dir, rel).add(V(-0.16 * wind - 1.1 * leave * (1 - leave) + 0.9 * leave * leave, -0.05 * wind + 0.9 * leave * (1 - leave) + 4.4 * leave * leave, -0.10 * wind - 0.9 * leave)); /* 走的时候先往后让一步，再从灯和枝的上头翻出去：别人的灯、枝、光、鸟，一样都不碰 */ if (i === 2) P.y = GY + off.y + 0.55 * (1 - at(q, 0.55, 1)) + 0.42 * away * away; P.x -= 2.5 * away; P.z -= 3.4 * away; if (i < 2) P.y += 0.025 * Math.sin(t * 2.1);
     const w = wu(c).at(P).face([P.x + 1, 0, P.z + [0.62, 0.75, 0.45][i]]).pose('stand'); if (i < 2) w.pose('float', [0.6, 0.45][i]); w.pose('fly', fw); if (i < 2) w.pose('crouchJump', 0.35 * wind).pose('leap', 0.8 * at(leave, 0, 0.12)); w.lean([38 * fw - 16 * win(q, 0.55, 1.0, 0.3), 0, 0]); w.mood('平静').mood('心疼', [0.35, 0.5, 0.45][i] * at(x, 0.1, 0.5)).mood('舍不得', i === 1 ? 0.6 * at(x, 1.0, 1.4) : 0).expr({ browIn: 0.6, brow: 0.35, squint: 0, wide: 0.25 }, 0.8);
     if (i < 2 && wind + leave > 0) w.arm('LR', { p: [0.34, -0.80, -0.36], pole: [0.8, 0, -1], fingers: [0.1, -0.9, -0.4], palm: [-0.8, 0, -0.5], hand: 'relax' }, Math.max(at(wind, 0.2, 0.9), at(leave, 0, 0.02))); // 手已经缩回来了，走的时候收在身后，别又扫到人家的灯
-    const lamp = { i, at: Z, lit: 1, cone: [1.5, 1.5, 2.1][i], gain: [1.9, 1.6, 1.05][i], far: [null, [-45, -13, -88], [-178, 62, -330]][i] }; // far 来路：第一站那片枝子落在身后，一站比一站小
+    const lamp = { i, at: Z, lit: 1, cone: [1.5, 1.5, 2.1][i], gain: [1.9, 1.6, 1.05][i], far: [null, [-45, -13, -88], [-178, 62, -330]][q > 0.6 ? i : 0] }; // far 来路：第一站那片枝子落在身后，一站比一站小
     if (i === 0) { // 手一把拢住，灯底下就黑；主人抬头；缩手
       const r = at(x, -0.30, 0.02, 'out') * (1 - at(x, 0.46, 0.70)), shut = at(x, -0.06, 0.12) * (1 - at(x, 0.44, 0.58)), look = at(x, 0.16, 0.34); lamp.lit = 1 - 0.9 * shut; lamp.cone = 1.5 * (1 - 0.8 * shut);
       w.arm('L', { p: Z.clone().add(V(-0.13, -0.05, 0.10)), space: 'world', pole: [1, -0.8, 0], fingers: [0.5, 0.35, 1], palm: [-1, 0, 0.1], hand: 'claw' }, r); w.gaze(Z, 1 - look); 
