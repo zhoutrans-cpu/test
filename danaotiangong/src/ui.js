@@ -111,7 +111,9 @@ export class UI {
     const tip = (T) => { const o = tr.querySelector('output'); o.replaceChildren(el('b', '', mmss(T)), this.nameOf(this.actAt(T))); const w = tr.clientWidth, x = clamp(T / this.total) * w, half = o.offsetWidth / 2; o.style.left = clamp(x, half, Math.max(half, w - half)) + 'px'; };
     tr.addEventListener('pointermove', (e) => { const T = at(e); tip(T); if (tr.classList.contains('drag')) this.seek(T, true); });
     tr.addEventListener('pointerdown', (e) => { if (e.button) return; tr.setPointerCapture(e.pointerId); tr.classList.add('drag'); this.wasPlaying = this.mode === 'play'; if (this.wasPlaying) this.sound.pause(); tip(at(e)); this.seek(at(e), true); });
-    const up = () => { if (!tr.classList.contains('drag')) return; tr.classList.remove('drag'); tr.blur(); this.sound.seek(this.T); if (this.wasPlaying && !this.held) this.sound.play(); }; tr.addEventListener('pointerup', up); tr.addEventListener('pointercancel', up);
+    // 时间提示和字幕在同一处：手在进度条上时字幕先让开
+    tr.addEventListener('pointerenter', () => B.classList.add('is-scrub')); tr.addEventListener('pointerleave', () => { if (!tr.classList.contains('drag')) B.classList.remove('is-scrub'); });
+    const up = (e) => { if (!tr.classList.contains('drag')) return; tr.classList.remove('drag'); tr.blur(); if (e.pointerType === 'touch' || !tr.matches(':hover')) B.classList.remove('is-scrub'); this.sound.seek(this.T); if (this.wasPlaying && !this.held) this.sound.play(); }; tr.addEventListener('pointerup', up); tr.addEventListener('pointercancel', up);
     // 画面：单击暂停/继续；暂停时拖动环视。触屏上第一下只唤出控制条，再点才暂停
     const v = $('view'); let d = null;
     v.addEventListener('pointerdown', (e) => { if (e.button) return; d = { x: e.clientX, y: e.clientY, m: 0, yaw: this.film.stage.peek.yaw, pitch: this.film.stage.peek.pitch, quiet: B.classList.contains('is-quiet'), touch: e.pointerType === 'touch', saved: this.sound.unblock() }; try { v.setPointerCapture(e.pointerId); } catch { /* 手指已经抬起 */ } });

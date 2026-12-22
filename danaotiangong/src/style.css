@@ -31,23 +31,25 @@ body.is-hold #wait { opacity: 1; visibility: visible; transition: opacity .8s .7
 #wait i.on + i:not(.on), #wait i:first-child:not(.on) { animation: breath 1.8s ease-in-out infinite; }
 @keyframes breath { 50% { opacity: .8; } }
 
-/* 幕名：左侧竖排，自上而下写出来 */
+/* 幕名：左侧竖排，自上而下写出来。毛边滤镜贵，所以 .ink 单独成一层、只画一次；每帧只动 .pen 上的遮罩 */
 #card { --s: clamp(34px, calc(var(--fh, 100vh) * .122), 128px); position: absolute; left: clamp(22px, calc(var(--fw, 100vw) * .062), 130px); top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; display: flex; align-items: center; white-space: nowrap; pointer-events: none; opacity: 0; }
 body.is-title #card, body.is-end #card { visibility: hidden; }
-#card b { order: 0; font-family: var(--brush); font-weight: 400; font-size: var(--s); line-height: 1.06; letter-spacing: .02em; color: #fbf0d8; padding: .08em 0 .1em; filter: url(#rough) drop-shadow(0 0 calc(var(--s) * .16) rgba(6, 5, 10, .85)) drop-shadow(0 2px 4px rgba(6, 5, 10, .7)); -webkit-mask-image: linear-gradient(180deg, #000 calc(var(--w, 0%) - 18%), transparent var(--w, 0%)); mask-image: linear-gradient(180deg, #000 calc(var(--w, 0%) - 18%), transparent var(--w, 0%)); }
-#card i { display: none; }
+#card .pen { -webkit-mask-image: linear-gradient(180deg, #000 calc(var(--w, 0%) - 18%), transparent var(--w, 0%)); mask-image: linear-gradient(180deg, #000 calc(var(--w, 0%) - 18%), transparent var(--w, 0%)); }
+#card .ink { will-change: transform; padding: 0 calc(var(--s) * .3) calc(var(--s) * .2); margin: 0 calc(var(--s) * -.3); }
+#card b { display: block; font-family: var(--brush); font-weight: 400; font-size: var(--s); line-height: 1.06; letter-spacing: .02em; color: #fbf0d8; padding: .08em 0 .1em; filter: url(#rough) drop-shadow(0 0 calc(var(--s) * .16) rgba(6, 5, 10, .85)) drop-shadow(0 2px 4px rgba(6, 5, 10, .7)); }
 #card span { order: -1; font-family: var(--head); font-size: max(13px, calc(var(--s) * .2)); line-height: 1; letter-spacing: .5em; color: var(--gold-hi); margin: 0 0 .7em; text-shadow: 0 0 6px var(--ink), 0 0 14px var(--ink), 0 1px 3px var(--ink); opacity: var(--n, 0); }
 
 /* 字幕 */
 #sub { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; pointer-events: none; padding: 0 max(5vw, var(--sl)); text-align: center; line-height: 1.42; letter-spacing: .045em; color: #f6efdf; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .8); }
 body.is-hold #sub { visibility: hidden; }
+body.is-scrub #sub { opacity: 0; } #sub { transition: opacity .15s; }
 #sub p { max-width: 30em; text-wrap: balance; }
 #sub i { font-style: normal; font-family: var(--head); color: #d9b877; font-size: .7em; letter-spacing: .14em; margin-right: 1em; vertical-align: .09em; }
-#sub.over { transition: transform .35s var(--ease); text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 3px #000, 0 0 10px #000, 0 0 22px rgba(0, 0, 0, .9); }
+#sub.over { transition: transform .35s var(--ease), opacity .15s; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 3px #000, 0 0 10px #000, 0 0 22px rgba(0, 0, 0, .9); }
 body:not(.is-quiet) #sub.over { transform: translateY(calc(var(--up, 0px) * -1)); }
 
 /* 片头页 */
-#title { position: absolute; inset: 0; padding: 0 calc(clamp(26px, 6.4vw, 124px) + var(--sr)) 0 calc(clamp(24px, 5.4vw, 104px) + var(--sl)); transition: opacity .5s ease-in, visibility 0s .5s; }
+#title { position: absolute; inset: 0; padding: 0 calc(clamp(26px, 6.4vw, 124px) + var(--sr)) 0 calc(clamp(24px, 5.4vw, 104px) + var(--sl)); transition: opacity .45s ease, visibility 0s .5s; will-change: opacity; }
 #title::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 34% 74% at 84% 48%, rgba(8, 7, 14, .62), transparent), radial-gradient(ellipse 46% 40% at 8% 100%, rgba(8, 7, 14, .78), transparent); }
 body.is-go #title, body:not(.is-title) #title { opacity: 0; visibility: hidden; pointer-events: none; }
 #title h1 { position: absolute; right: calc(clamp(26px, 7.4vw, 142px) + var(--sr)); top: 50%; transform: translateY(-51%); height: min(80vh, 62vw); font-weight: 400; display: flex; flex-direction: row-reverse; align-items: flex-start; }
@@ -98,7 +100,7 @@ body.is-title #bar, body.is-end #bar { visibility: hidden; }
 #script button { display: flex; gap: .9em; width: 100%; text-align: left; padding: 6px 10px; border-radius: 2px; line-height: 1.6; font-size: 15.5px; } #script button i { flex: none; width: 4.2em; font-style: normal; font-family: var(--head); color: var(--gold); font-size: 13px; line-height: 1.95; letter-spacing: .06em; } #script button.act { color: #8f8778; font-size: 13.5px; padding-top: 10px; }
 #script button:hover { background: rgba(223, 181, 102, .09); } #script button.act:hover { color: var(--shell); } #script button.on { background: rgba(223, 181, 102, .15); color: #fff8e6; } #script button:focus-visible { outline-offset: -2px; }
 
-@media (min-width: 900px) { #bar { transition: opacity .4s, transform .4s var(--ease), visibility 0s, right .5s var(--ease); } body.has-drawer #bar { right: 420px; } }
+@media (min-width: 900px) { #bar { transition: opacity .4s, transform .4s var(--ease), visibility 0s, right .5s var(--ease); } body.has-drawer #bar, body.has-drawer #sub { right: 420px; } }
 
 /* 片尾：职员表靠左，右边让给走路的人 */
 #end { position: absolute; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s, visibility 0s .6s; }

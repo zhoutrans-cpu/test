@@ -90,6 +90,7 @@ export class Stage {
       this.camPos.copy(this.camLook).add(o.applyAxisAngle(ax, this.peek.pitch).applyAxisAngle(this.camUp, this.peek.yaw));
     }
     cam.position.copy(this.camPos).add(this.jit); cam.up.copy(this.camUp); cam.lookAt(this.camLook.clone().addScaledVector(this.jit, 0.6)); cam.rotateZ(this.roll + this.jitR); cam.updateMatrixWorld(true);
+    this.post.subj = this.focusAt?.isVector3 ? this.focusAt : null; this.post.aimed = this.focusAt !== null; this.post.lookD = this.camPos.distanceTo(this.camLook); // 跟拍时哪儿算“人”、镜头看着多远，运动模糊要用
     if (this.focusAt !== null) this.post.p.focus = typeof this.focusAt === 'number' ? this.focusAt : Math.max(0.05, -this.focusAt.clone().applyMatrix4(cam.matrixWorldInverse).z);
     U.uRimDir.value.set(...this.rimCam).applyQuaternion(cam.quaternion).normalize();
     U.uKeyDir.value.copy(this.keyDir); U.uKeyCol.value.copy(this.key.color).multiplyScalar(this.key.intensity / Math.PI);

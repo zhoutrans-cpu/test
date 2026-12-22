@@ -91,7 +91,7 @@ export class Sound {
   }
   /** 配音对齐到主轨。两个 <audio> 各走各的钟，开头总会差几毫秒到几十毫秒：小差用一点点快慢追平（听不出来），差得离谱才静音硬跳 */
   _align(w) {
-    const L = this.lead; if (!L || L.el.paused || L.el.seeking || L.el.readyState < 3 || this.seekT) return;
+    const L = this.lead, iv = Math.min(5, w - (this.alignW ?? w)); this.alignW = w; if (!L || L.el.paused || L.el.seeking || L.el.readyState < 3 || this.seekT) return;
     for (const t of this.tracks) {
       if (t === L || t.bad || t.el.ended) continue;
       if (t.el.paused) { if (t.want && !this.blocked && this.pos < (t.el.duration || Infinity) - 0.1) { this._jump(t, L.el.currentTime + 0.05); this._playEl(t); } continue; }
@@ -100,7 +100,7 @@ export class Sound {
       if (a > 0.15) { if (w - (t.hopW || -9) < 1) continue; t.hopW = w; this._rate(t, 1); t.gain = 0; this._vol(t); this._jump(t, L.el.currentTime + (t.lag ?? 0.03)); this._ramp(); t.hop = true; }
       else {
         if (t.hop) { t.hop = false; t.lag = clamp((t.lag ?? 0.03) - d, 0, 0.3); } // 记住这台机器跳一次要耽搁多久，下次提前量就准了
-        if (b > 0.012 || (t.rate !== 1 && b > 0.004)) this._rate(t, 1 - Math.sign(s) * clamp(b * 1.2, 0.006, 0.05)); else this._rate(t, 1);
+        if (b > 0.012 || ((t.rate ?? 1) !== 1 && b > 0.004)) this._rate(t, 1 - Math.sign(s) * clamp((b * 0.6) / Math.max(iv, 0.5), 0.004, 0.05)); else this._rate(t, 1); // 按多久才来看一次定快慢：帧很慢的机器上不会追过头
       }
     }
   }

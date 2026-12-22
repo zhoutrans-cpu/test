@@ -56,7 +56,7 @@ export class Post {
       coc: this.m(`uniform sampler2D t; ${DEPTH} uniform float foc,ap,nr; uniform vec2 px; void main(){ vec3 c=safe(texture2D(t,vUv).rgb); float d=lin(texture2D(tDepth,vUv).r); float k=(d-foc)/max(d,.01); k=k<0.?k*nr:k; gl_FragColor=vec4(min(c,vec3(30.)),clamp(k*ap*14.,-14.,14.)); }`, { t: T(), tDepth: T(), uNF: V2(), foc: F(10), ap: F(1), nr: F(1), px: V2() }),
       dof: this.m(`uniform sampler2D t; uniform vec2 px; uniform float maxR; void main(){ vec4 c0=texture2D(t,vUv); float cs=abs(c0.a); vec3 col=c0.rgb; float tot=1.,nearA=max(-c0.a,0.); float r=.7; float rs=STEP; for(int i=0;i<96;i++){ if(r>maxR) break; float an=float(i)*2.39996323; vec4 s=texture2D(t,vUv+vec2(cos(an),sin(an))*px*r); float ss=abs(s.a); if(s.a>c0.a) ss=clamp(ss,0.,cs*2.); float m=smoothstep(r-.6,r+.6,ss); col+=mix(col/tot,s.rgb,m); tot+=1.; nearA=max(nearA,max(-s.a,0.)*step(r,-s.a+.6)); r+=rs/r; } gl_FragColor=vec4(col/tot,max(cs,nearA)); }`, { t: T(), px: V2(), maxR: F(14) }, { STEP: '1.35' }),
       dofMix: this.m(`uniform sampler2D t,tB; void main(){ vec4 b=texture2D(tB,vUv); vec3 s=safe(texture2D(t,vUv).rgb); gl_FragColor=vec4(mix(s,b.rgb,smoothstep(.5,2.2,b.a)),1.); }`, { t: T(), tB: T() }),
-      mb: this.m(`uniform sampler2D t; ${DEPTH} uniform mat4 inv,prev; uniform float k; uniform vec2 asp; void main(){ float d=texture2D(tDepth,vUv).r; vec4 w=inv*vec4(vUv*2.-1.,d*2.-1.,1.); w/=w.w; vec4 q=prev*w; vec2 v=(vUv-(q.xy/q.w*.5+.5))*k; float L=length(v*asp); v*=min(1.,.05/max(L,1e-5)); vec3 c=vec3(0.); float j=h21(gl_FragCoord.xy)-.5; for(int i=0;i<9;i++){ c+=safe(texture2D(t,vUv+v*((float(i)+j)/8.-.5)).rgb); } gl_FragColor=vec4(c/9.,1.); }`, { t: T(), tDepth: T(), uNF: V2(), inv: { value: new THREE.Matrix4() }, prev: { value: new THREE.Matrix4() }, k: F(1), asp: { value: new THREE.Vector2(1.78, 1) } }),
+      mb: this.m(`uniform sampler2D t; ${DEPTH} uniform mat4 inv,prev; uniform float k; uniform vec2 asp; uniform vec4 sc; uniform vec3 sd; void main(){ float d=texture2D(tDepth,vUv).r; vec4 w=inv*vec4(vUv*2.-1.,d*2.-1.,1.); w/=w.w; w.xyz-=sd*(1.-smoothstep(sc.w,sc.w*1.5,distance(w.xyz,sc.xyz))); vec4 q=prev*w; vec2 v=(vUv-(q.xy/q.w*.5+.5))*k; float L=length(v*asp); v*=min(1.,.05/max(L,1e-5)); vec3 c=vec3(0.); float j=h21(gl_FragCoord.xy)-.5; for(int i=0;i<9;i++){ c+=safe(texture2D(t,vUv+v*((float(i)+j)/8.-.5)).rgb); } gl_FragColor=vec4(c/9.,1.); }`, { t: T(), tDepth: T(), uNF: V2(), inv: { value: new THREE.Matrix4() }, prev: { value: new THREE.Matrix4() }, k: F(1), asp: { value: new THREE.Vector2(1.78, 1) }, sc: { value: new THREE.Vector4() }, sd: { value: new THREE.Vector3() } }),
       comp: this.m(COMPOSITE, {
         t: T(), tB: T(), tS: T(), tR: T(), tDepth: T(), uNF: V2(), px: V2(), time: F(), exposure: F(1), bloom: F(0.5), bloomTint: C(), streak: F(0), streakCol: C(), rays: F(0), raysCol: C(), radial: F(0), radialC: V2(), heat: F(0), ca: F(0), vig: F(0), vigSoft: F(0.6), grain: F(0), sat: F(1), con: F(1), power: F(1), lift: C(), gain: C(), shTint: C(), hiTint: C(), flash: F(0), flashCol: C(), fade: F(0), fadeCol: C(), bw: F(0), ink: F(0), asp: F(1.78), uSrgb: F(1),
       }),
@@ -82,6 +82,25 @@ export class Post {
   set(m, o) { const u = m.uniforms; for (const k in o) { const v = o[k]; if (Array.isArray(v)) u[k].value.set(...v); else if (v && v.isMatrix4) u[k].value.copy(v); else u[k].value = v; } return m; }
   px(rt) { return [1 / rt.width, 1 / rt.height]; }
 
+  /**
+   * 这一帧相对上一帧怎么动的。两件事：
+   * 1. 镜内硬切：看着的那个地方一帧跳出小半个画面，或忽然远近差三成，而且比上一帧猛四倍以上（甩镜是一点点快起来的，不算），那是换机位，返回 null，否则切过来的头一帧会糊成一片。
+   * 2. 跟拍：镜头跟着对焦的人一起飞，人在画面里几乎不动，就只糊背景、不糊人（对焦点四周一个画面高的范围算“人”）。
+   */
+  motion(vp, camera, p) {
+    const e = camera.matrixWorld.elements, d = THREE.MathUtils.clamp((this.aimed ? p.focus : this.lookD) || 10, 0.2, 2e4), at = new THREE.Vector3(e[12] - e[8] * d, e[13] - e[9] * d, e[14] - e[10] * d), up = new THREE.Vector3(e[4], e[5], e[6]).multiplyScalar(d * 0.1);
+    const w = (m, v) => m.elements[3] * v.x + m.elements[7] * v.y + m.elements[11] * v.z + m.elements[15], ndc = (m, v) => v.clone().applyMatrix4(m), gap = (a, b) => Math.hypot((a.x - b.x) * this.w / this.h, a.y - b.y), P = this.prevVP;
+    const l0 = this.gap0 ?? 9, z0 = this.zoom0 ?? 9; if (w(P, at) <= 0) { this.gap0 = this.zoom0 = 9; return null; }
+    const a0 = ndc(P, at), a1 = ndc(vp, at), top = at.clone().add(up), z = gap(ndc(vp, top), a1) / Math.max(1e-6, gap(ndc(P, top), a0));
+    const jump = gap(a0, a1), zoom = Math.abs(Math.log(z)); this.gap0 = jump; this.zoom0 = zoom;
+    if ((jump > 0.7 && jump > 4 * Math.max(l0, 0.08)) || (zoom > 0.33 && zoom > 4 * Math.max(z0, 0.04))) return null;
+    const F = this.subj, F0 = this.prevF, sc = [0, 0, 0, 1], sd = [0, 0, 0];
+    if (F && F0 && w(vp, F) > 0 && w(P, F) > 0 && w(P, F0) > 0) {
+      const now = ndc(vp, F), still = gap(now, ndc(P, F)), follow = gap(now, ndc(P, F0)), k = still > 0.004 ? THREE.MathUtils.smoothstep(1 - follow / still, 0.2, 0.7) : 0;
+      if (k > 0) { sc[0] = F.x; sc[1] = F.y; sc[2] = F.z; sc[3] = d * 0.42; sd[0] = (F.x - F0.x) * k; sd[1] = (F.y - F0.y) * k; sd[2] = (F.z - F0.z) * k; }
+    }
+    return { sc, sd };
+  }
   render(scene, camera, p = this.p, out = null) {
     const r = this.r, R = this.rt, M = this.M, nf = [camera.near, camera.far], depth = R.main.depthTexture;
     r.setRenderTarget(R.main); r.clear(); r.render(scene, camera);
@@ -97,10 +116,12 @@ export class Post {
       const dst = swap(); this.pass(this.set(M.dofMix, { t: cur.texture, tB: R.h1.texture }), dst); cur = dst;
     }
     const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (p.mblur > 0.01 && this.hasPrev && !this.prevVP.equals(vp)) {
-      const dst = swap(); this.pass(this.set(M.mb, { t: cur.texture, tDepth: depth, uNF: nf, inv: vp.clone().invert(), prev: this.prevVP, k: p.mblur, asp: [this.w / this.h, 1] }), dst); cur = dst;
+    const mo = this.hasPrev && !this.prevVP.equals(vp) ? this.motion(vp, camera, p) : null;
+    if (mo && p.mblur > 0.01) {
+      const dst = swap(); this.pass(this.set(M.mb, { t: cur.texture, tDepth: depth, uNF: nf, inv: vp.clone().invert(), prev: this.prevVP, k: p.mblur, asp: [this.w / this.h, 1], sc: mo.sc, sd: mo.sd }), dst); cur = dst;
     }
-    this.prevVP.copy(vp); this.hasPrev = true;
+    if (!this.hasPrev) this.gap0 = this.zoom0 = undefined;
+    this.prevVP.copy(vp); this.hasPrev = true; this.prevF = this.subj ? (this.prevF || new THREE.Vector3()).copy(this.subj) : null;
     // 辉光链
     const n = this.levels;
     this.pass(this.set(M.pre, { t: cur.texture, px: [1 / this.w, 1 / this.h], thr: p.bloomThr }), R.d0);

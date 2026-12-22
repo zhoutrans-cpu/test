@@ -39,7 +39,7 @@ const skinM = (share, mu, o) => mat({
   color: 0xffffff, roughness: 0.8, bake: true, sss: 0x5a1c10, uniforms: { ...share, ...mu, uSkin: C(o.skin), uBlush: C(o.blush) }, decl: `${K.STATE}${ZONE}${MAO}uniform vec3 uSkin, uBlush;`,
   surf: `float fk=smoothstep(.25,.75,bk.z+(vnoise(p*vec3(420.,160.,420.))-.5)*.5); float st=vnoise(p*vec3(300.,120.,300.))*lod(150.)+.5*(1.-lod(150.));
     vec3 fc=mao(p,0.,wPale(p,bk.w),.5)*(.5+.5*st);
-    float bl=bk.w*(1.-smoothstep(.85,.95,bk.w)), cr=sr(.52,.3,bk.y), kn=smoothstep(.54,.74,bk.y); vec3 sk=mix(uSkin,uBlush,clamp(.5+bl*.5,0.,.9))*(.88+.2*vnoise(p*70.)); sk=mix(sk,uBlush*.36,cr*.85); sk=mix(sk,uSkin*vec3(1.04,.86,.76),kn*.42); sk*=mix(vec3(.46,.23,.2),vec3(.86),smoothstep(.12,.95,bk.x));
+    float bl=bk.w*(1.-smoothstep(.85,.95,bk.w)), cr=sr(.52,.3,bk.y), kn=smoothstep(.54,.74,bk.y); vec3 sk=mix(uSkin,uBlush,clamp(.33+bl*.5,0.,.85))*(.88+.2*vnoise(p*70.)); sk=mix(sk,uBlush*.36,cr*.85); sk=mix(sk,uSkin*vec3(1.04,.86,.76),kn*.42); sk*=mix(vec3(.46,.23,.2),vec3(.86),smoothstep(.12,.95,bk.x));
     s.col=mix(sk,fc,fk); s.rough=mix(.5+.1*vnoise(p*240.),.92,fk); s.sss=mix(uSkin*vec3(.32,.09,.06),fc*vec3(.35,.2,.1),fk); s.h=st*.001*fk+(vnoise(p*760.)*.00007+vnoise(p*vec3(300.,300.,300.))*.00012)*(1.-fk); s.rim=mix(.5,.5,fk); bodyState(s,p,wp,n,bk,fk*.5);`,
 });
 

@@ -10,5 +10,4 @@ import a7 from './act7.js';
 import a8 from './act8.js';
 
 export const RUNS = Object.assign({}, a0, a1, a2, a3, a4, a5, a6, a7, a8);
-const hold = (id, at) => (t, u, c) => RUNS[id](at + (t % 600) * 0.02, u, c);
-export const EXTRAS = { title: { run: hold('8-4', 6.8), dur: 60 }, end: { run: hold('8-8', 11), dur: 60 } };
+export { EXTRAS } from './extras.js';

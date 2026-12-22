@@ -92,7 +92,7 @@ defineSet('piantou', function* (stage) {
   yield; const fog = add(mist(T, 26), tree);
   const haze = add(mist({ trunk: spine({ pts: [[-120, -96, 40], [-40, -74, 40], [50, -78, 40], [130, -100, 40]], r0: 11, r1: 9, seed: 3 }), mains: [] }, 12), tree);
   // 树背后的一大片石青、石绿的光：树冠和两个背影都靠它托出来。越往右越淡，片名那边要干净
-  const glow = add(new THREE.Mesh(new THREE.PlaneGeometry(760, 340), fx({ fog: 0, uniforms: { uG: { value: 1 } }, decl: 'uniform float uG;', fs: 'vec2 q=(vUv-vec2(.40,.44))*vec2(2.24,1.); float n=fbm3(vec3(q*3.2+3.,uTime*.006)), m=fbm3(vec3(q*4.6+9.,4.+uTime*.01)); float d=length(q*vec2(.82,1.)); float g=exp(-d*d*9.)*(.45+.9*n)*(.7+.6*m); vec3 lv=vec3(.045,.30,.24), qi=vec3(.045,.13,.46), pk=vec3(.30,.17,.30); col=mix(mix(qi,lv,smoothstep(.34,.70,n+.35*(.1-q.y))),pk,smoothstep(.45,.85,m)*.45)*g*uG*smoothstep(.62,.36,vUv.x);' })), tree); glow.position.set(-10, 10, -60); glow.renderOrder = -5;
+  const glow = add(new THREE.Mesh(new THREE.PlaneGeometry(760, 340), fx({ fog: 0, uniforms: { uG: { value: 1 } }, decl: 'uniform float uG;', fs: 'vec2 q=(vUv-vec2(.40,.44))*vec2(2.24,1.); float n=fbm3(vec3(q*3.2+3.,uTime*.006)), m=fbm3(vec3(q*4.6+9.,4.+uTime*.01)); float d=length(q*vec2(.82,1.)); float g=exp(-d*d*9.)*(.45+.9*n)*(.7+.6*m); vec3 lv=vec3(.045,.30,.24), qi=vec3(.045,.13,.46), pk=vec3(.30,.17,.30); col=mix(mix(qi,lv,smoothstep(.34,.70,n+.35*(.1-q.y))),pk,smoothstep(.45,.85,m)*.45)*g*uG*smoothstep(.62,.36,vUv.x)*smoothstep(0.,.22,vUv.y)*smoothstep(1.,.80,vUv.y)*smoothstep(0.,.12,vUv.x);' })), tree); glow.position.set(-10, 10, -60); glow.renderOrder = -5;
   const FL = [], FW = [], FO = []; for (const h of T.hang) { const s = 0.75 + R() * 0.55, len = 15 + R() * 17, w = len * lerp(0.095, 0.125, R()), tint = TT[Math.floor(R() * 4)]; FL.push({ p: h.p, s, len, w, tint, k: 0.75 + R() * 0.5 }); FW.push({ p: h.p.clone().add(V(0, -len + w * 0.02, 0)), s: w * 0.94, kind: KD[Math.floor(R() * 5)], tint, seed: Math.floor(R() * 9) }); FO.push(clamp(h.o * 0.86 + R() * 0.14)); }
   yield; const Lf = add(lamps({ items: FL, detail: 0, body: false }), tree), Wf = add(worlds({ items: FW, detail: 0, smoke: false }), tree);
   yield;
@@ -103,7 +103,7 @@ defineSet('piantou', function* (stage) {
   yield;
   // —— 小青山：一座主峰，头上收圆了好坐人，四面叠着小峰
   // 每座峰 [x, z, 峰顶离座位多高, 顶有多圆, 往下多快变宽]；第一座最圆，是他们坐的地方。左肩低、右肩高，轮廓才不是一排牙
-  const QL = { gold: 0.22, scale: 0.55, bump: 0.55, moss: 1 }, PK = [[0.0, 0.1, 0, 1.22, 0.50], [-1.75, -0.5, -1.15, 0.55, 0.46], [-3.3, -0.9, -2.0, 0.6, 0.52], [1.75, -0.7, -0.75, 0.42, 0.40], [2.95, -0.1, -1.75, 0.6, 0.50], [4.6, -0.8, -2.55, 0.5, 0.50], [-5.2, -0.4, -2.75, 0.6, 0.55], [-1.2, 1.5, -2.3, 0.5, 0.48], [1.5, 1.6, -2.55, 0.5, 0.5]], GL = [];
+  const QL = { gold: 0.10, scale: 0.55, bump: 0.32, moss: 0.8 }, PK = [[0.0, 0.1, 0, 1.22, 0.50], [-1.75, -0.5, -1.15, 0.55, 0.46], [-3.3, -0.9, -2.0, 0.6, 0.52], [1.75, -0.7, -0.75, 0.42, 0.40], [2.95, -0.1, -1.75, 0.6, 0.50], [4.6, -0.8, -2.55, 0.5, 0.50], [-5.2, -0.4, -2.75, 0.6, 0.55], [-1.2, 1.5, -2.3, 0.5, 0.48], [1.5, 1.6, -2.55, 0.5, 0.5]], GL = [];
   for (const [i, [x, z, y, r, w]] of PK.entries()) { GL.push({ geo: peakGeo({ r, w, H: 9.5 + y, seed: 11 + i * 7, cols: i ? 72 : 120, rows: i ? 60 : 84, tone: 0.25 + 0.5 * hash(i + 3) }), m: M4([x, y, z]) }); if (i % 3 === 2) yield; }
   const hg = merge(GL); bakeCurv(hg, 1.5, 2); yield; bakeAO(hg, { res: 34, k: 0.9 }); const hill = { geo: hg, root: mesh(hg, qlMat(QL)) }; root.add(hill.root); hill.root.updateMatrixWorld(true); 
   // 找落脚高度只对主峰顶上那几圈三角形求交，整座山求一遍要好几百毫秒
@@ -117,17 +117,20 @@ defineSet('piantou', function* (stage) {
   yield;
   const gv = add(yield* groveG([[1.75, -0.35, 1.25, 5, 0.45], [-1.9, -0.5, 1.0, 8, -0.4]].map(([x, z, H, seed, lx]) => ({ p: [x, (height(x, z) || -1.5) - 0.05, z], H, S: H * 0.85, seed, lean: [lx, 0.1], det: 1 })), { fs: 0.095, dens: 0.6 }));
   yield;
-  const mst = add(N.mistPuffs({ n: 26, area: [15, 6], size: 5, rise: 2.2, k: 0.5, seed: 3, speed: 0.03, flat: 0.45, col: 0x7f9cd0, amb: 0.55, ambCol: 0x86a4dc })); mst.root.position.set(0, -5.4, 3.4);
+  // 山脚化进一层流动的夜雾里：画面下边不能硬生生切在石头上，左下的按钮、底下的小字也要一块安静的地方
+  // 山脚化进一层流动的夜雾里：画面下边不能硬生生切在石头上，左下的按钮、底下的小字也要一块安静的地方。它跟着镜头，永远垫在画面底边
+  const mst = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), fx({ add: false, fog: 0, uniforms: { uM: { value: 1 }, uAr: { value: 2.2 } }, decl: 'uniform float uM,uAr;', fs: 'vec2 q=vec2((vUv.x-.5)*uAr*2.4,vUv.y*2.); float w=fbm3(vec3(q*vec2(1.1,2.0)+vec2(uTime*.012,0.),uTime*.015)); float n=fbm3(vec3(q*vec2(2.0,4.2)+w*2.2+vec2(uTime*.02,0.),3.+uTime*.02)); a=smoothstep(1.15,.02,vUv.y*1.05+(n-.5)*1.5+(w-.5)*.7)*smoothstep(1.,.72,vUv.y)*.92*uM; col=mix(vec3(.007,.014,.045),mix(vec3(.030,.070,.18),vec3(.030,.11,.15),w),smoothstep(.32,.74,n)*smoothstep(.0,.55,vUv.y))*a;' }))); mst.renderOrder = 8; mst.frustumCulled = false;
   const sun = add(homeSun());
   if (tool()) console.log(`# 构建 piantou ${(now() - t0).toFixed(0)} ms，远灯 ${FL.length}`);
   let lit = -1, W = -1;
   const api = {
     root, look: T_LOOK, height, ref, sun, tree,
     reset() { },
-    set({ load = 1, A = 2.2, sunAt = V(0, 3, -2), sunR = 0.3, laugh = 0, t = 0, sunK = 1 } = {}) {
+    set({ load = 1, A = 2.2, sunAt = V(0, 3, -2), sunR = 0.3, laugh = 0, t = 0, sunK = 1, cam = null, mistK = 1 } = {}) {
       // 竖屏只看得见中间一条：把树往当中收一收，树干与树冠都还在画里
       const nar = smooth((1.5 - A) / 1.0), sc = lerp(1, 0.80, nar); if (W !== A) { W = A; tree.scale.setScalar(sc); tree.position.copy(C0).add(V(lerp(0, 66, nar), lerp(0, 22, nar), 0)); }
       if (lit !== load) { if (lit < 0) for (const x of [Lf, Wf, Ln, Wn]) x.reset(); lit = load; const on = (o) => clamp((load * 1.06 - o) / 0.05), g = lerp(0.16, 1, smooth(load)); Lf.set({ breath: 0.7, halo: 1, each: (i) => on(FO[i]) }); Wf.set({ lit: 1, each: (i) => on(FO[i] + 0.02) }); Ln.set({ breath: 0.35, cone: 1.1, each: (i) => on(NO[i]) }); Wn.set({ lit: 1, gain: 1.15, frost: 0, each: (i) => on(NO[i] + 0.03) }); gal.set({ gone: 0, k: g }); fog.set({ k: 1.1 * g }); haze.set({ k: 2.6 * g }); dust.set({ k: g }); glow.material.uniforms.uG.value = 0.6 * lerp(0.2, 1, load); sky.u.uStarK.value = 0.9 * lerp(0.5, 1, load); }
+      if (cam) { const d = cam.D - 4.4, h = 2 * cam.k * d; mst.position.copy(inView(cam, 0, lerp(-0.67, -0.68, nar), d)); mst.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(cam.r, cam.u, cam.f.clone().negate())); mst.scale.set(h * A * 1.05, h * lerp(0.35, 0.34, nar), 1); mst.material.uniforms.uM.value = mistK; mst.material.uniforms.uAr.value = A; }
       gv.sync(0); sun.set({ p: sunAt, r: sunR, k: sunK, laugh, t });
     },
   }; return api;
@@ -135,7 +138,7 @@ defineSet('piantou', function* (stage) {
 
 /** 界面那边的进度与点击。截图工具里没有真钟，一律照镜头时间走 */
 const LIVE = { load: null, last: 0, T0: 0, go: 0 };
-const loadNow = () => { const w = typeof window !== 'undefined' ? window.__load : undefined, v = typeof w === 'number' && w >= 0 ? clamp(w) : 1; if (tool()) return v; const n = now(), dt = Math.min(0.1, (n - LIVE.last) / 1000); LIVE.last = n; LIVE.load = LIVE.load === null ? v : LIVE.load + (v - LIVE.load) * (1 - Math.exp(-dt * 3)); if (Math.abs(v - LIVE.load) < 0.002) LIVE.load = v; return LIVE.load; };
+const loadNow = () => { const w = typeof window !== 'undefined' ? window.__load : undefined, v = typeof w === 'number' && w >= 0 ? clamp(w) : 1; if (tool()) return v; const n = now(), dt = Math.min(0.4, (n - LIVE.last) / 1000); LIVE.last = n; LIVE.load = LIVE.load === null ? v : LIVE.load + (v - LIVE.load) * (1 - Math.exp(-dt * 3)); if (Math.abs(v - LIVE.load) < 0.002) LIVE.load = v; return LIVE.load; };
 /** 点下去以后过了多少秒；没点就是 0 */
 const goNow = () => { const g = typeof window !== 'undefined' && window.__go; if (typeof g !== 'number') return 0; return tool() ? g : Math.max(0, (now() - g) / 1000); };
 
@@ -144,7 +147,9 @@ export function runTitle(t, u, c) {
   const s = c.set('piantou'), SUN = V(-0.22, 2.45, -1.5);
   // 够那颗光：每 13 秒一回。伸手 → 踮一下 → 够不着；灯往上一躲，抖几下，像在笑
   const q = ((t % 13) + 13) % 13, re = win(q, 5.2, 8.6, 0.55, 0.7), hop = win(q, 6.15, 6.75, 0.25, 0.3), dodge = win(q, 6.3, 8.4, 0.3, 1.2), gg = giggle(q, 6.75), sunP = SUN.clone().add(V(0.03 * wob(t * 0.3, 2) + 0.030 * gg, 0.05 * Math.sin(t * 0.8) + 0.16 * dodge + 0.018 * gg, 0)), SR = 0.24;
-  s.set({ load, A, sunAt: sunP, sunR: SR, laugh: 0, t });
+  // 镜头：极慢地推，越推越慢，等多久都不会到头
+  const F = lerp(30, 34, tall), push = 1 - Math.exp(-Math.max(0, t) / 70), H = lerp(WIDE.H, 12.4, tall) * (1 - 0.13 * push), m = frameOn(SEAT, { x: lerp(WIDE.x, -0.24, tall), y: lerp(WIDE.y, -0.30, tall), H, fov: F, pitch: WIDE.pitch }, A), p = m.p.clone(), l = m.l.clone().sub(m.p); 
+  s.set({ load, A, sunAt: sunP, sunR: SR, laugh: 0, t, cam: m, mistK: 1 - smooth(go * 2.4) });
   // —— 两个背影
   const hy = (x, z) => { const y = s.height(x, z); return Number.isFinite(y) ? y : 0; }, WP = (s._w ??= V(0.36, hy(0.36, 0.15), 0.15)), KP = (s._k ??= V(-0.42, hy(-0.42, 0.10), 0.10));
   const w = c.actor('wukong').look('dasheng').at(WP).face(180 - 7).pose('sit').pose({ hips: [0, -0.86, -0.1], lean: [-4, 0, 0], spine: [8, 0, 0] });
@@ -155,8 +160,6 @@ export function runTitle(t, u, c) {
   k.arm('R', { p: sunP, space: 'world', pole: [1, -0.4, 0], hand: 'palm' }, re); k.up(0.05 * hop); k.tail({ lift: 4 + 14 * re, curl: 105 + 18 * Math.sin(t * 1.15 + 0.6), side: -30 + 34 * Math.sin(t * 1.15) });
   // —— 光：全从那颗小太阳来，两个人都是逆光；树那边透过来一点冷的
   c.key({ dir: sunP.clone().sub(V(0, 0.4, 0.4)), col: ORANGE_LIT, int: 3.0 }); c.light(0, sunP, ORANGE_LIT, 9, 9); c.light(1, [-2.8, 1.5, -2.4], 0xe4ecff, 8, 8); c.light(2, [3.0, 1.2, -2.6], 0xb8ccff, 8, 7); c.shadow(V(0, -1, 0.5), 5.5);
-  // —— 镜头：极慢地推，越推越慢，等多久都不会到头
-  const F = lerp(30, 34, tall), push = 1 - Math.exp(-Math.max(0, t) / 70), H = lerp(WIDE.H, 12.4, tall) * (1 - 0.13 * push), m = frameOn(SEAT, { x: lerp(WIDE.x, -0.24, tall), y: lerp(WIDE.y, -0.30, tall), H, fov: F, pitch: WIDE.pitch }, A), p = m.p, l = m.l.clone().sub(m.p); 
   // 开演：距离按比例缩（每一刻都近掉同样的几成），才像被那颗光吸过去；末了暖光盖满，等界面切到 0-1
   if (go > 0) { const D0 = p.distanceTo(sunP), e = smooth(go * 0.5) * 2 * lerp(0.55, 1, go), D1 = D0 * (SR * 1.35 / D0) ** Math.min(1, e), d = p.clone().sub(sunP).normalize(); p.copy(sunP).addScaledVector(d, D1); l.lerp(d.negate(), smooth(go * 1.6)).normalize(); c.post({ bloom: lerp(0.5, 0.9, go) }); c.fade(smooth((go - 0.70) / 0.28), [1.0, 0.40, 0.12]); }
   c.cam(p, p.clone().addScaledVector(l, 30), lens(F, A)); c.hand(0.006 * (1 - go), 0.25); c.clip(0.1, 3000);
@@ -166,35 +169,38 @@ export function runTitle(t, u, c) {
 // 时刻照配乐：独笛把“笑主题”吹完，「5」落在 63.8，「1」落在 64.4，人也正好站住；“噗”在 67.1，那颗星抖一下
 export const END = { stop0: 60.4, stop1: 64.4, pu: 67.1, jump: 26.0, dur: 70 };
 const WALK = 0.66, X1 = 12, walked = (t) => { const { stop0: a, stop1: b } = END; return WALK * (t < a ? t : t < b ? t - (t - a) ** 2 / (2 * (b - a)) : (a + b) / 2); }, X0 = X1 - walked(1e3), roadX = (t) => X0 + walked(t);
-const E_LOOK = {
-  key: { dir: [-0.45, 0.6, -0.75], col: 0xdfe8ff, int: 2.0 }, fill: { dir: [0.5, 0.35, 0.8], col: 0x9db4e6, int: 0.75 }, hemi: { sky: 0x86a0dc, gnd: 0x4a5478, int: 0.5 }, env: { id: 'studio', k: 0.12 },
+const E_LOOK = { // 大灯压得很低：路要像一条淡淡的星线，走到哪儿，灯笼才把哪儿照亮
+  key: { dir: [-0.45, 0.6, -0.75], col: 0xcfdcff, int: 0.62 }, fill: { dir: [0.5, 0.35, 0.8], col: 0x7f9cdc, int: 0.16 }, hemi: { sky: 0x6f8cd4, gnd: 0x2a3458, int: 0.20 }, env: { id: 'studio', k: 0.05 },
   fog: { col: 0x070b1c, sun: [0, 0, 0], dens: 0.0005, hk: 0, hy: 0, max: 0.7 }, rim: { col: 0xd6e4ff, int: 1.6, dir: [-0.4, 0.5, -1], p: 2.4 }, bg: 0x02030a,
   post: { exposure: 1.08, bloom: 0.5, bloomThr: 1.0, bloomWide: 0.5, sat: 1.1, con: 1.05, vig: 0.32 },
 };
 /** 片尾的机位：人在画面里从左走到右，镜头只跟一半。竖屏更窄，跟得多些 */
-const endCam = (t, A) => { const tall = smooth((1.5 - A) / 1.0), u = clamp(walked(Math.max(0, t)) / walked(1e3)); return frameOn(V(roadX(t), 0, 0), { x: lerp(lerp(-0.46, 0.52, u), lerp(-0.62, 0.34, u), tall), y: lerp(-0.44, -0.50, tall), H: lerp(21, 19, tall), fov: 24, pitch: 0 }, A); };
+const endCam = (t, A) => { const tall = smooth((1.5 - A) / 1.0), u = clamp(walked(Math.max(0, t)) / walked(1e3)); return frameOn(V(roadX(t), 0, 0), { x: lerp(lerp(-0.30, 0.55, u), lerp(-0.55, 0.30, u), tall), y: lerp(-0.44, -0.40, tall), H: lerp(19, 17, tall), fov: 24, pitch: 0 }, A); };
 
 defineSet('pianwei', function* (stage) {
   const t0 = now(), root = new THREE.Group(), R = rng(31), add = (o, to = root) => { to.add(o.root || o); return o; }, ref = endCam(1e3, 2.2);
   const sky = add(makeSky(stage, { top: 0x050817, mid: 0x0a1230, bot: 0x04050d, midH: 0.5, gain: 0.75, stars: 11000, starK: 1.1, seed: 21, nebK: 0.5, cube: 384, nebula: { seed: 14, c1: 0x24407c, c2: 0x54437a, c3: 0xdfe2ff, c4: 0x4a5674, base: 0x02030a, band: [0.62, 1, 0.35], width: 0.34, dust: 0.9, fill: 0.10, coreGlow: 0.04, cores: [[0.3, 0.3, -1, 0.6, 0.5], [0.5, 0.0, -1, 0.5, 0.5]] } }));
   yield;
   // —— 路：眼前是平的一段，走到画右便弯进深处，在星海里来回折两折，越远越细
-  const RP = [[-92, 1.2, 9], [-64, 0.2, 3], [-42, -0.1, 0.4], [-20, 0, 0], [0, 0, 0], [15, 0, 0], [22.5, 0.25, -3.5], [26.6, 1.5, -12], [27.4, 4, -28], [22, 7, -50], [8, 12, -80], [-18, 18, -125], [-62, 25, -195], [-104, 34, -270], [-112, 47, -330], [-85, 63, -400], [-30, 81, -480], [50, 101, -580], [150, 124, -700]], sp = spine({ pts: RP.map(([x, y, z]) => [x, y - 0.62, z]), seed: 5, gnarl: 0.085, flat: 0.8, radii: [0.72, 0.72, 0.72, 0.72, 0.72, 0.72, 0.70, 0.70, 0.72, 0.78, 0.86, 1.0, 1.2, 1.4, 1.5, 1.6, 1.6, 1.4, 0.6] }), bm = branchMat(), am = auraMat();
+  const RP = [[-92, 3.6, 9], [-64, 2.0, 3], [-42, 0.95, 0.4], [-20, 0.15, 0], [0, -0.2, 0], [15, 0.1, 0], [22.5, 0.5, -3.5], [26.6, 1.5, -12], [27.4, 4, -28], [22, 7, -50], [8, 12, -80], [-18, 18, -125], [-62, 25, -195], [-104, 34, -270], [-112, 47, -330], [-85, 63, -400], [-30, 81, -480], [50, 101, -580], [150, 124, -700]].map(([x, y, z]) => [x, y - 0.42, z]);
+  const sp = spine({ pts: RP, seed: 5, gnarl: 0.085, flat: 0.8, radii: [0.58, 0.58, 0.64, 0.80, 1.0, 1.2, 1.4, 1.5, 1.6, 1.6, 1.4, 0.5] }), bm = branchMat(), am = auraMat();
+  // 织网时把截面挤到眼前这一段来：近处转弯才圆，远处只剩一条线，疏些无妨。接头在画面外看不出：同一条曲线，只是采样疏密不同
+  const UN = 0.15, VN = 0.62, uv = (v) => (v < VN ? v / VN * UN : UN + (v - VN) / (1 - VN) * (1 - UN)), road = { ...sp, len: sp.len * UN / VN, frame: (v) => sp.frame(uv(v)), rad: (v) => sp.rad(uv(v)), point: (v, a, o) => sp.point(uv(v), a, o), at: (v) => sp.at(uv(v)), center: (v) => sp.center(uv(v)) };
   let U1 = 0; while (sp.center(U1).x < 24) U1 += 0.002; // 前一段 x 单调，二分得准
   const uOf = (x) => { let a = 0, b = U1; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; sp.at(m).x > x ? (b = m) : (a = m); } return (a + b) / 2; };
   // 只在眼前这一段长小枝：往下垂的多，灯挂在梢上，光锥照着路底下的人家
-  const side = []; { const r = rng(9); for (let i = 0; i < 17; i++) { const x = -58 + 80 * (i + r() * 0.8) / 17, F = sp.frame(uOf(Math.min(x, 24))), e = i % 3 ? -1 : 1, L = 2.8 + r() * 4.5, a = F.p.clone().addScaledVector(F.S, e * 0.55).addScaledVector(F.U, -0.3), d = F.S.clone().multiplyScalar(e).addScaledVector(F.T, 1.2 * (r() - 0.35)).addScaledVector(F.U, 0.5 * r()).normalize(), dr = e < 0 ? 0.35 + r() * 0.5 : 0.9 + r() * 0.5, pts = [0, 1, 2, 3, 4].map((k) => { const v = k / 4; return a.clone().addScaledVector(d, L * v).add(V(0, L * (0.4 * v - dr * v * v), 0)); }); side.push(spine({ pts, r0: 0.13, r1: 0.02, seed: i, gnarl: 0.15 })); } }
+  const side = []; { const r = rng(9); for (let i = 0; i < 17; i++) { const x = -58 + 80 * (i + r() * 0.8) / 17, F = sp.frame(uOf(Math.min(x, 24))), e = i % 3 ? -1 : 1, near = x > -3, L = e < 0 ? 1.8 + r() * 1.6 : 2.8 + r() * 4, a = F.p.clone().addScaledVector(F.S, e * 0.55).addScaledVector(F.U, -0.3), d = F.S.clone().multiplyScalar(e).addScaledVector(F.T, 1.2 * (r() - 0.35)).addScaledVector(F.U, 0.5 * r()).normalize(), dr = e < 0 ? 0.9 + r() * 0.5 : 0.2 + r() * 0.3, pts = [0, 1, 2, 3, 4].map((k) => { const v = k / 4; return a.clone().addScaledVector(d, L * v).add(V(0, L * (0.4 * v - dr * v * v), 0)); }); if ((near && e < 0) || x > 5) continue; /* 家从这一段底下露出来，前头不许挡 */ side.push(spine({ pts, r0: 0.13, r1: 0.02, seed: i, gnarl: 0.15 })); } }
   // 横过路上头的一根：梢上那盏灯，悟空要跳起来够一够
   const LX = roadX(END.jump + 0.33) + 2.1, over = spine({ pts: [[LX - 4.6, -0.7, -0.6], [LX - 4.3, 1.2, -1.5], [LX - 2.9, 3.0, -1.5], [LX - 1.2, 3.75, -0.6], [LX, 3.45, -0.05]], r0: 0.15, r1: 0.025, seed: 3, gnarl: 0.15 });
-  const tw = [...side.flatMap((s, i) => twigsOf(s, { n: 3, seed: i, u0: 0.35, len: 0.4, droop: 0.6, r: 0.4 })), ...twigsOf(over, { n: 5, seed: 77, u0: 0.35, len: 0.3, droop: 0.5, r: 0.4 })], list = [{ sp, rad: 26, seg: 340, aura: 0.75, head: 1 }, ...[...side, over].map((s) => ({ sp: s, rad: 8, seg: 16, aura: 0.8 })), ...tw.map((s) => ({ sp: s, rad: 5, seg: 8, aura: 0.8 }))];
+  const tw = [...side.flatMap((s, i) => twigsOf(s, { n: 3, seed: i, u0: 0.35, len: 0.4, droop: 0.6, r: 0.4 })), ...twigsOf(over, { n: 5, seed: 77, u0: 0.35, len: 0.3, droop: 0.5, r: 0.4 })], list = [{ sp: road, rad: 22, seg: 400, aura: 0.75, head: 1 }, ...[...side, over].map((s) => ({ sp: s, rad: 8, seg: 16, aura: 0.8 })), ...tw.map((s) => ({ sp: s, rad: 5, seg: 8, aura: 0.8 }))];
   yield; add(mesh(branchGeo(list), bm, { cast: false, receive: true, cull: false }));
   yield; const halo = add(new THREE.Mesh(auraGeo(list), am)); halo.frustumCulled = false; halo.renderOrder = 3;
   yield; const dust = add(stardust([{ sp }], 5200, 8)); add(leaves([...side, over, ...tw].map((s) => ({ sp: s })), 4));
   yield;
   // —— 灯与人家：近处挂在梢上，远处漂在星海里（画左留给字，稀一些）
   const NL = [], NW = [], FL = [], FW = []; for (const s of [...side, ...tw.slice(0, side.length * 3)]) { if (R() < 0.42) continue; const p = s.at(0.98), sz = 0.12 + R() * 0.07, len = 3.2 + R() * 5.5, w = len * 0.17, tint = TT[Math.floor(R() * 4)]; if (p.y > 0.2 && p.z > -0.5) continue; NL.push({ p: p.add(V(0, -sz * 1.5, 0)), s: sz, len, w, tint }); NW.push({ p: p.clone().add(V(0, -len, 0)), s: w * 0.94, kind: KD[Math.floor(R() * 5)], tint, seed: Math.floor(R() * 4) }); }
-  // 远灯大小相仿、远近不一，近的大远的小，星海才有深浅；家的那一角不许别的灯凑过来
-  for (let i = 0; i < 300; i++) { const d = 170 + (R() ** 0.8) * 1500, x = lerp(-1.2, 1.4, R()), y = lerp(-0.95, 1.15, R()); if (x < -0.3 && R() < 0.6) continue; if (x > 0.45 && y < -0.30) continue; if (d < 420 && R() < 0.5) continue; const s = 1.0 + R() * 0.8, len = 17 + R() * 17, w = len * 0.13, tint = TT[Math.floor(R() * 4)], p = inView(ref, x, y, d); FL.push({ p, s, len, w, tint, k: 0.8 }); FW.push({ p: p.clone().add(V(0, -len, 0)), s: w * 0.94, kind: KD[Math.floor(R() * 5)], tint, seed: Math.floor(R() * 6) }); }
+  // 远灯大小相仿、远近不一，近的大远的小，星海才有深浅；家的那一角（横屏在右下，竖屏的右下落在 0.14 一带）不许别的灯凑过来
+  for (let i = 0; i < 300; i++) { const d = 170 + (R() ** 0.8) * 1500, x = lerp(-1.2, 1.4, R()), y = lerp(-0.95, 1.15, R()); if (x < -0.3 && R() < 0.6) continue; if ((x > 0.45 || (x > 0.02 && x < 0.27)) && y < -0.30) continue; if (d < 420 && R() < 0.5) continue; const s = 1.0 + R() * 0.8, len = 17 + R() * 17, w = len * 0.13, tint = TT[Math.floor(R() * 4)], p = inView(ref, x, y, d); FL.push({ p, s, len, w, tint, k: 0.8 }); FW.push({ p: p.clone().add(V(0, -len, 0)), s: w * 0.94, kind: KD[Math.floor(R() * 5)], tint, seed: Math.floor(R() * 6) }); }
   const L = add(lamps({ items: NL, detail: 0 })), W = add(worlds({ items: NW, detail: 0, smoke: false })); yield; const Lf = add(lamps({ items: FL, detail: 0, body: false })), Wf = add(worlds({ items: FW, detail: 0, smoke: false }));
   yield;
   const sw = new THREE.Group(); sw.position.copy(over.at(0.995)); add(sw); const Ls = lamps({ items: [{ p: V(0, -0.55, 0), s: 0.17, len: 2.6, w: 0.8, tint: 'bai' }], detail: 1 }); sw.add(Ls.root); { const g = new THREE.CylinderGeometry(0.008, 0.008, 0.42, 5); g.translate(0, -0.21, 0); sw.add(mesh(g, bm, { cast: false })); }
@@ -206,28 +212,32 @@ defineSet('pianwei', function* (stage) {
   if (tool()) console.log(`# 构建 pianwei ${(now() - t0).toFixed(0)} ms，灯 ${NL.length}+${FL.length}`);
   let first = true;
   return {
-    root, look: E_LOOK, LX, sky,
-    reset() { const u = bm.userData.u; u.uGlow.value = 0.6; u.uStar.value = 1.2; am.uniforms.uAura.value = 0.8; if (first) { first = false; for (const x of [L, W, Lf, Wf, Ls, hw]) x.reset(); L.set({ breath: 0.5 }); Lf.set({ breath: 0.7 }); W.set({ lit: 1 }); Wf.set({ lit: 1 }); dust.set({ k: 1 }); hw.set({ lit: 1, gain: 1.6 }); } },
-    set({ home, homeR = 11, homeK = 1, laugh = 0, t = 0, swing = 0 } = {}) { hs.set({ p: home, r: homeR, k: homeK, laugh, t }); hw.root.position.copy(home).add(V(0, -44, 0)); hw.root.scale.setScalar(26); sw.rotation.z = swing; sw.rotation.x = swing * 0.3; Ls.set({ breath: 0.2 }); },
+    root, look: E_LOOK, LX, sky, roadY: (x) => sp.at(uOf(x)).y,
+    reset() { const u = bm.userData.u; u.uGlow.value = 0.62; u.uStar.value = 1.6; am.uniforms.uAura.value = 0.75; if (first) { first = false; for (const x of [L, W, Lf, Wf, Ls, hw]) x.reset(); L.set({ breath: 0.5 }); Lf.set({ breath: 0.7 }); W.set({ lit: 1 }); Wf.set({ lit: 1 }); dust.set({ k: 1 }); hw.set({ lit: 1, gain: 2.6 }); } },
+    set({ home, homeR = 11, homeK = 1, laugh = 0, t = 0, swing = 0 } = {}) { hs.set({ p: home, r: homeR, k: homeK, laugh, t }); hw.root.position.copy(home).add(V(0, -4 * homeR, 0)); hw.root.scale.setScalar(2.36 * homeR); sw.rotation.z = swing; sw.rotation.x = swing * 0.3; Ls.set({ breath: 0.2 }); },
   };
 });
 
 export const endX = roadX; // 实验台凑近看人时用
 export function runEnd(t, u, c) {
-  const A = c.stage.aspect || 2.2, T = Math.max(0, t), fin = endCam(1e3, A), m = endCam(T, A), J = END.jump, x = roadX(t), k = 1 - smooth((t - 62.6) / 2.0), tall = smooth((1.5 - A) / 1.0);
+  const A = c.stage.aspect || 2.2, T = Math.max(0, t), fin = endCam(1e3, A), m = endCam(T, A), J = END.jump, x = roadX(t), k = 1 - smooth((t - 62.6) / 2.0), Y = (X) => s.roadY(X) + 0.01, tall = smooth((1.5 - A) / 1.0);
   // 那颗星：平时稳稳亮着；最后“噗”地抖一下，憋着笑，亮一亮又装没事
-  const g = giggle(t, END.pu), ge = giggle.env ? giggle.env(t, END.pu) : 0, hp = inView(fin, lerp(0.80, 0.66, tall), lerp(-0.66, -0.76, tall), 900).add(V(g * 3.2, Math.abs(g) * 2.0, 0));
+  const g = giggle(t, END.pu), ge = giggle.env ? giggle.env(t, END.pu) : 0, hp = inView(fin, lerp(0.80, 0.66, tall), lerp(-0.66, -0.68, tall), 900).add(V(g * 3.2, Math.abs(g) * 2.0, 0));
   const hitT = J + 0.36, sw = t > hitT ? 0.62 * Math.exp(-(t - hitT) * 0.32) * Math.sin((t - hitT) * 3.4) : 0.03 * wob(t * 0.4, 5);
-  const s = c.set('pianwei', { home: hp, homeR: 11 * (1 + 0.07 * g), homeK: 1 + 0.6 * ge, t, swing: sw });
+  const s = c.set('pianwei', { home: hp, homeR: lerp(11, 8.5, tall) * (1 + 0.07 * g), homeK: 1 + 0.6 * ge, t, swing: sw });
   // —— 三个人：悟空走在前头，师父提着灯，白马跟着
-  const see = win(t, J + 0.15, J + 3.2, 0.3, 0.6), q = c.actor('tangseng').at(x, 0, 0.12).face(90).stroll(walked(t), { k }).lantern({ side: 'R', lit: 1, swing: 0.3 * k + 0.05 }); q.head({ pitch: -16 * see + 2 * wob(t * 0.3, 4), yaw: 4 * wob(t * 0.2, 8) }); q.lamp(c, 0, 9, 14);
-  const h = c.actor('baima').at(x - 2.35, 0, -0.35).face(90).walk(walked(t), {}, k).mood('温顺'); h.rein(q.point('handL'), 0.16);
+  const see = win(t, J + 0.15, J + 3.2, 0.3, 0.6), q = c.actor('tangseng').at(x, Y(x), 0.1).face(90).stroll(walked(t), { k }).lantern({ side: 'R', lit: 1, swing: 0.3 * k + 0.05 }); q.head({ pitch: -16 * see + 2 * wob(t * 0.3, 4), yaw: 4 * wob(t * 0.2, 8) }); q.lamp(c, 0, 10, 12); c.light(1, [x - 1.6, 3.4, 4.2], 0xaec4ff, 16, 9); c.light(2, [x + 2.6, 3.2, -3.0], 0xdbe6ff, 22, 9); // 跟着人走的一前一后两盏冷灯，免得人和马糊进夜色里
+ 
+  const h = c.actor('baima').at(x - 2.35, Y(x - 2.35), -0.12).face(90).walk(walked(t), {}, k).mood('温顺'); h.rein(q.point('handL'), 0.16);
   // 悟空：蹦跳着够那盏灯 → 灯晃起来 → 回头瞧一眼师父 → 规规矩矩走
   const crouch = win(t, J - 0.32, J + 0.06, 0.2, 0.08) + 0.8 * win(t, J + 0.66, J + 1.05, 0.06, 0.28), air = win(t, J, J + 0.68, 0.10, 0.14), peek = win(t, J + 1.5, J + 3.1, 0.3, 0.35), hold = win(t, J - 0.3, J + 1.0, 0.25, 0.3), wx = x + 2.1;
-  const end = smooth((t - 64.9) / 0.9), w = c.actor('wukong').look('lu').at(wx, 0, -0.1).face(lerp(90, 52, end)).walk(walked(t) * 1.0, {}, k * (1 - hold)).floor(0); if (crouch > 0) w.pose('squat', 0.45 * crouch);
+  const end = smooth((t - 64.9) / 0.9), w = c.actor('wukong').look('lu').at(wx, Y(wx), 0).face(lerp(90, 52, end)).walk(walked(t) * 1.0, {}, k * (1 - hold)).floor(Y(wx)); if (crouch > 0) w.pose('squat', 0.45 * crouch);
   w.hop(t, J, J + 0.68, 1.05); if (air > 0) w.arm('R', { p: [0.18, 1.15, 0.30], pole: [1, 0.2, 0], hand: 'open' }, air);
   w.head({ pitch: -30 * win(t, J - 1.6, J + 0.7, 0.4, 0.2) + 2 * wob(t * 0.4, 3), yaw: 150 * 0.45 * peek }); if (end > 0) w.gaze(hp, 0.8 * end); w.tail({ lift: 12 + 6 * wob(t * 0.35, 6), curl: 60 + 14 * Math.sin(t * 1.3), side: 16 * Math.sin(t * 0.9) });
   c.shadow([x + 0.3, 0.6, 0], 5); c.cam(m.p, m.l, lens(24, A)); c.hand(0.012, 0.2); c.clip(0.5, 4000);
 }
 
-export const EXTRAS = { title: { set: 'piantou', run: runTitle, dur: 60 }, end: { set: 'pianwei', run: runEnd, dur: END.dur } };
+// 备片时片头一秒只画两三张，照常规每张都算“跳转”、都要从一秒前预滚，尾巴和飘带便总在从头来。
+// 所以只有头一张预滚，往后接着上一张的样子走
+let shown = false;
+export const EXTRAS = { title: { run: runTitle, dur: 60, get preroll() { if (tool() || !shown) { shown = true; return 0.9; } return 0; } }, end: { run: runEnd, dur: END.dur } };

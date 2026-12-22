@@ -113,8 +113,8 @@ const FUR = { frag: FACE_GLSL, colorGLSL: 'c=wkFur(p,wkF(p),h)*(.86+.28*t.g);', 
 /** 神态。通用的几项见 actor.js 的 expr；innerUp 眉头上提(度) lidSlant 上睑内高外低(度) crescent 月牙眼 是 wukong.js 认的；
  *  puff 鼓腮、press 抿唇、teeth 提上唇露牙、lick 舌尖探出 是这张脸自己的。L / R 是单侧叠加 */
 export const MOODS_D = {
-  平静: { smile: 0.32, lid: 0.1, brow: 0.1 },
-  得意: { smile: 1.05, squint: 0.3, lid: 0.28, crescent: 0.15, brow: 0.2, L: { brow: 0.8, smile: 0.3 }, R: { lid: 0.06 } },
+  平静: { smile: 0.2, lid: 0.1, brow: 0.1 },
+  得意: { smile: 1.1, squint: 0.35, lid: 0.36, crescent: 0.15, brow: 0.2, L: { brow: 0.8, smile: 0.3 }, R: { lid: 0.06 } },
   坏笑: { smile: 0.4, squint: 0.4, brow: -0.6, lid: 0.12, R: { smile: -0.6, lid: 0.18 }, L: { smile: 1.0, brow: 1.7, lid: -0.1 } },
   大笑: { smile: 1.15, open: 1, crescent: 1, lid: 0.5, brow: 0.8 },
   憋笑: { smile: 0.5, crescent: 0.75, lid: 0.12, brow: 1.0, innerUp: 10, pucker: 0.5, puff: 1, press: 1 },
@@ -124,7 +124,7 @@ export const MOODS_D = {
   心疼: { brow: -0.1, browIn: 0.6, innerUp: 26, lidSlant: 12, lid: 0.12, squint: 0.4, smile: -1.1, press: 0.3 },
   强笑: { brow: 0, browIn: 0.5, innerUp: 24, lidSlant: 10, lid: 0.06, smile: 1.1, open: 0.05, teeth: 1.3 },
   怒: { brow: -1.4, browIn: 1.0, lidSlant: -9, squint: 0.45, smile: -0.95, press: 0.9, teeth: 0.35, open: 0.02 },
-  困: { lid: 0.66, brow: 0.2, innerUp: 16, lidSlant: 4, smile: -0.8, open: 0.06, pucker: 0.4, R: { lid: 0.08 } },
+  困: { lid: 0.72, brow: 0.5, innerUp: 24, lidSlant: 7, smile: -0.75, open: 0.07, pucker: 0.3 },
   睡: { lid: 1, brow: -0.05, smile: 0.35, blink: false },
   喷嚏: { lid: 1, crescent: 1, squint: 1, brow: 0.1, browIn: 1.0, innerUp: 20, open: 0.5, smile: -0.9, pucker: 0.5, teeth: 0.7, blink: false },
   用力: { squint: 0.85, lid: 0.18, brow: -1.1, browIn: 1.0, smile: 0.55, open: 0.04, teeth: 1.5 },
@@ -169,10 +169,10 @@ export function rigD(w) {
       move('lidU' + s, m * puff * 0.06, 0, puff * 0.05, 0, 0, 0);
     }
     const O = op * clamp(puck, 0, 1.2); // 圆嘴：下颌少张，开口交给上下唇正中，嘴角才不会裂开
-    move('jaw', 0, 0, 0, open * fc.jaw * (1 - 0.6 * clamp(puck)) - 1.2 * up * clamp(1 - op / 0.12) - 2.2 * teeth * clamp(1 - op / 0.2), 0, 0);
+    move('jaw', 0, 0, 0, open * fc.jaw * (1 - 0.45 * clamp(puck)) - 1.2 * up * clamp(1 - op / 0.12) - 2.2 * teeth * clamp(1 - op / 0.2), 0, 0);
     // 上下唇正中：上唇跟着笑提起来露牙；下唇跟下颌，再自己抿、撅、垮
     const jaw = (b, y, z, rx) => { vsub(T1, this.rest[I[b]], this.rest[I.jaw]); T1[1] += y * hd; T1[2] += z * hd; qrot(T1, Q[I.jaw], T1); vadd(P[I[b]], P[I.jaw], T1); qeul(Q1, rx, 0, 0); qmul(Q[I[b]], Q[I.jaw], Q1); };
-    move('lidDL', 0, op * 0.012 * (1 - Math.min(1, puck)) + up * op * 0.02 + teeth * 0.026 + dn * 0.02 + O * 0.08 + my * 0.02 - press * 0.004, puck * 0.028 - press * 0.012, 0, 0, 0); jaw('lidDR', up * op * -0.012 - teeth * 0.03 + dn * 0.016 - O * 0.2 + my * 0.02 + press * 0.004, puck * 0.024 - press * 0.012, 0);
+    move('lidDL', 0, op * 0.012 * (1 - Math.min(1, puck)) + up * op * 0.02 + teeth * 0.026 + dn * 0.02 + O * 0.08 + my * 0.02 - press * 0.004, puck * 0.028 - press * 0.012, 0, 0, 0); jaw('lidDR', up * op * -0.012 - teeth * 0.03 + dn * 0.016 - O * 0.13 + my * 0.02 + press * 0.004, puck * 0.024 - press * 0.012, 0);
   };
   const near = (a, b) => Math.abs(a - b) < 1e-4;
   function lids(s) {

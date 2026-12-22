@@ -57,17 +57,17 @@ defineFx('a0_feng', () => {
  *  0.0–0.9　缝极窄，只漏出一线暖光，光在呼吸。看：那条亮线
  *  0.9–3.7　「我家山顶上，有一盏灯」：机位从缝的侧面慢慢移到正面，光越来越宽，照出两壁一层层的粗石
  *  4.2–5.06「它会笑」：光稳稳的，一动不动（装没事）
- *  5.0–6.5　笑抖（giggle），三四下，越憋越快
- *  6.5–6.75 停。死静
- *  6.75–7.0 光一暗，收成正中一点 —— 下一镜石子就在这里
+ *  5.00–6.50 笑抖（giggle），三四下，越憋越快
+ *  6.50–6.70 停。死静
+ *  6.70–7.00 光一暗，收成正中一点 —— 下一镜石子就在这里
  */
 function s01(t, u, c) {
   c.set('butian', { mode: 'sky' }); const T0 = c.line(1).end - 0.06, g = giggle(t, T0), env = giggle.env(t, T0), dim = at(t, 6.70, 7.0, 'in');
   // 呼吸：三秒半一口气；笑之前屏住
-  const br = 0.5 + 0.5 * Math.sin(t * 1.75 - 0.6), hold = at(t, 4.0, 4.4) * (1 - at(t, 6.6, 6.8)), k = (lerp(0.62 + 0.60 * br, 0.95, hold) + 0.42 * g + 0.10 * env) * (1 - 0.985 * dim);
-  const L = V(0.02 + 0.020 * g, 0.018 * Math.abs(g), -0.95), q = at(t, -1.0, 5.6, 'io'), ang = lerp(0.62, 0.02, q), D = lerp(7.6, 5.6, q);
-  c.fx('a0_feng', { L: L.clone().add(V(0, 0, 0.10)), k, amb: lerp(0.8, 0.25, dim) }); c.fx('a0_deng', { pos: L, r: lerp(1.3, 0.6, dim), k: k * lerp(0.85, 5, dim), core: lerp(0.80 + 0.14 * br + 0.10 * g, 0.34, dim) });
-  c.cam([L.x + Math.sin(ang) * D, -0.10, L.z + Math.cos(ang) * D], [lerp(0.02, L.x, 1), 0, L.z], 15).hand(0.004, 0.35); c.clip(0.5, 60); c.focus(D - 0.8, 0.12);
+  const br = 0.5 + 0.5 * Math.sin(t * 1.75 - 0.6), hold = at(t, 4.0, 4.4) * (1 - at(t, 6.6, 6.8)), k = (lerp(0.62 + 0.60 * br, 0.95, hold) + 0.62 * g + 0.12 * env) * (1 - 0.985 * dim);
+  const L = V(0.02 + 0.045 * g, 0.040 * Math.abs(g), -0.95), q = at(t, -1.0, 5.6, 'io'), ang = lerp(0.62, 0.02, q), D = lerp(7.6, 5.6, q);
+  c.fx('a0_feng', { L: L.clone().add(V(0, 0, 0.10)), k, amb: lerp(0.8, 0.25, dim) }); c.fx('a0_deng', { pos: L, r: lerp(1.3, 0.6, dim), k: k * lerp(0.85, 5, dim), core: lerp(0.80 + 0.14 * br + 0.30 * g, 0.34, dim) });
+  c.cam([0.02 + Math.sin(ang) * D, -0.10, L.z + Math.cos(ang) * D], [0.02, 0, L.z], 15).hand(0.004, 0.35); c.clip(0.5, 60); c.focus(D - 0.8, 0.12);
   c.fx('motes', { pos: [0, 0, -0.6], area: [0.6, 1.6, 2.2], n: 240, colors: [0xffc090, 0xff8a50, 0x803010], int: 0.9 * k, size: [0.0025, 0.008] });
   c.rays(L, 0.12 * k, [1, 0.42, 0.16], 0.9, 1.2); c.post({ exposure: 1.1, bloom: 0.55 }); c.fadeIn(0.22);
 }
@@ -191,7 +191,7 @@ function s03b(t, u, c) {
   // 手：两指从左右捏着石头腰，腕子在上 —— 捏的地方是最低点，掌不碰地
   const h = c.actor('foshou').scale(9).pose('pinch').pose5(PINCH3).pose('release', at(T, 7.22, 7.75) * 0.45).aim([-0.85, -0.5, 0.25], [0.45, -0.9, 0]).at(0, 0, 0).mode('nebula'), g = h.point('tip0').add(h.point('tip1')).multiplyScalar(0.5), pm = h.point('palm').sub(g); h.nu.uSolid.value = 0.97; h.nu.uDim.value = lerp(0.22, 1, at(T, SWAP + 0.02, SWAP + 0.35));
   // 石头的路：掌心先贴着镜头（接上一镜的掌影），退出去，越过云海飞到山顶上空一尺，停一停，落下
-  const S = cp.clone().addScaledVector(f, 2.75).sub(pm).add(V(0.15, -1.0 - 0.35, 0.25)).lerp(V(O.x, O.y + 0.62 * (1 - touch), O.z), fly); S.y += 10 * Math.sin(fly * Math.PI) * (1 - fly);
+  const S = cp.clone().addScaledVector(f, 3.45).sub(pm).add(V(-0.15, -1.0 + 0.05, -0.15)).lerp(V(O.x, O.y + 0.62 * (1 - touch), O.z), fly); S.y += 10 * Math.sin(fly * Math.PI) * (1 - fly);
   s.egg.root.position.copy(S); s.egg.root.rotation.set(0.10 * (1 - fly), 0, 0.08 * (1 - touch) * Math.sin(T * 2.2));
   h.at(S.clone().add(V(0, 1.0, 0)).sub(g).add(V(away * 5, away * 22 + 0.10 * at(T, 7.22, 7.75), -away * 12)));
   cv(c, cam); c.hand(0.008 + 0.25 * (1 - k)); c.clip(lerp(0.3, 0.08, k), 1500); c.fog(HAZE);

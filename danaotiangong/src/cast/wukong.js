@@ -1,6 +1,8 @@
 // 孙悟空。真身（脸、毛、手、脚、尾、眼）在这里；披挂由 wukong_gear.js 并进来。
 //
 // 部件：head trunk hand foot tail ear nail eyeL/R lid* teethU/D tongue tuft(头顶那撮毛，戴冠时收起)，毛：f_head f_trunk f_hand f_tail
+//   身上的皮毛、长毛束（mao / maoD / maoL）、手脚、藤叶裙在 wk_body.js；那里还给 stand neutral relaxed proud sit 换了猴子自己的站坐（背弓、尾巴 S 形，头不挪窝）
+//   要库里原来那副笔直的站姿（主观镜头里手刚好够得着之类），写 pose({ base: 'stand' })
 //   衣甲盖住身子时别列 trunk/f_trunk，改列用得着的碎块：torso uarm(上臂) farm(前臂) thigh shin 与对应的 f_torso f_uarm f_farm f_thigh f_shin
 // 专属方法（都可链式、逐帧无状态）：
 //   w.wink('L'|'R', k)            闭一只眼（连带那侧的颧、嘴角、眉）
