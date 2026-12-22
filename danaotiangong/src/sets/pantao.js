@@ -95,7 +95,7 @@ defineSet('pantao', function* (stage) {
   yield;
   // —— 主角桃：4-1 起幅、沿途 8 颗、橘红那颗
   const HL = [{ p: HERO, s: 0.17, tint: 'bai', len: HLEN, w: 1.62, seed: 0.31 }, ...HOPS.map((h, i) => ({ p: h.p, s: h.s, tint: h.tint, len: 9 + (i % 3) * 2.4, w: 1.15 + (i % 3) * 0.2 }))];
-  const Lh = add(lamps({ items: HL, detail: 2 })), Wh = add(worlds({ items: [{ p: HERO.clone().add(V(0, -HLEN, 0)), s: 1.62, kind: 'cun', seed: 1, yaw: 0.4, tint: 'bai' }], detail: 2 })); yield; const Wp = add(worlds({ items: HOPS.map((h, i) => ({ p: h.p.clone().add(V(0, -HL[i + 1].len, 0)), s: HL[i + 1].w, kind: KD[i % 5], seed: 1, yaw: 0.6 + i * 1.3, tint: h.tint })), detail: 1 }));
+  const Lh = add(lamps({ items: HL, detail: 2 })), Wh = add(worlds({ items: [{ p: HERO.clone().add(V(0, -HLEN, 0)), s: 1.62, kind: 'cun', seed: 1, yaw: 0.4, tint: 'bai' }], detail: 2 })); yield; const Wp = add(worlds({ items: HOPS.map((h, i) => ({ p: h.p.clone().add(V(0, -HL[i + 1].len, 0)), s: HL[i + 1].w, kind: KD[i % 5], seed: i, tint: h.tint })), detail: 0 }));
   const Lo = add(lamps({ items: [{ p: NEST, s: 0.056, tint: 'home', len: 60, w: 1.1, seed: 0.5 }], detail: 2 }));
 
   yield;

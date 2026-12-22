@@ -102,7 +102,7 @@ export default {
   //  3.2–4.9    “一盏没主的灯。”还是看着外头答                                             嘴和侧脸
   //  5.24       切到殿里：圆窗里嵌着一张大得装不下的脸，垂着眼；他是窗沿右边、脸外星空前一个小黑点
   //  5.4–6.9    “找到了，归你。”唇上的星尘跟着每个字亮；他抬起头。镜头退到空御座后面，停住
-  //  7.7–9      切到殿外：没有一扇窗亮着，只有那张脸的暗金从破顶漏出来。8.2 秒，一粒金星从破顶窜出去，往左上，没进黑里 → 接 7-2
+  //  7.7–9      切到殿外：没有一扇窗亮着，只有那张脸的暗金从破顶漏出来。8.2 秒，一粒金星从破顶窜出去，往右上 → 接 7-2
   '7-1': (t, u, c) => {
     const a = c.line(0), b = c.line(1), d = c.line(2), T1 = b.end + 0.38, T2 = c.dur - 1.3, OUT = T2 + 0.55, sh = t < T1 ? 0 : t < T2 ? 1 : 2, say = loud(c, '如来');
     const s = c.set('lingxiao', { broken: 1, flow: 1, seatLamp: 0, dark: 1, cut: 1, roof: sh === 2 ? 1 : 0, lantern: 0, shards: sh === 1 ? 0 : 1, tree: sh ? 0 : 1 - at(t, 0.3, a.end), treeK: sh ? 0 : 1 - at(t, 0.3, b.at), home: sh ? 0 : 1 - at(t, 0.3, b.at), skyRot: SKY[sh],
@@ -151,8 +151,8 @@ export default {
     const w = wu(c).at(P).face([P.x + 1, 0, P.z + [0.62, 0.75, 0.45][i]]).pose('stand'); if (i < 2) w.pose('float', [0.6, 0.45][i]); w.pose('fly', fw); w.lean([38 * fw - 16 * win(q, 0.55, 1.0, 0.3), 0, 0]); w.mood('平静').mood('心疼', [0.35, 0.5, 0.45][i] * at(x, 0.1, 0.5)).expr({ browIn: 0.6, brow: 0.35, squint: 0, wide: 0.25 }, 0.8);
     const lamp = { i, at: Z, lit: 1, cone: [1.5, 1.5, 2.1][i], gain: [1.9, 1.6, 1.05][i] };
     if (i === 0) { // 手一把拢住，灯底下就黑；主人抬头；缩手
-      const r = at(x, -0.30, 0.02, 'out') * (1 - at(x, 0.46, 0.70)), shut = at(x, -0.06, 0.12) * (1 - at(x, 0.44, 0.58)), look = at(x, 0.16, 0.34); lamp.lit = 1 - 0.72 * shut; lamp.cone = 1.5 * (1 - 0.8 * shut);
-      w.arm('L', { p: Z.clone().add(V(-0.19, -0.03, 0.01)), space: 'world', pole: [1, -0.8, 0], fingers: [0.5, 0.35, 1], palm: [-1, 0, 0.1], hand: 'claw' }, r); w.gaze(Z, 1 - look); 
+      const r = at(x, -0.30, 0.02, 'out') * (1 - at(x, 0.46, 0.70)), shut = at(x, -0.06, 0.12) * (1 - at(x, 0.44, 0.58)), look = at(x, 0.16, 0.34); lamp.lit = 1 - 0.9 * shut; lamp.cone = 1.5 * (1 - 0.8 * shut);
+      w.arm('L', { p: Z.clone().add(V(-0.13, -0.05, 0.10)), space: 'world', pole: [1, -0.8, 0], fingers: [0.5, 0.35, 1], palm: [-1, 0, 0.1], hand: 'claw' }, r); w.gaze(Z, 1 - look); 
       const F = G.clone().add(V(KID[0], gy(z, ...KID), KID[1])), up = at(x, 0.20, 0.44), k = c.actor('haizi').scale(0.32).at(F).floor(F.y).face([F.x - 1, 0, F.z + 0.35]).pose('haiStand').pose('haiYang', up);
       k.gaze(V(F.x - 0.5, F.y + 0.05, F.z + 0.4), 1 - up).gaze(Z, up, { head: 0.55 }).mood('平静').mood('好奇', up); w.gaze(F, look, { head: 0.6 }); w.expr({ brow: 0.5 * look, wide: 0.35 * win(x, 0.24, 0.7, 0.12), blink: blink(x, 0.24, 0.14) });
       c.light(3, F.clone().add(V(-0.16, 0.55, 0.16)), WARM, 1.3 * lamp.lit * (1 - spd), 1.3); [[-0.22, 0.10, 0.12], [0.16, 0.14, -0.10], [0.42, 0.09, 0.16]].forEach((o, j) => c.fx('a7_yan', { key: 'yan' + j, p: G.clone().add(V(...o)), h: 0.62 + 0.14 * j, w: 0.07, seed: j, k: (1 - spd) * (0.3 + 0.7 * lamp.lit) })); // 有人在做饭
