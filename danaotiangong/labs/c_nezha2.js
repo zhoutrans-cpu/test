@@ -19,6 +19,8 @@ export default castLab('nezha2', {
     barefoot(w, t, c) { w.pose('neutral'); deck(c); c.orbit([0, .16, .03], 1.4, 35 * D, 14 * D, 18); },
   },
   extra: [
+    { id: 'big', dur: 3, run(t, u, c) { c.set('caststudio'); const w = c.actor('nezha2').at(0, 0, 0).pose('neutral').mood('凶').gaze([.35, 1.15, 4]); deck(c); const e = w.point('eye'); c.orbit([e.x, e.y + .03, e.z - .06], 2, 16 * D, -2 * D, 8.5); c.shadow([0, 1.1, 0], .5); } },
+    { id: 'bigs', dur: 3, run(t, u, c) { c.set('caststudio'); const w = c.actor('nezha2').at(0, 0, 0).pose('neutral').mood('喊').gaze([.35, 1.15, 4]); LIGHTS.hall(c, w); const e = w.point('eye'); c.orbit([e.x, e.y + .03, e.z - .06], 2, -28 * D, 0, 8.5); c.shadow([0, 1.1, 0], .5); } },
     // 六种神态：同一机位，缩小了也要分得开
     ...['凶', '喊', '得意', '愣', '晕', '不服'].map((n) => ({ id: 'x' + n, dur: 3, run(t, u, c) { c.set('caststudio'); const w = c.actor('nezha2').at(0, 0, 0).pose('neutral'); if (n === '晕') w.dizzy(t); else w.mood(n); w.gaze([.35, 1.15, 4]); deck(c); const e = w.point('eye'); c.orbit([e.x, e.y + .01, e.z - .06], 2, 16 * D, -2 * D, 11.5); c.shadow([0, 1.1, 0], .5); } })),
     ...[[0, .35], [0, .9], [1, 0]].map(([lid, open], i) => ({ id: 'm' + i, dur: 3, run(t, u, c) { c.set('caststudio'); const w = c.actor('nezha2').at(0, 0, 0).pose('neutral').expr({ lid, open, blink: false }); const e = w.point('eye'); c.orbit([e.x, e.y - .02, e.z], 1.6, 18 * D, 0, 8); c.shadow([0, 1.1, 0], .4); } })),

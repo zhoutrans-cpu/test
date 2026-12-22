@@ -41,7 +41,7 @@ export const DARK = {
 export const darkLight = (c, s) => {
   const R = V(...DARK.right), Z = V(...DARK.deep), on = (p) => V(p[0], s.height(p[0], p[1]), p[1]), B = on(DARK.big), A = on(DARK.small);
   c.shadow([1, 0.8, 1.2], 2.2); c.rim({ col: 0x9fc0f0, int: 0.5, dir: [-0.55, 0.7, -0.7], p: 2.2 }); c.key({ dir: [-0.75, 0.55, -0.6], int: 0.3 }); c.post({ exposure: 1.2 });
-  c.light(1, B.clone().addScaledVector(Z, 1.15).addScaledVector(R, 0.05).add(V(0, 1.45, 0)), 0x9fc4ff, 5, 6); c.light(2, A.clone().addScaledVector(Z, 0.95).addScaledVector(R, 0.35).add(V(0, 1.15, 0)), 0x9fc4ff, 3, 4.5); c.light(0, [1.32, B.y + 0.62, 1.62], 0x9fc4ff, 0.20, 2.5);
+  c.light(1, B.clone().addScaledVector(Z, 1.15).addScaledVector(R, 0.05).add(V(0, 1.45, 0)), 0x9fc4ff, 5, 6); c.light(2, A.clone().addScaledVector(Z, 0.95).addScaledVector(R, 0.35).add(V(0, 1.15, 0)), 0x9fc4ff, 3, 4.5); c.light(0, [1.22, B.y + 0.74, 1.95], 0x9fc4ff, 0.42, 2.8);
 };
 
 export default {

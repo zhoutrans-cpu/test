@@ -16,15 +16,20 @@ import * as K from './kit.js';
 
 /** 眼睛：虹膜大，下半圈透亮，深色外圈；上眼皮压下来的一道影让眼神“沉”住。uSw 0..1 把虹膜换成一圈圈打转的墨线（晕），左右反着转 */
 const eyeMat = () => mat({ color: 0xffffff, roughness: .25, clearcoat: 1, clearcoatRoughness: .04, bake: true, rim: .1,
-  uniforms: { uIris: { value: new THREE.Color(0x8a4a16) }, uIr: { value: .63 }, uPu: { value: .3 }, uSw: { value: 0 }, uSt: { value: 0 } }, decl: 'uniform vec3 uIris; uniform float uIr, uPu, uSw, uSt;',
+  uniforms: { uIris: { value: new THREE.Color(0x6b3a1c) }, uIr: { value: .63 }, uPu: { value: .3 }, uSw: { value: 0 }, uSt: { value: 0 } }, decl: 'uniform vec3 uIris; uniform float uIr, uPu, uSw, uSt;',
   surf: /* glsl */`float r=length(uv), a=atan(uv.y,uv.x+1e-5), aa=fwidth(r)+.012, k=r/uIr;
     float fib=vnoise(vec3(cos(a)*9.,sin(a)*9.,k*1.6))*.6+vnoise(vec3(cos(a)*22.,sin(a)*22.,k*2.5))*.4;
-    vec3 ir=uIris*mix(vec3(.3,.24,.22),vec3(1.9,1.75,1.5),smoothstep(.45,-.85,uv.y/uIr))*(.7+.6*fib); ir*=1.-.86*smoothstep(.72,.98,k); ir=mix(vec3(.006,.004,.005),ir,smoothstep(uPu-aa,uPu+aa,r));
-    vec3 sc=vec3(.9,.86,.84)*mix(vec3(1.),vec3(1.,.74,.68),smoothstep(.72,1.,r)); s.col=mix(sc,ir,1.-smoothstep(uIr-aa*1.4,uIr+aa*1.4,r));
-    float sh=mix(.42,1.,smoothstep(.72,.2,uv.y-.2*uv.x*sign(p.x)));
-    if(uSw>0.){ float q=fract(r*3.1-sign(p.x)*(a/6.2831853+uSt)); float l=smoothstep(.0,.1,q)*(1.-smoothstep(.42,.52,q)); s.col=mix(s.col,mix(vec3(.93,.88,.82),vec3(.07,.035,.04),l*(1.-smoothstep(.86,.94,r))),uSw); }
-    s.col*=sh*mix(.55,1.,bk.x); s.rough=.3; vec3 nv=normalize((viewMatrix*vec4(n,0.)).xyz);
+    vec3 ir=mix(uIris*.35,vec3(.5,.31,.15),smoothstep(.45,-.9,uv.y/uIr))*(.7+.6*fib); ir*=1.-.86*smoothstep(.72,.98,k); ir=mix(vec3(.006,.004,.005),ir,smoothstep(uPu-aa,uPu+aa,r));
+    vec3 sc=vec3(1.,.97,.95)*mix(vec3(1.),vec3(1.,.74,.68),smoothstep(.72,1.,r)); s.col=mix(sc,ir,1.-smoothstep(uIr-aa*1.4,uIr+aa*1.4,r));
+    float sh=mix(.55,1.,smoothstep(.72,.2,uv.y-.2*uv.x*sign(p.x)));
+    if(uSw>0.){ float q=fract(r*2.5-sign(p.x)*(a/6.2831853+uSt)); float l=smoothstep(.0,.1,q)*(1.-smoothstep(.42,.52,q)); s.col=mix(s.col,mix(vec3(.93,.88,.82),vec3(.07,.035,.04),l*(1.-smoothstep(.86,.94,r))),uSw); }
+    s.col*=sh*mix(.6,1.,bk.x); s.emit+=s.col*.16; s.rough=.3; vec3 nv=normalize((viewMatrix*vec4(n,0.)).xyz);
     s.emit+=(1.-.7*uSw)*vec3(1.,.96,.9)*(3.4*smoothstep(.991,.9955,dot(nv,normalize(vec3(-.25,.3,.92))))+.5*smoothstep(.985,.994,dot(nv,normalize(vec3(.27,-.28,.92)))));` });
+/** 头发：近黑，一丝一丝的细亮线；光泽带按朝向画（法线朝上前方的那一圈），所以会顺着发绺起伏、随镜头滑动，不是画死的一道 */
+const hairM = (st) => mat({ color: 0x0f0a0c, roughness: .5, bake: true, sss: 0x0c0606, rim: .7, side: THREE.DoubleSide, uniforms: { uBand: { value: new THREE.Color(0x8a6e6c) }, ...K.stateU(st) }, decl: `uniform vec3 uBand;${K.STATE}`,
+  surf: /* glsl */`float a1=vnoise2(vec2(uv.x*26.,uv.y*2.5)), a2=vnoise2(vec2(uv.x*70.+5.,uv.y*4.))*lodw(30.)+.5*(1.-lodw(30.)); float st=a1*.55+a2*.45; vec3 nv=normalize((viewMatrix*vec4(n,0.)).xyz);
+    float y=nv.y+(st-.5)*.34, band=exp(-pow(abs(y-.62)/.13,2.))*smoothstep(.0,.35,nv.z+.1); s.col*=(.7+.9*st)*mix(.35,1.,smoothstep(.05,.8,bk.x))*mix(.7,1.15,smoothstep(.3,.65,bk.y));
+    s.col+=uBand*band*(.25+.6*st)*smoothstep(.2,.8,bk.x)*.5; s.rough=mix(.62,.4,st); s.h=st*.0004; s.sss*=.3; bodyState(s,p,wp,n,bk,0.);` });
 /** 各神态里左右脸的差：[左眉, 左眉心, 左嘴角, 左眼皮, 右眉, 右眉心, 右嘴角, 右眼皮]，加在公用表情上。一高一低才有脾气 */
 const SKEW = { 凶: [.5, 0, .1, 0, -.15, -.1, -.12, .1], 喊: [.3, 0, 0, 0, -.1, 0, 0, 0], 得意: [.75, 0, .5, 0, -.45, -.2, -.35, .1], 不服: [.75, 0, -.2, 0, -.35, -.2, .25, .22], 晕: [.35, 0, .3, 0, -.5, 0, -.4, .25], 愣: [.25, 0, 0, 0, -.1, 0, 0, 0] };
 
@@ -34,12 +39,12 @@ export function makeNezha(stage) {
   const skin = K.skinMat({ ...st, color: 0xf3c6a6, lip: 0xc43c34, hair: 0x120c0e, sss: 0x7a2a20 }), eye = eyeMat(), ink = K.hairMat({ color: 0x0d0809, gloss: .2, rim: .15, sss: 0 });
   const petal = (o = {}) => K.hairMat({ ...st, color: 0xf7dcd8, tip: 0xc22630, gloss: .22, sss: 0xc04a50, rim: 1.1, streak: 22, bake: true, ...o });
   const gold = K.metalMat({ ...st, color: 0xdcb25a, trim: 0xf2dc9c, inlay: 0x8f1f1c, rough: .28, wear: .4 }), silk = K.clothMat({ ...st, color: RED, trim: 0xd9b25a, gold: 0xe0b860, pat: K.PAT.yun, freq: 24, gilt: .3, silk: .9 }), pants = K.clothMat({ ...st, color: 0xeee6da, trim: RED, silk: .5 });
-  const hair = K.hairMat({ ...st, color: 0x140c0f, tip: 0x1c1013, gloss: .7, sss: 0x140a0a, rim: .55, bake: true, band: .8, bandN: 1, bandCol: 0x54363c, streak: 30 }), cinn = K.jadeMat({ color: 0xc01420, sss: 0x600810, rough: .3, glow: .15 }), teeth = K.mouthMat(0xf0e6d6);
+  const hair = hairM(st), cinn = K.jadeMat({ color: 0xc01420, sss: 0x600810, rough: .3, glow: .15 }), teeth = K.mouthMat(0xe6d9c8);
   const ling = K.gauzeMat({ ...st, color: 0xa3101c, gold: 0xe0b860, sss: 0x6a0c16, rest: true, alpha: .95 }), tie = K.gauzeMat({ ...st, color: 0xb3161f, gold: 0xb3161f, sss: 0x901a20, rest: true, alpha: 1 });
   const { spear, tassel, armfx, ...geos } = d.geos, sp = new THREE.Group(); sp.add(mesh(spear, K.metalMat({ color: 0xd8dce2, trim: 0xf0d890, inlay: 0x7a1518, rough: .22, inlayRough: .4 }), { cull: false }), mesh(tassel, K.hairMat({ color: 0x8a1016, tip: 0xc8222a, sss: 0x500a0c, rim: .8 }), { cull: false })); sp.userData.len = d.meta.spear;
   const h = (x, y, z) => [x * hu, cy + y * hu, z * hu];
   // 混天绫：两股从脑后的弧顶分开，绕过肩外侧再甩到身后。前段硬（撑住弧形），后段软
-  const sash = (m) => ({ bone: 'chest', sideDir: [0, m, 0], pts: [[-m * .035, 1.332, -.25 - .004 * m], [m * .05, 1.334, -.25 - .002 * m], [m * .17, 1.3, -.25], [m * .32, 1.16, -.2], [m * .37, .96, -.12], [m * .33, .76, -.17], [m * .45, .6, -.4], [m * .6, .58, -.72], [m * .7, .66, -1.05]], n: 19, kind: 'ribbon', width: (u) => .05 + .018 * Math.sin(u * 9), stiff: [70, 4], gravity: .32, drag: 2.6, flutter: 1.1, pad: .02, mat: ling });
+  const sash = (m) => ({ bone: 'chest', sideDir: [0, m, 0], pts: [[-m * .02, 1.334, -.25 - .0015 * m], [m * .05, 1.334, -.25], [m * .17, 1.3, -.25], [m * .32, 1.16, -.2], [m * .37, .96, -.12], [m * .33, .76, -.17], [m * .45, .6, -.4], [m * .6, .58, -.72], [m * .7, .66, -1.05]], n: 19, kind: 'ribbon', width: (u) => .05 + .018 * Math.sin(u * 9), stiff: [70, 4], gravity: .32, drag: 2.6, flutter: 1.1, pad: .02, mat: ling });
   const bunT = (m) => ({ bone: 'head', pts: [[m * (bn[0] + bd[0] * .01), bn[1] - .01, bn[2] - .03], [m * (bn[0] + .05), bn[1] - .01, bn[2] - .08], [m * (bn[0] + .085), bn[1] - .1, bn[2] - .12], [m * (bn[0] + .1), bn[1] - .22, bn[2] - .13]], n: 8, kind: 'ribbon', width: (u) => .013 + .008 * u, stiff: [14, 3], gravity: .5, drag: 2.4, flutter: .8, mat: tie });
   const w = new Actor(stage, {
     ...d, name: 'nezha2', geos, height: H, headH: hd, seed: 33,
@@ -49,7 +54,7 @@ export function makeNezha(stage) {
     sockets: { wheelL: { bone: 'footL', pos: [J.footL[0], -WR * .98, J.footL[2] + .03] }, wheelR: { bone: 'footR', pos: [J.footR[0], -WR * .98, J.footR[2] + .03] }, brow: { bone: 'head', pos: h(0, .19, .4) } },
     props: { spear: sp }, strands: { lingL: sash(1), lingR: sash(-1), tieL: bunT(1), tieR: bunT(-1) },
     moods: {
-      凶: { brow: -.8, browIn: -.35, squint: .18, smile: -.3, open: .16 }, 喊: { brow: -.9, browIn: -.4, squint: .1, open: 1, smile: .1, wide: .25 }, 得意: { brow: .1, browIn: -.15, smile: .75, squint: .45, open: .1 },
+      凶: { brow: -.8, browIn: -.35, squint: .18, smile: -.25, open: .3 }, 喊: { brow: -.9, browIn: -.4, squint: .1, open: 1, smile: .15, wide: .25, mouthY: .7 }, 得意: { brow: .1, browIn: -.15, smile: .75, squint: .45, open: .1 },
       不服: { brow: -.35, browIn: -.45, smile: -.75, lid: .16, pucker: .35, mouthY: .12 }, 晕: { brow: .75, browIn: .5, wide: .3, open: .42, smile: -.15 }, 愣: { brow: .85, browIn: .15, wide: 1, open: .3, pucker: .55 },
     },
   });
@@ -82,7 +87,7 @@ export function makeNezha(stage) {
   const R0 = w.reset.bind(w), C0 = w.commit.bind(w), v = new THREE.Vector3(), ax = new THREE.Vector3(), up = new THREE.Vector3(), ctr = new THREE.Vector3();
   w.reset = () => { R0(); sk.fill(0); swirl = 0; Object.assign(X, { ride: 0, spin: undefined, flame: 1, arms: 0, whirl: 0, sway: 1, armInt: 1, ball: 0, phase: 0, R: .98 }); return w; }; w.reset();
   w.commit = (t, c) => {
-    const T = U.uTime.value, ph = X.spin ?? T * 2.4, B = X.ball, k = Math.max(X.arms, B); C0(t, c); eye.uniforms.uSw.value = swirl; eye.uniforms.uSt.value = T * 1.1;
+    const T = U.uTime.value, ph = X.spin ?? T * 2.4, B = X.ball, k = Math.max(X.arms, B); C0(t, c); eye.userData.u.uSw.value = swirl; eye.userData.u.uSt.value = T * 1.1;
     arms.visible = k > .004; uA.value = clamp(k * 1.1); armM.uniforms.uK.value = .8 * X.armInt * smooth(k * 2);
     if (arms.visible) for (const { P, m, row } of AR) { const e = clamp(k * 1.5 - row * .22), bs = 1 + .45 * B, q = 1 - (1 - e) ** 3, want = [66, 27, -10][row] + 3.5 * X.sway * Math.sin(T * 1.3 + row * 1.7 + (m > 0 ? 0 : .8)), ang = lerp(lerp(-60, want, q) + X.whirl * 360 * m, [90, 30, -30][row], B) + 48; P.rotation.set(0, m * (12 + 6 * row) * q * D * 1, m * ang * D); P.scale.set(m * lerp(.5, 1.12, q) * bs, lerp(.5, 1.12, q) * bs, lerp(.5, 1.12, q) * bs); }
     arms.rotation.y = B * Math.PI / 2; // 旋成火环时，六臂转到环面里辐射开

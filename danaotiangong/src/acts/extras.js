@@ -146,7 +146,7 @@ export function runTitle(t, u, c) {
   const A = c.stage.aspect || 2.2, load = loadNow(), go = clamp(goNow() / GO), tall = smooth((1.5 - A) / 1.0);
   const s = c.set('piantou'), SUN = V(-0.22, 2.45, -1.5);
   // 够那颗光：每 13 秒一回。伸手 → 踮一下 → 够不着；灯往上一躲，抖几下，像在笑
-  const q = ((t % 13) + 13) % 13, re = win(q, 5.2, 8.6, 0.55, 0.7), hop = win(q, 6.15, 6.75, 0.25, 0.3), dodge = win(q, 6.3, 8.4, 0.3, 1.2), gg = giggle(q, 6.75), sunP = SUN.clone().add(V(0.03 * wob(t * 0.3, 2) + 0.030 * gg, 0.05 * Math.sin(t * 0.8) + 0.16 * dodge + 0.018 * gg, 0)), SR = 0.24;
+  const q = ((t % 13) + 13) % 13, re = win(q, 5.0, 8.7, 0.9, 0.9), hop = win(q, 6.15, 6.75, 0.25, 0.3), dodge = win(q, 6.3, 8.4, 0.3, 1.2), gg = giggle(q, 6.75), sunP = SUN.clone().add(V(0.03 * wob(t * 0.3, 2) + 0.030 * gg, 0.05 * Math.sin(t * 0.8) + 0.16 * dodge + 0.018 * gg, 0)), SR = 0.24;
   // 镜头：极慢地推，越推越慢，等多久都不会到头
   const F = lerp(30, 34, tall), push = 1 - Math.exp(-Math.max(0, t) / 70), H = lerp(WIDE.H, 12.4, tall) * (1 - 0.13 * push), m = frameOn(SEAT, { x: lerp(WIDE.x, -0.24, tall), y: lerp(WIDE.y, -0.30, tall), H, fov: F, pitch: WIDE.pitch }, A), p = m.p.clone(), l = m.l.clone().sub(m.p); 
   s.set({ load, A, sunAt: sunP, sunR: SR, laugh: 0, t, cam: m, mistK: 1 - smooth(go * 2.4) });
@@ -157,7 +157,9 @@ export function runTitle(t, u, c) {
   w.arm('R', { p: [0.62, 0.42, 0.30], pole: [1, -0.6, 0], hand: 'grip' }).hold('staff', 'R', { len: 1.5, thick: 1.25, grip: 0.5, spin: t * 0.42 + 0.10 * Math.sin(t * 0.9), axis: [0, 0, 1] });
   w.tail({ lift: -8 + 6 * wob(t * 0.35, 6), curl: 95 + 14 * Math.sin(t * 0.55), side: 26 + 10 * Math.sin(t * 0.8) });
   const k = c.actor('xiaohou').scale(1.12).at(KP).face(180 + 8).pose('sit'); k.head({ pitch: -24 - 8 * re, yaw: -4 + 5 * wob(t * 0.3, 21), roll: 6 * Math.sin(t * 0.5) + 6 * re }).mood('盼');
-  k.arm('R', { p: sunP, space: 'world', pole: [1, -0.4, 0], hand: 'palm' }, re); k.up(0.05 * hop); k.tail({ lift: 4 + 14 * re, curl: 105 + 18 * Math.sin(t * 1.15 + 0.6), side: -30 + 34 * Math.sin(t * 1.15) });
+  // 手的落点放在胳膊够得着的地方，别直接给那颗太阳：目标在三米外，权重刚起一点胳膊就绷直了，看着是“啪”一下弹出去
+  const HR = KP.clone().add(V(0.09, 0.52, 0)), HL = KP.clone().add(V(-0.13, 0.52, 0)), up = (h, d) => h.clone().addScaledVector(sunP.clone().sub(h).normalize(), d).add(V(0, 0.10 * re, 0));
+  k.arm('R', { p: up(HR, 0.42), space: 'world', pole: [1, -0.4, 0], hand: 'palm' }, re).arm('L', { p: up(HL, 0.36), space: 'world', pole: [-1, -0.4, 0], hand: 'palm' }, 0.9 * win(q, 5.8, 8.2, 0.7, 0.9)); k.pose('stand', 0.42 * win(q, 5.6, 8.4, 0.7, 0.8)); k.up(0.06 * hop); k.tail({ lift: 4 + 14 * re, curl: 105 + 18 * Math.sin(t * 1.15 + 0.6), side: -30 + 34 * Math.sin(t * 1.15) });
   // —— 光：全从那颗小太阳来，两个人都是逆光；树那边透过来一点冷的
   c.key({ dir: sunP.clone().sub(V(0, 0.4, 0.4)), col: ORANGE_LIT, int: 3.0 }); c.light(0, sunP, ORANGE_LIT, 9, 9); c.light(1, [-2.8, 1.5, -2.4], 0xe4ecff, 8, 8); c.light(2, [3.0, 1.2, -2.6], 0xb8ccff, 8, 7); c.shadow(V(0, -1, 0.5), 5.5);
   // 开演：距离按比例缩（每一刻都近掉同样的几成），才像被那颗光吸过去；末了暖光盖满，等界面切到 0-1

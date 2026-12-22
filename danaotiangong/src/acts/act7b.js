@@ -194,13 +194,15 @@ if (low > 0) {
   //  8.4–10     悟空愣住，眼睛一眨不眨。停。嘴角先动，“甜。”                                       悟空
   //  10.7–13    五根手指轻轻合拢。机位随影子往下。暖色从额头滑到鼻子，滑到下巴。小猴往前探，没留住
   '7-6': (t, u, c) => {
-    const [a0, a1, a2, a3, a4] = [0, 1, 2, 3, 4].map((i) => c.line(i)), cl = a4.end + 0.32, shut = at(t, cl, cl + 1.25, 'inOut'), dn = at(t, cl + 0.72, cl + 1.62, 'io');
+    const [a0, a1, a2, a3, a4] = [0, 1, 2, 3, 4].map((i) => c.line(i)), cl = a4.end + 0.32, shut = at(t, cl, cl + 1.25, 'inOut'), dn = at(t, cl + 0.86, cl + 1.68, 'io');
     const s = c.set('huaguo', { mode: 'frost', moteAt: [0, 2, 2] }), KP = V(-0.34, s.height(-0.34, 0.45), 0.45), g = KP.y;
     // —— 小猴
     const step = at(t, a3.at - 0.32, a3.at + 0.10), lean = at(t, cl + 1.05, cl + 1.95, 'io'), x = kid(c).at(KP.x + 0.05 * step, g, KP.z).face([1.6, 0, 1.9]).pose('houLookup').alive({ blink: 0 }).mood('盼').mood('好奇', at(t, a2.end + 1.1, a3.at)); idle(x, t, 0.6);
     // —— 指尖。掌从画外右上伸进来，只看得见两三根手指。合拢时托着他的中指不动，别的手指一根接一根从他四周立起来，像拢着
     const cu = (d, a = [6, 9, 6], b = [58, 26, 18]) => { const k = at(t, cl + d, cl + d + 0.95, 'io'); return a.map((v, i) => lerp(v, b[i], k)); };
     const E = V(0.24, g + 1.36, 0.80), h = c.actor('foshou').scale(8).pose('flat').pose('relax', 0.35).pose5({ pinky: cu(0), ring: cu(0.16), index: cu(0.34), thumb: cu(0.50, [6, 6, 6], [26, 22, 26]) }).aim([-1, -0.10, 0.10], [0.04, 1, 0.12]).rock(at(t, cl + 0.2, cl + 2.2)).fade(1); h.at(0, 0, 0); const o = h.point('tip2').clone(); h.at(V(0.64 + 0.8 * dn, g + 0.99 + 1.8 * dn, 0.42 - 0.8 * dn).sub(o)); const T2 = h.point('tip2').clone();
+    if (t > cl - 0.1) { // 挡风那样从旁边拢过来的几根手指，手背朝着我们，他的眼光从指缝里漏出来
+      const k = at(t, cl - 0.12, cl + 0.80, 'io'), h2 = c.actor('foshou', '拢').scale(5).pose('relax', 0.9).pose('cup', 0.22 * k).aim([-0.97, 0.22, 0.10], [-0.10, 0.02, -1]).rock(at(t, cl + 0.2, cl + 2.2)).fade(1); h2.at(0, 0, 0); const o2 = h2.point('tip2').clone(); h2.at(V(-0.04 + 2.1 * (1 - k) + 0.8 * dn, g + 1.42 + 0.15 * (1 - k) + 1.8 * dn, 0.92 - 0.8 * dn).sub(o2)); }
     const away = win(t, a2.end + 0.10, a2.end + 1.35, 0.32, 0.45), KE = V(KP.x + 0.1, g + 0.66, KP.z + 1.5), AW = V(1.7, g + 0.5, 2.6);
     const w = wu(c).scale(1.12).at(T2.x + 0.6, T2.y + 0.3, T2.z).face([-4, 0, 3.4]).pose('prone').gaze(KE).gaze(AW, away, { head: 0.55, chest: 0 }); w.alive({ blink: 0 }).head({ yaw: 6, pitch: -20 + 5 * win(t, a4.at - 0.05, a4.end + 0.2, 0.15, 0.4), roll: 7 * away });
     for (let i = 0; i < 2; i++) w.at(w.w.p.clone().add(E.clone().add(V(0.8 * dn, 1.8 * dn, -0.8 * dn)).sub(w.point('eye'))));
@@ -216,9 +218,9 @@ if (low > 0) {
     c.light(1, ex.clone().addScaledVector(f, lerp(0.40, 0.17, sl)).add(V(0.45 * away, -0.02 - 0.24 * sl, 0.06)), ORANGE_LIT, lerp(0.30, 0.05, sl) * warm, dist + 0.25 * (1 - sl));
     c.fx('wuxing_guang', { a: ek.clone().addScaledVector(V(ex.x - ek.x, ex.y - ek.y, ex.z - ek.z).normalize(), 0.10), b: ex.clone().lerp(V(0.7, g + 0.25, 1.2), away).add(V(0, -0.10, 0)), w0: 0.06, w1: 0.46, k: 0.034 * (1 - 0.4 * away) * (1 - at(t, cl + 0.2, cl + 1.2)) });
     c.fx('a7b_yan', { e: eyesOf(w), r: 0.11, k: 0.55 * (1 - at(t, cl + 0.9, cl + 1.6)) });
-    c.light(2, ek.clone().add(V(-0.50, 0.30, 0.95)), 0xdfe4f4, 3.6 * (1 - dn), 2.0).light(3, ex.clone().add(V(-0.75, 0.5, 0.75)), 0x9cbcf0, 0.55, 1.9);
+    c.light(2, ek.clone().add(V(-0.50, 0.30, 0.95)), 0xdfe4f4, 3.6 * (1 - 0.85 * at(t, cl + 0.05, cl + 0.55)) * (1 - dn), 2.0).light(3, ex.clone().add(V(-0.75, 0.5, 0.75)), 0x9cbcf0, 0.55, 1.9);
     c.key({ dir: [0.45, 0.62, -0.62], col: 0x9cc0f0, int: 0.75 }).fill({ int: 0.16 }).hemi({ int: 0.13 }).rim({ int: 0.7, dir: [0.5, 0.6, -0.6] }); c.post({ exposure: 1.25 });
-    const q = at(t, 0, cl, 'lin'), A = { p: [-0.10, g + 0.84, lerp(6.5, 6.15, q)], l: [-0.04, g + 1.005, 0.5], fov: 14.2 }, B = { p: [ex.x + 0.62, ex.y - 0.02, ex.z + 1.38], l: [ex.x + 0.10, ex.y - 0.01, ex.z], fov: 21 }; cv(c, mixCam(A, B, dn)); c.hand(0.004, 0.35); c.clip(lerp(4.9, 0.08, smooth(dn * 4)), 900); c.shadow([0, g + 1.1, 0.4], lerp(2.4, 1.0, dn)); c.focus(ex, 0.05 + 0.15 * dn);
+    const q = at(t, 0, cl, 'lin'), A = { p: [-0.10, g + 0.84, lerp(6.5, 6.15, q)], l: [-0.04, g + 1.005, 0.5], fov: 14.2 }, B = { p: [ex.x + 0.62, ex.y - 0.02, ex.z + 1.38], l: [ex.x + 0.10, ex.y - 0.01, ex.z], fov: 21 }; cv(c, mixCam(A, B, dn)); c.hand(0.004, 0.35); c.clip(lerp(lerp(4.9, 3.8, at(t, cl - 0.3, cl)), 0.08, smooth(dn * 4)), 900); c.shadow([0, g + 1.1, 0.4], lerp(2.4, 1.0, dn)); c.focus(ex, 0.05 + 0.15 * dn);
     c.say(x, '小猴'); c.say(w, '悟空');
   },
   // 7-7　全片最重要的一格。11.5 秒，三段：脸上一线 → 山上一道两道五道 → 全貌，就是第一个画面
@@ -239,7 +241,7 @@ if (low > 0) {
       x.arm('L', { p: ck.clone().add(V(0.03, -0.035, 0.03)), space: 'world', pole: [1, -1, 0.2], fingers: [-0.35, 0.8, -0.1], palm: [-0.6, 0.1, -0.7], hand: 'relax' }, touch * (1 - 0.35 * up));
       cv(c, mixCam({ p: [e.x + 0.30, e.y - 0.16, e.z + 1.35], l: [e.x + 0.12, e.y - 0.01, e.z], fov: 19 }, { p: [e.x + 0.32, e.y - 0.24, e.z + 1.40], l: [e.x + 0.12, e.y + 0.02, e.z], fov: 19 }, at(t, 0.8, C1, 'io'))); c.clip(0.06, 900); c.focus(e, 0.35);
       // 主光尽量正对着脸：皮肉透光不认影子，光一斜整张脸都会泛红；缝板挡住主光，只漏一线
-      c.key({ dir, col: 0xffa468, int: 3.3 * on }); c.shadow(e0, 3.4); c.fx('a7b_feng', { at: ck.clone().addScaledVector(D, 1.0), dir, n: 1, w: lerp(0.026, 0.085, at(t, 1.9, 2.9)), tilt: 0.22, size: 6 });
+      c.key({ dir, col: 0xffa468, int: 3.3 * on }); c.shadow(e0, 3.4); x.tint(0x7a5a44, 0.4); c.fx('a7b_feng', { at: ck.clone().addScaledVector(D, 1.0), dir, n: 1, w: lerp(0.026, 0.085, at(t, 1.9, 2.9)), tilt: 0.22, size: 6 });
       const fl = (t < 1.15 ? 0.55 + 0.45 * hit(t, 0.28, 6) - 0.5 * win(t, 0.12, 0.27, 0.05, 0.03) - 0.45 * win(t, 0.62, 0.80, 0.05, 0.05) : 0.5) * (1 - 0.8 * at(t, 0.85, 1.15)); c.actor('pangma').at(0.95, g, -0.75).face(-60).pose('side').mood('睡').pulse(t, 0.4 * fl, 0.2).lamp(c, 0, 0.9 * fl);
       c.hemi({ int: 0.05 }).fill({ int: 0.05 }).rim({ col: 0x8fb4ff, int: 0.55, dir: [-0.8, 0.4, -0.5], p: 2.6 }).light(2, e.clone().add(V(-0.7, 0.35, 0.5)), 0x7fa0e0, 0.22, 1.6).light(1, ck.clone().addScaledVector(D, 0.12), ORANGE_LIT, 0.0018 * on, 0.3); return;
     }

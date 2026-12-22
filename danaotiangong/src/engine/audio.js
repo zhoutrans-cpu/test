@@ -86,7 +86,9 @@ export class Sound {
   /** 声音追上了：把轨道对到画面的时间，再把钟交还给声音 */
   _adopt(L) {
     if (Math.abs(L.el.currentTime - this.pos) > 0.3) { // 差得不多就不跳，让 now() 慢慢追平
-      if (wall() - (this.adoptW || -9) < 0.8) return; this.adoptW = wall(); L.gain = 0; this._vol(L); this._jump(L, this.pos + 0.05); this._ramp(); return; }
+      if (wall() - (this.adoptW || -9) < 0.8) return; this.adoptW = wall();
+      for (const t of this.tracks) if (!t.bad && t.want) { t.gain = 0; this._vol(t); this._jump(t, this.pos + 0.05); } // 两条轨一起跳：只跳主轨的话，配音会错位响上一小会儿
+      this._ramp(); return; }
     this._to('audio');
   }
   /** 配音对齐到主轨。两个 <audio> 各走各的钟，开头总会差几毫秒到几十毫秒：小差用一点点快慢追平（听不出来），差得离谱才静音硬跳 */
