@@ -1,0 +1,107 @@
+// 导演台：时间轴 + 镜头上下文 c。每个镜头是 run(t, u, c)：t 为镜头内秒数，u 为 0..1；同样的 t 必须得到同样的画面。
+import * as THREE from 'three';
+import { U, Q } from './globals.js';
+import { Pool } from './registry.js';
+import { V, clamp, smooth, wob2, hit, polar } from '../lib/util.js';
+
+const v3 = (p) => (p && p.isVector3 ? p : p && p.isObject3D ? p.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(...p));
+
+export class Ctx {
+  constructor(film) { this.film = film; this.stage = film.stage; this.pool = film.pool; this.THREE = THREE; }
+  begin(shot, t, T) { this.shot = shot; this.t = t; this.dur = shot.dur; this.u = clamp(t / shot.dur); this.T = T; }
+
+  // —— 实体
+  /** 布景：显示并套用它自带的光色方案。opts 交给布景的 set(opts)。 */
+  set(name, opts, { look = true } = {}) { const e = this.pool.get('set', name); if (look && e.look) this.stage.applyLook(e.look); e.set?.(opts || {}, this); return e; }
+  /** 角色。同名多个实例用 key 区分：c.actor('xiaohou', 2) */
+  actor(name, key = '') { return this.pool.get('actor', name, key); }
+  /** 特效/道具。opts.key 区分同类多个；其余参数交给 set(opts)。 */
+  fx(name, opts = {}) { const e = this.pool.get('fx', name, opts.key ?? ''); e.set?.(opts, this); return e; }
+
+  // —— 摄影机
+  cam(pos, look, fov = 35, roll = 0) { const s = this.stage; s.camPos.copy(v3(pos)); s.camLook.copy(v3(look)); s.fov = fov; s.roll = roll; return this; }
+  /** 围绕 center 的球坐标机位：az 方位角(0=正前方 +z)、el 仰角，弧度 */
+  orbit(center, r, az, el, fov = 35, roll = 0) { const c = v3(center); return this.cam(V(c.x + Math.sin(az) * Math.cos(el) * r, c.y + Math.sin(el) * r, c.z + Math.cos(az) * Math.cos(el) * r), c, fov, roll); }
+  /** 手持/漂浮：k≈0.02 很稳的呼吸感，0.15 明显手持 */
+  hand(k = 0.03, speed = 0.5) { const t = this.T * speed; this.stage.jit.add(V(wob2(t, 1) * k, wob2(t, 2) * k * 0.8, wob2(t, 3) * k * 0.5)); this.stage.jitR += wob2(t, 4) * k * 0.05; return this; }
+  /** 冲击抖动：k≈0.1 轻，0.5 重 */
+  shake(k) { if (k > 0.0005) { const t = this.T * 17; this.stage.jit.add(V(wob2(t, 5) * k, wob2(t, 6) * k, wob2(t, 7) * k * 0.4)); this.stage.jitR += wob2(t, 8) * k * 0.09; } return this; }
+  clip(near, far) { this.stage.clip = [near, far]; return this; }
+  up(v) { this.stage.camUp.copy(v3(v)); return this; }
+  /** 对焦：target 为世界点或距离；aperture 0 关，0.3 浅，1 很浅 */
+  focus(target, aperture = 0.5, near = 1) { this.stage.focusAt = typeof target === 'number' ? target : v3(target).clone(); this.stage.post.p.aperture = aperture; this.stage.post.p.near = near; return this; }
+
+  // —— 光色
+  look(look, k = 1) { this.stage.applyLook(look, k); return this; }
+  key(o) { return this.look({ key: o }); }
+  fill(o) { return this.look({ fill: o }); }
+  hemi(o) { return this.look({ hemi: o }); }
+  env(id, k, rot) { return this.look({ env: { id, k, rot } }); }
+  fog(o) { return this.look({ fog: o }); }
+  rim(o) { return this.look({ rim: o }); }
+  /** 四盏无影点光源 i=0..3；int 约等于坎德拉，1 米处亮度 = int */
+  light(i, pos, color = 0xffffff, int = 10, dist = 0) { const p = this.stage.pts[i]; p.position.copy(v3(pos)); p.color.set(color); p.intensity = Math.max(0, int); p.distance = dist; return this; }
+  /** 阴影覆盖范围：以 center 为中心、半径 r 米。主体特写用小半径，阴影才清晰 */
+  shadow(center, r = 6) { this.stage.sh.c.copy(v3(center)); this.stage.sh.r = r; return this; }
+  wind(x, y, z, k = 1) { U.uWind.value.set(x, y, z, k); return this; }
+
+  // —— 后期
+  post(o, k = 1) { this.stage.postSet(o, k); return this; }
+  flash(k, col) { const p = this.stage.post.p; if (k > p.flash) { p.flash = k; if (col) p.flashCol = col; } return this; }
+  /** 在镜头第 a 秒闪一下 */
+  bang(a, k = 1, decay = 5, col) { return this.flash(hit(this.t, a, decay) * k, col); }
+  fade(k, col) { const p = this.stage.post.p; p.fade = Math.max(p.fade, clamp(k)); if (col) p.fadeCol = col; return this; }
+  fadeIn(d = 0.8, col) { return this.fade(1 - smooth(this.t / d), col); }
+  fadeOut(d = 0.8, col) { return this.fade(smooth((this.t - (this.dur - d)) / d), col); }
+  rays(pos, k = 0.6, col, len = 0.85, thr = 0.8) { const p = this.stage.post.p; p.rays = k; p.raysPos = v3(pos).clone(); if (col) p.raysCol = col; p.raysLen = len; p.raysThr = thr; return this; }
+  /** 平面镜反射：镜面高度 y；地面/水面材质的 surf 里要写 s.emit += mirror(wp, n, 模糊) * 强度 */
+  mirror(y = 0, k = 1) { this.stage.mir = { y, k }; return this; }
+  /** 体积云/雾（见 volume.js 的预设名） */
+  vol(name, o = {}) { this.stage.post.vol?.use(name, o); return this; }
+}
+
+export class Film {
+  /** shots: [{ id, act, dur, run, lines, ... }]，start 由这里累加 */
+  constructor(stage, shots, extras = {}) {
+    this.extras = extras; this.stage = stage; this.pool = new Pool(stage); this.c = new Ctx(this); this.T = -1; this.errors = {};
+    let s = 0; this.shots = shots.map((x) => { const o = { lines: [], ...x, start: s }; s += o.dur; return o; }); this.total = s; this.cur = null;
+  }
+  at(T) { const a = this.shots; let lo = 0, hi = a.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; a[m].start <= T ? (lo = m) : (hi = m - 1); } return a[lo]; }
+  /** 只算状态，不渲染 */
+  pose(shot, t) {
+    const T = shot.start + t; U.uTime.value = T; this.stage.reset(); this.stage.post.vol?.reset(); this.pool.begin(); this.c.begin(shot, t, T);
+    try { shot.run(t, clamp(t / shot.dur), this.c); } catch (e) { if (!this.errors[shot.id]) { this.errors[shot.id] = e; console.error(`[镜头 ${shot.id} @${t.toFixed(2)}] ${e.stack || e}`); } }
+    for (const e of this.pool.used) e.commit?.(t, this.c);
+  }
+  sim(dt, reset) { const f = (this.simNo = (this.simNo || 0) + 1); for (const e of this.pool.used) { if (!e.simStep) continue; if (reset || e._simNo !== f - 1) e.simReset?.(); if (dt > 0) e.simStep(dt); e._simNo = f; } }
+  /** 按影片绝对时间显示 */
+  show(T, o) { T = clamp(T, 0, this.total - 1e-3); const shot = this.at(T); this.frame(shot, T - shot.start, o); this.T = T; return shot; }
+  /** 显示正片之外的镜头（片头页背景、片尾页背景） */
+  extra(id, t, o) { const s = this.extras[id]; if (s) { s.start ??= 20000; this.frame(s, t, o); this.T = -1; } return s; }
+  frame(shot, t, { render = true, out = null } = {}) {
+    const dt = shot === this.cur ? t - this.ct : -1, cont = dt >= 0 && dt < 0.12;
+    if (!cont) {
+      // 换镜头或跳转：从约 1 秒前预滚，让布料、尾巴、飘带自然跟上（此时 t 会是负数，镜头函数要能容忍）
+      const n = Math.ceil((shot.preroll ?? 0.9) * 30);
+      for (let i = n; i > 0; i--) {
+        this.pose(shot, t - i / 30); this.stage.commit();
+        if (i === n && ![...this.pool.used].some((e) => e.simStep)) break;
+        this.sim(i === n ? 0 : 1 / 30, i === n);
+      }
+      this.stage.post.hasPrev = false;
+    }
+    this.pose(shot, t); this.stage.commit(); this.sim(cont ? dt : 1 / 30, false);
+    this.cur = shot; this.ct = t;
+    if (render) { this.stage.r.info.reset(); this.stage.render(out); }
+  }
+  lineAt(T) { const s = this.at(T), t = T - s.start; for (const l of s.lines) if (t >= l.at && t < l.at + l.dur) return l; return null; }
+  /** 开场准备：① 把每个镜头用到的角色布景都建出来 ② 并行编译全部着色器（Windows 上逐个编译会很慢） ③ 每镜渲一帧，让贴图与缓冲进显存 */
+  async warm(on) {
+    const all = [...this.shots, ...Object.entries(this.extras).map(([id, s]) => Object.assign(s, { id, start: s.start ?? 20000 }))], n = all.length, breath = () => new Promise((r) => setTimeout(r)), st = this.stage;
+    for (let i = 0; i < n; i++) { for (const k of [0.02, 0.35, 0.7, 0.98]) this.pose(all[i], all[i].dur * k); on?.((0.55 * (i + 1)) / n); await breath(); }
+    st.commit(); await Promise.race([st.r.compileAsync(st.scene, st.camera).catch(() => {}), new Promise((r) => setTimeout(r, 30000))]); on?.(0.75);
+    for (let i = 0; i < n; i++) { this.frame(all[i], all[i].dur * 0.55); on?.(0.75 + (0.25 * (i + 1)) / n); await breath(); }
+    this.T = -1; this.cur = null;
+  }
+}
+export { THREE, V, polar, Q };
