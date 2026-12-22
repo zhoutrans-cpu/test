@@ -72,7 +72,7 @@ defineSet('jianzhen', function* (stage) {
     },
     reset() { fleet.reset(); O = { hero: null, heroLean: 0, heroLamp: 0.42, swing: [0, 0], heroDir: [0, 1], deck: false, pier: false, heroScale: null, wreck: null, hook: null, haze: null, disc: null }; },
     set(q, c) { const f = {}; for (const k in q) if (k in O) { if (q[k] !== undefined) O[k] = q[k]; } else f[k] = q[k]; fleet.set(f);
-      if (O.pier && c) c.light(3, [FINGER[0] - 4.6, FINGER[1] + 4.4, FINGER[2] - 2.2], 0xdce8ff, 60, 15); // 从船头左上后方打来的一盏冷白，把龙头从船帆里剪出来（占用 3 号灯，镜头里再叫 c.light(3) 就归镜头）
+      if (O.pier && c) c.light(3, [FINGER[0] - 4.6, FINGER[1] + 4.4, FINGER[2] - 2.2], 0xdce8ff, 38, 15); // 从船头左上后方打来的一盏冷白，把龙头从船帆里剪出来（占用 3 号灯，镜头里再叫 c.light(3) 就归镜头）
     },
     commit() {
       g2.visible = !!O.hero; SM1.userData.u.uLampK.value = O.heroLamp; deck.visible = O.deck; pier.visible = O.pier;

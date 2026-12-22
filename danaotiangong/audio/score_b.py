@@ -104,7 +104,7 @@ def M14(c):
     c.mark(lo, '够'); y = shut(M.out(-25), hd + .06, .16)      # 他屏住气，音乐也屏住；到“嗒”之前是空的
     n = N(pk); t = T(n); g = np.minimum(1, t / 1.6) * (1 + .06 * np.sin(2 * np.pi * .4 * t)); d = sum(np.sin(2 * np.pi * h * t + p) * k for h, p, k in ((36.71, 0, .5), (73.42, .4, 1.), (110.3, 1., .10), (146.83, 2., .16), (220.4, .3, .07))) * g; low_ = st(fade(d.astype(np.float32), .4, .045), 0, 0) * db(-32.5)   # 那个低音：D，全片的地
     G = Mix(2.6 + 2, 'hall'); e = near(c, '4-3', '两个音', l1.end + .12, l1.end - .02, l1.end + .5) - .02; h = .56; G.add('五一', plucked('guzheng', [nt(0, h, 'A3', .36), nt(h, 1.4, 'D4', .32, 'v')], -.1, length=4.5), .02, -30, .4)
-    c.mark(e + .02, '「5,」'); c.mark(e + .02 + h, '「1」'); return lay(N(max(E, e + h) + 3), (wu(c, y, '4-3'), 0), (low_, 0), (G.out(-31), e))
+    c.mark(e + .02, '「5,」'); c.mark(e + .02 + h, '「1」'); return shut(lay(N(max(E, e + h) + 3), (wu(c, y, '4-3'), 0), (low_, 0), (G.out(-31), e)), E + 1., 1.)      # 尾巴只许拖进下一镜一秒：4-4 屏住的时候，连上一条的余响都不能剩
 
 @cue('M15', '4-4', end='4-4')
 def M15(c):
@@ -261,8 +261,8 @@ def M20b(c):
 @cue('M20c', ('5-8', 1.), end='5-8')
 def M20c(c):
     """铁环“咔”地一紧，裂纹亮了一下：和开场那块石头被按住时，是同一口气。一共两紧，第二回更响，正踩在“越压越亮”上；都只一闪，来不及站住"""
-    l0, l1 = c.line('5-8', 0), c.line('5-8', 1); ts = sorted({h for k in ('咔', '收紧', '箍') for h in c.hits('5-8', k) if h > l0.t}); ts = [t for i, t in enumerate(ts) if not i or t - ts[i - 1] > .5][:2] or [c.missed('5-8', '咔|收紧|箍', max(c.at('5-8', 4.5), l0.end + .4)), max(c.at('5-8', 6.1), l1.t + .1)]; M = Mix(max(c.len, ts[-1]) + 1.5, 'cave')
-    for i, t in enumerate(ts): M.add('亮', fade(ya(1. + .25 * i, 1., 4 + i)[N(.15):], .004, .2), t, -28 + 2.5 * i if len(ts) > 1 else -26, .4); c.mark(t, f'一闪{i + 1}')
+    l0 = c.line('5-8', 0); t1 = near(c, '5-8', '咔 收紧 箍', max(c.at('5-8', 4.5), l0.end + .4), l0.end + .02, c.at('5-8', 5.4)); ts = [t1, near(c, '5-8', '咔 收紧 箍', max(c.at('5-8', 6.1), t1 + 1.2), t1 + .6, c.at('5-8', 7.6))]; M = Mix(max(c.len, ts[-1]) + 1.5, 'cave')
+    for i, t in enumerate(ts): M.add('亮', fade(ya(1. + .25 * i, 1., 4 + i)[N(.15):], .004, .2), t, -28 + 2.5 * i, .4); c.mark(t, f'一闪{i + 1}')
     return M.out(-27)
 
 @cue('M20d', ('5-9', 2.2), end='5-9')

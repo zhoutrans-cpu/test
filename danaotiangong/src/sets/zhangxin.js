@@ -6,7 +6,7 @@ import { defineSet } from '../engine/registry.js';
 import { makeSky } from '../engine/sky.js';
 import { mat, fx, mesh } from '../engine/mat.js';
 import { V, clamp, lerp, smooth, noise3, fbm3, TAU } from '../lib/util.js';
-import { weave, weaveG } from './kit/crag.js';
+import { weave, weaveG, CREV } from './kit/crag.js';
 
 /**
  * 投射光斑：两只眼睛的光落在任何受光材质上。用法：
@@ -19,21 +19,34 @@ float eye1(vec3 wp, vec3 e){ vec3 v=wp-e; float d=dot(v,uEyD); if(d<.02) return 
 vec3 eyeSpot(vec3 wp, vec3 n){ if(uEyK.x<=0.) return vec3(0.); float nl=max(dot(n,-uEyD),0.)*.85+.15*smoothstep(-.3,.3,dot(n,-uEyD)); return vec3(1.,.195,.045)*(eye1(wp,uEyA)+eye1(wp,uEyB))*nl*uEyK.x; }`;
 export function aimEyes({ from, to, k = 1, gap = 0.12, spread = 0.10, near = 0.05 }) { const f = from.isVector3 ? from : V(...from), d = (to.isVector3 ? to.clone() : V(...to)).sub(f).normalize(), s = V().crossVectors(d, V(0, 1, 0)).normalize().multiplyScalar(gap / 2); EYE_U.uEyA.value.copy(f).add(s); EYE_U.uEyB.value.copy(f).sub(s); EYE_U.uEyD.value.copy(d); EYE_U.uEyK.value.set(k, near, spread, 0); return d; }
 
-/** 佛掌的皮：暗朱漆底，凸处磨出金箔；一道道细棱是掌纹、指纹。uv.x=棱的相位（几何里算好） */
+/**
+ * 佛掌的皮：冷青铜。颜色压得很素、很暗，暖色一点不给——他的眼睛照到哪里，哪里才暖。uv.x=指纹的相位（几何里算好）。
+ * 掌纹是柔和的暗沟：没有描边、没有轮廓光（s.rim=0），沟的坡走解析梯度，不会碎成锯齿亮线；指纹近处清楚，远了、高了就化开。
+ */
 const palmSkin = () => mat({
-  color: 0x8a6232, roughness: 0.55, metalness: 0.3, bake: true, envMapIntensity: 0.5, rim: 1, uniforms: { ...EYE_U }, decl: EYE_GLSL,
-  surf: /* glsl */`float cv=smoothstep(.30,.70,bk.y), v=vnoise(p*.9)*.55+vnoise(p*3.1)*.45, g=vnoise(p*11.)*.6+vnoise(p*27.)*.4; float ph=uv.x+(vnoise(p*.55)-.5)*.9; float aw=fwidth(ph); float rd=mix(.5,sin(ph*6.2831853)*.5+.5,1.-smoothstep(.25,.7,aw)); rd=mix(rd,.5,.62*smoothstep(3.2,1.2,wp.y)*step(wp.x,1e5)); float pore=smoothstep(.80,.95,vnoise(vec3(ph*1.,uv.y*2.6,3.)))*rd;
-    float leaf=smoothstep(.25,.70,v*.45+rd*.30+cv*.35); vec3 c=mix(vec3(.105,.030,.016),vec3(.42,.255,.095),leaf); c*=mix(.30,1.12,cv)*(.72+.45*rd)*(.86+.26*g); c=mix(c,vec3(.055,.018,.011),bk.z*.92); c*=mix(.35,1.,bk.x);
-    float dn=smoothstep(3.2,1.2,wp.y); vec3 cw=worley(vec3(wp.x,wp.y*.4,wp.z)*.50+(vnoise(wp*.6)-.5)*.35+(vnoise(wp*3.4)-.5)*.10); float ce=cw.y-cw.x, ck=(1.-smoothstep(.008,.055+aw*.02,ce))*smoothstep(.30,.52,vnoise(wp*.16+9.))*dn*(1.-smoothstep(22.,60.,length(wp.xz))); float lip=(1.-smoothstep(.05,.20,ce))*dn; c=mix(c*(1.+.22*lip),vec3(.030,.010,.007),ck*.93); c*=mix(1.,.70+.55*cw.z,dn);
-    s.col=c; s.metal=mix(.10,.62,leaf)*(1.-bk.z); s.rough=mix(.66,.40,leaf)+.12*(g-.5); s.h=(rd*mix(.035,.022,dn)-ck*.10+lip*.018-pore*.02+g*.010+v*.05)*(1.-bk.z*.8); s.sss=vec3(.20,.055,.02); s.rim=.55*(1.-bk.z);
-    s.emit+=eyeSpot(wp,n)*(c*3.2+.045)*(.75+.5*rd);`,
+  color: 0x6a6c64, roughness: 0.6, metalness: 0.2, bake: true, envMapIntensity: 0.4, rim: 0, uniforms: { ...EYE_U }, decl: EYE_GLSL + CREV,
+  surf: /* glsl */`float cv=smoothstep(.30,.70,bk.y), v=vnoise(p*.9)*.55+vnoise(p*3.1)*.45, g=vnoise(p*11.)*.6+vnoise(p*27.)*.4*lod(27.)+.2*(1.-lod(27.)); float dn=smoothstep(3.2,1.2,wp.y), far=length(cameraPosition-wp);
+    float ph=uv.x+(vnoise(p*.55)-.5)*.9, aw=fwidth(ph), keep=(1.-smoothstep(.16,.50,aw))*(1.-.80*smoothstep(7.,24.,far))*mix(1.-.75*smoothstep(4.,17.,wp.y),.34,dn); float rd=.5+.5*sin(ph*6.2831853)*keep;
+    vec3 wq=vec3(vnoise(wp*.5),vnoise(wp*.5+9.),vnoise(wp*.5+21.))-.5, n1, n2; const vec3 S1=vec3(.42,.30,.24), S2=vec3(.62,.5,1.35); vec4 k1=crev(wp*S1+wq*.9,n1), k2=crev(wp*S2+wq*1.3+5.,n2); vec3 G1=n1*S1, G2=n2*S2; float a1=max(length(G1-n*dot(G1,n)),.08), a2=max(length(G2-n*dot(G2,n)),.12), hz=dn*(1.-smoothstep(18.,46.,length(wp.xz)));
+    float w1=.13+.12*v, w2=.060+.05*g, x1=k1.x/a1/w1, x2=k2.x/a2/w2, c1=exp(-x1*x1)*smoothstep(.34,.50,k1.y)*k1.z*hz, c2=exp(-x2*x2)*smoothstep(.50,.66,k2.y)*k2.z*hz*.65, big=bk.z*.9;
+    float leaf=smoothstep(.25,.75,v*.5+rd*.22+cv*.40); vec3 c=mix(vec3(.050,.050,.044),vec3(.300,.262,.190),leaf); c=mix(c,vec3(.075,.125,.112),.55*smoothstep(.45,.75,vnoise(p*1.3+40.)*.7+g*.3)*(1.-.6*cv)); /* 凹处一点铜绿 */
+    c*=mix(.42,1.12,cv)*(.80+.34*rd)*(.88+.22*g); c*=(1.-.84*max(big,c1))*(1.-.74*c2); c*=mix(.35,1.,bk.x); s.col=c; s.metal=mix(.05,.38,leaf)*(1.-big); s.rough=mix(.74,.52,leaf)+.10*(g-.5); s.ao=1.-.55*max(max(c1,c2),big); s.rim=0.; s.sss=vec3(.030,.030,.028);
+    s.h=(rd*mix(.030,.010,dn)+v*.05)*(1.-bk.z*.8); s.g+=n1*S1/length(S1*n1)*c1*x1*.95+n2*S2/length(S2*n2)*c2*x2*.80;
+    float lum=dot(c,vec3(.33)); s.emit+=eyeSpot(wp,n)*(lum*3.0+.045)*(.72+.56*rd)*(1.-.5*max(c1,c2));`,
 });
+/**
+ * 人和佛掌的比例，7-4、7-5 共用这一份：手长 = 16 × 人的 scale。站着的他约是掌宽的四分之一，坐着时两膝之间约是掌宽的六分之一——大全里读得出人形，近了也仍是“坐在一只手里”。
+ *   7-4：c.actor('foshou').scale(150)、wk(c).scale(PALM.manFor(150))；7-5：wk(c)（原大）、c.actor('foshou').scale(PALM.handFor(1))
+ *   cam5 是 7-5 升起来以后的落幅（人原大、掌心在原点）：整只手和他手里的核都在画里。
+ */
+export const PALM = { hand: 16, handFor: (man = 1) => 16 * man, manFor: (hand) => hand / 16, cam5: { p: [-0.13, 8.6, 8.4], l: [0, 0.3, 0.8], fov: 33 } };
 /** 掌纹：三道大纹 + 干裂般的细纹。返回 [凹深 0..1, 裂纹 0..1] */
 function creases(x, z) {
   const wx = x + 2.4 * (noise3(x * 0.09, z * 0.09, 1) - 0.5) + 0.7 * (noise3(x * 0.5, z * 0.5, 5) - 0.5), wz = z + 2.4 * (noise3(x * 0.09, z * 0.09, 8) - 0.5) + 0.7 * (noise3(x * 0.5, z * 0.5, 9) - 0.5);
   const L = [[wz - 5.2 - 0.013 * (wx - 4) ** 2, 0.9], [wz + 6.5 + 0.35 * wx - 0.01 * wx * wx, 1.0], [wx - 9 - 0.03 * (wz + 4) ** 2, 0.85], [wx * 0.8 + wz * 0.6 + 14, 0.7]]; let d = 0; for (const [q, w] of L) d = Math.max(d, w * Math.exp(-((q / 0.42) ** 2)), 0.45 * w * Math.exp(-((q / 1.7) ** 2)));
   const n1 = Math.abs(noise3(wx * 0.33 + 3, wz * 0.33, 2.2) * 2 - 1), n2 = Math.abs(noise3(wx * 0.8 + 13, wz * 0.62, 4.2) * 2 - 1), m = smooth((noise3(x * 0.12 + 7, z * 0.12, 3) - 0.34) * 3.5); return [d, Math.max(Math.exp(-n1 * 22) * 0.8, Math.exp(-n2 * 17) * 0.5) * m];
 }
+const BRONZE = new THREE.Color();
 /** 柱子在哪：轴心 (x,z)、半径 */
 export const PILLAR = { x: -13.6, z: -6.4, r: 9.4 };
 
@@ -65,12 +78,13 @@ defineSet('zhangxin', function* (stage) {
     /** 柱面上的点：deg 绕柱角度（32 正对悟空与镜头，越大越靠左近，越小越靠右远），y 高度 */
     wallAt: (deg, y = 3.7) => { const a = deg * Math.PI / 180; return V(PILLAR.x + 10.3 * Math.cos(a), y, PILLAR.z + 10.3 * Math.sin(a)); },
     cams: { '7-3': { a: { p: [6.2, 1.15, 15.5], l: [-2.9, 4.3, -2], fov: 40 }, b: { p: [1.8, 1.25, 6.2], l: [-1.9, 1.75, -1.6], fov: 36 }, c: { p: [-0.35, 1.00, 1.52], l: [0.98, 1.00, 0.02], fov: 30 } } },
-    look: { key: { dir: [0.5, 0.75, 0.35], col: 0xd9a968, int: 0.62 }, fill: { dir: [-0.6, 0.3, 0.5], col: 0x4a5c9a, int: 0.12 }, hemi: { sky: 0x2a3050, gnd: 0x1c1008, int: 0.16 }, env: { id: 'studio', k: 0.05 }, fog: { col: 0x030409, sun: [0, 0, 0], dens: 0.011, hk: 0, hy: 0, max: 0.985 }, rim: { col: 0xc89a5a, int: 0.4, dir: [0.2, 0.8, -0.5], p: 3 }, bg: 0x010104, post: { exposure: 1.08, bloom: 0.6, bloomThr: 0.75, bloomWide: 0.55, vig: 0.42, grain: 0.034, ca: 0.2, sat: 1.02 } },
+    look: { key: { dir: [0.5, 0.75, 0.35], col: 0xb8c4c0, int: 0.50 }, fill: { dir: [-0.6, 0.3, 0.5], col: 0x4a5c9a, int: 0.12 }, hemi: { sky: 0x2a3848, gnd: 0x0c1010, int: 0.16 }, env: { id: 'studio', k: 0.05 }, fog: { col: 0x030409, sun: [0, 0, 0], dens: 0.011, hk: 0, hy: 0, max: 0.985 }, rim: { col: 0x9fb4c0, int: 0.4, dir: [0.2, 0.8, -0.5], p: 3 }, bg: 0x010104, post: { exposure: 1.08, bloom: 0.6, bloomThr: 0.75, bloomWide: 0.55, vig: 0.42, grain: 0.034, ca: 0.2, sat: 1.02 } },
     reset() { o = {}; EYE_U.uEyK.value.x = 0; },
-    /** mode; eyes: { from 两眼中间, to 看着的点, k 0..1 (捂眼=0), gap 瞳距, spread 光斑发散, beam 光丝亮度, len 光丝长(米), fall 衰减, dot 远看时两点的大小(弧度) 0 不画 } */
+    /** mode; cool 0..1（默认 .82）把镜头里写的暖主光压成冷青铜，0 = 主光写什么是什么；eyes: { from 两眼中间, to 看着的点, k 0..1 (捂眼=0), gap 瞳距, spread 光斑发散, beam 光丝亮度, len 光丝长(米), fall 衰减, dot 远看时两点的大小(弧度) 0 不画 } */
     set(q) { Object.assign(o, q); },
-    commit() {
-      const { mode = 'near', eyes: e } = o; near.visible = mode === 'near'; const k = e ? e.k ?? 1 : 0; for (const b of beams) b.visible = k > 0.003 && (e.beam ?? 0.12) > 0; dots.visible = k > 0.003 && (e.dot || 0) > 0; if (!e) return;
+    commit(t, c) {
+      const { mode = 'near', eyes: e, cool = 0.82 } = o; if (cool > 0) { const K = stage.key, l = K.color.r * 0.2126 + K.color.g * 0.7152 + K.color.b * 0.0722; K.color.lerp(BRONZE.setRGB(0.76 * l, 1.0 * l, 1.05 * l), cool); } // 掌心里除了他的眼睛，谁也不许带暖色
+      near.visible = mode === 'near'; const k = e ? e.k ?? 1 : 0; for (const b of beams) b.visible = k > 0.003 && (e.beam ?? 0.12) > 0; dots.visible = k > 0.003 && (e.dot || 0) > 0; if (!e) return;
       const f = e.from.isVector3 ? e.from : V(...e.from), d = aimEyes({ ...e, k: k * (e.power ?? 1) }), s = V().crossVectors(d, V(0, 1, 0)).normalize().multiplyScalar((e.gap ?? 0.12) / 2);
       beams.forEach((b, i) => { const u = b.material.uniforms; u.uO.value.copy(f).addScaledVector(s, i ? -1 : 1).addScaledVector(d, e.start ?? 0.04); u.uD.value.copy(d); u.uL.value = e.len ?? 5; u.uS.value = (e.spread ?? 0.1) * 0.8; u.uW.value = e.w0 ?? 0.02; u.uFa.value = e.fall ?? 2.2; u.uK.value = k * (e.beam ?? 0.12); });
       if (dots.visible) { for (let i = 0; i < 2; i++) dots.setMatrixAt(i, m4.makeTranslation(f.x + s.x * (i ? -1 : 1) * (e.dotGap ?? 1), f.y, f.z + s.z * (i ? -1 : 1) * (e.dotGap ?? 1))); dots.instanceMatrix.needsUpdate = true; dm.uniforms.uB.value = k; dm.uniforms.uPx.value = e.dot; }

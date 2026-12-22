@@ -12,6 +12,10 @@ export default castLab('taibai', { prep: (w) => w.mood('体面'), poses: {
   // 3-3：背着手跟着走
   stroll: (w, t, c) => { w.stroll(t * 0.9); near(c, w, 'chest', 0.95, 60, 6); },
   strollb: (w, t, c) => { w.stroll(t * 0.9); near(c, w, 'chest', 0.95, 150, 10); },
+  // 3-3：侧面看下摆，脚后跟不许戳出来
+  side: (w, t, c) => { w.at(0, 0, t * 0.62).stroll(t * 0.62).floor(0); const z = t * 0.62; c.orbit([0, 0.62, z], 4.2, 90 * D, 2 * D, 22); c.shadow([0, 0.6, z], 1.4); LIGHTS.hall(c); },
+  // 3-1：正片同款近景
+  cradle: (w, t, c) => { w.cradle(1); near(c, w, 'chest', 0.4, 8, 0); LIGHTS.hall(c); },
   // 4-4：扶帽子
   fixhat: (w, t, c) => { w.hat(0.5).fixHat(1); near(c, w, 'head', 0.45, 20); },
   // 5-3：捧簿子写字

@@ -45,7 +45,7 @@ export const iceMat = (o = {}) => mat({ // body: true 时用冰身（ICE_BODY：
 });
 /** 给 iceMat 的几何长发光绒毛；gm 对应的 iceMat 实例，亮度跟着它走。after：各家自己最后再改 s 的语句 */
 export const iceFur = (geo, gm, o = {}) => {
-  const u = gm.userData.u; return fur(geo, { color: gm.color.getHex(), tip: o.tip ?? 0xf2faff, length: 0.016, density: 300, sss: 0x3a78c0, rim: 1.1, dark: 0.45, clump: 0.12, comb: 'vec3(0.,-.55,-1.)', mask: 'bk.z', ...o, uniforms: { uGlow: u.uGlow, uVein: u.uVein, uIce: u.uIce, uDeep: u.uDeep, uCoreP: u.uCoreP }, frag: INNER, stateGLSL: 's.emit+=inner(p,wp,normalize(vFn),.9)*(.35+.9*h)*smoothstep(.1,.6,bk.z); s.col*=mix(vec3(.45,.6,.85),vec3(1.),smoothstep(0.,.8,bk.x));' + (o.after || '') });
+  const u = gm.userData.u; return fur(geo, { color: gm.color.getHex(), tip: o.tip ?? 0xf2faff, length: 0.016, density: 300, sss: 0x3a78c0, rim: 1.1, dark: 0.45, clump: 0.12, comb: 'vec3(0.,-.55,-1.)', mask: 'bk.z', ...o, uniforms: { ...o.uniforms, uGlow: u.uGlow, uVein: u.uVein, uIce: u.uIce, uDeep: u.uDeep, uCoreP: u.uCoreP }, frag: INNER, stateGLSL: 's.emit+=inner(p,wp,normalize(vFn),.9)*(.35+.9*h)*smoothstep(.1,.6,bk.z); s.col*=mix(vec3(.45,.6,.85),vec3(1.),smoothstep(0.,.8,bk.x));' + (o.after || '') });
 };
 /**
  * 光发：一束束会流动的光。每束是一条面朝镜头的带子，根钉在骨头上，形状是“从根长出 → 顺气流弯过去”的二次曲线加行波，全在顶点着色器里算，无状态。

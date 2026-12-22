@@ -1,8 +1,9 @@
 // 仙官。1.82 米，瘦长、整齐、一丝不乱：窄长脸，细眉，三缕小黑须，永远半阖的眼。make() 给出雕刻，本文件出单人近景用的整模，xianguan_lo 出成排站班用的低模。
 import { B, meshOf, scatter } from '../lib/mesh.mjs';
 import { elder, lock, strands, strandsX, wusha, S, v3, sstep, clamp } from './_elder.mjs';
+/** drop、neckR：抬头看天花板时下巴一扬，脖子全露出来，原先又粗又长像断了脖子，抢了笑点；头往下坐 3.8 厘米，脖子收细一圈 */
 export function make(o = {}) {
-  const e = elder({ H: 1.82, heads: 5.55, headZ: 0.03, shoulder: 0.1, armDeg: 50, beltY: 0.565, headTris: 7900, handTris: 3000, flush: 0.55, lash: 0.7, eye: { x: 0.13, y: 0.025, z: 0.208, r: 0.092, up: 0.36, low: 0.5, tilt: 5, lidT: 0.012 }, nose: { r: 0.043, top: 0.07, tipY: -0.13, tipZ: 0.4, ala: 0.031, bridge: 0.031, hump: 0.012 }, face: { age: 0.28, w: 0.248, jawW: 0.118, jaw: 0.045, chinY: -0.43, cheek: 0.02, hollow: 0.022 }, mouth: { w: 0.074, y: -0.285, curve: 0.006, z: 0.318 }, ear: { out: 26 }, ...o }), { H, J, h, u, cy, cz } = e;
+  const e = elder({ H: 1.82, heads: 5.55, headZ: 0.03, drop: 0.038, neckR: 0.0285, shoulder: 0.1, armDeg: 50, beltY: 0.565, headTris: 7900, handTris: 3000, flush: 0.55, lash: 0.7, eye: { x: 0.13, y: 0.025, z: 0.208, r: 0.092, up: 0.36, low: 0.5, tilt: 5, lidT: 0.012 }, nose: { r: 0.043, top: 0.07, tipY: -0.13, tipZ: 0.4, ala: 0.031, bridge: 0.031, hump: 0.012 }, face: { age: 0.28, w: 0.248, jawW: 0.118, jaw: 0.045, chinY: -0.43, cheek: 0.02, hollow: 0.022 }, mouth: { w: 0.074, y: -0.285, curve: 0.006, z: 0.318 }, ear: { out: 26 }, ...o }), { H, J, h, u, cy, cz } = e;
   const mu = (dy, w, l) => lock([h(0.014, -0.212 + dy, 0.338), h(0.05, -0.216 + dy, 0.345), h(0.088, -0.25 + dy, 0.315), h(0.105, -0.31, 0.29), h(0.108, -0.37 - l, 0.275)], w * u, 0.016 * u, { up: [0, 0, 1] });
   const stache = S.union(0.003 * u, mu(0, 0.016, 0.05), mu(-0.01, 0.011, 0)).mirrorX().displace(strands(0.0005, 330), 0.002);
   const gt = [-1, 0, 1].map((i) => lock([h(i * 0.022, -0.355, 0.262), h(i * 0.024, -0.42, 0.292), h(i * 0.018, -0.52, 0.3), h(i * 0.012, -0.63, 0.292), h(i * 0.006 + 0.004, -0.74 + Math.abs(i) * 0.06, 0.275)], 0.024 * u, 0.018 * u, { up: [0, 0, 1] })), goat = S.union(0.004 * u, ...gt).displace(strands(0.0008, 300), 0.003);

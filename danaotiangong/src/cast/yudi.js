@@ -46,7 +46,7 @@ class Curtain {
     const geo = (w, h) => { const b = new THREE.SphereGeometry(BR, w, h), c = new THREE.CylinderGeometry(0.0026, 0.0026, PITCH - BR * 1.86, 6, 1, true).translate(0, PITCH / 2, 0), P = [], N = [], UVs = [], B = [], I = []; let o = 0; for (const [g, z] of [[b, 0], [c, 255]]) { P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); UVs.push(...g.attributes.uv.array); const m = g.attributes.position.count; for (let i = 0; i < m; i++) B.push(255, 128, z, 0); I.push(...[...g.index.array].map((x) => x + o)); o += m; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UVs, 2)); g.setAttribute('bake', new THREE.BufferAttribute(new Uint8Array(B), 4, true)); g.setIndex(I); return g; };
     const grp = this.mesh = new THREE.Group(); grp.matrixAutoUpdate = false; this.im = [[front.length, geo(11, 7), 0], [back.length, geo(6, 4), front.length]].map(([c, g, off]) => { const m = new THREE.InstancedMesh(g, jade, c * BEADS), id = new Float32Array(c * BEADS); for (let i = 0; i < id.length; i++) id[i] = hash(i * 1.7 + off); g.setAttribute('iid', new THREE.InstancedBufferAttribute(id, 1)); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixWorldAutoUpdate = false; m.matrixAutoUpdate = false; m.instanceMatrix.usage = THREE.DynamicDrawUsage; m.userData.off = off; grp.add(m); return m; });
   }
-  reset() { this.o = { sway: 0.25, open: 0, side: 1, lift: 0, gust: 0, calm: 0, only: null, tip: null }; if (this.mesh) this.mesh.visible = this.on = true; }
+  reset() { this.o = { sway: 0.25, open: 0, side: 1, lift: 0, gust: 0, calm: 0, wind: 0, only: null, tip: null }; if (this.mesh) this.mesh.visible = this.on = true; }
   show(v) { this.on = v; if (this.mesh) this.mesh.visible = v; return this; }
   follow() {
     const a = this.a, h = INDEX.head, M = a.root.matrixWorld, T = [0, 0, 0]; this.sc = a.w.sc; this.pins.forEach((q, i) => { a.skin(T, h, q.p); _v.set(...T).applyMatrix4(M); this.g[i * 3] = _v.x; this.g[i * 3 + 1] = _v.y; this.g[i * 3 + 2] = _v.z; });
@@ -65,7 +65,7 @@ class Curtain {
         let on = q.f ? (o.side === 0 ? 1 : sg === o.side || q.i === (o.side > 0 ? 5 : 6) ? 1 : 0) : 0, dirS = o.side === 0 ? sg : o.side; if (o.only) on = Math.max(0, 1 - Math.abs(q.i - o.only[0]) / Math.max(0.5, o.only[1])) * q.f;
         const op = o.open * on, flut = 1 + 0.16 * Math.sin(tt * 6.1 + q.i * 0.8) * o.open + 0.3 * o.gust * wob(tt * 2.6 + q.i * 0.15, 9), aS = 9.8 * op * (1.05 + 2.4 * (1 - near) ** 2) * dirS * flut + slow * o.sway * 1.5 + o.gust * wob(tt * 2.1 - q.i * 0.12, 4) * 4, aF = 9.8 * op * 0.42 + o.sway * 0.7 * Math.sin(tt * 1.4 + q.i * 0.4) + o.gust * (0.6 + wob(tt * 1.8 + q.i * 0.2, 6)) * 2.2, aU = 9.8 * op * (0.35 + 0.6 * o.lift);
         const b = i * NODE * 3; x[b] = gi[i * 3]; x[b + 1] = gi[i * 3 + 1]; x[b + 2] = gi[i * 3 + 2];
-        for (let j = 1; j < NODE; j++) { const e = b + j * 3; for (let z = 0; z < 3; z++) { const a = R[z] * aS + F[z] * aF + (z === 1 ? aU - 9.8 : 0) + ([W.x, W.y, W.z][z] * W.w * 3 - v[e + z]) * 0.9 - v[e + z] * (0.9 + 3.2 * o.calm); v[e + z] += a * h; x[e + z] += v[e + z] * h; } }
+        for (let j = 1; j < NODE; j++) { const e = b + j * 3; for (let z = 0; z < 3; z++) { const a = R[z] * aS + F[z] * aF + (z === 1 ? aU - 9.8 : 0) + ([W.x, W.y, W.z][z] * W.w * 3 * o.wind - v[e + z]) * 0.9 - v[e + z] * (0.9 + 3.2 * o.calm); v[e + z] += a * h; x[e + z] += v[e + z] * h; } }
       }
       for (let it = 0; it < 4; it++) {
         for (let i = 0; i < S; i++) for (let j = 0; j < NODE - 1; j++) { const a = (i * NODE + j) * 3, b = a + 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, e = (l - L) / l, wa = j ? 0.42 : 0, wb = 1 - wa; x[a] += dx * e * wa; x[a + 1] += dy * e * wa; x[a + 2] += dz * e * wa; x[b] -= dx * e * wb; x[b + 1] -= dy * e * wb; x[b + 2] -= dz * e * wb; }
@@ -122,7 +122,7 @@ defineActor('yudi', (stage) => {
   w.rise_ = w.aside_ = 0; const robe = new Robe(w, robeG, mats); w.addPart('robe', robe.group); for (const m of Object.values(mats)) w.track(m); robe.calibrate(); w.strands.robe = robe;
   const cur = new Curtain(w, mt.hangF, mt.hangB); w.addPart('beads', cur.mesh); w.track(cur.mat); w.strands.beads = cur;
   const pose = () => { yudiPose(w, w.rise_, w.aside_); return w; };
-  /** 珠帘。sway 0..1 轻晃幅度；open 0..1 掀开；side 1 露他左半张脸（画面右），-1 露右半张，0 从中间分开；lift 0..1 掀得多高；gust 0..1 乱风；only:[第几串0..11, 半宽] 只掀起那一缕 */
+  /** 珠帘。sway 0..1 轻晃幅度；open 0..1 掀开；side 1 露他左半张脸（画面右），-1 露右半张，0 从中间分开；lift 0..1 掀得多高；gust 0..1 乱风；only:[第几串0..11, 半宽] 只掀起那一缕；wind 吃不吃场上的风，默认 0：全片他是“只有一颗珠子在动”的人，镜头里随手开的微风不许把整排珠子吹斜，要吹就用 gust / open */
   w.curtain = (o = {}) => { Object.assign(cur.o, o); return w; };
   /** 坐在御座上（默认） */
   w.sit = () => { w.rise_ = w.aside_ = 0; return pose(); };

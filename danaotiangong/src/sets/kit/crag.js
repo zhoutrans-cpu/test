@@ -43,30 +43,46 @@ export function lampSide(g, m4, lamp, soft = [0.0, 0.55]) {
 }
 
 /**
+ * 凹缝（GLSL）。crev(p, g)：p 是已经缩放、扭过的坐标；返回 x 离缝心多远（格） y 这道缝的号 0..1 z 两头收尖 0..1 w 这块石头的号；g 指向离开缝的方向。
+ * 石块交界处每一段缝有自己的号：只开其中一部分，缝就不会首尾相接围成一圈圈，像地图上的等高线；两头在三块石头相遇的地方收尖，才有宽有窄。
+ */
+export const CREV = /* glsl */`
+vec4 crev(vec3 p, out vec3 g){ vec3 b=floor(p), f=fract(p), r1=vec3(9.), r2=vec3(9.), i1=vec3(0.), i2=vec3(0.); float d1=99., d2=99., d3=99.;
+  for(int k=-1;k<=1;k++)for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ vec3 o=vec3(i,j,k), r=o+h33(b+o)-f; float d=dot(r,r); if(d<d1){ d3=d2; d2=d1; r2=r1; i2=i1; d1=d; r1=r; i1=b+o; } else if(d<d2){ d3=d2; d2=d; r2=r; i2=b+o; } else if(d<d3) d3=d; }
+  vec3 e=r2-r1; float L=max(length(e),1e-3); g=-e/L; return vec4(dot(r1+r2,e)*.5/L, h31((i1+i2)*.731+vec3(3.1,7.7,1.3)), smoothstep(.015,.20,sqrt(d3)-sqrt(d2)), h31(i1*1.37+5.)); }`;
+
+/**
  * 滚烫岩石材质。fq 纹理频率（1/米：大山 .25，近壁 1，微距 14）；heat 缝里的橘红；moss 青苔；tone 底色明度
  * uHeat 可每帧改；uHeatP.xyz 热源（局部坐标）、w 半径（米），越远越暗
  */
-export function hotRock({ fq = 1, heat = 0, moss = 0, tone = 1, center = [0, 0, 0], radius = 1e4, bump = 1, rim = 0.5, emitK = 1, ash = 0, ...p } = {}) { // ash 1 = 暖山：只有几道主缝里透出很暗的橘红，像炉灰底下的火；石面偏冷、长青苔（五行山用）。0 = 原来的细裂纹火
+export function hotRock({ fq = 1, heat = 0, moss = 0, tone = 1, center = [0, 0, 0], radius = 1e4, bump = 1, rim = 0.5, emitK = 1, ash = 0, ...p } = {}) { // ash 1 = 暖山：只有两三道主缝的深处透出暗橘红，像炉灰底下的火；石面偏冷、长青苔（五行山用）。0 = 处处细裂都着火
   return mat({
     color: 0x3a3330, roughness: 0.92, bake: true, rim: 1, envMapIntensity: 0.5, ...p,
     uniforms: { uFq: { value: fq }, uHeat: { value: heat }, uHeatP: { value: new THREE.Vector4(...center, radius) }, uMoss: { value: moss }, uTone: { value: tone }, uBp: { value: bump }, uRk: { value: rim }, uEk: { value: emitK }, uAsh: { value: ash } },
-    decl: 'uniform float uFq,uHeat,uMoss,uTone,uBp,uRk,uEk,uAsh; uniform vec4 uHeatP;',
+    decl: 'uniform float uFq,uHeat,uMoss,uTone,uBp,uRk,uEk,uAsh; uniform vec4 uHeatP;' + CREV,
     surf: /* glsl */`
-    vec3 q=p*uFq; vec3 w=q+(vec3(vnoise(q*.9+3.),vnoise(q*.9+17.),vnoise(q*.9+31.))-.5)*1.1; float ft=1.-smoothstep(.22,.6,uFq*9.*length(fwidth(p))), f2=1.-smoothstep(.22,.6,uFq*42.*length(fwidth(p)));
-    float m=fbm3(q*2.6), g0=vnoise(q*7.3+5.); vec3 cw=worley((w+(m-.5)*.5+(g0-.5)*.22)*vec3(1.2,.55,1.2)*1.5); float e=cw.y-cw.x; float ck=(1.-smoothstep(.008,.045,e))*smoothstep(.40,.62,vnoise(q*1.1+77.));
-    float st=vnoise(vec3(q.x*.7,q.y*7.5+m*2.4,q.z*.7)), g1=vnoise(q*9.), g2=mix(.5,vnoise(q*23.)*.55+vnoise(q*49.)*.45,f2); float cv=smoothstep(.28,.72,bk.y);
-    vec3 c=mix(vec3(.022,.021,.025),vec3(.105,.092,.086),clamp(m*.62+st*.28+g2*.25-.08,0.,1.)); c=mix(c,vec3(.13,.060,.040),smoothstep(.52,.8,vnoise(q*1.3+7.))*.55); c*=.75+.45*cw.z;
-    c*=mix(.34,1.35,cv)*mix(.72,1.25,g2)*(1.-.6*ck); c+=vec3(.16,.15,.14)*smoothstep(.72,.95,bk.y+(g1-.5)*.25)*.35;
-    float up=smoothstep(.05,.75,n.y+(m-.5)*.9+(.5-cv)*.35); float ms=uMoss*up*smoothstep(.36,.6,vnoise(q*3.3+3.)*.6+g1*.4); vec3 mc=mix(vec3(.020,.040,.014),vec3(.085,.125,.030),g2); c=mix(c,mc,ms); c*=bk.x*bk.x;
+    vec3 q=p*uFq; float fz=uFq*length(fwidth(p)), ft=1.-smoothstep(.22,.6,9.*fz), f2=1.-smoothstep(.22,.6,42.*fz);
+    float m=fbm3(q*2.6), g0=vnoise(q*7.3+5.), st=vnoise(vec3(q.x*.7,q.y*7.5+m*2.4,q.z*.7)), g1=vnoise(q*9.), g2=mix(.5,vnoise(q*23.)*.55+vnoise(q*49.)*.45,f2); float cv=smoothstep(.28,.72,bk.y);
+    /* 两级凹缝：大缝少而深，沿着石头的竖势走；小缝短、浅。缝沿崩掉一角一角，缝里全黑 */
+    const vec3 S1=vec3(1.5,.62,1.5), S2=vec3(3.9,2.3,3.9); vec3 wq=vec3(vnoise(q*.8+3.),vnoise(q*.8+17.),vnoise(q*.8+31.))-.5, n1, n2; vec4 k1=crev(q*S1+wq*.75+(m-.5)*.16,n1), k2=crev(q*S2+wq*1.4+(g0-.5)*.30,n2);
+    /* 缝是一片面，石面斜着切它就会摊成一大块黑：换算成沿石面走的距离，切得太斜的干脆不开 */ vec3 G1=n1*S1, G2=n2*S2; float l1=length(G1), l2=length(G2), a1=length(G1-n*dot(G1,n)), a2=length(G2-n*dot(G2,n)); k1.x/=max(a1,.12*l1); k2.x/=max(a2,.12*l2); k1.z*=smoothstep(.42,.70,a1/l1); k2.z*=smoothstep(.42,.70,a2/l2);
+    float chip=(g1-.5)*.052+(g0-.5)*.040+(vnoise(q*19.+2.)-.5)*.022*ft, on1=smoothstep(.50,.62,k1.y)*k1.z, on2=smoothstep(.66,.76,k2.y)*k2.z*smoothstep(.40,.62,vnoise(q*1.1+77.));
+    float w1=(.016+.070*smoothstep(.25,.75,vnoise(q*1.9+51.)))*on1, w2=(.008+.018*g0)*on2, z1=fz, z2=fz;
+    float d1=k1.x+chip*on1, d2=k2.x+chip*.22*on2, c1=(1.-smoothstep(w1*.45,w1+z1+.004,d1))*clamp(w1/(z1+.006),0.,1.), c2=(1.-smoothstep(w2*.3,w2+z2+.006,d2))*clamp(w2/(z2+.010),0.,1.)*.8;
+    float r1=smoothstep(w1*.5,w1,d1)*(1.-smoothstep(w1,w1*2.3+.014,d1))*on1, r2=smoothstep(w2*.5,w2,d2)*(1.-smoothstep(w2,w2*2.2+.006,d2))*on2, ck=max(c1,c2);
+    vec3 c=mix(vec3(.022,.021,.025),vec3(.105,.092,.086),clamp(m*.62+st*.28+g2*.25-.08,0.,1.)); c=mix(c,vec3(.13,.060,.040),smoothstep(.52,.8,vnoise(q*1.3+7.))*.55); c*=.80+.35*k1.w;
+    c*=mix(.34,1.35,cv)*mix(.72,1.25,g2); c+=vec3(.16,.15,.14)*(smoothstep(.72,.95,bk.y+(g1-.5)*.25)*.35+(r1*.16+r2*.08)*g1); /* 崩口是新茬，比老石面浅一点 */
+    float up=smoothstep(.05,.75,n.y+(m-.5)*.9+(.5-cv)*.35); float ms=uMoss*up*smoothstep(.36,.6,vnoise(q*3.3+3.)*.6+g1*.4)*(1.-c1); vec3 mc=mix(vec3(.020,.040,.014),vec3(.085,.125,.030),g2); c=mix(c,mc,ms); c*=bk.x*bk.x;
     if(uAsh>.5){ float lm=dot(c,vec3(.33)); vec3 cold=mix(vec3(.030,.044,.062),vec3(.125,.175,.200),clamp(lm*9.,0.,1.))*(.55+.9*cv)*mix(vec3(1.),vec3(.85,1.12,.92),smoothstep(.45,.75,vnoise(q*.8+50.))); c=mix(mix(c,cold*bk.x,.80),c,ms); /* 青黛石 */
-      float ms2=uMoss*smoothstep(.50,.68,vnoise(q*1.7+90.)*.55+g1*.25+m*.30+up*.16)*(1.-.5*smoothstep(.6,.9,cv)); c=mix(c,mix(vec3(.018,.046,.026),vec3(.066,.112,.046),g2)*bk.x,ms2*.85); ms=max(ms,ms2); c+=vec3(.42,.29,.11)*smoothstep(.70,.92,bk.y+(g1-.5)*.2)*.10*(1.-ms); }
-    s.col=c*uTone; s.rough=mix(.94,.74,cv*(1.-ms))-.1*g2*(1.-ms); /* s.h 按 2×2 像素一组求导，细到几个像素的纹理会碎成横平竖直的小方格（近景石头上看着像方格阴影）。最细的砂粒改走解析梯度 s.g */ if(f2>.01){ vec3 k=q*23.; float v0=vnoise(k); s.g+=uBp*f2*(.007+.02*ms)*14.*(vec3(vnoise(k+vec3(.22,0.,0.)),vnoise(k+vec3(0.,.22,0.)),vnoise(k+vec3(0.,0.,.22)))-v0)/.22; } s.h=uBp*((m*.055+st*.016+g1*.020*ft+.0035)*1.-ck*.022-smoothstep(.08,.0,e)*.014*ck+ms*.03)/uFq; s.rim=uRk*(1.-ck)*bk.x; s.sss=vec3(0.);
-    /* 石纹里的火：断断续续、粗细不匀的细裂，顺着石头的竖势走；大半只是暗红，少数几处才亮透 */
-    float hd=length((p-uHeatP.xyz)*vec3(1.,.8,1.))/uHeatP.w; float hm=uHeat*exp(-hd*hd*1.3)*bk.x; if(uAsh>.5){ if(hm>.001){ vec3 c2=worley((q+(vec3(vnoise(q*.7+3.),vnoise(q*.7+17.),vnoise(q*.7+31.))-.5)*1.3)*vec3(.62,.30,.62)); float e2=c2.y-c2.x, on=smoothstep(.54,.72,vnoise(q*.42+12.)), br=.80+.20*vnoise(q*.5+vec3(0.,-uTime*.12,0.)); /* 炉灰底下的火：主缝窄窄一线，两边晕开一点点 */
-      s.col*=1.-.6*(1.-smoothstep(.0,.05,e2))*on; s.emit+=(vec3(.62,.125,.030)*(1.-smoothstep(.0,.030,e2))*(.10+.16*g1)+vec3(.42,.085,.022)*exp(-e2*13.)*.10)*on*hm*br*uEk; } }
-      else if(hm>.001){ float zn=vnoise(q*.45+40.)*.55+vnoise(q*2.1+61.)*.45, on=smoothstep(.46,.72,zn), wd=.010+.024*on*on*g0; float z2=vnoise(vec3(w.x*3.1,w.y*1.5,w.z*3.1)+m*2.+23.), r2=abs(z2*2.-1.);
-      float ln=max((1.-smoothstep(wd*.2,wd,e))*on,(1.-smoothstep(.006,.030,r2))*smoothstep(.56,.8,zn)*.5); float gl=exp(-e*22.)*on*on; float deep=smoothstep(.36,.10,bk.y); float fl=.66+.5*vnoise(q*1.1+vec3(0.,-uTime*.16,uTime*.05));
-      float v=(ln*(.35+1.5*on*on*g1)+gl*.16+deep*(.03+.16*on))*hm*fl; s.emit+=mix(vec3(.80,.060,.010),vec3(1.,.21,.050),clamp(v*1.5,0.,1.))*v*uEk*1.9; s.emit+=c*vec3(1.,.13,.03)*hm*.35; }`,
+      float ms2=uMoss*smoothstep(.50,.68,vnoise(q*1.7+90.)*.55+g1*.25+m*.30+up*.16)*(1.-.5*smoothstep(.6,.9,cv))*(1.-c1); c=mix(c,mix(vec3(.018,.046,.026),vec3(.066,.112,.046),g2)*bk.x,ms2*.85); ms=max(ms,ms2); c+=vec3(.42,.29,.11)*smoothstep(.70,.92,bk.y+(g1-.5)*.2)*.10*(1.-ms); }
+    c*=(1.-.93*c1)*(1.-.80*c2); s.col=c*uTone; s.rough=mix(.94,.74,cv*(1.-ms))-.1*g2*(1.-ms); s.ao=1.-.8*ck;
+    /* 凹凸全走解析梯度：s.h 按 2×2 像素一组求导，缝沿会碎成锯齿、砂粒会碎成横平竖直的小方格 */
+    s.g+=uBp*(n1*S1*(c1*.55+r1*.30)+n2*S2*(c2*.16+r2*.09)); if(f2>.01){ vec3 k=q*23.; float v0=vnoise(k); s.g+=uBp*f2*(.007+.02*ms)*14.*(vec3(vnoise(k+vec3(.22,0.,0.)),vnoise(k+vec3(0.,.22,0.)),vnoise(k+vec3(0.,0.,.22)))-v0)/.22; }
+    s.h=uBp*(m*.055+st*.016+g1*.020*ft+ms*.03)/uFq; s.rim=uRk*(1.-ck)*bk.x; s.sss=vec3(0.);
+    float hd=length((p-uHeatP.xyz)*vec3(1.,.8,1.))/uHeatP.w, hm=uHeat*exp(-hd*hd*1.3)*bk.x; if(hm>.001){ float br=.80+.20*vnoise(q*.5+vec3(0.,-uTime*.12,0.));
+      if(uAsh>.5){ /* 炉灰底下的火：只有少数几道大缝最深处还红着，光从缝底漫上来，把两边的石头焐暖一点 */
+        float hot=smoothstep(.745,.80,k1.y)*k1.z*smoothstep(.22,.55,vnoise(q*.9+12.)), wh=max(w1,.014); s.emit+=(vec3(1.,.250,.060)*(1.-smoothstep(0.,wh*.55,d1))*(.05+1.9*g1*g1*g0)*2.+vec3(1.,.215,.050)*(exp(-max(d1,0.)*32.)*.13+exp(-max(d1,0.)*9.)*.022))*hot*hm*br*uEk*1.35; }
+      else { float hot=smoothstep(.40,.72,vnoise(q*.45+40.)*.55+vnoise(q*2.1+61.)*.45); s.emit+=(mix(vec3(.80,.060,.010),vec3(1.,.21,.050),c1)*(c1+c2*.5)*1.1+vec3(.8,.1,.02)*exp(-max(d1,0.)*21.)*.12)*hot*hm*br*uEk+c*vec3(1.,.13,.03)*hm*.35; } }`,
   });
 }
 export { clamp, smooth, geoOf };

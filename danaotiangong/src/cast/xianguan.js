@@ -6,7 +6,7 @@ import { Crowd } from '../engine/crowd.js';
 import { hash } from '../lib/util.js';
 import bytes from '../assets/mesh/xianguan.bin';
 import lo from '../assets/mesh/xianguan_lo.bin';
-import { strandBake, K, Actor, sleeve, skirt, clothBake, wearHat, wing, handItem, elderMoves, carry, THREE } from './_elder.js';
+import { strandBake, K, Actor, silkSleeve, silkBake, innerCuff, feetIn, skirt, clothBake, wearHat, wing, handItem, elderMoves, carry, THREE } from './_elder.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, V3 = (c) => ({ value: new THREE.Color(c) });
 /** 三种袍色：月白、浅青、淡金 */
@@ -14,7 +14,7 @@ const ROBES = { yuebai: [0xc3ced6, 0x2f4a66], qing: [0x9fc4bc, 0x23504e], jin: [
 
 // ————————————————————————————— 满殿站班
 defineFx('xianguan', (stage) => {
-  const d = decodeMesh(lo), H = 1.82, wind = { value: new THREE.Vector4() }, ck = d.meta.cuff, cl = d.meta.collar[0];
+  const d = decodeMesh(lo), H = 1.82, wind = { value: new THREE.Vector4() }, ck = d.meta.cuff, cl = d.meta.collar[0], DY = d.meta.drop || 0, g3 = (y) => (y - DY).toFixed(4); // DY：头往下坐了多少，按帽口高度写的几处判断跟着降
   // 风：先算出世界风向在每个人自己坐标里的方向，再按柔软度把袖子、下摆、帽翅掀过去；高频抖动让布活起来
   const blow = (amp, lift) => ({ uniforms: { uGust: wind }, vdecl: 'uniform vec4 uGust;', vert: `{ float fl=bk.w; vec3 wl=uGust.xyz*mat3(instanceMatrix); float g=length(wl); if(fl>.01&&g>.001){ float ph=id*40.+uTime*17.; float a=g*fl*(.82+.18*sin(ph+p.y*9.+p.x*14.)); p+=normalize(wl)*a*${amp.toFixed(3)}; p.y+=a*fl*${lift.toFixed(3)}*(1.+.25*sin(ph*1.3+p.x*20.+p.z*17.)); } }` });
   const robe = { color: 0xffffff, roughness: 0.68, side: THREE.DoubleSide, sheen: 0.6, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xdfe8f0), rim: 0.8, ...blow(0.27, 0.22), surf: `
@@ -23,7 +23,7 @@ defineFx('xianguan', (stage) => {
     vec2 q=vec2(atan(p.x,p.z+1e-5)*2.2,p.y*7.); float pa=yunwen(q)*lod(28.); s.col*=.86+.2*pa; s.col*=mix(vec3(.45,.44,.52),vec3(1.),smoothstep(.2,.62,bk.y))*mix(.62,1.,bk.x);
     float hm=huiwen(vec2(q.x*4.,p.y*20.))*lod(140.); s.col=mix(s.col,tr,e); s.col=mix(s.col,vec3(.62,.36,.08),e*hm*.8); s.metal=e*hm*.7; s.rough=mix(s.rough,.4,pa*.3+e*hm*.5); s.sss=s.col*.12;` };
   // 帽子、笏板能单独摘掉（被风掀走）：iOff.x 帽子、iOff.y 笏板。帽子收成头顶一个小发髻，笏板缩没
-  const off = { vdecl: 'attribute vec2 iOff;' }, NOHAT = '{ if(iOff.x>.5&&position.y>1.692){ vec3 b0=vec3(0.,1.792,-.026), dd=normalize(position-vec3(0.,1.79,-.01)+vec3(0.,1e-4,0.)); p=(M*vec4(b0+dd*vec3(.043,.040,.043),1.)).xyz; n=normalize(mat3(M)*dd); } }';
+  const off = { vdecl: 'attribute vec2 iOff;' }, NOHAT = `{ if(iOff.x>.5&&position.y>${g3(1.692)}){ vec3 b0=vec3(0.,${g3(1.792)},-.026), dd=normalize(position-vec3(0.,${g3(1.79)},-.01)+vec3(0.,1e-4,0.)); p=(M*vec4(b0+dd*vec3(.043,.040,.043),1.)).xyz; n=normalize(mat3(M)*dd); } }`;
   const un = 's.col/=max(vCrowd,vec3(.02));'; // 袍色只染袍子
   const skin = { color: 0xeabf9e, roughness: 0.55, sss: 0x7a2412, rim: 0.8, surf: `${un} s.col*=.92+.12*vnoise(p*60.); s.col=mix(s.col,vec3(.62,.18,.12),bk.w*.6); s.col=mix(s.col,vec3(.018,.016,.02),smoothstep(.4,.6,bk.z)); s.col*=mix(vec3(.62,.45,.42),vec3(1.),smoothstep(.15,.5,bk.y)); s.rough=.5;` };
   const bl = blow(0.17, 0.12), dark = { color: 0x17161d, roughness: 0.6, rim: 1, ...bl, vdecl: bl.vdecl + off.vdecl, vert: NOHAT + bl.vert, surf: `${un} s.col=mix(s.col,vec3(.72,.68,.58),step(p.y,.044)); s.col*=.85+.3*vnoise(p*vec3(200.,20.,200.));` };
@@ -58,11 +58,11 @@ defineFx('xianguan', (stage) => {
 
 // ————————————————————————————— 满天的帽子、笏板、奏折（3-4）：一阵风从左到右刮过去，谁头上的帽子就从谁头上飞走，打着滚落一地
 defineFx('maofei', () => {
-  const d = decodeMesh(lo), root = new THREE.Group(), R = (i, n) => hash(i * 1.73 + n * 57.1 + 0.37), ease3 = (x) => 1 - (1 - x) ** 3;
+  const d = decodeMesh(lo), DY = d.meta.drop || 0, root = new THREE.Group(), R = (i, n) => hash(i * 1.73 + n * 57.1 + 0.37), ease3 = (x) => 1 - (1 - x) ** 3;
   // 从低模上把帽子单独切下来，原点放到帽口中央
   const cut = (g, y0, c) => { const p = g.attributes.position, n = g.attributes.normal, b = g.attributes.bake, map = new Map(), P = [], N = [], B = [], I = [], ix = g.index; const v = (i) => { if (!map.has(i)) { map.set(i, P.length / 3); P.push(p.getX(i) - c[0], p.getY(i) - c[1], p.getZ(i) - c[2]); N.push(n.getX(i), n.getY(i), n.getZ(i)); B.push(b.getX(i), b.getY(i), b.getZ(i), b.getW(i)); } return map.get(i); };
     for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (t.every((q) => p.getY(q) > y0)) I.push(...t.map(v)); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); o.setAttribute('bake', new THREE.Float32BufferAttribute(B, 4)); o.setIndex(I); return o; };
-  const hatG = cut(d.geos.dark, 1.69, [0, 1.7, 0.01]), huG = new THREE.BoxGeometry(0.056, 0.4, 0.01, 1, 6, 1), zG = new THREE.PlaneGeometry(0.62, 0.24, 24, 1), zp = zG.attributes.position; for (let i = 0; i < zp.count; i++) zp.setZ(i, 0.022 * (Math.abs(((zp.getX(i) + 0.31) / 0.155) % 1 - 0.5) * 2 - 0.5)); zG.computeVertexNormals();
+  const hatG = cut(d.geos.dark, 1.69 - DY, [0, 1.7 - DY, 0.01]), huG = new THREE.BoxGeometry(0.056, 0.4, 0.01, 1, 6, 1), zG = new THREE.PlaneGeometry(0.62, 0.24, 24, 1), zp = zG.attributes.position; for (let i = 0; i < zp.count; i++) zp.setZ(i, 0.022 * (Math.abs(((zp.getX(i) + 0.31) / 0.155) % 1 - 0.5) * 2 - 0.5)); zG.computeVertexNormals();
   const MAX = 64, NZ = 26, hats = mesh(hatG, mat({ color: 0x17161d, roughness: 0.55, bake: true, rim: 1.2, side: THREE.DoubleSide, surf: 's.col*=.85+.3*vnoise(p*vec3(200.,20.,200.));' }), { count: MAX }), hus = mesh(huG, mat({ color: 0xe6d6b0, roughness: 0.42, sss: 0x4a3418 }), { count: MAX }), zhe = mesh(zG, mat({ color: 0xf2ead6, roughness: 0.8, side: THREE.DoubleSide, sss: 0x6a5a3a, rim: 0.6, surf: 'float l=smoothstep(.36,.40,abs(fract(uv.x*16.)-.5)); s.col*=mix(1.,.62,(1.-l)*step(.12,uv.y)*step(uv.y,.86)*.35*step(.05,fract(uv.y*9.+floor(uv.x*16.)*.37))); s.col=mix(s.col,vec3(.55,.05,.03),step(uv.x,.03)+step(.97,uv.x));' }), { count: NZ }); root.add(hats, hus, zhe); for (const m of [hats, hus, zhe]) m.frustumCulled = false;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q1 = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), HID = new THREE.Matrix4().makeScale(0, 0, 0);
   /** 一件东西从 a 飞到 b：s 秒，全程 D 秒，拱高 h；打滚的劲头越来越小，落地前收成 (rx,rz) 的歪姿势，再晃两下 */
@@ -79,7 +79,7 @@ defineFx('maofei', () => {
         if (avoid) { const dx = x - avoid[0], dz = z - avoid[1], l = Math.hypot(dx, dz); if (l < avoid[2]) { x = avoid[0] + (dx / (l || 1)) * avoid[2]; z = avoid[1] + (dz / (l || 1)) * avoid[2]; } } return [x, z]; };
       for (let i = 0; i < MAX; i++) { const P = places[i]?.p, w = P ? when([P.x, P.y, P.z], i, cur.o) : 1e9, s = t - w; if (s <= 0) { hats.setMatrixAt(i, HID); hus.setMatrixAt(i, HID); continue; }
         // 八成落在当中空地上，剩下的落在人堆里
-        const c = R(i, 2) < 0.82 ? spot(i, 3) : [P.x + 1.5 + R(i, 5), P.z + R(i, 6)], up = R(i, 7), flip = up < 0.22; fly(hats, i, s, { a: [P.x, P.y + 1.7, P.z], b: [c[0], flip ? 0.215 : 0.012, c[1]], D: 1.5 + 1.5 * R(i, 9), h: 1.2 + 3.6 * R(i, 10) ** 1.5, spin: [(R(i, 11) - 0.5) * 26, (R(i, 12) - 0.5) * 30, (R(i, 13) - 0.5) * 18], rest: flip ? [Math.PI, 0] : [0, up > 0.8 ? 0.5 : 0], yaw: R(i, 14) * 6.28 });
+        const c = R(i, 2) < 0.82 ? spot(i, 3) : [P.x + 1.5 + R(i, 5), P.z + R(i, 6)], up = R(i, 7), flip = up < 0.22; fly(hats, i, s, { a: [P.x, P.y + 1.7 - DY, P.z], b: [c[0], flip ? 0.215 : 0.012, c[1]], D: 1.5 + 1.5 * R(i, 9), h: 1.2 + 3.6 * R(i, 10) ** 1.5, spin: [(R(i, 11) - 0.5) * 26, (R(i, 12) - 0.5) * 30, (R(i, 13) - 0.5) * 18], rest: flip ? [Math.PI, 0] : [0, up > 0.8 ? 0.5 : 0], yaw: R(i, 14) * 6.28 });
         const s2 = s - 0.12 - 0.2 * R(i, 8), c2 = R(i, 15) < 0.6 ? spot(i, 16) : [P.x + 0.8 * R(i, 18), P.z + 1.2 * (R(i, 19) - 0.5)]; if (s2 <= 0) hus.setMatrixAt(i, HID); else fly(hus, i, s2, { a: [P.x, P.y + 1.35, P.z], b: [c2[0], 0.012, c2[1]], D: 1.1 + 1.1 * R(i, 20), h: 0.8 + 3.2 * R(i, 21) ** 1.5, spin: [(R(i, 22) - 0.5) * 34, (R(i, 23) - 0.5) * 20, (R(i, 24) - 0.5) * 30], rest: [Math.PI / 2, 0], yaw: R(i, 25) * 6.28 }); }
       // 奏折：从左上被卷进来，翻着跟头，最后几张慢悠悠飘下来
       for (let i = 0; i < NZ; i++) { const s = t - t0 - 0.9 * R(i, 31), c = spot(i, 32); if (s <= 0) zhe.setMatrixAt(i, HID); else fly(zhe, i, s, { a: [-11 + 6 * R(i, 34), 1.5 + 2 * R(i, 35), -1 + 9 * R(i, 36)], b: [c[0], 0.03, c[1]], D: 2.2 + 2.4 * R(i, 37), h: 2 + 3 * R(i, 38), spin: [(R(i, 39) - 0.5) * 30, (R(i, 40) - 0.5) * 16, (R(i, 41) - 0.5) * 16], rest: [-Math.PI / 2, 0], yaw: R(i, 42) * 6.28 }); }
@@ -90,16 +90,16 @@ defineFx('maofei', () => {
 
 // ————————————————————————————— 单人
 defineActor('xianguan', (stage) => {
-  const d = decodeMesh(bytes), J = d.joints, H = 1.82, mt = d.meta, { hat, hatjade, hattrim, ...geos } = d.geos;
+  const d = decodeMesh(bytes), J = d.joints, H = 1.82, mt = d.meta, { hat, hatjade, hattrim, ...geos } = d.geos; geos.inner = innerCuff(geos.inner, J);
   const skin = K.skinMat({ color: 0xeec4a2, lip: 0xc06050, hair: 0x17151a, age: 0.2 }), lid = K.lidMat({ color: 0xeec2a0, line: 0x2a1814, sss: 0x8a2c18 }), eye = K.eyeMat({ iris: 0x3a2618, r: 0.52, pupil: 0.28, sclera: 0xefe6da }), ink = K.hairMat({ color: 0x1a171c, tip: 0x34303a, gloss: 0.5, streak: 24, bake: true });
-  const mk = ([c, t]) => { const o = { color: c, trim: t, lining: 0xefe6d2, gold: 0xd9a441, pat: K.PAT.yun, freq: 8, gilt: 0.2, silk: 0.75, hemFreq: 21, hemGold: 0.8, sss: 0x1c2630 }; return [K.clothMat(o), K.clothMat({ ...o, rest: true, uv: true }), K.clothMat({ color: t, trim: t, gold: 0xd9a441, hemFreq: 9, hemGold: 0.7, pat: K.PAT.tuan, freq: 1, gilt: 0.95, silk: 0.8, uv: true })]; }, sets = Object.fromEntries(NAMES.map((n) => [n, mk(ROBES[n])])), [robe, robeC, badge] = sets.yuebai;
-  const red = K.clothMat({ color: 0xb02a1c, trim: 0xd9a441, silk: 0.8, pat: K.PAT.hui, freq: 26, gilt: 0.5 }), black = K.clothMat({ color: 0x1b1a22, trim: 0x15141b, silk: 0.55, pat: K.PAT.gui, freq: 70, gilt: 0 }), blackS = K.clothMat({ color: 0x1b1a22, hemGold: 0, silk: 0.6, pat: K.PAT.gui, freq: 60, gilt: 0, rest: true }), gold = K.metalMat({ color: 0xd9a441, rough: 0.3 }), linen = K.clothMat({ color: 0xefe6d2, silk: 0.2 });
-  const wd = (u) => (u < 0.1 ? 0.005 : 0.007 + 0.009 * u), cloths = { skirt: skirt(J, H, mt.waist, { mat: robeC, bind: 1 }), sleeveL: sleeve(J, H, 'L', { mat: robeC, wide: 0.26 }), sleeveR: sleeve(J, H, 'R', { mat: robeC, wide: 0.26 }) };
+  const mk = ([c, t]) => { const o = { color: c, trim: t, lining: 0xefe6d2, gold: 0xd9a441, pat: K.PAT.yun, freq: 8, gilt: 0.2, silk: 0.34, hemFreq: 21, hemGold: 0.8, sss: 0x1c2630 }; const R = [K.clothMat(o), K.clothMat({ ...o, rest: true, uv: true })]; for (const m of R) { m.sheen = 0.42; m.sheenRoughness = 0.62; } return [...R, K.clothMat({ color: t, trim: t, gold: 0xd9a441, hemFreq: 9, hemGold: 0.7, pat: K.PAT.tuan, freq: 1, gilt: 0.95, silk: 0.8, uv: true })]; }, sets = Object.fromEntries(NAMES.map((n) => [n, mk(ROBES[n])])), [robe, robeC, badge] = sets.yuebai;
+  const red = K.clothMat({ color: 0xb02a1c, trim: 0xd9a441, silk: 0.8, pat: K.PAT.hui, freq: 26, gilt: 0.5 }), black = K.clothMat({ color: 0x1b1a22, trim: 0x15141b, silk: 0.55, pat: K.PAT.gui, freq: 70, gilt: 0 }), blackS = K.clothMat({ color: 0x1b1a22, hemGold: 0, silk: 0.6, pat: K.PAT.gui, freq: 60, gilt: 0, rest: true }), gold = K.metalMat({ color: 0xd9a441, rough: 0.3 }), linen = K.clothMat({ color: 0xefe6d2, trim: 0x3d5a72, hemGold: 0, silk: 0.2 });
+  const wd = (u) => (u < 0.1 ? 0.005 : 0.007 + 0.009 * u), cloths = { skirt: skirt(J, H, mt.waist, { mat: robeC, bind: 1 }), sleeveL: silkSleeve(J, H, 'L', { mat: robeC, wide: 0.26 }), sleeveR: silkSleeve(J, H, 'R', { mat: robeC, wide: 0.26 }) };
   const w = new Actor(stage, { ...d, geos, name: 'xianguan', height: H, headH: mt.headH, seed: 31, cloths, strands: { wingL: wing(J, 1, mt.wing, 0.34, { width: wd, mat: blackS }), wingR: wing(J, -1, mt.wing, 0.34, { width: wd, mat: blackS }) },
     mats: { default: skin, head: skin, hands: skin, eyeL: eye, eyeR: eye, lidUL: lid, lidUR: lid, lidDL: lid, lidDR: lid, teethU: K.mouthMat(0xe6d8bc), teethD: K.mouthMat(0xe6d8bc), tongue: K.mouthMat(), stache: ink, goat: ink, brows: ink, hair: ink, robe, badge, inner: linen, belt: red, plaque: K.metalMat({ color: 0xd9a441, inlay: 0xd9a441, inlayRough: 0.3 }), boots: K.clothMat({ color: 0x1b1a22, trim: 0xe8e2d2, hemGold: 0, silk: 0.3 }) },
-    face: { lidClose: 42, lidCloseD: 14, jaw: 18, brow: 14 }, body: { hips: 0.08, spine: 0.076, chest: 0.073, leg: 0.036, shin: 0.04 }, looks: Object.fromEntries(NAMES.map((n) => [n, { }])),
+    face: { lidClose: 42, lidCloseD: 14, jaw: 18, brow: 14 }, body: { arm: 0.031, fore: 0.026, hips: 0.08, spine: 0.076, chest: 0.073, leg: 0.036, shin: 0.04 }, looks: Object.fromEntries(NAMES.map((n) => [n, { }])),
     moods: { 客气: { smile: 0.45, squint: 0.3, brow: 0.3 }, 目不斜视: { lid: 0.12, brow: -0.05 }, 品味: { smile: 0.25, lid: 0.45, brow: 0.45, squint: 0.2 }, 吃惊: { brow: 0.9, wide: 0.8, open: 0.4, blink: false }, 茫然: { brow: 0.6, browIn: 0.6, open: 0.1, smile: -0.15 } } });
-  clothBake(w.cloths.skirt, (u, v) => [v > 0.93 ? 1 : 0, 0]); for (const s of 'LR') clothBake(w.cloths['sleeve' + s], (u, v) => [v > 0.9 ? 1 : 0, 0]); for (const n in w.strands) strandBake(w.strands[n]);
+  clothBake(w.cloths.skirt, (u, v) => [v > 0.93 ? 1 : 0, 0]); for (const s of 'LR') silkBake(w.cloths['sleeve' + s]); feetIn(w); for (const n in w.strands) strandBake(w.strands[n]);
   const setHat = wearHat(w, [[hat, black], [hatjade, K.jadeMat({ color: 0xd6e4d2 })], [hattrim, gold]], mt.hatPivot, ['wingL', 'wingR']);
   // —— 道具：笏板、茶盏（带托、带热气的茶面）、筷子
   const lathe = (p, n = 32) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n), tg = new THREE.BoxGeometry(0.056, 0.4, 0.009, 6, 1, 1), tp = tg.attributes.position; for (let i = 0; i < tp.count; i++) { const x = tp.getX(i) / 0.028, y = tp.getY(i); tp.setZ(i, tp.getZ(i) - 0.006 * x * x); tp.setX(i, tp.getX(i) * (y > 0 ? 0.86 : 1)); if (y > 0) tp.setY(i, y - 0.008 * x * x); } tg.computeVertexNormals();

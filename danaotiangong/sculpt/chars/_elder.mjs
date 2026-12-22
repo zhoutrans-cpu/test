@@ -8,7 +8,7 @@ const { v3, sstep, clamp } = S;
 
 export function elder(P) {
   const { H = 1.7, heads = 5.4, fast = false } = P, J = humanoid({ H, heads, leg: 0.47, shoulder: P.shoulder ?? 0.1, hip: 0.052, arm: 0.385, armDeg: P.armDeg ?? 50, stance: 1.25 });
-  const u = (H / heads) * (P.headScale ?? 1), cy = H - u * 0.5, cz = P.headZ ?? 0.03;
+  const u = (H / heads) * (P.headScale ?? 1), drop = P.drop ?? 0, cy = H - u * 0.5 - drop, cz = P.headZ ?? 0.03; J.head[1] -= drop; // drop：整颗头往下坐几厘米，脖子就短了；肩、手、衣裳都不动
   const h = (x, y, z) => [x * u, cy + y * u, cz + z * u], r3 = (a, b, c) => [a * u, b * u, c * u], loc = (x, y, z) => [x / u, (y - cy) / u, (z - cz) / u];
   J.head[2] += cz * 0.8; J.neck[2] += cz * 0.25; // 老人的脖子微微前探
   const E = { x: 0.13, y: 0.02, z: 0.235, r: 0.092, yaw: 12, tilt: 4, up: 0.66, low: 0.6, ...P.eye }, er = E.r * u;
@@ -146,7 +146,7 @@ export function elder(P) {
     const pick = (C, u) => { const f = clamp(u) * (C.length - 1), i = Math.min(C.length - 2, Math.floor(f)); return v3.mix(C[i], C[i + 1], f - i); };
     return (u, v) => { const a = pick(A, u), b = pick(Bb, u), t = 0.5 + (v - 0.5) * w, p = v3.mix(a, b, t), f = sstep(0.12, 0.32, u); return [p[0], p[1], p[2] + f * 0.0035 * Math.sin(Math.PI * clamp(v))]; };
   };
-  return { H, J, lapel, badge, badgeM1, robe, neckRing, waist, yN, yB, yS, u, cy, cz, h, r3, loc, neckBox, er, E, M, F, No, seamY, head, headPart, eyes, mouth, handPart, W0, dir, pn, kk, hp, boots, beardChain, meta: { eyeR: er, headH: u, cy, cz, heads } };
+  return { H, J, lapel, badge, badgeM1, robe, neckRing, waist, yN, yB, yS, u, cy, cz, h, r3, loc, neckBox, er, E, M, F, No, seamY, head, headPart, eyes, mouth, handPart, W0, dir, pn, kk, hp, boots, beardChain, meta: { eyeR: er, headH: u, cy, cz, heads, ...(drop ? { drop } : {}) } };
 }
 /** 乌纱帽（无翅）。返回 { hat, pipe 金线, jade 帽正, wing 翅根, pivot } */
 export function wusha(e) {

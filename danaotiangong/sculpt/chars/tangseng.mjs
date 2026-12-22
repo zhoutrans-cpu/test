@@ -11,18 +11,19 @@ const { v3, sstep, clamp, lerp } = S;
 export default ({ fast } = {}) => {
   const H = 1.78, heads = 5.5, u = H / heads, cy = H - u * .5, cz = .015 * H, J = humanoid({ H, heads, leg: .47, shoulder: .086, hip: .05, arm: .37, armDeg: 52 });
   J.head[2] += cz * .7; J.neck[2] += cz * .3; // 头往前探一点：认真听人说话的样子
+  // 五官整体往下坐一成（dn），额头亮出来、脸才不挤；眼窝、鼻梁、颧下各加深一档，正面光里也有起伏，不再是一枚光蛋
+  const dn = -.034, dl = (l) => l.map((q) => [q[0], q[1] + dn, ...q.slice(2)]), BROW = [[.064, .146 + dn, .35], [.135, .17 + dn, .333], [.212, .163 + dn, .29], [.292, .116 + dn, .2]];
   const F = renlian({ J, u, cy, cz, fast, P: {
-    skull: [[.35, .372, .4], [0, .13, -.05]], mid: [[.3, .3, .285], [0, -.08, .075]], max: [[.125, .13, .1], [.12, -.16, .235]], cheek: .006, hollow: .006, temple: -.002,
-    jaw: [[.272, -.1, -.03, .054], [.238, -.235, .035, .064], [.15, -.345, .165, .06], [0, -.39, .25, .056]], chin: [[.055, .045, .052], [0, -.392, .284]],
-    eye: [.154, -.002, .198], er: .126, lid: .011, ap: { wi: .84, wo: 1.0, ci: -.17, co: -.26, up: .54, lo: -.45, pk: .02 }, socket: -.014, fold: .0042, foldH: .17, bag: .0028, lash: .16,
-    brow: [[.045, .1, .315], [.13, .125, .3], [.21, .115, .25], [.275, .075, .165]], browR: [.016, .02, .018, .012], browIn: [[.066, .142, .35], [.135, .162, .333], [.21, .157, .29], [.292, .112, .2]], browW: [.011, .017, .0155, .006], browL: .06, browN: 14,
-    nose: [[0, .075, .318, .017], [0, -.01, .341, .0165], [0, -.075, .372, .02], [0, -.124, .4, .0275]], ala: [[.0175, .0155, .025], [.0245, -.137, .372]], nostril: [[.007, .005, .013], [.0165, -.15, .384]],
-    mouth: { y: -.262, w: .098, z: .366, curve: .013, up: .0145, lo: .0205, bow: .02, gap: .0042 }, ear: [.342, -.03, -.03, 1.16], blush: .62, blushN: .4, lip: .62,
-    // 青茬：刚刮过的发根，边界软，比皮肤只暗一点、冷一点
-    hairline: (X, Y, Z) => { const e = .3 - .1 * sstep(.12, .28, X) - .36 * sstep(.26, .35, X); return .4 * sstep(e - .07, e + .12, Y) * sstep(-.36, -.1, Y) * (1 - .75 * sstep(.31, .36, X) * (1 - sstep(.1, .2, Y))); },
+    skull: [[.35, .372, .4], [0, .13, -.05]], mid: [[.3, .3, .285], [0, -.08, .075]], max: [[.125, .13, .1], [.12, -.18, .235]], cheek: .019, hollow: -.007, temple: -.008,
+    jaw: [[.272, -.1, -.03, .054], [.232, -.24, .035, .062], [.14, -.355, .165, .058], [0, -.402, .252, .055]], chin: [[.054, .045, .052], [0, -.404, .286]],
+    eye: [.154, -.002 + dn, .197], er: .128, lid: .011, ap: { wi: .85, wo: 1.0, ci: -.16, co: -.24, up: .6, lo: -.48, pk: .02 }, socket: -.03, fold: .0048, foldH: .16, bag: .0028, lash: .16,
+    brow: dl([[.045, .1, .318], [.13, .125, .305], [.21, .115, .254], [.275, .075, .167]]), browR: [.018, .024, .021, .013], browIn: BROW, browW: [.011, .017, .0155, .006], brows: 0, browN: 1,
+    nose: dl([[0, .075, .325, .0165], [0, -.01, .353, .0155], [0, -.075, .381, .0185], [0, -.12, .401, .0232]]), ala: [[.0158, .014, .0225], [.0222, -.134 + dn, .375]], nostril: [[.0062, .0046, .012], [.015, -.145 + dn, .386]],
+    mouth: { y: -.284, w: .098, z: .364, curve: .013, up: .0145, lo: .0205, bow: .02, gap: .0042 }, ear: [.342, -.045, -.03, 1.16], blush: .62, blushN: .4, lip: .62,
   } }), h = F.h, r3 = (a) => a.map((x) => x * u), nz = S.noise;
   let head = F.head.add(S.ellipsoid(r3([.021, .058, .03]), h(.352, -.19, -.015), [0, 0, 5]).mirrorX(), .024 * u) // 大耳垂
-    .push2(h(.074, .035, .315), r3([.03, .04, .05]), .009 * u).push2(h(.138, -.238, .345), r3([.034, .04, .05]), -.0046 * u).push2(h(.2, -.265, .2), r3([.085, .075, .1]), .009 * u); // 嘴角浅浅一个窝
+    .push2(h(.062, .034, .335), r3([.042, .055, .06]), .0125 * u).push2(h(.138, -.26, .343), r3([.034, .04, .05]), -.0046 * u).push2(h(.2, -.285, .2), r3([.085, .075, .1]), .009 * u)
+    .stroke2(BROW.map(([x, y, z]) => h(x, y, z)), .02 * u, .0036 * u, { taper: .5 }); // 嘴角浅浅一个窝；眉的位置微微隆起一条，画上去的眉才有厚度
   // 脖子一直雕到锁骨窝：交领敞着，露出来的是喉咙和一点锁骨，不是一片白布
   const yn = J.neck[1], neck = S.tube([[0, yn - .13, .002], [0, yn - .06, -.006], [0, yn + .03, -.003], [0, cy - .3 * u, .012]], [[.075, .062], [.062, .052], [.0405, .04], [.043, .043]], { up: [0, 0, 1] }).stroke2([[.012, yn - .052, .06], [.05, yn - .034, .045]], .012, .004, {}).push2([0, yn - .045, .055], [.014, .016, .02], -.006); head = head.add(neck, .026);
   const cut = yn - .115;
@@ -31,6 +32,7 @@ export default ({ fast } = {}) => {
   const skinF = (x, y, z) => lidFix(x, F.skin(x, y, z));
   // 睫毛线已经是实物了，脸皮上就不再画：画的那道在眼尾会洇成一块黑
   const m1F = (x, y, z) => { const X = (Math.abs(x) - F.E[0]) / F.er, Y = (y - F.E[1]) / F.er; return z > cz + .08 * u && Math.abs(X) < 1.5 && Y > -1 && Y < .74 ? 0 : F.m1(x, y, z); };
+  delete F.parts.brows; // 眉与青茬改在着色器里按静止坐标画（见 src/cast/tangseng.js）：从前记在顶点上、插在皮上，远一点一减面就剩几截断线、额上一摊灰
   // 睫毛自己做：贴着上睑口的一道软边，越往眼尾越厚、收成一个下垂的小尖；跟眼睑用同一套权重，闭眼时才不会走散。通用的那条在这么大的眼睛上会扎进眼皮，露成一截截毛刺
   const lash1 = (m) => { const A = F.P.ap, pts = [], w = []; for (let i = 0; i <= 16; i++) { const k = i / 16, X = lerp(-A.wi * .97, A.wo * 1.0, k), y = F.up(Math.min(X, A.wo)) + .034 + .03 * k, q = F.head.hit([F.E[0] + X * F.er, F.E[1] + y * F.er, .6], [0, 0, -1]) || F.onLid(X, y); pts.push([m * q[0], q[1], q[2] + .001 * u]); w.push([(.0062 + .0062 * Math.sin(Math.PI * Math.min(1, k * .62))) * u * Math.min(1, k * 9 + .2) * (1 - sstep(.8, 1, k) * .93), .0034 * u]); } return tubeMesh(pts, w, { seg: 26, rad: 5, up: [0, .5, 1] }); };
   F.parts.lash.mesh = merge([lash1(1), lash1(-1)]); F.parts.lash.skin = (x, y, z) => skinF(x, y - .004 * u, z);
@@ -98,7 +100,7 @@ export default ({ fast } = {}) => {
 
   const near = (d, w) => 1 - sstep(w * .7, w * 1.2, d), chestSkin = { bones: [...B.torso.slice(0, 4), 'clavL', 'clavR', 'armL', 'armR'] }, onPack = () => ({ chest: .85, spine: .15 });
   return {
-    H, joints: J, occluder: S.union(0, head, robeS, legs.mirrorX()), meta: { eyeR: F.er, heads, u, cy, cz, waist: ring, beltY: yB, knot: [kx, kY - .01, kz + .006], pack: pk, packH: bh, packD: bd, hat: h(0, .4, -.045), chin: h(0, -.44, .2) },
+    H, joints: J, occluder: S.union(0, head, robeS, legs.mirrorX()), meta: { eyeR: F.er, heads, u, cy, cz, waist: ring, beltY: yB, knot: [kx, kY - .01, kz + .006], pack: pk, packH: bh, packD: bd, brow: BROW.map(([x, y]) => [x, y]), hat: h(0, .4, -.045), chin: h(0, -.44, .2) },
     parts: {
       head: { sdf: head.inter(S.plane([0, -1, 0], -cut), .002), voxel: .0013, tris: 7600, dense: [{ at: F.faceBox, tris: 2600 }, { at: F.eyeBox, tris: 3800 }], m1: m1F, m2: F.m2, skin: { bones: ['head', 'neck', 'chest'], over: (x, y, z) => (y < cy - .47 * u ? null : skinF(x, y, z)) } },
       ...F.parts,

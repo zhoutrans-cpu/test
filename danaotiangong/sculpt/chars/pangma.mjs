@@ -2,7 +2,7 @@
 // 遮罩：m1 = 毛区（1 毛 → 0 裸皮：鼻头、唇、蹄、耳内）；m2 = 毛区里的鬃毛程度（0 身毛 1 鬃），裸皮上的红润（这里是藕粉灰），≥.9 口腔。
 import * as S from '../lib/sdf.mjs';
 import { B } from '../lib/mesh.mjs';
-import { joints, eyes, neckSkin, beastFace, lock, clump, braid, bow, tailSkin } from './_quad.mjs';
+import { joints, eyes, neckSkin, beastFace, lock, clump, braid, bow, tailSkin, flipX } from './_quad.mjs';
 const { v3, sstep, clamp } = S;
 /** 全套零件。卧、坐两身（pangma_zi.mjs）从这里取同一颗头、同一副躯干，只把腿重新塑过 */
 export function forge({ fast } = {}) {
@@ -34,7 +34,9 @@ export function forge({ fast } = {}) {
   const muz = S.union(0.09 * u, S.tube([h(0, 0.0, 0.2), h(0, -0.055, 0.42), h(0, -0.12, 0.62)], [[0.245 * u, 0.25 * u], [0.2 * u, 0.195 * u], [0.235 * u, 0.19 * u]]), S.ellipsoid(r3(0.165, 0.165, 0.17), h(0.115, -0.115, 0.67)).mirrorX(0.05 * u), S.ellipsoid(r3(0.165, 0.1, 0.17), h(0, -0.315, 0.53)));
   head = head.add(muz, 0.11 * u);
   head = head.push2(h(0.31, -0.1, 0.33), r3(0.17, 0.13, 0.17), 0.035 * u).push2(h(0.3, 0.07, 0.35), r3(0.18, 0.16, 0.16), -0.03 * u); // 腮、眼窝
-  head = head.add(S.tube([h(0.1, 0.235, 0.33), h(0.24, 0.265, 0.3), h(0.37, 0.17, 0.2)], [0.03 * u, 0.045 * u, 0.028 * u]).mirrorX(), 0.075 * u); // 眉脊
+  // 眉脊一路绕到外眼角，再围一圈浅浅的眼窝边：合眼时眼皮从这圈毛底下鼓出来，而不是一颗球搁在毛外面
+  head = head.add(S.tube([h(0.1, 0.235, 0.33), h(0.24, 0.27, 0.3), h(0.375, 0.205, 0.195), h(0.43, 0.1, 0.075)], [0.03 * u, 0.045 * u, 0.036 * u, 0.016 * u]).mirrorX(), 0.075 * u);
+  { const a = 34 * Math.PI / 180, q = 0.008 * u; head = head.add(S.torus(0.168 * u, 0.02 * u).rot(90, 34, 0).at(E[0] + Math.sin(a) * q, E[1], E[2] + Math.cos(a) * q).mirrorX(), 0.05 * u); }
   // 鼻孔：大而圆，外缘一圈软边
   const nos = h(0.138, -0.075, 0.825); head = head.add(S.torus(0.058 * u, 0.022 * u).rot(70, 24, 0).scale([1, 1.1, 1]).at(nos).mirrorX(), 0.04 * u).sub(S.ellipsoid(r3(0.042, 0.056, 0.08), nos, [-8, 24, 18]).mirrorX(), 0.018 * u);
   // 嘴缝：嘴角往下撇的一条弯线，从正面绕到两侧
@@ -43,6 +45,15 @@ export function forge({ fast } = {}) {
   head = head.sub(hr(S.extrude(cres, 0.5 * u).at(0, 0, 0.87 * u)), 0.02 * u).sub(hr(S.ellipsoid(r3(0.12, 0.045, 0.15), r3(0, -0.29, 0.56))), 0.01 * u);
   head = head.stroke([h(0, -0.06, 0.87), h(0, -0.16, 0.87), h(0, -0.25, 0.83)], 0.03 * u, -0.008 * u, { taper: 0.4 });
   const ey = eyes({ c: E, er, yaw: 34, tilt: 4, look: 24, up: 0.62, dn: 0.62, vox: 0.0014 }); head = head.sub(ey.socket, 0.01 * u);
+  // 眼皮比公用的薄一半、贴得近（公用的那副鼓在毛外面，一合眼就是一颗光球）；上眼皮压在下眼皮外头，边上一道深色的合眼线，外眼角长几根翘翘的睫毛（只长外眼角：正中长了，半睁时会把瞳仁割成碎块）
+  { const yaw = 34, tilt = 4, up = 0.62, dn = 0.62, off = er * 0.07, M = S.rotMat([0, yaw, tilt]), sh = (o, i) => S.sphere(er * o).sub(S.sphere(er * i)), put = (q, m) => { const r = q.rot(0, yaw, tilt).at(E); return m > 0 ? r : flipX(r); };
+    const V = (az, el, r) => [Math.sin(az) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r], lash = [];
+    for (const [az, l] of [[0.5, 0.2], [0.74, 0.28], [0.98, 0.33]]) { const e = Math.atan(Math.tan(up) * Math.cos(az)) - 0.05, az2 = az + 0.1; lash.push(S.tube([V(az, e + 0.05, er * 1.075), V(az2, e - 0.1, er * (1.1 + l * 0.42)), V(az2 + 0.06, e - 0.09, er * (1.1 + l * 0.8)), V(az2 + 0.1, e + 0.03, er * (1.1 + l * 1.15))], [0.05, 0.056, 0.044, 0.02].map((r) => r * er), { seg: 14 })); }
+    const U0 = sh(1.106, 1.066).inter(S.plane([0, -Math.cos(up), Math.sin(up)], off), er * 0.012).inter(S.plane([0, 0, -1], er * 0.95)), U = U0.add(S.union(0, ...lash), er * 0.012), D = sh(1.06, 1.022).inter(S.plane([0, Math.cos(dn), Math.sin(dn)], off), er * 0.01).inter(S.plane([0, 0, -1], er * 0.4));
+    const m = (sg, a, top) => (x, y, z) => { const p = [x * sg - E[0], y - E[1], z - E[2]], q = [0, 1, 2].map((i) => M[i] * p[0] + M[3 + i] * p[1] + M[6 + i] * p[2]), r = Math.hypot(...q) / er; return Math.max(top ? sstep(1.116, 1.14, r) : 0, 1 - sstep(er * (top ? 0.055 : 0.015), er * (top ? 0.15 : 0.075), Math.abs((top ? -1 : 1) * q[1] * Math.cos(a) + q[2] * Math.sin(a) - off))); };
+    for (const [s, g] of [['L', 1], ['R', -1]]) { Object.assign(ey.parts['lidU' + s], { sdf: put(U, g), voxel: 0.0009, tris: 3400, m1: m(g, up, true) }); Object.assign(ey.parts['lidD' + s], { sdf: put(D, g), voxel: 0.0009, tris: 700, m1: m(g, dn, false) }); }
+    // 眼皮上的短绒单独出一张不带睫毛的底：借用带睫毛的那张，睫毛根的“不长毛”会摊到旁边的大三角上，秃出一块
+    const at0 = (x, y, z) => { const g = x > 0 ? 1 : -1, p = [Math.abs(x) - E[0], y - E[1], z - E[2]], v = M[1] * p[0] + M[4] * p[1] + M[7] * p[2]; return [g, v > 0]; }; ey.parts.lidPelt = { sdf: S.union(0, put(U0, 1), put(U0, -1), put(D, 1), put(D, -1)), voxel: 0.0011, tris: 4200, ao: false, occlude: false, m1: (x, y, z) => { const [g, t] = at0(x, y, z), p = [x * g - E[0], y - E[1], z - E[2]], q = [0, 1, 2].map((i) => M[i] * p[0] + M[3 + i] * p[1] + M[6 + i] * p[2]), a = t ? up : dn, k = Math.abs((t ? -1 : 1) * q[1] * Math.cos(a) + q[2] * Math.sin(a) - off); return (t ? 0.42 : 0.24) * sstep(er * (t ? 0.07 : 0.03), er * (t ? 0.2 : 0.12), k); }, skin: (x, y, z) => { const [g, t] = at0(x, y, z); return { ['lid' + (t ? 'U' : 'D') + (g > 0 ? 'L' : 'R')]: 1 }; } }; }
   // —— 耳：短短圆圆的两片叶
   const es = [[0, -0.03], [0.075, 0.02], [0.112, 0.12], [0.098, 0.23], [0.04, 0.33], [0, 0.365], [-0.04, 0.33], [-0.098, 0.23], [-0.112, 0.12], [-0.075, 0.02]].map((p) => p.map((q) => q * u * 1.12));
   let ear = S.extrude(es, 0.06 * u, { smooth: true, round: 0.02 * u, curve: -0.24 * u }).sub(S.extrude(es.map(([a, b]) => [a * 0.68, 0.03 * u + b * 0.78]), 0.06 * u, { smooth: true, round: 0.012 * u, curve: -0.24 * u }).at(0, 0, 0.034 * u), 0.014 * u);
@@ -72,7 +83,8 @@ export function forge({ fast } = {}) {
     hooves: { sdf: hooves, voxel: 0.003, tris: 1600, skin: (x, y, z) => ({ [z > 0 ? (x > 0 ? 'thumbL1' : 'thumbR1') : x > 0 ? 'toeL' : 'toeR']: 1 }) },
     mane: { sdf: mane, voxel: 0.0024, tris: 8500, skin: { from: 'body' }, uv: (x, y, z) => [x, y] },
     pelt: { sdf: all, voxel: 0.0055, tris: 13000, dense: { at: faceBox, tris: 5000 }, m1, m2, skin: { from: 'body' }, occlude: false },
-    braid: { sdf: braid(tw, (t) => 0.052 * (1 - 0.45 * t) * (0.7 + 0.3 * Math.min(1, t * 6)), 3.2).add(lock([tw(0.84), v3.add(tw(0.97), [0, -0.03, 0]), v3.add(tw(1), [0, -0.08, 0.03])], 0.045, 0.045), 0.006), voxel: 0.0024, tris: 3000, skin: tailSkin(J) },
+    // 辫根一团绒，埋进臀里：怎么甩都看不见接口
+    braid: { sdf: braid(tw, (t) => 0.052 * (1 - 0.45 * t) * (0.7 + 0.3 * Math.min(1, t * 6)), 3.2).add(lock([tw(0.84), v3.add(tw(0.97), [0, -0.03, 0]), v3.add(tw(1), [0, -0.08, 0.03])], 0.045, 0.045), 0.006).add(S.union(0.012, S.ellipsoid([0.06, 0.055, 0.075], v3.add(tw(0), [0, 0.0, 0.045]), [-20, 0, 0]), ...[-0.045, 0, 0.045].map((x, i) => lock([v3.add(tw(0), [x * 0.7, 0.035, 0.045]), v3.add(tw(0.05), [x * 1.05, 0.022, -0.02]), v3.add(tw(0.17), [x, 0.01, -0.03 - 0.008 * i])], 0.036, 0.03))), 0.014), voxel: 0.0024, tris: 3400, skin: tailSkin(J) },
     bow: { sdf: bow(0.105).rot(10, 180, 0).at(bAt[0], bAt[1] + 0.005, bAt[2] - 0.035), voxel: 0.002, tris: 1800, skin: 'tail6' },
     ...ey.parts,
   } };

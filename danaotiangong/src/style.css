@@ -47,7 +47,7 @@ body.is-paused #still { animation: still 1.3s ease-out both; } body.is-paused.is
 @keyframes still { 0%, 45% { opacity: .8; } 100% { opacity: 0; } }
 
 /* 开演的接缝：一整屏家里那盏灯的暖光，往回收成石缝里的一点。颜色照片头推光最后一帧量的——界面里只有这里是橘红，因为它就是那盏灯 */
-#veil { position: absolute; left: -200vmax; top: -200vmax; width: 400vmax; height: 400vmax; border-radius: 50%; background: radial-gradient(circle closest-side, #ffa864 0, #ffa864 38%, #ff8a48 46%, rgba(214, 70, 22, .72) 60%, rgba(120, 26, 8, .3) 78%, transparent 100%); opacity: 0; visibility: hidden; pointer-events: none; will-change: transform, opacity; }
+#veil { position: absolute; left: -200vmax; top: -200vmax; width: 400vmax; height: 400vmax; border-radius: 50%; background: radial-gradient(circle closest-side, #ffa864 0, #ffa864 38%, #ff8a48 46%, rgba(214, 70, 22, .72) 60%, rgba(120, 26, 8, .3) 78%, transparent 100%); opacity: 0; visibility: hidden; pointer-events: none; mix-blend-mode: screen; will-change: transform, opacity; }
 
 /* 幕名：左侧竖排，自上而下写出来。毛边滤镜贵，所以 .ink 单独成一层、只画一次；每帧只动 .pen 上的遮罩 */
 #card { --s: clamp(34px, calc(var(--fh, 100vh) * .122), 128px); --l: clamp(22px, calc(var(--fw, 100vw) * .062), 130px); position: absolute; left: var(--l); top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; display: flex; align-items: center; white-space: nowrap; pointer-events: none; opacity: 0; }
@@ -132,7 +132,8 @@ body.is-title #bar, body.is-end #bar { visibility: hidden; }
 /* 片尾：职员表靠左，右边让给走路的人 */
 #end { position: absolute; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s, visibility 0s .6s; }
 body.is-end #end { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 2.4s 1s, visibility 0s; }
-#end::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 7, 12, .88), rgba(8, 7, 12, .78) 22%, rgba(8, 7, 12, .42) 35%, transparent 50%); }
+#end::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 7, 12, .88), rgba(8, 7, 12, .78) 22%, rgba(8, 7, 12, .42) 35%, transparent 50%); -webkit-mask-image: linear-gradient(180deg, #000 48%, rgba(0, 0, 0, .25) 68%); mask-image: linear-gradient(180deg, #000 48%, rgba(0, 0, 0, .25) 68%); } /* 路上的人刚出场就在这一片里，暗影到路面以上为止 */
+#end { --t: clamp(15px, 2.05vh, 23px); }
 /* 字只在路面以上滚：路在画面高的七成处，字滚到那里已经淡没了 */
 #roll { --pad: 30vh; --w: clamp(300px, calc(var(--t) * 27), 40vw); position: absolute; left: calc(clamp(20px, 5vw, 96px) + var(--sl)); top: 0; bottom: 29vh; width: var(--w); overflow: auto; scrollbar-width: none; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(180deg, transparent 4%, #000 26%, #000 78%, transparent 99%); mask-image: linear-gradient(180deg, transparent 4%, #000 26%, #000 78%, transparent 99%); } #roll::-webkit-scrollbar { display: none; }
 #roll:focus-visible { outline-offset: -4px; } #roll .in { padding: var(--pad) 0 27vh; text-align: center; text-shadow: 0 0 8px var(--ink), 0 1px 3px var(--ink); }
@@ -156,15 +157,15 @@ noscript { position: absolute; inset: auto 0 12px; text-align: center; font-size
   #card { top: 42%; --s: clamp(40px, 13vw, 96px); }
   /* 剧本从底下上来，占四成高，画面在上头接着演 */
   #drawer { top: auto; left: 0; width: auto; height: var(--dh, 42%); padding-top: 0; box-shadow: 0 -24px 50px rgba(0, 0, 0, .5); transform: translateY(104%); } #drawer header { padding: 10px 12px 6px 22px; } #script { padding: 0 12px 60px; } body.has-drawer #bar { right: 0; }
-  #end::before { background: linear-gradient(180deg, rgba(8, 7, 12, .8), rgba(8, 7, 12, .72) 40%, rgba(8, 7, 12, .3) 54%, transparent 64%); } #roll { --pad: 22vh; left: 20px; right: 20px; width: auto; max-width: 440px; margin: 0 auto; bottom: 42%; } #roll .in { padding-bottom: 29vh; } #roll .fin { margin-bottom: 22vh; } #again { left: 50%; }
+  #end::before { background: linear-gradient(180deg, rgba(8, 7, 12, .8), rgba(8, 7, 12, .72) 40%, rgba(8, 7, 12, .3) 54%, transparent 64%); } #roll { --pad: 22vh; left: 20px; right: 20px; width: auto; max-width: 440px; margin: 0 auto; bottom: 42%; } #roll .in { padding-bottom: 29vh; } #roll .fin { margin-bottom: 22vh; } #end { --t: 14px; } #end::before { -webkit-mask-image: none; mask-image: none; } #again { left: calc(22px + var(--sl)); transform: none; } /* 右下角是家，按钮别挨着它 */
 }
 /* 竖着的平板：离眼睛远些，字要跟着大 */
 @media (max-aspect-ratio: 1/1) and (min-width: 700px) {
-  :root { --t: 18px; } #start { width: 112px; } #roll { max-width: 560px; }
+  :root, #end { --t: 18px; } #start { width: 112px; } #roll { max-width: 560px; }
 }
 /* 横着的手机 */
 @media (max-height: 519px) and (min-aspect-ratio: 1/1) {
-  :root { --t: 13px; } #title h1 { --h: 86vh; } #start { width: 72px; } .voice { min-height: 32px; }
+  :root, #end { --t: 13px; } #title h1 { --h: 86vh; } #start { width: 72px; } .voice { min-height: 32px; }
   #again { bottom: 14px; min-height: 40px; } #card span { font-size: 15px; } #drawer header { padding: 8px 10px 6px 22px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }

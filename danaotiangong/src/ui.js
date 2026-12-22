@@ -41,7 +41,7 @@ export class UI {
     const s = $('sub'), bar = H - top - h - (on && !side ? dh : 0), barH = on && tight ? 0 : a < 1 ? 96 : 48, room = bar - barH * 0.62, inside = room < 50; s.classList.toggle('over', inside); s.style.right = (on && side ? dw : 0) + 'px';
     s.style.fontSize = clamp(w * (a < 1 ? 0.049 : 0.0205), 18, 36) + 'px'; s.style.setProperty('--up', Math.max(0, barH - bar) + 'px');
     if (inside) { s.style.top = 'auto'; s.style.height = 'auto'; s.style.bottom = Math.max(bar, 0) + Math.round(h * 0.045) + 'px'; } else { s.style.bottom = 'auto'; s.style.top = top + h + 'px'; s.style.height = Math.min(room, 132) + 'px'; }
-    this.mid = [left + w / 2, top + h / 2]; this.applySize();
+    { const q = Math.min(h, w / 1.584); this.mid = [left + w / 2 - q * 0.158, top + h / 2 - q * 0.05]; } /* 0-1 那道石缝在画面里的位置；窄画幅引擎会把视野放宽，偏移跟着收 */ this.applySize();
   }
   applySize() {
     const [w, h] = this.box, d = Math.min(devicePixelRatio || 1, Q.dprMax); let k = d * this.scale; const px = w * h * k * k; if (px > Q.maxPx) k *= Math.sqrt(Q.maxPx / px);
@@ -107,7 +107,7 @@ export class UI {
   }
 
   bind() {
-    addEventListener('resize', () => this.layout()); document.addEventListener('fullscreenchange', () => { this.layout(); $('full').setAttribute('aria-label', document.fullscreenElement ? '退出全屏' : '全屏'); });
+    addEventListener('resize', () => { this.layout(); if (B.classList.contains('has-drawer')) this.near(); }); document.addEventListener('fullscreenchange', () => { this.layout(); $('full').setAttribute('aria-label', document.fullscreenElement ? '退出全屏' : '全屏'); });
     $('start').onclick = () => this.open(); $('again').onclick = () => this.again(); $('play').onclick = () => this.toggle();
     $('mute').onclick = () => this.setMuted(!this.muted); $('vo').onclick = () => this.setVoice(!this.voice); $('voice0').onchange = (e) => this.setVoice(e.target.checked, true);
     $('open').onclick = () => this.drawer(); $('close').onclick = () => this.drawer(false); $('full').onclick = () => this.fullscreen();
@@ -143,8 +143,10 @@ export class UI {
   fullscreen() { if (document.fullscreenElement) return void document.exitFullscreen(); if (!document.fullscreenEnabled) return this.toast('这里不能全屏'); document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => this.toast('这里不能全屏')); }
   drawer(on = !$('drawer').classList.contains('open')) {
     const d = $('drawer'), was = d.classList.contains('open'); if (on === was) return; d.classList.toggle('open', on); d.inert = !on; $('open').setAttribute('aria-expanded', on); B.classList.toggle('has-drawer', on); B.classList.add('is-slide'); this.layout(); clearTimeout(this.sl); this.sl = setTimeout(() => B.classList.remove('is-slide'), 560);
-    if (on) { const T = this.T; let r = this.rows[0]; for (const x of this.rows) if (x.at <= T + 0.05) r = x; r.b.scrollIntoView({ block: 'center' }); r.b.focus({ preventScroll: true }); } else if (d.contains(document.activeElement) || document.activeElement === B) $('open').focus({ preventScroll: true });
+    if (on) this.near().focus({ preventScroll: true }); else if (d.contains(document.activeElement) || document.activeElement === B) $('open').focus({ preventScroll: true });
   }
+  /** 剧本滚到正在演的那一句 */
+  near() { let r = this.rows[0]; for (const x of this.rows) if (x.at <= this.T + 0.05) r = x; r.b.scrollIntoView({ block: 'center' }); return r.b; }
   setMuted(v, quiet) { if (this.dumb && !quiet) return this.toast('这一版没有声音'); this.muted = v; this.sound.setMuted(v); $('mute').setAttribute('aria-pressed', v); store.set('muted', v ? '1' : '0'); if (!quiet) this.toast(v ? '已静音' : '声音已打开'); }
   setVoice(v, quiet) { if (this.mute1 && !quiet) return this.toast('这一版没有配音，看字幕就好'); this.voice = v; this.sound.setVoice(v); $('vo').setAttribute('aria-pressed', v); $('voice0').checked = v; store.set('voice', v ? '1' : '0'); if (!quiet) this.toast(v ? '配音已打开' : '配音已关上，看字幕就好'); }
   setMode(m) {

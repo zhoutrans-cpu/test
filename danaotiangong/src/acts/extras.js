@@ -203,7 +203,7 @@ defineSet('pianwei', function* (stage) {
   // 家在路底下的右边，人一路走，它就在路底下一路擦过去：CLR 往右，垂枝只留短短一截，也不挂灯，谁都不许横在那颗小太阳前面
   const CLR = -30, side = [], hang = []; { const r = rng(9), n = 26; for (let i = 0; i < n; i++) {
     const x = -58 + 82 * (i + r() * 0.8) / n, F = sp.frame(uOf(Math.min(x, 24))), e = i % 5 < 3 ? -1 : 1, clear = x > CLR; if (e > 0 && x > 5) continue;
-    const L = e < 0 ? (clear ? 0.55 + r() * 0.45 : 1.6 + r() * 1.8) : 2.0 + r() * 2.8, a = F.p.clone().addScaledVector(F.S, e * 0.55).addScaledVector(F.U, e < 0 ? -0.42 : -0.1), d = F.S.clone().multiplyScalar(e * (e < 0 ? 0.35 : 1)).addScaledVector(F.T, 0.9 * (r() - 0.35)).addScaledVector(F.U, e < 0 ? 0 : 0.5 * r()).normalize(), dr = e < 0 ? 0.85 : 0.25 + r() * 0.3;
+    const L = e < 0 ? (clear ? 0.42 + r() * 0.30 : 1.6 + r() * 1.8) : 2.0 + r() * 2.8, a = F.p.clone().addScaledVector(F.S, e * 0.55).addScaledVector(F.U, e < 0 ? -0.42 : -0.1), d = F.S.clone().multiplyScalar(e * (e < 0 ? 0.35 : 1)).addScaledVector(F.T, 0.9 * (r() - 0.35)).addScaledVector(F.U, e < 0 ? 0 : 0.5 * r()).normalize(), dr = e < 0 ? 0.85 : 0.25 + r() * 0.3;
     const q = spine({ pts: [0, 1, 2, 3, 4].map((k) => { const v = k / 4; return a.clone().addScaledVector(d, L * v * (e < 0 ? 0.55 : 1)).add(V(0, L * ((e < 0 ? 0 : 0.4) * v - dr * v ** (e < 0 ? 1.3 : 2)), 0)); }), r0: e < 0 ? 0.034 : 0.075, r1: 0.008, seed: i, gnarl: 0.06 }); q.clear = clear; (e < 0 ? hang : side).push(q); } }
   // 横过路上头的一根：梢上那盏灯，悟空要跳起来够一够
   const LX = roadX(END.jump + 0.33) + 2.1, over = spine({ pts: [[LX - 4.6, -0.7, -0.6], [LX - 4.3, 1.2, -1.5], [LX - 2.9, 3.0, -1.5], [LX - 1.2, 3.75, -0.6], [LX, 3.45, -0.05]], r0: 0.15, r1: 0.025, seed: 3, gnarl: 0.15 });

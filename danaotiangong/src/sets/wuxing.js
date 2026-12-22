@@ -29,14 +29,14 @@ defineSet('wuxing', function* (stage) {
   const sky = makeSky(stage, { top: 0x04060f, mid: 0x0c1630, bot: 0x0a0c14, midH: 0.25, gain: 0.9, stars: 5200, starK: 0.9, seed: 9 }); root.add(sky.root);
   yield;
   // —— 远：整面岩壁。右边收在画外不远处，露一条夜空
-  const far = new THREE.Group(); root.add(far); const farM = hotRock({ fq: 0.17, tone: 1.15, heat: 1, center: [-16, 26, 0], radius: 60, bump: 1.3, moss: 0.9, ash: 1, rim: 0.25 });
+  const far = new THREE.Group(); root.add(far); const farM = hotRock({ fq: 0.17, tone: 1.15, heat: 1, center: [10, 9, 0], radius: 24, bump: 1.3, moss: 0.9, ash: 1, rim: 0.25 });
   const farG = yield* weaveG(300, 210, (u, v) => { const x = lerp(-78, 46, u), y = lerp(-6, 74, v), edge = smooth((x - 24 - 7 * noise3(y * 0.06, 1, 2) - y * 0.10) / 17); const h = cragH(x / 9, y / 9, 4) * 6.5 + ridge3(x * 0.035 + 3, y * 0.012, 1, 3) * 11 - 34 * edge * edge - y * 0.05 + 3.5 * smooth(1 - y / 9); return [x, y, h]; }, { curv: 2.0 }); far.add(mesh(farG, farM, {}));
   const ground = hotRock({ fq: 0.5, tone: 0.7, moss: 1, bump: 1, rim: 0 }); const GY = (x, z) => 0.55 * (fbm3(x * 0.16, z * 0.16, 7, 3) - 0.5) + 0.22 * (fbm3(x * 0.9, z * 0.9, 2, 3) - 0.5);
   yield;
   const gG = yield* weaveG(150, 100, (u, v) => { const x = lerp(-60, 60, u), z = lerp(52, 2, v); return [x, GY(x, z) - 0.2, z]; }, { curv: 1.5 }); far.add(mesh(gG, ground, {}));
   yield;
   // —— 近：石缝两侧加密，缝往里深两米多
-  const near = new THREE.Group(); root.add(near); const nearM = hotRock({ fq: 1.05, tone: 1.35, heat: 0.8, center: [-0.7, 1.1, -0.9], radius: 2.6, moss: 1, ash: 1, bump: 1, rim: 0.3 });
+  const near = new THREE.Group(); root.add(near); const nearM = hotRock({ fq: 1.05, tone: 1.35, heat: 0.8, center: [-0.7, 1.1, -0.5], radius: 1.55, moss: 1, ash: 1, bump: 1, rim: 0.3 });
   const su = (u) => { const k = 2 * u - 1; return 0.5 + 0.5 * Math.sign(k) * Math.abs(k) ** 1.9; };
   const nearZ = (x, y) => { const c = CL(y), d = Math.abs(x - c), w = CW(y); const wall = cragH(x / 1.5 + 3, y / 1.5, 8) * 0.62 + ridge3(x * 0.3, y * 0.1, 5, 3) * 0.7 - 0.5 + 0.35 * smooth(1 - y / 0.7), k = smooth((w * 1.35 - d) / (w * 0.75)); return lerp(wall, -2.3, k ** 0.8) + 0.10 * Math.exp(-(((d - w * 1.5) / 0.16) ** 2)); };
   yield;
@@ -54,7 +54,7 @@ defineSet('wuxing', function* (stage) {
   const hazeM = fx({ fog: 0, uniforms: { uB: { value: 1 } }, decl: 'uniform float uB;', fs: `vec2 q=(vUv-.5)*2.; float n=fbm2(vec2(q.x*1.4,q.y*2.4-uTime*.16)); float m=exp(-q.x*q.x*4.)*exp(-q.y*q.y*2.4); col=${HOMEC}*m*n*n*.028*uB; a=1.;` }), haze = mesh(new THREE.PlaneGeometry(1.5, 3.6), hazeM, { cast: false, receive: false, pos: [-0.62, 1.2, -1.2], order: 3 }); near.add(haze);
   yield;
   // —— 微距：石缝口。单位是米，整块不过一米
-  const mac = new THREE.Group(); root.add(mac); const macM = hotRock({ fq: 9, tone: 1.5, heat: 0.5, center: [-0.22, 0, -0.10], radius: 0.16, moss: 0.6, ash: 1, bump: 1, rim: 0.35 });
+  const mac = new THREE.Group(); root.add(mac); const macM = hotRock({ fq: 9, tone: 1.5, heat: 0.5, center: [-0.10, 0, -0.06], radius: 0.20, moss: 0.6, ash: 1, bump: 1, rim: 0.35 });
   const macG = yield* weaveG(190, 110, (u, v) => { const y = lerp(-0.26, 0.26, v), c = -0.150 + 0.02 * Math.sin(y * 9), x = c + (u - 0.5) * 1.25, d = Math.abs(x - c), w = 0.062 + 0.016 * Math.sin(y * 17); const wall = cragH(x * 5.2 + 9, y * 5.2, 5) * 0.075 - 0.075 + 0.05 * smooth(-y * 6 - 0.4) + 0.05 * Math.max(0, x - 0.1), k = smooth((w * 1.4 - d) / (w * 0.8)); return [x, y, lerp(wall, -0.36, k ** 0.8)]; }, { su, curv: 1.4 }); { const P = macG.attributes.position.array, B = macG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) B[i * 4] = 0.05 + 0.95 * smooth((P[i * 3 + 2] + 0.26) / 0.2); } mac.add(mesh(macG, macM, {}));
   const chip = mesh(pg, macM, { count: 26 }); { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); for (let i = 0; i < 26; i++) { const s = 0.003 + 0.010 * R() ** 2; m.compose(V(-0.26 + 0.6 * R(), -0.128 + 0.01 * R(), 0.02 + 0.10 * R()), q.setFromEuler(e.set(R() * 6, R() * 6, R() * 6)), V(s, s, s)); chip.setMatrixAt(i, m); } } mac.add(chip);
   yield;
@@ -66,9 +66,9 @@ defineSet('wuxing', function* (stage) {
     cams: { '8-3': { p: [0.055, 0.115, 0.80], l: [0.012, 0.016, 0.03], fov: 14 }, '8-2': { a: { p: [6, 9, 92], l: [-3, 23.0, 0], fov: 37 }, a2: { p: [5.4, 9, 90], l: [-3, 23.0, 0], fov: 37 }, b: { p: [1.15, 1.12, 5.3], l: [0.14, 1.02, 0], fov: 27 }, b2: { p: [0.95, 1.02, 5.0], l: [0.12, 0.92, 0], fov: 27 } } },
     look: { key: { dir: [0.55, 0.6, 0.55], col: 0x8fa8e0, int: 0.55 }, fill: { dir: [-0.6, 0.3, 0.5], col: 0x40508a, int: 0.16 }, hemi: { sky: 0x2a3a66, gnd: 0x1a0c08, int: 0.32 }, env: { id: 'studio', k: 0.03 }, fog: { col: 0x0a0d18, sun: [0, 0, 0], dens: 0.002, hk: 0, hy: 0, max: 0.6 }, rim: { col: 0x7f9ad8, int: 0.35, dir: [0.3, 0.7, -0.4], p: 3 }, bg: 0x02030a, post: { exposure: 1.12, bloom: 0.62, bloomThr: 0.8, bloomWide: 0.5, vig: 0.36, grain: 0.03, ca: 0.22, sat: 1.06 } },
     reset() { o = {}; },
-    /** heat 0..1 石纹里的橘红；breath 0..1 它随呼吸起伏 */
+    /** heat 0..1 石纹里的橘红；breath 0..1 它随呼吸起伏；laugh 笑抖 -1..1（common.js 的 giggle），缝里的红跟着一亮一亮 */
     set(q) { Object.assign(o, q); },
-    commit(t) { const { mode = 'near', heat = 1, breath = 1 } = o, b = heat * (1 + 0.16 * breath * Math.sin(t * 1.5)); far.visible = mode === 'far'; near.visible = mode === 'near'; mac.visible = mode === 'macro'; macM.userData.u.uHeat.value = b * 0.5; farM.userData.u.uHeat.value = b * 0.24; nearM.userData.u.uHeat.value = b * 0.38; hazeM.uniforms.uB.value = b; },
+    commit(t) { const { mode = 'near', heat = 1, breath = 1, laugh = 0 } = o, b = heat * (1 + 0.16 * breath * Math.sin(t * 1.5)) * (1 + 0.6 * laugh); far.visible = mode === 'far'; near.visible = mode === 'near'; mac.visible = mode === 'macro'; macM.userData.u.uHeat.value = b * 0.5; farM.userData.u.uHeat.value = b * 0.24; nearM.userData.u.uHeat.value = b * 0.75; hazeM.uniforms.uB.value = b; },
   };
 });
 
