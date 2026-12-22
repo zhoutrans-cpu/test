@@ -194,10 +194,10 @@ export default {
 
     // —— 悟空
     const hop = clamp((t - a1 - 0.06) / 0.46), turn = smooth(hop), up2 = clamp((t - a2 - 0.03) / 0.26);
-    const w = wk(c).at(0.08 * turn, 0, 0.12 * turn).face(lerp(86, 44 + 28 * at(t, a2, a3), turn)).pose('relaxed').floor(0).up(0.20 * 4 * hop * (1 - hop) + 0.05 * 4 * up2 * (1 - up2)); idle(w, t, 0.8, 4);
+    const w = wk(c).at(0.08 * turn, 0, 0.12 * turn).face(lerp(100, 44 + 28 * at(t, a2, a3), turn)).pose('relaxed').floor(0).up(0.20 * 4 * hop * (1 - hop) + 0.05 * 4 * up2 * (1 - up2)); idle(w, t, 0.8, 4);
     w.hips([0, -0.12 * hit(t, a1 + 0.52, 7) * at(t, a1 + 0.52, a1 + 0.56), 0]);
     // 叩两下
-    const kn = [0.34, 0.56], ku = win(t, 0.08, 0.85, 0.16, 0.2); if (ku > 0) { const kz = kn.reduce((q, a) => q + win(t, a - 0.07, a + 0.07, 0.07), 0); w.arm('L', { space: 'world', p: [0.24, 1.10, -0.37 + 0.10 * (1 - kz)], pole: [1, -0.6, 0], fingers: [0, 0.3, 1], palm: [0, -1, 0.3], hand: 'fist' }, ku).lean([7, 0, 0], ku); }
+    const kn = [0.34, 0.56], ku = win(t, 0.08, 0.85, 0.16, 0.2); if (ku > 0) { const kz = kn.reduce((q, a) => q + win(t, a - 0.07, a + 0.07, 0.07), 0); w.arm('L', { space: 'world', p: [0.24, 1.10, -0.37 + 0.10 * (1 - kz)], pole: [1, -0.6, 0], fingers: [0.85, 0.3, 0.45], palm: [0.2, -0.8, 0.4], hand: 'fist' }, ku).lean([7, 0, 0], ku); }
     // 仰头看顶，摇头；手掌往下压
     const top = at(t, 0.55, 0.95) * (1 - at(t, a1 + 0.05, a1 + 0.4)), no = win(t, L0.at + 0.05, L0.at + 0.75, 0.1) * sin((t - L0.at) * 15) * 9, press = win(t, L0.at + 0.95, a1 + 0.2, 0.22, 0.25);
     w.head({ pitch: -24 * top, yaw: no }); w.arm('R', { p: [0.30, 0.12 - 0.34 * at(t, L0.at + 1.15, L0.end - 0.1), 0.72], pole: [1, -0.4, -0.2], fingers: [-0.1, 0.1, 1], palm: [0, -1, 0.1], hand: 'flat' }, press);

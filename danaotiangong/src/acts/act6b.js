@@ -309,7 +309,7 @@ export default {
     // —— 悟空
     if (near !== 4 && near !== 1) {
       const reach = at(t, up - 0.05, hang - 0.26), back = at(t, hang + 0.30, hang + 1.1), w = wu(c).at(W.x + (near === 5 ? -0.30 : 0.12 * reach), W.y, W.z - 0.10 * reach).turn(180 - 44 * reach).pose('stand'); idle(w, t, 0.5);
-      w.mood('平静').expr({ brow: 0.45, browIn: 0.55, squint: 0.28 }, 0.8).mood('舍不得', at(t, face - 0.1, L.at + 0.35)).expr({ smile: lerp(-0.62, -0.42, at(t, L.end - 0.1, L.end + 0.2)), press: 0.6 }, 0.85 * at(t, face, L.at + 0.35)); // 说着说着眉头就抬起来了：他也有个小的，在家里
+      w.mood('平静').expr({ brow: 0.45, browIn: 0.55, squint: 0.28 }, 0.8).mood('舍不得', at(t, face - 0.1, L.at + 0.35)).expr({ smile: kf(t, [[glance - 0.1, -0.62], [glance + 0.25, -1.05, 'io'], [L.end - 0.12, -1.05], [L.end + 0.15, -0.5, 'io']]), press: 0.6 }, 0.88 * at(t, face, L.at + 0.35)); // 说着说着眉头就抬起来了：他也有个小的，在家里
       // 挂桃用离镜头远的那只手（左手），别让胳膊挡住脸
       const cup = (sx) => ({ p: P.clone().add(V(sx, -0.075, 0.03)), space: 'world', pole: [1, -1, 0], fingers: [-0.55, 0.12, 0.8], palm: [-0.35, 0.92, 0.1], hand: 'relax' }), hug = win(t, ret + 0.18, ret + 0.72, 0.2); // 手指收紧一下，再松开
       w.arm('R', cup(0.075), 1 - at(t, up - 0.05, up + 0.35)).arm('L', cup(lerp(-0.075, -0.05, reach)), 1 - off).hand('LR', 'fist', 0.34 * hug); w.lean([5 * at(t, 0.4, 0.95) * (1 - at(t, 1.3, 1.8)), 0, 0]);
@@ -328,6 +328,6 @@ export default {
     else if (near === 4) cv(c, { p: [1.75, K.y + 1.25, K.z + 2.6], l: [0.55, K.y + 0.55, K.z - 0.3], fov: 34 });
     else { cv(c, mixCam({ p: [-2.35, 3.45, -15.9], l: [0.55, 4.20, -23], fov: 36 }, { p: [-2.45, 3.45, -15.1], l: [0.55, 4.45, -23], fov: 37 }, at(t, wide - 0.4, c.dur + 0.6, 'out'))); c.fx('a6_hei', { p: [30, -14, -90], s: [34, 24], k: 0.94 }); c.fx('a6_hei', { key: 'shen', p: [9.6, 1.5, -58], s: [10, 13], k: 0.84 }); }
     // —— 光：桃是唯一的暖光，星光从背后勾边；挂桃那几下，冷边减半、只打一侧，脸和胳膊全交给桃
-    c.light(0, P.clone().add(near === 2 ? V(0.02, 0.12, -0.10) : near === 3 ? V(0.10, -0.05, -0.26) : V(0, 0.2, -0.10)), WARM, near >= 5 ? 4.2 : near === 3 ? 2.6 : near === 0 ? 1.7 : 1.25, near === 3 ? 6 : 5); c.light(2, near === 3 ? [-1.2, 4.6, -21.0] : [0.4, 5.6, -24.6], 0xaec6ff, near === 3 ? 1.8 : near >= 5 ? 5 : 0, 9); c.rim({ col: COLD, int: near < 3 ? 1.6 : near === 3 ? 1.3 : 3.2, dir: near === 3 ? [-1, 0.3, 0.5] : near < 4 ? [-0.3, 0.5, 1] : [0.1, 0.5, -1], p: near === 3 ? 3.2 : 2.2 }); c.fill({ dir: near === 3 ? [0.9, 0.1, -0.6] : [-0.4, 0.5, 1], col: near === 3 ? 0xb8a890 : 0x7f9ad8, int: near === 3 ? 0.30 : 0.38 });
+    c.light(0, P.clone().add(near === 2 ? V(0.02, 0.12, -0.10) : near === 3 ? V(0.10, -0.05, -0.26) : near === 5 ? V(-0.05, 0.08, 0.62) : V(0, 0.2, -0.10)), WARM, near >= 5 ? 3.0 : near === 3 ? 2.6 : near === 0 ? 1.7 : 1.25, near === 3 ? 6 : 5); c.light(2, near === 3 ? [-1.2, 4.6, -21.0] : [0.4, 5.6, -24.6], 0xaec6ff, near === 3 ? 1.8 : near >= 5 ? 5 : 0, 9); c.rim({ col: near === 5 ? 0xffe6c0 : COLD, int: near < 3 ? 1.6 : near === 3 ? 1.3 : near === 5 ? 4.2 : 3.2, dir: near === 3 ? [-1, 0.3, 0.5] : near < 4 ? [-0.3, 0.5, 1] : near === 5 ? [0.85, 0.45, -0.5] : [0.1, 0.5, -1], p: near === 3 ? 3.2 : 2.2 }); c.fill({ dir: near === 3 ? [0.9, 0.1, -0.6] : [-0.4, 0.5, 1], col: near === 3 ? 0xb8a890 : 0x7f9ad8, int: near === 3 ? 0.30 : 0.38 });
   },
 };
