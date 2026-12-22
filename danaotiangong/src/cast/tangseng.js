@@ -113,12 +113,27 @@ const sengSkin = (o) => mat({
     float bd=(f.y-bc)/sqrt(1.+bs*bs)/bw, bl=mix(.9,.12,smoothstep(0.,.55,bt)), hl=lod(260.), bh=mix(.5,vnoise(vec3((f.x-(f.y-bc)*bl)*230.,(f.y-bc)*46.,3.)),hl);
     float bra=(1.-smoothstep(.3,1.25,abs(bd)+(bh-.5)*.62))*smoothstep(-.03,.1,bt)*(1.-smoothstep(.72,1.02,bt))*mix(1.,.62,smoothstep(.35,.95,bt))*(.8+.35*bh)*smoothstep(.05,.12,f.z); bra=clamp(bra*1.12,0.,.94);
     sk*=mix(vec3(.62,.38,.32),vec3(1.),smoothstep(.15,.9,bk.x))*mix(.88,1.06,smoothstep(.28,.62,bk.y));
+    /* 上睑口那道厚度面：仰头时灯从下面照上来，皮下的红光把它透成一圈橙边。这一面（雕刻时记在 bk.z）压成睫毛的影子色，只在最外沿留一线皮 */ float lidE=smoothstep(.12,.6,bk.z)*step(.05,f.z); sk=mix(sk,vec3(.115,.07,.058),lidE*.9);
     float hr=bra; s.col=mix(sk,uHair*(.7+.6*vnoise(p*vec3(700.,90.,700.))),hr);
-    s.rough=mix(.42+.12*vnoise(p*300.),.7,max(hr,st*.5)); s.h=vnoise(p*1100.)*.00005*(1.-hr)+hr*bh*hl*.0004+st*dt*.00006; s.rim*=1.-smoothstep(.8,.9,bk.w); s.sss*=(1.-hr)*(1.-.35*st)*(1.-.85*smoothstep(.45,.85,bk.w));
+    s.rough=mix(.42+.12*vnoise(p*300.),.7,max(hr,st*.5)); /* 主光从侧后来、补光从正前来的时候，脸颊当中有一带两头都够不着，投影的边又把它切碎，看着就是一块灰褐的脏斑。真皮肤的明暗交界处有皮下透过来的暖光：只在交界那一带补，跟着主光的强弱走，宽宽软软一道 */
+    float nk=dot(n,uKeyDir), tm=exp(-nk*nk*5.)*smoothstep(-.02,.12,f.z)*smoothstep(-.5,-.38,f.y)*(1.-smoothstep(-.12,.08,f.y))*smoothstep(.05,.18,f.x); s.emit+=sk*vec3(1.,.80,.66)*uKeyCol*.05*tm;
+    s.h=vnoise(p*1100.)*.00005*(1.-hr)+hr*bh*hl*.0004+st*dt*.00006; s.rim*=1.-smoothstep(.8,.9,bk.w); s.sss*=(1.-lidE)*(1.-hr)*(1.-.35*st)*(1.-.85*smoothstep(.45,.85,bk.w));
     bodyState(s,p,wp,n,bk,0.);`,
 });
+/** 两颊抹匀：颧下到嘴角这一片的法线与烘焙明暗，在网格上反复跟邻居取平均（遍数要够：斑有两三厘米宽，抹十几遍只磨掉毛刺）。雕刻里零点几毫米的起伏在斜光下会碎成灰褐斑，他的脸要的是从亮到暗宽宽一道过渡。法线顺手往上托一点，下颊不至于两头的光都够不着。口缝里、鼻翼、下睑、耳垂不碰 */
+function softCheeks(g, u, cy, cz) {
+  if (g.userData.soft) return; g.userData.soft = true; // 解出来的网格是几个分身共用的，只抹一次
+  const P = g.attributes.position, N = g.attributes.normal, B = g.attributes.bake, ix = g.index.array, A = B.array, n = P.count, id = new Map(), rep = new Uint32Array(n), k = new Float32Array(n), nb = new Map();
+  for (let i = 0; i < n; i++) { const X = Math.abs(P.getX(i)) / u, Y = (P.getY(i) - cy) / u, Z = (P.getZ(i) - cz) / u, h = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => Math.round(v * 2e4)).join(); if (!id.has(h)) id.set(h, i); rep[i] = id.get(h);
+    const w = smooth((X - 0.1) / 0.04) * smooth((Y + 0.46) / 0.05) * (1 - smooth((Y + 0.21) / 0.09)) * smooth((Z - 0.02) / 0.1) * (1 - smooth((X - 0.31) / 0.03)); k[i] = A[i * 4] < 128 ? 0 : w; } // 口腔内壁烘焙很暗，拿它认出来跳过
+  for (let i = 0; i < ix.length; i += 3) for (let j = 0; j < 3; j++) { const a = rep[ix[i + j]], b = rep[ix[i + (j + 1) % 3]]; if (k[a] > 0) (nb.get(a) || nb.set(a, new Set()).get(a)).add(b); if (k[b] > 0) (nb.get(b) || nb.set(b, new Set()).get(b)).add(a); }
+  const V = new Float32Array(n * 5); for (let i = 0; i < n; i++) V.set([N.getX(i), N.getY(i), N.getZ(i), A[i * 4], A[i * 4 + 1]], i * 5); const s = new Float32Array(5);
+  for (let q = 0; q < 240; q++) for (const [i, l] of nb) { let c = 0; s.fill(0); for (const j of l) if (A[j * 4] >= 128) { for (let e = 0; e < 5; e++) s[e] += V[j * 5 + e]; c++; } if (c) for (let e = 0; e < 5; e++) V[i * 5 + e] += (s[e] / c - V[i * 5 + e]) * 0.6 * k[i]; }
+  for (let i = 0; i < n; i++) if (k[i] > 0) { const o = rep[i] * 5, l0 = Math.hypot(V[o], V[o + 1], V[o + 2]) || 1, uy = V[o + 1] / l0 + 0.05 * k[i], l = Math.hypot(V[o] / l0, uy, V[o + 2] / l0); N.setXYZ(i, V[o] / l0 / l, uy / l, V[o + 2] / l0 / l); A[i * 4] = V[o + 3] + (240 - V[o + 3]) * 0.6 * k[i]; A[i * 4 + 1] = V[o + 4]; }
+  N.needsUpdate = B.needsUpdate = true;
+}
 defineActor('tangseng', (stage) => {
-  const d = decodeMesh(bin), J = d.joints, H = d.meta.H || 1.78, mt = d.meta, u = mt.u, hd = H / mt.heads, st = { chestP: [0, J.chest[1], 0.12] };
+  const d = decodeMesh(bin), J = d.joints, H = d.meta.H || 1.78, mt = d.meta, u = mt.u, hd = H / mt.heads, st = { chestP: [0, J.chest[1], 0.12] }; softCheeks(d.geos.head, u, mt.cy, mt.cz);
   const cub = (P) => { // 过四点的三次曲线，系数交给着色器画眉
     const c = [0, 0, 0, 0]; P.forEach(([xi, yi], i) => { let q = [1], den = 1; P.forEach(([xj], j) => { if (j === i) return; const n = new Array(q.length + 1).fill(0); q.forEach((v, k) => { n[k] -= v * xj; n[k + 1] += v; }); q = n; den *= xi - xj; }); q.forEach((v, k) => { c[k] += (v * yi) / den; }); }); return c; };
   const skin = sengSkin({ ...st, u, cy: mt.cy, cz: mt.cz, brow: cub(mt.brow), color: 0xeec19c, lip: 0xc65a48, hair: 0x3a3634, sss: 0x642a16 }), eye = K.eyeMat({ iris: 0x7d4e28, r: 0.55, pupil: 0.29, sclera: 0xfdf4ea, scleraRim: [1, 0.88, 0.82], spark: 1.2 }), ink = K.hairMat({ color: 0x2e2521, tip: 0x4a3c33, gloss: 0.04, rim: 0.08, sss: 0 }), teeth = K.mouthMat(0xf0e6d2), tongue = K.mouthMat(); for (const m of [teeth, tongue]) m.userData.u.uRim.value = 0.05; // 轮廓光照不进嘴里

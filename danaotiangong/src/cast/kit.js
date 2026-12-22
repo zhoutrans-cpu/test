@@ -142,6 +142,7 @@ export const PAT = { none: 0, tuan: 1, yun: 2, hui: 3, wave: 4, gui: 5, star: 6 
 /**
  * 绸、缎、布。color 底色，trim 镶边色(m1)，lining 第二色(m2)，gold 泥金线颜色；pat 花样 PAT.*，freq 每米几格，gilt 0..1 花样用金线的程度（0=同色暗纹），
  * silk 0..1 丝光（0 粗布 1 缎），wrap 没有 uv 时绕身一圈算几米。uv:true 表示用几何自带 uv（单位米）
+ * thick:true 厚绸：bake 的 m1 在 0.1–0.35 之间表示“花样到这里渐渐隐去”（留给接缝，两块布的云纹就不会对不上），布的背面压暗（袖口里头不翻白），褶谷更深。不写时着色程序与从前完全一样
  * art 可选：手绘纹样贴图（royal_art.js 画的，r=泥金线 g=朱 b=石青绿）；artMap:[sx,sy,ox,oy] 坐标缩放偏移，artMode 0 用几何 uv，1 用静止姿态正面投影 p.xy（不写 art 时着色程序与从前完全一样）
  */
 export const clothMat = (o = {}) => mat({
@@ -152,11 +153,11 @@ float tuan(vec2 p){ p.x+=.5*mod(floor(p.y),2.); vec2 q=fract(p)-.5; float r=leng
 float gui(vec2 p){ p.y*=1.1547; p.x+=.5*mod(floor(p.y),2.); vec2 q=abs(fract(p)-.5); float d=abs(max(q.x*1.5+q.y,q.y*2.)-1.)*.5; vec2 c=fract(p)-.5; return max(1.-smoothstep(.02,.06,d),1.-smoothstep(.06,.1,length(c))); }
 float pattern(vec2 q){ int k=int(uPat.x+.5); if(k==1) return tuan(q); if(k==2) return yunwen(q); if(k==3) return huiwen(q); if(k==4){ vec3 l=lin(q); return l.y; } if(k==5) return gui(q); if(k==6){ vec2 c=floor(q); vec2 r=h22(c); return (1.-smoothstep(.05,.11,length(fract(q)-.2-.6*r)))*step(.45,r.x); } return 0.; }`,
   surf: `vec2 m=uWrap.y>.5?uv:vec2(atan(p.x,p.z+1e-5)/6.2831853*uWrap.x,p.y); vec2 q=m*uPat.y; if(uWrap.y<.5) q.x=atan(p.x,p.z+1e-5)/6.2831853*floor(uWrap.x*uPat.y+.5);
-    float pa=pattern(q)*lod(uPat.y*4.); float fold=smoothstep(.27,.7,bk.y); vec3 base=mix(s.col,uC,smoothstep(.4,.6,bk.w)); float tr=smoothstep(.4,.6,bk.z);
+    float pa=pattern(q)*lod(uPat.y*4.)${o.thick ? '*(1.-smoothstep(.06,.32,bk.z)*(1.-smoothstep(.4,.6,bk.z)))' : ''}; float fold=smoothstep(.27,.7,bk.y); vec3 base=mix(s.col,uC,smoothstep(.4,.6,bk.w)); float tr=smoothstep(.4,.6,bk.z);
     vec3 c=base*mix(1.,.78+.34*pa,.5*uPat.w+.25); float gd=pa*uPat.z*(1.-smoothstep(.4,.6,bk.w));
     float hem=huiwen(m*uHem.x)*lod(uHem.x*7.)*uHem.y; c=mix(c,uB*(.85+.3*vnoise(p*40.)),tr); gd=mix(gd,hem,tr);
     float wf=1500.; float wv=(sin(m.x*wf)*.5+.5)*(sin(m.y*wf)*.5+.5)*lod(wf*.25); c*=.9+.16*wv; c*=.88+.2*vnoise(p*22.);
-    c*=mix(vec3(.42,.4,.48),vec3(1.),fold*.55+.45)*mix(.55,1.,smoothstep(0.,.75,bk.x)); c=mix(c,c*1.12+.012,smoothstep(.62,.85,bk.y));${o.art ? 'vec3 ar=texture2D(uArt,(uArtK.x>.5?p.xy:uv)*uArtM.xy+uArtM.zw).rgb*(1.-tr); float sh=mix(.5,1.,fold)*mix(.55,1.,smoothstep(0.,.75,bk.x)); c=mix(c,uArtR*sh,ar.g*.9); c=mix(c,uArtB*sh,ar.b*.9); gd=max(gd,ar.r*uArtK.y*(.72+.4*vnoise(p*150.)));' : ''}
+    c*=mix(vec3(.42,.4,.48),vec3(1.),fold*.55+.45)*mix(.55,1.,smoothstep(0.,.75,bk.x)); c=mix(c,c*1.12+.012,smoothstep(.62,.85,bk.y));${o.thick ? 'c*=mix(vec3(.62,.64,.72),vec3(1.),smoothstep(.12,.5,bk.y)); if(!gl_FrontFacing) c*=vec3(.42,.42,.47);' : ''}${o.art ? 'vec3 ar=texture2D(uArt,(uArtK.x>.5?p.xy:uv)*uArtM.xy+uArtM.zw).rgb*(1.-tr); float sh=mix(.5,1.,fold)*mix(.55,1.,smoothstep(0.,.75,bk.x)); c=mix(c,uArtR*sh,ar.g*.9); c=mix(c,uArtB*sh,ar.b*.9); gd=max(gd,ar.r*uArtK.y*(.72+.4*vnoise(p*150.)));' : ''}
     c=mix(c,uG*(.8+.4*vnoise(p*300.)),gd*.92); s.col=c; s.metal=gd*.85; s.rough=mix(mix(.86,.5,uPat.w)-pa*.1*uPat.w,.36,gd); s.h=wv*.00008+gd*.0004+vnoise(p*46.)*.0007*(1.-uPat.w); s.sss=max(s.sss,c*.18);
     if(uBurn>0.){ float e=vnoise(p*34.)*.5+vnoise(p*90.)*.2+m.y*0.; float d=smoothstep(1.-uBurn,1.15-uBurn,e+uBurn*.2); s.col*=mix(1.,.08,d); }
     bodyState(s,p,wp,n,bk,0.);${o.tail || ''}`,

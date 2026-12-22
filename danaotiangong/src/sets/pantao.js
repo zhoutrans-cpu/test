@@ -89,13 +89,13 @@ defineSet('pantao', function* (stage) {
   // —— 近处的灯与世界：挂在小枝梢上
   const NL = [], NW = [], blocked = (p, len) => (Math.abs(p.x) < 3.6 && Math.abs(p.z) < 3 && p.y > 0) || (p.x > -34 && p.x < 2 && p.z > -1 && p.z < 12) || HOPS.some((h) => Math.hypot(p.x - h._x, p.z - h._z) < 1.4);
   const at = (k, u) => T[k].at(k === 'home' ? T.onHome(u) : u); HOPS.forEach((h) => { h.at = at(...h.foot); h._x = h.at.x + h.peach[0]; h._z = h.at.z + h.peach[2]; h.p = h.at.clone().add(V(...h.peach)); });
-  for (const { sp, host } of T.tw) for (const u of [0.55, 0.99]) { if (u < 0.9 && R() < 0.35) continue; const s = 0.11 + R() * 0.08, p = sp.center(u).add(V(0, -s * 1.55, 0)), len = 6.5 + R() * 9.5, w = len * (0.095 + R() * 0.03); if (blocked(p, len) || p.distanceTo(NEST) < 5.5) continue; const tint = TT[Math.floor(R() * 4)]; NL.push({ p, s: host === T.fore ? s * 1.7 : s, len: host === T.fore ? len * 1.7 : len, w: host === T.fore ? w * 1.7 : w, tint, k: 0.85 + R() * 0.3 }); const o = NL[NL.length - 1]; NW.push({ p: p.clone().add(V(0, -o.len, 0)), s: o.w * 0.94, kind: KD[Math.floor(R() * 5)], tint, seed: Math.floor(R() * 4) }); }
-  const Ln = add(lamps({ items: NL, detail: 1 })), Wn = add(worlds({ items: NW, detail: 0, smoke: true }));
+  for (const { sp, host } of T.tw) for (const u of [0.55, 0.99]) { if (u < 0.9 && R() < 0.35) continue; const s = 0.11 + R() * 0.08, p = sp.center(u).add(V(0, -s * 1.55, 0)), len = 6.5 + R() * 9.5, w = len * (0.095 + R() * 0.03); if (blocked(p, len) || p.distanceTo(NEST) < 5.5) continue; const tint = TT[Math.floor(R() * 4)]; NL.push({ p, s: host === T.fore ? s * 1.7 : s, len: host === T.fore ? len * 1.7 : len, w: host === T.fore ? w * 1.7 : w, tint, k: 0.85 + R() * 0.3 }); const o = NL[NL.length - 1]; NW.push({ p: p.clone().add(V(0, -o.len, 0)), s: o.w * 0.94, kind: KD[Math.floor(R() * 5)], tint, seed: (R(), 1) }); }
+  const Ln = add(lamps({ items: NL, detail: 1 })), Wn = add(worlds({ items: NW, detail: 1, smoke: true })); // 近灯底下的都用中模：灭了灯也还是一座座村子，不是几片黑荷叶。每种只做一个样子，靠朝向错开，省构建时间
 
   yield;
   // —— 主角桃：4-1 起幅、沿途 8 颗、橘红那颗
   const HL = [{ p: HERO, s: 0.17, tint: 'bai', len: HLEN, w: 1.62, seed: 0.31 }, ...HOPS.map((h, i) => ({ p: h.p, s: h.s, tint: h.tint, len: 9 + (i % 3) * 2.4, w: 1.15 + (i % 3) * 0.2 }))];
-  const Lh = add(lamps({ items: HL, detail: 2 })), Wh = add(worlds({ items: [{ p: HERO.clone().add(V(0, -HLEN, 0)), s: 1.62, kind: 'cun', seed: 1, yaw: 0.4, tint: 'bai' }], detail: 2 })); yield; const Wp = add(worlds({ items: HOPS.map((h, i) => ({ p: h.p.clone().add(V(0, -HL[i + 1].len, 0)), s: HL[i + 1].w, kind: KD[i % 5], seed: i, tint: h.tint })), detail: 0 }));
+  const Lh = add(lamps({ items: HL, detail: 2 })), Wh = add(worlds({ items: [{ p: HERO.clone().add(V(0, -HLEN, 0)), s: 1.62, kind: 'cun', seed: 1, yaw: 0.4, tint: 'bai' }], detail: 2 })); yield; const Wp = add(worlds({ items: HOPS.map((h, i) => ({ p: h.p.clone().add(V(0, -HL[i + 1].len, 0)), s: HL[i + 1].w, kind: KD[i % 5], seed: 1, tint: h.tint })), detail: 1 }));
   const Lo = add(lamps({ items: [{ p: NEST, s: 0.056, tint: 'home', len: 60, w: 1.1, seed: 0.5 }], detail: 2 }));
 
   yield;

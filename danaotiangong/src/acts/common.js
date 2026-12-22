@@ -129,15 +129,17 @@ export const cold = (k) => { YAN.uYe.value = clamp(k); };
  * 黑底是有颜色的深蓝，人只剩一道冷边，地面有一层微光；手机调暗了也认得出谁在哪儿。
  *   night(c, { at: [w, x], deep: 朝画面深处的方向, right: 画面右 })    近景：给每个人背后高处挂一盏冷光（最多两人）
  *   night(c, { wide: true })                                          大远景：不挂灯，靠主光、天光把山的大形托出来
- * lv 整体亮度（默认 1；眼睛慢慢适应黑：从 0.4 推到 1）；k 1..0 从夜推回布景原来的光色；lights 借哪两盏点光（默认 [1, 2]）；scale 人的大小；floor 地面微光（默认 1）；hero 主角的金毛放掉几成守色（见 cold，默认 .7）
+ * lv 整体亮度（默认 1；眼睛慢慢适应黑：从 0.4 推到 1）；k 1..0 从夜推回布景原来的光色；lights 借哪几盏点光（默认 [1, 2, 0]，第三盏是托脸的）；face 托脸的那一点微光（默认 1，0 不要；从镜头这一侧低低地托上来，五官认得出，仍比背光暗得多）；scale 人的大小；floor 地面微光（默认 1）；hero 主角的金毛放掉几成守色（见 cold，默认 .7）
  * 写在 c.set() 与 c.look() 之后、镜头自己的灯之前；它不动雾、不动相机，后写的 c.key / c.rim / c.post 照样盖得住它
  */
-export const night = (c, { at: who = [], deep = [0, 0, -1], right = null, lv = 1, k = 1, wide = false, lights = [1, 2], scale = 1, floor = 1, exposure = 1.2, sat = 0.86, hero = 0.7 } = {}) => {
+export const night = (c, { at: who = [], deep = [0, 0, -1], right = null, lv = 1, k = 1, wide = false, lights = [1, 2, 0], face = 1, scale = 1, floor = 1, exposure = 1.2, sat = 0.86, hero = 0.7 } = {}) => {
   cold(hero * k);
   const Z = xyz(deep).setY(0).normalize(), R = right ? xyz(right).setY(0).normalize() : V(-Z.z, 0, Z.x), kd = Z.clone().multiplyScalar(0.62).addScaledVector(R, -0.55).setY(0.62).toArray();
   c.look({ key: { dir: kd, col: 0x9fc0ff, int: (wide ? 0.62 : 0.26) * lv }, fill: { dir: Z.clone().multiplyScalar(-1).addScaledVector(R, 0.5).setY(0.25).toArray(), col: 0x35558c, int: (wide ? 0.16 : 0.22) * lv }, hemi: { sky: 0x6f93d6, gnd: 0x1b2946, int: (wide ? 0.34 : 0.13 * floor) * lv }, env: { k: 0.014 * lv }, rim: { col: 0x9fc0f0, int: (wide ? 0.62 : 0.48) * lv, dir: [-0.55, 0.7, -0.7], p: 2.2 }, bg: 0x070d1a, post: { exposure, sat } }, k);
   if (!wide) (Array.isArray(who) && typeof who[0] !== 'number' ? who : [who]).slice(0, 2).forEach((p, i) => { // 挂在背后高处：勾头、肩、背一道边，脸留在黑里
     const q = p?.point ? p.point('chest').clone() : xyz(p), s = scale * (p?.w?.sc ?? 1); c.light(lights[i], q.addScaledVector(Z, 0.95 * s).addScaledVector(R, (i ? 0.3 : 0.05) * s).add(V(0, 0.85 * s, 0)), 0x9fc4ff, (i ? 3.4 : 4.4) * lv * k * s * s, 5 * s);
   });
+  const L = Array.isArray(who) && typeof who[0] !== 'number' ? who : [who]; if (!wide && face > 0 && lights[2] !== undefined && L.length) { // 只有背光的话脸是一团黑，手机上只剩两粒眼珠
+    const m = V(), s = scale * (L[0]?.w?.sc ?? 1); for (const p of L) m.add(p?.point ? p.point('eye') : xyz(p)); m.multiplyScalar(1 / L.length); c.light(lights[2], m.addScaledVector(Z, -0.85 * s).addScaledVector(R, 0.22 * s).add(V(0, 0.05 * s, 0)), 0xa8c8ff, 0.62 * face * lv * k * s * s, 3 * s); }
 };
 export { V, at, clamp, lerp, smooth, win, THREE };

@@ -167,7 +167,7 @@ export class Actor {
   // —— 生命周期
   reset() {
     this.S.set(BASE.v); const w = this.w; w.p.set(0, 0, 0); w.yaw = 0; w.tilt[0] = w.tilt[1] = w.tilt[2] = 0; w.sc = 1; w.sq = 0; w.m = null; this.gz.length = 0;
-    (this.ext ??= []).length = 0; this.life = { breathe: 1, drift: 1, blink: 1, rate: 1 }; this.ho = null; this.pin = {}; this.air = 0; this.fl = 0; this.addHead = [0, 0, 0]; this.shut = 0; this.eyeAdd = null; this.floorY = -1e9; this.dirty = true;
+    (this.ext ??= []).length = 0; this.noDodge = false; this.life = { breathe: 1, drift: 1, blink: 1, rate: 1 }; this.ho = null; this.pin = {}; this.air = 0; this.fl = 0; this.addHead = [0, 0, 0]; this.shut = 0; this.eyeAdd = null; this.floorY = -1e9; this.dirty = true;
     for (const k in this.props) this.props[k].visible = false;
     for (const k in this.parts) this.parts[k].visible = true;
     for (const k in this.strands) this.strands[k].reset(); for (const k in this.cloths) this.cloths[k].reset(); this.look(this.def.defaultLook);
@@ -265,9 +265,20 @@ export class Actor {
    * o: { pad 再让开几米 .03, bones 只避这些骨（默认头、躯干、四肢全避）, who 只有这几条避（默认全部），如 ['lingL','lingR'] }
    */
   avoid(q, { pad = 0.03, bones, who } = {}) {
+    if (q === false) { this.noDodge = true; return this; }
     if (q.caps) { const s = q.w.sc; for (const c of q.caps) if (!bones || bones.some((b) => INDEX[b] === c.i)) this.ext.push({ A: c.A, B: c.B, ra: c.ra * s + pad, rb: c.rb * s + pad, k: 1, who }); } // A、B 是对方胶囊的活引用：对方 commit 之后才是这一帧的位置，而柔体步进总在所有人 commit 之后
     else { const v = (p) => { const x = this.pt(p); return [x.x, x.y, x.z]; }, a = v(q.p || q.a), b = q.b ? v(q.b) : a; this.ext.push({ A: a, B: b, ra: q.r + pad, rb: (q.rb ?? q.r) + pad, k: 1, who }); }
     return this;
+  }
+  /**
+   * 翎子自动躲开同场的别人，飘带不从别人身上穿过去（导演台每帧在柔体步进前调用，不用自己写）：只挑够得着的；骑在肩上的、比自己大几倍的（佛掌、巨像）不算。w.avoid(false) 这一帧关掉
+   */
+  near(list) {
+    const N = (this.plumes ??= Object.keys(this.strands).filter((k) => this.strands[k].kind === 'feather')); this.dodgers ??= Object.keys(this.strands).filter((k) => ['feather', 'ribbon'].includes(this.strands[k].kind)); if (!N.length || this.noDodge || !N.some((k) => this.strands[k].on)) return; const h = this.strands[N[0]].g, L = Math.max(...N.map((k) => this.strands[k].len)) * this.w.sc, S = this.H * this.w.sc;
+    for (const o of list) {
+      if (o === this || !o.caps || !o.w || o.root?.visible === false || o.H * o.w.sc > S * 2.5) continue; const s = o.w.sc, A = o.caps.map((c) => { const bx = c.B[0] - c.A[0], by = c.B[1] - c.A[1], bz = c.B[2] - c.A[2], px = h[0] - c.A[0], py = h[1] - c.A[1], pz = h[2] - c.A[2], l = bx * bx + by * by + bz * bz, t = l > 1e-9 ? clamp((px * bx + py * by + pz * bz) / l) : 0; return Math.hypot(px - bx * t, py - by * t, pz - bz * t) - Math.max(c.ra, c.rb) * s; });
+      if (Math.min(...A) < 0.03 * this.w.sc) continue; o.caps.forEach((c, i) => { if (A[i] < L) this.ext.push({ A: c.A, B: c.B, ra: c.ra * s + 0.03, rb: c.rb * s + 0.03, k: 1, who: this.dodgers }); });
+    }
   }
   /** 尾巴、飘带、披风不穿过的地面高度（世界 y）；不写就没有地面 */
   floor(y = this.w.p.y) { this.floorY = y; return this; }

@@ -1,5 +1,5 @@
 // 站班的仙官：直接按“双手捧笏”的样子雕成一尊，手臂与大袖都绑在胸上，只有头会动。五千来面，一次能站六十位。
-// 遮罩：robe m1 = 镶边（领、袖口、下摆、补子框），m2 = 迎风的柔软度（马群刮过时往一边飞）；dark m2 = 帽翅、须的柔软度；skin m1 = 发根
+// 遮罩：robe m1 = 镶边（领、袖口、下摆、补子框），m2 = 迎风的柔软度（马群刮过时往一边飞；下裳与垂袖分两段记，见 robe）；dark m2 = 帽翅、须的柔软度；skin m1 = 发根
 import { make } from './xianguan.mjs';
 import { S, v3, sstep, clamp, lock } from './_elder.mjs';
 export default ({ fast } = {}) => {
@@ -26,9 +26,9 @@ export default ({ fast } = {}) => {
   const lidD = (c) => lidU.inter(S.plane([0, Math.cos(0.5), Math.sin(0.5)], er * 0.07), 0.001).inter(S.plane([0, 0, -1], er * 0.35)).at(c);
   const torsoSkin = (x, y) => { const k = sstep(yB + 0.01 * H, yB + 0.09 * H, y); return { hips: 1 - sstep(yB - 0.03 * H, yB + 0.02 * H, y), spine: sstep(yB - 0.03 * H, yB + 0.02 * H, y) * (1 - k), chest: k }; };
   const headFace = (x, y, z) => { const [X, Y, Z] = e.loc(x, y, z); return Y > -0.46 && Y < 0.22 && Z > 0.05 && Math.abs(X) < 0.26 ? 1 : 0; };
-  return { H, joints: J, occluder: S.union(0, robe, headS, w.solid), meta: { ...e.meta, cuff: [...D, cuffP - 0.017 * H], collar: [yN + 0.004 * H] }, parts: {
+  return { H, joints: J, occluder: S.union(0, robe, headS, w.solid), meta: { ...e.meta, cuff: [...D, cuffP - 0.017 * H], collar: [yN + 0.004 * H], sleeve: yN - 0.145 * H }, parts: {
     robe: { sdf: robe, voxel: 0.0034, eps: 0.0024, tris: 1950, skin: (x, y, z) => (inArm(x, y, z) ? { chest: 1 } : torsoSkin(x, y, z)), ao: { dist: 0.09 },
-      m2: (x, y, z) => (inArm(x, y, z) && z > 0.03 * H ? sstep(yN - 0.15 * H, yN - 0.3 * H, y) : y < yB ? 0.55 * sstep(yB - 0.08 * H, 0.03 * H, y) : 0) },
+      m2: (x, y, z) => (inArm(x, y, z) && y < yN - 0.12 * H ? 0.6 + 0.4 * sstep(0.074 * H, 0.108 * H, Math.hypot(x, z)) : y < yB ? 0.55 * sstep(yB - 0.08 * H, 0.03 * H, y) : 0) }, // 0–0.55 是下裳的柔软度；0.6–1 是垂袖，里头那一成记“离身子多远”：贴着身子的一线不许动，不然袖子和袍子之间的面会被扯成碎片
     belt: { sdf: belt, voxel: 0.0034, tris: 200, skin: () => ({ hips: 0.35, spine: 0.65 }), ao: false },
     skin: { sdf: headS.add(fist, 0), voxel: 0.0022, tris: 1650, dense: [{ at: headFace, tris: 1040 }, { at: (x, y) => (y < yN - 0.06 * H ? 1 : 0), tris: 280 }, { at: (x, y) => (y >= yN - 0.06 * H && y < cy - 0.4 * u ? 1 : 0), tris: 120 }], m1: (x, y, z) => (y < yN - 0.04 * H ? 0 : e.headPart(headS).m1(x, y, z)), m2: (x, y, z) => (y < yN - 0.04 * H ? 0.15 : Math.min(0.82, e.headPart(headS).m2(x, y, z))), skin: (x, y, z) => { if (y < yN - 0.04 * H) return { chest: 1 }; const a = sstep(yN - 0.01 * H, yN + 0.05 * H, y + Math.max(0, z) * 0.2), b = sstep(yN - 0.035 * H, yN, y); return { head: a, neck: (1 - a) * b, chest: (1 - a) * (1 - b) }; } },
     dark: { sdf: dark, voxel: 0.0022, tris: 1150, skin: (x, y) => (y < 0.3 * H ? { hips: 1 } : { head: 1 }), ao: { dist: 0.03 }, m2: (x, y, z) => { const [X, Y, Z] = e.loc(x, y, z); return Math.abs(X) > 0.3 && Z < -0.28 && Y > 0.3 ? clamp((Math.abs(x) - w.wing[0]) / 0.33) : Y < -0.42 && y > 0.5 * H ? clamp((-0.42 - Y) / 0.35) * 0.8 : 0; } },

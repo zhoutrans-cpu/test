@@ -10,11 +10,12 @@ import '../cast/taibai.js';
 import '../cast/yudi.js';
 import '../sets/yunyuan.js';
 import '../sets/bagualu.js';
+import '../sets/kit/yinhe.js';
 import { yOf, phiOf, camPhi, camAt, footAt, BREAK, SLAB, GUAN, COLS, ROD } from '../sets/cengtian.js';
 import { tileToss } from '../sets/lingxiao.js';
 import { defineFx } from '../engine/registry.js';
-import { fx as fxMat, mesh } from '../engine/mat.js';
-import { at, kf, clamp, lerp, V, hit, win, wob, hash, DEG } from '../lib/util.js';
+import { fx as fxMat, mat, mesh } from '../engine/mat.js';
+import { at, kf, clamp, lerp, smooth, V, hit, win, wob, hash, DEG } from '../lib/util.js';
 import { wk, blink, idle, sneeze, DIAN_A, cv, mixCam, taibai } from './common.js';
 
 // ———————————————————————————————— 小工具
@@ -42,20 +43,61 @@ defineFx('a5b_fengxian', () => {
 });
 
 /**
- * 捆仙索：一根细光绳，从天上垂下来，绕着身子一圈圈缠紧，来回两道交叉。pos 腰心，up 身体朝上，yaw 度，r [左右,前后]，h 捆多高，k 0..1 缠到哪儿，jerk 勒紧时亮一下，sky 天上那头的世界点
+ * 捆仙索：一根扭股的细绳，从天上垂下来，照着人身上的胶囊一圈圈缠死——哪儿有胳膊就压着胳膊过，两处之间绷成直线，所以前后自有遮挡。
+ * who 捆谁；k 0..1 缠到哪儿；jerk 勒紧那一下亮一下；sky 天上那头的世界点；loose 整个松开几米（刚套下来时用）；avoid {p,r} 绕开的一颗球（桃，从绳间露出来）
  */
 defineFx('a5b_suo', () => {
-  const NU = 420, NV = 6, P = [], N = [], T = [], I = []; for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) { P.push(i / NU, j / NV, 0); N.push(0, 1, 0); T.push(i / NU, j / NV); } for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * (NV + 1) + j, b0 = a + NV + 1; I.push(a, a + 1, b0, a + 1, b0 + 1, b0); }
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array([0, 1]), 1)); g.instanceCount = 2;
-  const u = { uG: { value: new THREE.Vector4() }, uKK: { value: 0 }, uJ: { value: 0 }, uS: { value: V() } };
-  const m = fxMat({ add: true, side: THREE.DoubleSide, fog: 0, uniforms: u, vdecl: `attribute float aI; uniform vec4 uG; uniform float uKK,uJ; uniform vec3 uS; varying float vS; varying float vIn;
-      vec3 rope(float s){ if(s<.16){ float q=s/.16; vec3 e; float a0=2.2; e=vec3(cos(a0)*uG.x*1.05,uG.z*.5,sin(a0)*uG.y*1.05); vec3 o=mix(uS,e,q); o+=vec3(sin(q*9.+1.),0.,cos(q*7.))*.05*sin(q*3.14159); return o; }
-        float q=(s-.16)/.84; float turn=q<.62?q/.62*4.2:4.2+(q-.62)/.38*2.6; float dir=1.; float yy=q<.62?mix(.5,-.5,q/.62):mix(-.5,.46,(q-.62)/.38); float a=2.2+turn*6.2831853*(q<.62?1.:-1.)+(q<.62?0.:2.*4.2*6.2831853); float loose=1.+1.6*pow(clamp(1.-(uKK*1.25-s)*4.,0.,1.),2.); float R=(1.02-.30*yy*yy)*loose*(1.-.035*uJ);
-        return vec3(cos(a)*uG.x*R, yy*uG.z+.035*sin(a+q*5.)*uG.z*2.+(loose-1.)*.5, sin(a)*uG.y*R); }`, decl: 'uniform float uJ; varying float vS; varying float vIn;',
-    vs: 'float s=position.x; vec3 c0=rope(s), c1=rope(min(s+.002,1.)); vec3 tn=normalize(c1-c0+vec3(1e-5)); vec3 sd=normalize(cross(tn,vec3(.13,1.,.21))); vec3 u2=cross(sd,tn); float b=position.y*6.2831853; float on=step(s,uKK*1.02); p=c0+(sd*cos(b)+u2*sin(b))*mix(.0042,.017,aI)*on; vS=s; vIn=aI;',
-    fs: 'float tw=.5+.5*sin(vUv.x*900.+vUv.y*6.2831853); float run=pow(.5+.5*sin(vUv.x*40.-uTime*6.),14.); float sky=smoothstep(.0,.13,vS); vec3 c0=vec3(.50,.74,1.); col=vIn>.5?c0*.045*(1.+2.*uJ):c0*(.34+.42*tw+1.3*run+.9*uJ); col*=mix(.25,1.,sky); a=1.;' });
-  const o3 = mesh(g, m, { cast: false, receive: false, cull: false, order: 8 }), Q = new THREE.Quaternion(), Y = V(0, 1, 0), q2 = new THREE.Quaternion();
-  return { root: o3, reset() {}, set({ pos, up = Y, yaw = 0, r = [0.2, 0.18], h = 0.4, k = 1, jerk = 0, sky = null, int = 1 }) { o3.position.copy(pos); Q.setFromUnitVectors(Y, up.clone().normalize()); q2.setFromAxisAngle(Y, yaw * DEG); o3.quaternion.copy(Q).multiply(q2); o3.updateMatrixWorld(); u.uS.value.copy(sky || V(pos.x - 0.6, pos.y + 6, pos.z - 1)); o3.worldToLocal(u.uS.value); u.uG.value.set(r[0], r[1], h, 0); u.uKK.value = clamp(k); u.uJ.value = jerk; m.uniforms.uK.value = int; o3.visible = k > 0; } };
+  const NB = 1100, NK = 90, NU = NB + NK, NV = 7, W = NV + 1, NP = (NU + 1) * W, P = new Float32Array(NP * 3), N = new Float32Array(NP * 3), T = new Float32Array(NP * 2), I = []; for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * W + j, b0 = a + W; I.push(a, a + 1, b0, a + 1, b0 + 1, b0); }
+  const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', P, 3], ['normal', N, 3], ['uv', T, 2]]) g.setAttribute(k, new THREE.BufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage)); g.setIndex(I); g.userData.dyn = true;
+  const u = { uJ: { value: 0 }, uE: { value: 1 } };
+  const m = mat({ color: 0x55658a, roughness: 0.42, metalness: 0.55, rim: 1.2, uniforms: u, decl: 'uniform float uJ,uE;', bump: true, surf: `float far=smoothstep(.2,5.,-uv.x); if(far>.02&&h21(gl_FragCoord.xy+fract(uTime*7.)*61.)<far*far*.96) discard;
+    float a=uv.y*3.+uv.x*26., st=abs(fract(a)-.5)*2.; float gv=smoothstep(.62,1.,st), px=fwidth(a); gv=mix(gv,.25,smoothstep(.35,.9,px)); s.h=(1.-st*st)*.0022*(1.-smoothstep(.35,.9,px)); s.ao=1.-.75*gv; s.col*=mix(1.25,.35,gv);
+    vec3 v=normalize(cameraPosition-wp); float e=pow(1.-clamp(abs(dot(n,v)),0.,1.),2.2); float run=pow(.5+.5*sin(uv.x*3.6-uTime*5.),5.); s.rim=.5;
+    s.emit+=vec3(.50,.72,1.)*uE*((.10+.55*run)*(1.-.8*gv)*.42+e*(.55+1.5*run)+uJ*(.35+1.4*e))*(1.-.6*far);` });
+  const o3 = mesh(g, m, { cast: true, receive: true, cull: false }); o3.userData.lod = false; let O = null;
+  const A = V(), X = V(), Y = V(), Z = V(), p = V(), q = V(), d = V(), tn = V(), sd = V(), nn = V(), balls = [], C = []; for (let i = 0; i <= NU; i++) C.push(V());
+  // 一圈圈怎么走：[转过几圈, 高度（0 髋、1 胸顶）]。上臂两圈，斜着下来，肘腰两圈，再斜着上去压住先前那道，成个叉
+  const PATH = [[0, 1.06], [0.5, 0.86], [1.5, 0.80], [2.5, 0.70], [3.35, 0.12], [4.35, 0.03], [5.35, 0.13], [6.25, 0.62], [7.2, 0.88]], TURN = PATH[PATH.length - 1][0];
+  const hAt = (n) => kf(n, PATH.map(([a, h]) => [a, h, 'lin'])), hs = (n) => (hAt(n - 0.12) + hAt(n) + hAt(n + 0.12)) / 3;
+  return { root: o3, reset() { O = null; }, set(o) { O = o; o3.visible = (o.k ?? 1) > 0.002; },
+    commit() { // 人都摆好了才算：胶囊的世界位置这时是准的
+      if (!O || !o3.visible) return; const { who: w, k = 1, jerk = 0, sky, loose = 0, int = 1, avoid = null } = O, sc = w.w.sc, cp = w.caps, RR = 0.0085; u.uJ.value = jerk; u.uE.value = int;
+      A.fromArray(cp[0].A); Y.fromArray(cp[2].B).sub(A); const H = Y.length(); Y.divideScalar(H); X.copy(w.dir('chest', [1, 0, 0])).addScaledVector(Y, -X.dot(Y)).normalize(); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y);
+      balls.length = 0; cp.forEach((c, i) => { if (i === 3 || i === 7 || i === 11 || i > 11) return; for (let j = 0; j <= 7; j++) { const f = j / 7; p.set(lerp(c.A[0], c.B[0], f), lerp(c.A[1], c.B[1], f), lerp(c.A[2], c.B[2], f)).sub(A); balls.push([p.dot(X), p.dot(Y), p.dot(Z), (lerp(c.ra, c.rb, f) - 0.004) * sc]); } });
+      const n0 = clamp(k * 1.12), G = V(sky.x, sky.y, sky.z), put = (n, out) => { const h = hs(n) * H, a = n * Math.PI * 2 + 2.4, cx = Math.cos(a), cz = Math.sin(a); let best = -1e9, bx = 0, bz = 0; for (const [x, y, z, r] of balls) { const dy = h - y; if (Math.abs(dy) >= r) continue; const R = Math.sqrt(r * r - dy * dy), s = x * cx + z * cz + R; if (s > best) { best = s; bx = x + cx * R; bz = z + cz * R; } } if (best < -1e8) { bx = cx * 0.12; bz = cz * 0.10; }
+        const e = loose + 0.34 * Math.pow(clamp(1 - (n0 * (TURN + 1.6) - n) / 1.5), 2) + RR * 0.55; out.copy(A).addScaledVector(Y, h + 0.5 * e).addScaledVector(X, bx + cx * e).addScaledVector(Z, bz + cz * e); if (avoid) { d.copy(out).sub(avoid.p); const l = d.length(); if (l < avoid.r) out.addScaledVector(d, avoid.r / l - 1); } return out; };
+      put(0, C[NK]); for (let i = 0; i < NK; i++) { const f = 1 - i / NK, ff = f * f; C[i].copy(C[NK]).lerp(G, ff); C[i].x += 0.55 * Math.sin(ff * Math.PI) * (1 - 0.3 * ff); C[i].y -= 0.25 * Math.sin(ff * Math.PI); }
+      const nEnd = Math.min(TURN, n0 * (TURN + 0.6)), raw = 700; let last = null, acc = [0]; const Q = (this.Q ??= Array.from({ length: raw + 1 }, () => V())); for (let i = 0; i <= raw; i++) { put((nEnd * i) / raw, Q[i]); if (i) acc.push(acc[i - 1] + Q[i].distanceTo(Q[i - 1])); }
+      const L = acc[raw]; for (let i = 1, j = 0; i <= NB; i++) { const s = (L * i) / NB; while (j < raw - 1 && acc[j + 1] < s) j++; C[NK + i].copy(Q[j]).lerp(Q[j + 1], clamp((s - acc[j]) / Math.max(acc[j + 1] - acc[j], 1e-6))); }
+      let len = 0; const S0 = []; for (let i = 0; i <= NU; i++) { if (i) len += C[i].distanceTo(C[i - 1]); S0.push(len); } const base = S0[NK]; sd.set(0, 1, 0);
+      for (let i = 0; i <= NU; i++) { tn.copy(C[Math.min(NU, i + 1)]).sub(C[Math.max(0, i - 1)]).normalize(); sd.addScaledVector(tn, -sd.dot(tn)); if (sd.lengthSq() < 1e-6) sd.set(1, 0, 0).addScaledVector(tn, -tn.x); sd.normalize(); nn.crossVectors(tn, sd); const ln = S0[i] - base, tip = 1 - 0.8 * smooth((i / NU - 0.985) / 0.015), R = RR * sc * tip * (1 + 0.6 * jerk * Math.max(0, Math.sin(ln * 4)) * 0.2);
+        for (let j = 0; j <= NV; j++) { const a = (j / NV) * Math.PI * 2, x = Math.cos(a), y = Math.sin(a), v = i * W + j; q.copy(sd).multiplyScalar(x).addScaledVector(nn, y); N[v * 3] = q.x; N[v * 3 + 1] = q.y; N[v * 3 + 2] = q.z; P[v * 3] = C[i].x + q.x * R; P[v * 3 + 1] = C[i].y + q.y * R; P[v * 3 + 2] = C[i].z + q.z * R; T[v * 2] = ln; T[v * 2 + 1] = j / NV; } }
+      for (const k2 of ['position', 'normal', 'uv']) g.attributes[k2].needsUpdate = true;
+    } };
+});
+
+/** 5-7 拢衣襟：从领口拽出来的一截红围巾，盖在桃上。a 领口，b 手，p/r 桃的位置与半径，k 0..1 拽出来多少 */
+defineFx('a5b_jin', () => {
+  const N = 26, K = 8, W = K + 1, g = new THREE.BufferGeometry(), P = new Float32Array((N + 1) * W * 3), U = [], I = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= K; j++) { U.push(j / K, i / N); if (i < N && j < K) { const a = i * W + j; I.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); } }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(P.length), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.userData.dyn = true;
+  const m = mat({ color: 0xa81d12, roughness: 0.62, side: THREE.DoubleSide, sss: 0x7a1408, rim: 0.4, sheen: 0.3, uniforms: { uGl: { value: 0 } }, decl: 'uniform float uGl;', surf: 'float ax=abs(uv.x-.5)*2., nz=vnoise2(vec2(uv.x*6.,uv.y*9.)); s.col*=.7+.5*nz; s.h=.0012*vnoise2(vec2(uv.x*14.,uv.y*3.)); s.col=mix(s.col,vec3(.62,.42,.14),(smoothstep(.84,.87,ax)-smoothstep(.94,.97,ax))*.6); s.emit+=vec3(.75,.10,.03)*uGl*(.6+.4*nz);' }), o3 = mesh(g, m, { cull: false }); o3.userData.lod = false;
+  const c0 = V(), d = V(), q = V(), sd = V();
+  return { root: o3, reset() {}, set({ a, b, p, r = 0.09, side = V(0, 0, 1), k = 1, glow = 0 }) { o3.visible = k > 0.01; m.userData.u.uGl.value = glow; d.copy(b).sub(a); const L = d.length(); d.normalize(); sd.copy(side).addScaledVector(d, -side.dot(d)).normalize();
+    for (let i = 0; i <= N; i++) { const s = (i / N) * k, wd = lerp(0.030, 0.085, Math.min(1, s * 1.7)); c0.copy(a).addScaledVector(d, s * L); for (let j = 0; j <= K; j++) { const x = (j / K - 0.5) * 2, v = (i * W + j) * 3; q.copy(c0).addScaledVector(sd, x * wd); const fold = 0.006 * Math.sin(x * 7 + s * 5); q.sub(p); const l = q.length(), rr = r + 0.004 + fold; if (l < rr) q.multiplyScalar(rr / l); q.add(p); P[v] = q.x; P[v + 1] = q.y - 0.02 * s * x * x; P[v + 2] = q.z; } }
+    g.attributes.position.needsUpdate = true; g.computeVertexNormals(); } };
+});
+
+/** 5-8 炉门缝里夹着的那截红飘带。p 夹住的点，out 门面朝外的方向，len 露在外头几米，fly 0 垂着 → 1 被气流扯平，kick 刚夹住时弹那一下，t 秒 */
+defineFx('a5b_hongdai', () => {
+  const N = 34, K = 3, g = new THREE.BufferGeometry(), P = new Float32Array((N + 1) * K * 3), U = [], I = []; for (let i = 0; i <= N; i++) for (let j = 0; j < K; j++) { U.push(j / (K - 1), i / N); if (i < N && j < K - 1) { const a = i * K + j; I.push(a, a + K, a + 1, a + 1, a + K, a + K + 1); } }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(P.length), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.userData.dyn = true;
+  const m = mat({ color: 0xa81d12, roughness: 0.62, side: THREE.DoubleSide, sss: 0x5a0c06, rim: 0.4, sheen: 0.3, surf: 'float ax=abs(uv.x-.5)*2., nz=vnoise2(vec2(uv.x*5.,uv.y*18.)); s.col*=.72+.5*nz; s.col=mix(s.col,vec3(.62,.42,.14),(smoothstep(.78,.82,ax)-smoothstep(.92,.96,ax))*.6);' }), o3 = mesh(g, m, { cull: false }); o3.userData.lod = false;
+  const DN = V(0, -1, 0), c0 = V(), d = V(), sd = V(), q = V();
+  return { root: o3, reset() {}, set({ p, out, len = 0.6, fly = 0, kick = 0, t = 0 }) {
+    const R = V().crossVectors(out, V(0, 1, 0)).normalize(); c0.copy(p); for (let i = 0; i <= N; i++) { const s = i / N, drop = lerp(1 - Math.exp(-s * len * 11), 0.30 * s, fly) * (1 - 0.55 * kick * Math.sin(Math.min(1, s * 1.6) * Math.PI)), a = drop * Math.PI * 0.5 + 0.35 * fly * Math.sin(s * 9 - t * 26);
+      const sw = (0.10 + 0.55 * fly + 0.5 * kick) * s * Math.sin(s * 6.5 - t * (7 + 16 * fly)) + 0.35 * fly; d.copy(out).multiplyScalar(Math.cos(a)).addScaledVector(DN, Math.sin(a)).addScaledVector(R, sw).normalize(); if (i) c0.addScaledVector(d, len / N);
+      const tw = 0.5 + 0.9 * s + 0.5 * Math.sin(s * 5 - t * 5) * s; sd.copy(R).multiplyScalar(Math.cos(tw)).addScaledVector(q.crossVectors(R, d), Math.sin(tw)); const wd = 0.016 + 0.040 * Math.min(1, s * 3.2); for (let j = 0; j < K; j++) { const x = (j / (K - 1) - 0.5) * 2, k = (i * K + j) * 3, cut = i === N ? 0.05 * x : 0; P[k] = c0.x + sd.x * wd * x + d.x * cut; P[k + 1] = c0.y + sd.y * wd * x + d.y * cut; P[k + 2] = c0.z + sd.z * wd * x + d.z * cut; } }
+    g.attributes.position.needsUpdate = true; g.computeVertexNormals(); } };
 });
 
 export default {
@@ -105,69 +147,94 @@ export default {
       c.cam(C, C.clone().add(F), 32, 0.10 * Math.sin(t * 1.1 + 0.6) * (1 - hug)); c.shake(0.10 * hit(t, 0, 3) + 0.05 * hit(t, 2.42, 7)); c.clip(0.05, 3000); c.shadow(W(...head), 1.5);
       c.key({ dir: [-0.55, 0.9, -0.55], col: 0xbcd6ff, int: 3.4 }).fill({ dir: [0.6, 0.3, 0.8], col: 0x39527c, int: 0.25 }).hemi({ int: 0.22 }).fog({ dens: 0.002 });
       c.light(0, P.clone().addScaledVector(F, -0.05), 0xfff0cc, clamp(1.5 * HD.distanceToSquared(P), 0.05, 0.75), 6).light(1, W(-0.2, 0.3, 3.2), 0xffd98a, 9 * hit(t, 0, 4), 8);
-      c.focus(W(...head), 0.18); c.post({ mblur: 0 }); // 运动模糊只认镜头：镜头跟着人一起掉，会把人也拉糊。速度感交给风线
+      c.focus(W(...head), 0.18); c.post({ mblur: 0.6 }); // 对焦在他身上：人不糊，掠过去的云和光点拉成竖线
       c.fx('a5b_fengxian', { p: C, r: [1.8, 6], h: 16, v: -travelV(t), k: 0.55, col: 0xa8c4f0 });
-      const net = at(t, 2.86, 3.6, 'lin'); if (net > 0) { c.fx('a5b_suo', { pos: W(0, -0.10, 1.45), yaw: 60, r: [0.40, 0.30], h: 0.46, k: net, int: 1.1 }); c.light(2, W(-0.1, 0.75, 1.15), 0xa8ccff, 1.3 * at(t, 2.95, 3.25), 3); } // 静了半秒，头顶亮起来：光索下来了
+      const net = at(t, 2.86, 3.6, 'lin'); if (net > 0) { c.fx('a5b_suo', { who: w, k: 0.62 * net, loose: 0.10 + 0.10 * (1 - net), sky: W(-0.5, 7, 2.4) }); c.light(2, W(-0.1, 0.75, 1.15), 0xa8ccff, 1.3 * at(t, 2.95, 3.25), 3); } // 静了半秒，头顶亮起来：光索下来了
       c.vol('sea', { ...s.cams.sea, y: y - 40, h: 90, size: 30, cover: 0.62, holes: [[0, y - 60, 0, 13, 0, y + 80, 0]] });
       c.flash(0.7 * hit(t, 0, 22), [1, 0.86, 0.5]);
       c.fx('emitter', { key: 'xing', burst: true, at: 0, over: 0.08, n: 260, pos: W(-0.05, 0.1, 3.0), shape: 'ball', area: 0.35, dir: [0, 1, 0], cone: 180, speed: [1.5, 9], drag: 1.5, grav: 0, life: [0.5, 1.5], sprite: 'star', size: [0.012, 0.05], stretch: 0.02, colors: [0xffffff, 0xffe2a0, 0xb8862c], int: 7 });
       return;
     }
-    // —— 后半：侧面，一立一跪，两个剪影，一点光
-    const q0 = c.line(0), q1 = c.line(1), A = s.anchors, e = c.actor('erlang'), T = t - CUT, TIE = [CUT + 0.10, CUT + 1.05], bk = at(t, TIE[0], TIE[1], 'lin'); let jerk = 0; for (let i = 0; i < 7; i++) jerk += 0.8 ** i * hit(t, lerp(TIE[0], TIE[1], (i + 1) / 8.6), 13);
-    const PUSH = Math.max(q1.end - 0.42, c.dur - 1.6), slip = kf(t, [[TIE[1] - 0.25, 0], [TIE[1] + 0.12, 0.62, 'out'], [q0.at - 0.05, 0.70], [q0.end + 0.2, 1, 'io']]), rc = at(t, PUSH, PUSH + 0.42, 'io'), pin = at(t, PUSH + 0.36, PUSH + 0.64, 'io'), back = at(t, PUSH + 1.08, PUSH + 1.6, 'io');
-    // 二郎神：刀拄在身后那只手里，站得像一座碑；只有头低下来看那颗桃
-    e.at(A.erlang).face(90).pose('neutral').floor(0).alive(0.45).mood('冷').mood('审视', at(t, q0.at - 0.3, q0.at)).mood('软', at(t, q1.at + 0.7, q1.end + 0.1));
-    e.pose({ hips: [0, -0.26, 0.04], legL: { p: [0.04, 0, -0.16] }, legR: { p: [0.04, 0, 0.26] } }, rc * (1 - 0.35 * back)).lean([25 * rc, 0, 0]).spine([4 + 21 * rc, 0, 0]);
-    // 悟空：扑在地上护着桃，光索一圈圈把他勒直；跪着，仍然把桃拢在胸前
-    w.at(A.wukong).face(-90).floor(0).pose('kneelBoth').lean([kf(t, [[CUT, 40], [TIE[1], 9, 'io'], [q0.end, 6], [PUSH + 1, 5]]) - 7 * jerk, 0, 2 * jerk]).spine([kf(t, [[CUT, 34], [TIE[1], 6, 'io']]) - 5 * jerk, 0, 0]).alive({ breathe: 1.5, drift: 0.8, rate: lerp(2, 1.1, at(t, CUT, 6)) }).tail({ lift: -20, curl: 60, side: 10 });
+    // —— 后半：侧面，一立一跪，两个剪影，一点光。一镜到底，慢慢推到那颗桃跟前
+    const q0 = c.line(0), q1 = c.line(1), A = s.anchors, e = c.actor('erlang'), TIE = [CUT + 0.10, CUT + 1.05], bk = at(t, TIE[0], TIE[1], 'lin'); let jerk = 0; for (let i = 0; i < 7; i++) jerk += 0.8 ** i * hit(t, lerp(TIE[0], TIE[1], (i + 1) / 8.6), 13);
+    // 他那只手的五个时刻：入画 → 停在桃上方 → 推 → 拽出围巾一角盖住 → 松开
+    const HA = q1.end + 0.03, HB = HA + 0.20, HC = HA + 0.34, HD = HA + 0.60, HE = HA + 0.72, HF = HA + 0.98, HG = Math.min(HA + 1.18, c.dur - 0.22);
+    const slip = kf(t, [[TIE[1] - 0.25, 0], [TIE[1] + 0.12, 0.62, 'out'], [q0.at - 0.05, 0.70], [q0.end + 0.2, 1, 'io']]), pin = at(t, HC + 0.04, HD, 'io'), bow = at(t, HA - 0.42, HB - 0.02, 'io') * (1 - 0.75 * at(t, HF - 0.04, c.dur + 0.12, 'io')), cov = at(t, HE, HF, 'io'), leave = at(t, HF, c.dur + 0.05, 'io');
+    // 二郎神：刀拄在身后那只手里，站得像一座碑；只有头低下来看那颗桃。两只脚从头到尾没挪过地方
+    e.at(A.erlang.x + 0.03, 0, 0).face(90).pose('neutral').floor(0).alive(0.45).mood('冷').mood('审视', at(t, q0.at - 0.3, q0.at)).mood('软', at(t, q1.at + 0.7, q1.end + 0.1));
+    e.pose({ hips: [0, -0.20, -0.03] }, bow).lean([30 * bow, 0, 0]).spine([4 + 26 * bow, 0, 0]);
+    // 悟空：扑在地上护着桃滑过来，刹住，光索一圈圈把他勒直；跪着，仍然把桃拢在胸前
+    w.at(A.wukong.x + 0.20 + 0.42 * (1 - at(t, CUT - 0.25, CUT + 0.30, 'out3')), 0, 0).face(-90).floor(0).pose('kneelBoth').lean([kf(t, [[CUT, 40], [TIE[1], 9, 'io'], [q0.end, 6], [c.dur, 5]]) - 7 * jerk, 0, 2 * jerk]).spine([kf(t, [[CUT, 34], [TIE[1], 6, 'io']]) - 5 * jerk, 0, 0]).alive({ breathe: 1.5, drift: 0.8, rate: lerp(2, 1.1, at(t, CUT, 6)) }).tail({ lift: -20, curl: 60, side: 10 });
     w.mood('用力', (1 - at(t, TIE[1], TIE[1] + 0.4)) * 0.8).mood('心疼', 0.55 * at(t, TIE[1], TIE[1] + 0.4)).ears(14 * at(t, q1.at - 0.5, q1.at));
-    for (const n of ['lingL', 'lingR']) w.strand(n)?.stiff(1.7);
+    for (const n of ['lingL', 'lingR']) w.strand(n)?.shape({ lift: -38 - 14 * (1 - at(t, CUT, CUT + 0.8)), curl: -16, side: 0 }, 1.8); // 翎子整段往后压倒，不越过额前
+    { const g = win(t, CUT + 0.16, CUT + 0.62, 0.16); c.wind(-6.5 * g, 1.6 * g, 0.8 * g, 1); } // 人刹住了，风还在往前：围巾从身后兜上来，往前甩一个大弯再落下
     const ch = w.point('chestF').clone(), pc = ch.clone().add(V(-0.085, -0.045, 0.035)), out = pc.clone().add(V(-0.125, -0.075, 0.025)), P = pc.clone().lerp(out, slip * (1 - pin));
     w.arm('L', { p: pc.clone().add(V(0.00, -0.085, -0.06)), space: 'world', pole: [0.7, -1, -0.2], fingers: [-0.5, 0.2, 1], palm: [-0.4, 1, 0], hand: 'relax' }).arm('R', { p: pc.clone().add(V(0.02, -0.095, 0.075)), space: 'world', pole: [0.7, -1, -0.2], fingers: [-0.4, 0.1, 1], palm: [-0.4, 1, 0], hand: 'relax' });
-    // 视线：问的时候抬头看他，答的时候眼睛躲到桃上去，说完偷偷瞄一眼
-    const ey = e.point('eye').clone(); w.gaze(P, 1, { head: 0.55 }).gaze(ey, at(t, q0.at + 0.25, q0.at + 0.6), { head: 0.6 }).gaze(P.clone().add(V(-0.1, -0.25, 0.35)), at(t, q1.at - 0.45, q1.at - 0.15), { head: 0.6 }).gaze(ey, at(t, q1.end + 0.02, q1.end + 0.28), { head: 0.4 }).gaze(P, at(t, PUSH + 0.3, PUSH + 0.5), { head: 0.5 });
-    w.expr({ blink: Math.max(blink(t, q1.at - 0.38), blink(t, q1.at + 0.85), blink(t, PUSH + 0.75, 0.22)) }); c.say(w, '悟空');
-    e.gaze(P, 1, { head: 0.6, chest: 0.05 }).gaze(w.point('eye').clone(), at(t, q1.at - 0.1, q1.at + 0.25), { head: 0.6, chest: 0.05 }).gaze(P, at(t, q1.end + 0.05, q1.end + 0.3), { head: 0.6, chest: 0.05 }).expr({ blink: Math.max(blink(t, q0.at - 0.4), blink(t, q1.end + 0.02, 0.26)) }); c.say(e, '二郎神');
+    // 视线：问的时候抬头看他，答的时候眼睛躲到桃上去，说完偷偷瞄一眼；手伸过来，眼睛跟着那只手，最后抬起来看他的脸
+    const ey = e.point('eye').clone(); w.gaze(P, 1, { head: 0.55 }).gaze(ey, at(t, q0.at + 0.25, q0.at + 0.6), { head: 0.6 }).gaze(P.clone().add(V(-0.1, -0.25, 0.35)), at(t, q1.at - 0.45, q1.at - 0.15), { head: 0.6 }).gaze(ey, at(t, q1.end - 0.10, q1.end + 0.12), { head: 0.35 }).gaze(P, at(t, HB, HB + 0.18), { head: 0.45 }).gaze(ey, at(t, HF - 0.02, HF + 0.2), { head: 0.5 });
+    w.expr({ blink: Math.max(blink(t, q1.at - 0.38), blink(t, q1.at + 0.85), blink(t, HD + 0.04, 0.2)), wide: 0.35 * win(t, HA + 0.05, HD, 0.12) }).mood('安心', 0.6 * at(t, HF - 0.1, HG)); c.say(w, '悟空');
+    e.gaze(P, 1, { head: 0.6, chest: 0.05 }).gaze(w.point('eye').clone(), at(t, q1.at - 0.1, q1.at + 0.25), { head: 0.6, chest: 0.05 }).gaze(P, at(t, q1.end - 0.25, q1.end), { head: 0.6, chest: 0.05 }).gaze([-3.2, 1.9, 2.2], leave, { head: 0.7, chest: 0.25 }).expr({ blink: Math.max(blink(t, q0.at - 0.4), blink(t, HE - 0.04, 0.2)) }); c.say(e, '二郎神');
     e.hold('dao', 'L', { plant: 1, aim: [0.10, 1, -0.05] }).arm('L', { p: [0.42, -0.42, 0.12], pole: [1, -0.4, -0.4], hand: 'grip' });
-    // 推回去：掌心托着桃底，送进他怀里；手指停在上面，没有马上收回来
-    if (rc > 0) e.arm('R', { p: P.clone().add(V(-0.155 - 0.16 * back, -0.045 - 0.05 * back, 0.02)), space: 'world', pole: [0.3, -1, 0.1], fingers: [0.1, 0.25, 1], palm: [-0.35, 1, 0.35], hand: 'palm' }, rc);
-    s.set({ peach: { p: P, k: 1.0 + 0.15 * pin, s: 0.08, halo: 0.9 } });
-    const up = w.dir('chest', [0, 1, 0]); c.fx('a5b_suo', { pos: w.point('chest').clone().addScaledVector(up, 0.0), up, h: 0.30, r: [0.222, 0.165], yaw: -90, k: bk, jerk: 0.8 * jerk, int: 1.15, sky: V(1.5, 7, -1.5) });
-    const k1 = 0.22 * at(t, TIE[1], PUSH - 0.4, 'lin') + 0.78 * at(t, PUSH - 0.4, PUSH + 0.55, 'io'), C = s.cams['5-7']; cv(c, mixCam({ p: [0.05, 0.98, 6.7], l: [0.05, 1.06, 0], fov: 19.5 }, { p: [0.12, 0.94, 5.0], l: [0.15, 0.98, 0], fov: 18.5 }, k1)); c.hand(0.002, 0.3).shake(0.03 * jerk); c.clip(0.5, 3000); c.shadow([0.1, 0.9, 0], 2.2);
-    c.light(0, P.clone().add(V(-0.05, 0.05, 0.14)), 0xfff0cc, 0.30, 3).light(1, [0.9, 1.9, -1.4], 0xbcd6ff, 3.2, 5).light(2, [-1.4, 2.4, -1.2], 0xbcd6ff, 3.0, 5); c.focus(lerp(6.7, 4.95, k1), 0.22);
+    // 手从上头进来，在桃上方停一停，绕到前头，把它推回他怀里；离开时顺手拽过围巾一角，盖住那点光；走时朝身后摆了摆
+    const NK = w.point('chestF').clone().add(V(-0.035, 0.115, 0.055)), K = (a, b0, k) => a.clone().lerp(b0, k); let hp = P.clone().add(V(-0.26, 0.34, 0.05)); hp = K(hp, P.clone().add(V(-0.055, 0.125, 0.02)), at(t, HA - 0.12, HB, 'out')); hp = K(hp, P.clone().add(V(-0.112, 0.012, 0.03)), at(t, HC - 0.06, HC + 0.10, 'io')); hp = K(hp, NK.clone().add(V(-0.045, 0.0, 0.02)), at(t, HD, HE, 'io')); hp = K(hp, P.clone().add(V(-0.095, -0.035, 0.055)), cov); hp = K(hp, V(A.erlang.x + 0.40, 1.02, 0.30), leave);
+    const top = 1 - at(t, HC - 0.04, HC + 0.10), rel = at(t, HF, HF + 0.12), wv = Math.sin((t - HF) * 24) * rel; if (t > HA - 0.36) e.arm('R', { p: hp, space: 'world', pole: [-0.2, -1, 0.5], fingers: [lerp(0.35, 0.95, top), lerp(0.75, -0.22, top) + 0.7 * rel, 0.35 - 0.2 * top + 0.5 * wv], palm: [lerp(0.95, 0.15, top) - 1.6 * rel, lerp(-0.1, -1, top), -0.1], hand: cov > 0.05 && rel < 0.5 ? 'pinch' : 'relax' }, at(t, HA - 0.36, HA - 0.05, 'io') * (1 - 0.25 * leave));
+    s.set({ peach: { p: P, k: 1.45 * (1 - 0.55 * cov), s: 0.08, halo: 1.0 * (1 - 0.8 * cov) } });
+    if (t > HE - 0.02) c.fx('a5b_jin', { a: NK, b: P.clone().add(V(-0.078, -0.105, 0.05)), p: P, r: 0.086, k: cov, glow: 0.55 * cov, side: V(0.25, 0, 1) });
+    w.avoid(e, { who: ['lingL', 'lingR'] });
+    c.fx('a5b_suo', { who: w, k: bk, jerk: 0.8 * jerk, sky: V(1.9, 7.5, -2.2), avoid: { p: P, r: 0.094 } });
+    // 5.9 秒起推，6.8 秒到位：悟空的头和那颗桃占画高一半，二郎神只剩腰和手；他弯下腰来，镜头略退，两张脸都在
+    const k0 = at(t, TIE[1], q0.end, 'lin'), k1 = at(t, q0.end + 0.09, q1.at + 0.02, 'io'), k2 = at(t, HA - 0.40, HB, 'io'), k3 = at(t, q1.at, HA, 'lin');
+    cv(c, mixCam(mixCam(mixCam({ p: [0.13, 0.98, 6.7], l: [0.13, 1.06, 0], fov: 19.5 }, { p: [0.15, 0.97, 6.4], l: [0.15, 1.05, 0], fov: 19.3 }, k0), mixCam({ p: [0.44, 0.84, 4.25], l: [0.46, 0.92, 0], fov: 16.8 }, { p: [0.45, 0.84, 4.1], l: [0.47, 0.92, 0], fov: 16.6 }, k3), k1), { p: [0.32, 0.92, 4.5], l: [0.32, 1.02, 0], fov: 19 }, k2));
+    c.hand(0.002, 0.3).shake(0.03 * jerk); c.clip(0.5, 3000); c.shadow([0.2, 0.9, 0], 2.2);
+    const lit = 1 - 0.80 * cov; c.light(0, P.clone().add(V(-0.05, 0.05, 0.14)), 0xfff7ee, 0.46 * lit, 3).light(1, [1.1, 1.9, -1.4], 0xbcd6ff, 3.2, 5).light(2, [-1.4, 2.4, -1.2], 0xbcd6ff, 3.0, 5).light(3, [0.1, 1.5, 3.0], 0xd4e2ff, lerp(0.9, 2.1, k1), 7);
+    c.focus(P.clone().add(V(0.05, 0.2, 0.05)), 0.20); c.post({ mblur: 0.5 });
     c.vol('sea', s.cams.sea); c.vol('puff', s.cams.shelf);
     c.fx('motes', { pos: [0, 1, 0.3], area: [2.4, 1.2, 1.0], n: 60, colors: [0xdfeaff, 0x8fb0e0, 0x24344e], int: 0.35, size: [0.002, 0.006] });
-    cutHere(c, t, CUT, w, e);
   },
-  // 0.00–0.15　门关着，他蜷着睡，桃搂在下巴底下，火苗跟着呼噜起伏　｜看：他
-  // 0.15–1.15　门开，老君探头　0.50 冷风进来，火苗往里倒　　　　　　｜看：圆框里那张脸
-  // 0.95–1.25　悟空皱眉，不睁眼　话0“关上。漏风。”　止后尾巴往上掖一掖
-  // 话0止+.72　“咔”：八道卦铁往里一箍，裂纹亮一下又暗，镜头推半步　　｜看：裂纹
-  // +.25–1.2　老君脖子越伸越长，眼睛跟着亮　话1“越压越亮……”　　　　｜看：老君的眼睛
-  // 话1止　悟空在梦里咂摸出一点笑
+  // 0.00–0.38　炉外。圆门正在合上，一截红飘带被抽进去，抽到一半　　　　｜看：门缝
+  // 0.38　“当”。门合死，八道铁环跟着一箍；飘带夹在缝里，扑腾一下，垂下来　｜看：那截红
+  // 0.90　切炉内。门关着，他蜷着睡，桃搂在下巴底下，火苗跟着呼噜起伏　　｜看：他的脸
+  // 1.05–2.00　“吱呀”门开，老君探头　1.45 冷风进来，火苗往里倒　　　　　｜看：圆框里那张脸
+  // 话0起-.35　皱眉，不睁眼　话0“关上。漏风。”——说到“漏风”，一只眼睁开一条缝，又闭上；止后尾巴往上掖一掖
+  // 4.50　第一次“咔”：铁环往里一箍，裂纹亮一下就暗　老君一愣，脖子越伸越长　　｜看：他身上那道光
+  // 话1“越压越亮……”　6.10 第二次，更重：裂纹连成一片，亮到 7.30，松开即暗　　｜看：裂纹 → 老君的眼睛
+  // 话1止　悟空在梦里咂摸出一点笑；老君还盯着看
   '5-8': (t, u, c) => {
-    const q0 = c.line(0), q1 = c.line(1), RING = q0.end + 0.72, op = at(t, 0.15, 1.15, 'io'), x = t - RING, k = x > 0 ? 1 : 0, jolt = k * Math.exp(-x * 4.5), wake = at(t, 0.95, 1.25), calm = at(t, q0.end + 0.25, q0.end + 0.7);
+    const q0 = c.line(0), q1 = c.line(1), CUT = 0.9;
+    if (t < CUT) { // 炉外：一眼看懂“他被关进去了”。机位从 5-9 的炉门侧前方来
+      const SH = 0.38, hitK = t > SH ? Math.exp(-(t - SH) * 9) : 0, open = kf(t, [[-0.3, 1.0], [SH, 0, 'in'], [SH + 0.07, 0.085, 'out'], [SH + 0.16, 0, 'in']]);
+      const s = c.set('bagualu', { mode: 'out', door: open, inhale: 0.8 * hitK, turn: -0.33, heat: 1 + 0.25 * hitK, hot: 0.6 * hitK }), D = V(0, -0.30, 0.954), M = s.FC.clone().addScaledVector(D, s.FR * (1.10 - 0.08 * hitK)), up = V(0, 0.954, 0.30);
+      const k = at(t, 0, CUT, 'out'); cv(c, mixCam({ p: [0.95, 2.42, 6.15], l: [0.04, 3.02, 2.1], fov: 33 }, { p: [0.90, 2.45, 5.75], l: [0.02, 2.96, 2.1], fov: 31 }, k)); c.clip(0.1, 4000); c.shake(0.05 * hitK).focus(M, 0.25); c.shadow([0, 2.6, 2.2], 3.2);
+      c.fx('a5b_hongdai', { p: M.clone().addScaledVector(D, 0.03).addScaledVector(up, -0.02), out: D, len: kf(t, [[-0.1, 1.5], [SH - 0.02, 0.66, 'in'], [SH + 0.2, 0.62]]), fly: Math.max(1 - at(t, SH - 0.02, SH + 0.34, 'io'), 0), kick: t > SH ? Math.exp(-(t - SH) * 5) : 0, t });
+      if (t > SH) c.fx('emitter', { key: 'men', burst: true, at: SH, over: 0.04, n: 70, pos: M.clone().addScaledVector(D, 0.05), shape: 'line', to: M.clone().addScaledVector(up, 0.5), dir: D.toArray(), cone: 70, speed: [0.6, 4], drag: 2.5, grav: 3, life: [0.2, 0.6], sprite: 'spark', size: [0.006, 0.014], stretch: 0.03, colors: [0xffffff, 0xeafcff, 0x9fd8ea], int: 7 });
+      c.light(2, [1.3, 3.5, 4.4], 0xfff0d8, 5, 6); return;
+    }
+    const T = t - CUT, R1 = 4.5, R2 = 6.1, OFF = 7.3, op = at(T, 0.15, 1.10, 'io'), x1 = t - R1, x2 = t - R2, x3 = t - OFF, tw = (x) => (x > 0 ? Math.exp(-x * 5) * Math.cos(x * 36) : 0), jolt = Math.max(x1 > 0 ? 0.55 * Math.exp(-x1 * 5) : 0, x2 > 0 ? Math.exp(-x2 * 4.5) : 0);
+    // 铁环：第一下箍一格就停住；第二下再进一格，箍着不放，到 OFF 才松
+    const ring = 0.55 * at(t, R1 - 0.03, R1 + 0.03, 'in') * (1 - at(t, R1 + 0.5, R1 + 1.0, 'io')) + 1.0 * at(t, R2 - 0.03, R2 + 0.03, 'in') * (1 - at(t, OFF, OFF + 0.16, 'io')) + 0.14 * tw(x1) + 0.26 * tw(x2) + 0.10 * tw(x3), hold = at(t, R2, R2 + 0.12) * (1 - at(t, OFF, OFF + 0.14));
+    const crack = Math.max(0.55 * at(t, R1, R1 + 0.10, 'out') * (1 - at(t, R1 + 0.22, R1 + 0.85)), hold * (1.15 + 0.12 * Math.sin((t - R2) * 9) * Math.exp(-(t - R2) * 1.2)));
+    const wake = at(t, q0.at - 0.35, q0.at - 0.08), calm = at(t, q0.end + 0.2, q0.end + 0.65), slit = win(t, q0.at + 0.74, q0.end + 0.06, 0.13);
     // 呼噜的拍子：吸一口火苗矮下去，呼一口火苗鼓起来。冷风一进来断了一下，箍紧之后又接上
-    const br = 0.5 + 0.5 * Math.sin(t * 2.3 - 1.2), gust = at(t, 0.5, 0.9) * (1 - at(t, 2.2, 3.0));
-    const s = c.set('bagualu', { mode: 'in', door: op, ring: k ? 1 + 0.25 * jolt * Math.cos(x * 38) : 0, hot: jolt, heat: 0.86 - 0.22 * gust + 0.8 * jolt + 0.14 * k, breath: br, back: 0.9, quilt: 0.62 - 0.3 * jolt }), fl = s.flick ?? 1;
-    c.cam([0, 1.35, 3.35 - 0.30 * at(t, RING, RING + 0.32, 'out5')], [0, 1.20, -2.6], 21.5); c.shake(0.035 * jolt); c.clip(0.1, 60);
+    const br = 0.5 + 0.5 * Math.sin(T * 2.3 - 1.2), gust = at(T, 0.5, 0.9) * (1 - at(T, 2.6, 3.4));
+    const s = c.set('bagualu', { mode: 'in', door: op, ring, hot: jolt, heat: 0.80 - 0.20 * gust + 0.75 * jolt + 0.16 * hold, breath: br, back: 0.9, wall: 0.55, quilt: 0.42 * (1 - 0.5 * hold), nest: [0.30, 0.72, -0.08, 0.46, 0.26, 0.34], sheets: [0.9, 0.8, 0.5, 0] }), fl = s.flick ?? 1;
+    const push = at(t, R1, R1 + 0.30, 'out5') * 0.4 + at(t, R2, R2 + 0.34, 'out5') * 0.6; c.cam([-0.02 * push, 1.35, 3.35 - 0.24 * push], [-0.03 * push, 1.17 - 0.02 * push, -2.6], 21.5); c.shake(0.035 * jolt); c.clip(0.1, 60);
     // 老君：先探头，再凑近，箍完一圈更近，像看一锅快熟的饭
-    const near = at(t, RING + 0.25, RING + 1.2, 'io');
-    const lao = c.actor('laojun').scale(1.22).at(0, -0.24, -3.16 + 0.10 * near).face(0).peer(0.45 + 0.35 * at(t, 1.0, 1.7) + 0.25 * near).mood('好奇').mood('贪看', at(t, RING + 0.15, RING + 0.6)).gaze([0, 0.95, 0.2]).tilt([0, 0, -2 + 5 * near]); lao.alive({ blink: 0 }).expr({ blink: Math.max(blink(t, 1.5), blink(t, RING - 0.5), blink(t, q1.end + 0.35)), wide: 0.7 * at(t, RING + 0.05, RING + 0.2), brow: 0.6 * at(t, RING + 0.05, RING + 0.25), open: 0.18 * at(t, RING + 0.2, RING + 0.5) * (1 - at(t, q1.at - 0.3, q1.at)) }); c.say(lao, '太上老君');
-    // 悟空：蜷着，桃在怀里，尾巴当被角
-    const w = wk(c).u('uChest', 0).at(-0.36, 0.64, -0.12).face(4).pose('curlUp').pose({ lean: [-14, 0, 86], spine: [44 + 8 * br, 0, -10], head: [-6, 0, -8] }).mood('睡').alive({ breathe: 1.6, drift: 0.3, rate: 0.7, blink: 0 });
-    // 桃搂在下巴底下，两只手抱着；尾巴从背后绕到身前，尾梢当被角。冷风来了，尾巴往上掖一掖
-    const no = w.point('nose').clone(), ch = w.point('chestF').clone(), P = ch.clone().lerp(no, 0.42).add(V(-0.03, -0.075, 0.115)), tk = at(t, q0.end + 0.05, q0.end + 0.55, 'io');
-    w.arm('R', { p: P.clone().add(V(-0.015, 0.075, 0.045)), space: 'world', pole: [0.1, -0.6, 1], fingers: [0.75, -0.55, 0.25], palm: [-0.1, -0.8, -0.6], hand: 'relax' }).arm('L', { p: P.clone().add(V(-0.05, -0.02, 0.06)), space: 'world', pole: [0, -1, 0.6], fingers: [0.8, 0.45, 0.1], palm: [0.1, 0.7, -0.7], hand: 'relax' });
-    w.tailTo?.([[-0.47, 0.98, -0.24], [-0.42, 1.13, -0.06], [-0.34, 1.11, 0.14], [-0.20, 1.00 + 0.02 * br, 0.30], [no.x - 0.10, no.y + lerp(-0.03, 0.03, tk) + 0.015 * br, no.z + 0.10], [no.x + 0.03, no.y + lerp(-0.07, -0.01, tk) + 0.015 * br, no.z + 0.09], [no.x + 0.12, no.y - 0.10, no.z + 0.10]].map((q) => V(...q)), 1);
-    c.fx('tao', { p: P, s: 0.072, tint: 'bai', k: 1.3, halo: 1.1 });
-    w.expr({ blink: 1, browIn: 0.8 * wake * (1 - calm), brow: -0.6 * wake * (1 - calm), smile: 0.5 * at(t, q1.end, q1.end + 0.5) }); c.say(w, '悟空');
-    w.u('uCrack', 1.0 * at(t, RING, RING + 0.12) * (1 - at(t, RING + 0.45, RING + 1.6)));
-    for (const n of ['lingL', 'lingR']) w.strand(n)?.stiff(0.8);
-    c.light(0, [1.05, 1.42, -0.55], 0xe6fbff, 5.5 * fl).light(1, [-1.05, 1.42, -0.55], 0xfff3d6, 5.0 * fl).light(2, [0, 0.72, -2.25], 0xf4fcff, (5 + 2 * near) * fl).light(3, [0.35, 1.75, 1.5], 0xcfeaf2, 1.4);
-    c.shadow([0, 1.0, 0], 1.6).focus([0, 1.0, 0.1], 0.10);
-    c.fx('emitter', { key: 'spk', n: 90, pos: [0, 0.7, -0.6], shape: 'disc', area: 1.7, dir: [0, 1, 0], speed: [0.3, 1.1], cone: 24, life: [1.2, 3], sprite: 'spark', size: [0.003, 0.008], colors: [0xffffff, 0xdff6ff, 0x8fd0e4], int: 7, grav: -0.4, curl: 0.2 });
+    const near = 0.45 * at(t, R1 + 0.25, R1 + 1.0, 'io') + 0.55 * at(t, R2 + 0.15, R2 + 1.0, 'io');
+    const lao = c.actor('laojun').scale(1.22).at(0, -0.12, -3.16 + 0.10 * near).face(0).peer(0.45 + 0.30 * at(T, 1.0, 1.7) + 0.25 * near).mood('好奇').mood('贪看', at(t, R1 + 0.15, R1 + 0.6)).gaze([-0.3, 0.9, 0.2]).tilt([0, 0, -2 + 5 * near]).alive({ blink: 0 });
+    lao.expr({ blink: Math.max(blink(T, 1.5), blink(t, R1 - 0.45), blink(t, q1.end + 0.35)), wide: Math.max(0.6 * win(t, R1 + 0.05, R1 + 1.0, 0.15), 0.75 * at(t, R2 + 0.03, R2 + 0.18)), brow: 0.6 * at(t, R1 + 0.05, R1 + 0.25), open: 0.18 * at(t, R1 + 0.2, R1 + 0.5) * (1 - at(t, q1.at - 0.3, q1.at)) }).u('uEye', 0.10 * crack / 0.55 * (hold > 0 ? 0 : 1) + 0.30 * hold); c.say(lao, '太上老君');
+    // 悟空：侧躺，头在画面左边枕着右臂，脸朝着我们；膝盖收到胸前，桃抱在下巴底下，尾巴搭到鼻尖下
+    const w = wk(c).u('uChest', 0).at(0.17, 0.57, -0.06).face(0).pose('curlUp~').pose({ lean: [0, 0, -80], spine: [34 + 5 * br, 0, 22], head: [0, 0, 22] }).mood('睡').expr({ smile: 0.05 }).alive({ breathe: 1.6, drift: 0.2, rate: 0.7, blink: 0 });
+    w.hide('guan', 'zhu').show('guanw', 'zhuw');
+    const no = w.point('nose').clone(), ch = w.point('chestF').clone(), hd = w.point('head').clone(), tk = at(t, q0.end + 0.05, q0.end + 0.55, 'io'), P = no.clone().lerp(ch, 0.62).add(V(0.02, -0.03, 0.10));
+    w.arm('R', { p: hd.clone().add(V(-0.05, -0.14, 0.02)), space: 'world', pole: [-0.5, -1, 0.3], fingers: [-0.9, 0.1, 0.3], palm: [0.1, 1, 0.1], hand: 'relax' }).arm('L', { p: P.clone().add(V(0.09, 0.03, 0.06)), space: 'world', pole: [0.9, -0.7, 0.7], fingers: [-0.9, 0.1, 0.1], palm: [-0.3, -0.3, -0.9], hand: 'relax' });
+    w.tailNose?.(1, 'L');
+    c.fx('tao', { p: P, s: 0.066, tint: 'bai', k: 1.15, halo: 0.7 });
+    // 他始终没醒：说“漏风”时只有一只眼睁开一条缝，眼里没有光
+    w.expr({ blink: 1 - 0.30 * slit, browIn: 0.8 * wake * (1 - calm), brow: -0.6 * wake * (1 - calm), smile: 0.42 * at(t, q1.end, q1.end + 0.5) }).wink('R', slit > 0 ? 1 : 0); c.say(w, '悟空');
+    w.u('uCrack', crack); w.strand('lingL')?.shape({ lift: -30, curl: 125, side: 180 }, 2.2); w.strand('lingR')?.shape({ lift: 0, curl: 30, side: 120 }, 2.2); // 两根翎子都往后、往画面左边倒，不横到老君脸前头
+    c.light(0, [1.05, 1.42, -0.55], 0xe6fbff, 4.2 * fl).light(1, [-1.05, 1.42, -0.55], 0xfff3d6, 4.2 * fl).light(2, [0, 0.72, -2.25], 0xf4fcff, (5 + 3 * hold) * fl).light(3, [-0.75, 1.65, 1.5], 0xfff2e2, 1.9);
+    c.shadow([0, 0.9, 0], 1.3).focus(no, 0.10);
+    c.fx('emitter', { key: 'spk', n: 60, pos: [0, 0.7, -0.9], shape: 'disc', area: 1.6, dir: [0, 1, 0], speed: [0.3, 1.1], cone: 24, life: [1.2, 3], sprite: 'spark', size: [0.003, 0.007], colors: [0xffffff, 0xdff6ff, 0x8fd0e4], int: 6, grav: -0.4, curl: 0.2 });
   },
   // X = 炸的那一刻（2.60），节奏与 0-4 同一份（common.sneeze）
   // X-2.3、X-1.55　炉缝里的烟往回缩一下、两下；老君凑近一截、又一截　｜看：老君与炉缝之间

@@ -91,7 +91,7 @@ export function zhuTex(r, which = 0) {
     const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uK: { value: new THREE.Vector2(which, which ? FOOT / CELL : 1) } }, vertexShader: 'varying vec2 q; void main(){ q=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: BAKE });
     const g = new THREE.PlaneGeometry(2, 2), sc = new THREE.Scene(), k = new THREE.Mesh(g, m); k.frustumCulled = false; sc.add(k); if (jobs.lazy) { r.compile(sc, new THREE.Camera()); const p = r.properties.get(m).currentProgram, t0 = performance.now(); while (jobs.lazy && p && !p.isReady() && performance.now() - t0 < 30000) yield; }
     // 切成横条画，一条一让；最后一条才生成多级缩小
-    const n = 24, cam = new THREE.Camera(); rt.scissorTest = true; for (let i = 0; i < n; i++) { const old = r.getRenderTarget(); rt.scissor.set(0, (i * H) / n, s, H / n); rt.texture.generateMipmaps = i === n - 1; const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(rt); r.render(sc, cam); r.setRenderTarget(old); r.autoClear = ac; if (i < n - 1) yield; }
+    const n = 24, cam = new THREE.Camera(); rt.scissorTest = true; for (let i = 0; i < n; i++) { const old = r.getRenderTarget(); const y0 = Math.round((i * H) / n), y1 = Math.round(((i + 1) * H) / n); rt.scissor.set(0, y0, s, y1 - y0); /* 边界取整：分数的裁剪框会漏掉一行，柱身上就是一道道横的黑线 */ rt.texture.generateMipmaps = i === n - 1; const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(rt); r.render(sc, cam); r.setRenderTarget(old); r.autoClear = ac; if (i < n - 1) yield; }
     rt.scissorTest = false; rt.texture.generateMipmaps = true; m.dispose(); g.dispose();
   });
   rt.texture.userData.rt = rt; rt.texture.userData.redo = go; rt.texture.userData.seq = ++SEQ.n; go(); return (TEX[which] = rt.texture);

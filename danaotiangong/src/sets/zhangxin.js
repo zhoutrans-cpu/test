@@ -17,7 +17,7 @@ import { weave, weaveG, CREV } from './kit/crag.js';
 export const EYE_U = { uEyA: { value: V() }, uEyB: { value: V() }, uEyD: { value: V(0, 0, -1) }, uEyK: { value: new THREE.Vector4(0, 0.10, 0.10, 0) } };
 export const EYE_GLSL = /* glsl */`uniform vec3 uEyA,uEyB,uEyD; uniform vec4 uEyK; /* 亮度, 近处半径, 发散, 0 */
 float eye1(vec3 wp, vec3 e){ vec3 v=wp-e; float d=dot(v,uEyD); if(d<.02) return 0.; float r=length(v-uEyD*d)/(uEyK.y+d*uEyK.z); return (exp(-r*r*2.6)+.20*exp(-r*r*.55))*exp(-d*.035); }
-vec3 eyeSpot(vec3 wp, vec3 n){ if(uEyK.x<=0.) return vec3(0.); float nl=max(dot(n,-uEyD),0.)*.85+.15*smoothstep(-.3,.3,dot(n,-uEyD)); float e=(eye1(wp,uEyA)+eye1(wp,uEyB))*nl; return mix(vec3(1.,.40,.15),vec3(1.,.25,.07),smoothstep(.03,.7,e))*(e*uEyK.x); }`; // 越淡越往金里走，外圈才不会显成深红;
+vec3 eyeSpot(vec3 wp, vec3 n){ if(uEyK.x<=0.) return vec3(0.); float nl=max(dot(n,-uEyD),0.)*.85+.15*smoothstep(-.3,.3,dot(n,-uEyD)); float e=(eye1(wp,uEyA)+eye1(wp,uEyB))*nl; return mix(vec3(1.,.52,.23),vec3(1.,.29,.085),smoothstep(.03,.7,e))*(e*uEyK.x); }`; // 越淡越往金里走，外圈才不会显成深红;
 export function aimEyes({ from, to, k = 1, gap = 0.12, spread = 0.10, near = 0.05 }) { const f = from.isVector3 ? from : V(...from), d = (to.isVector3 ? to.clone() : V(...to)).sub(f).normalize(), s = V().crossVectors(d, V(0, 1, 0)).normalize().multiplyScalar(gap / 2); EYE_U.uEyA.value.copy(f).add(s); EYE_U.uEyB.value.copy(f).sub(s); EYE_U.uEyD.value.copy(d); EYE_U.uEyK.value.set(k, near, spread, 0); return d; }
 
 /**
@@ -85,9 +85,9 @@ defineSet('zhangxin', function* (stage) {
     commit(t, c) {
       const { mode = 'near', eyes: e, cool = 0.82 } = o; if (cool > 0) { const K = stage.key, l = K.color.r * 0.2126 + K.color.g * 0.7152 + K.color.b * 0.0722; K.color.lerp(BRONZE.setRGB(0.76 * l, 1.0 * l, 1.05 * l), cool); } // 掌心里除了他的眼睛，谁也不许带暖色
       near.visible = mode === 'near'; const k = e ? e.k ?? 1 : 0; for (const b of beams) b.visible = k > 0.003 && (e.beam ?? 0.12) > 0; dots.visible = k > 0.003 && (e.dot || 0) > 0; if (!e) return;
-      const f = e.from.isVector3 ? e.from : V(...e.from), d = aimEyes({ ...e, k: k * (e.power ?? 1) }), s = V().crossVectors(d, V(0, 1, 0)).normalize().multiplyScalar((e.gap ?? 0.12) / 2);
+      const y0f = mode === 'near' ? -0.25 : -1e6, f = e.from.isVector3 ? e.from : V(...e.from), d = aimEyes({ ...e, spread: e.beam > 0 ? Math.max(0.15, e.spread ?? 0.1) : e.spread, k: k * Math.max(e.power ?? 1, 1.1 * (e.beam || 0)) }), s = V().crossVectors(d, V(0, 1, 0)).normalize().multiplyScalar((e.gap ?? 0.12) / 2);
       // 旧参数照收：spread 再小也不窄过二十五度的锥，不然就成了激光；w0、fall 不再起作用
-      beams.forEach((b, i) => b.aim(m0.copy(f).addScaledVector(s, i ? -1 : 1).addScaledVector(d, e.start ?? 0.04), d, { len: (e.len ?? 5) * 1.35, slope: Math.max(0.22, e.spread ?? 0.22) * 2.5, w0: 0.022, k: k * (e.beam ?? 0.12) * 0.5 }));
+      beams.forEach((b, i) => b.aim(m0.copy(f).addScaledVector(s, i ? -1 : 1).addScaledVector(d, e.start ?? 0.04), d, { len: (e.len ?? 5) * 1.35, slope: Math.max(0.22, e.spread ?? 0.22) * 2.5, w0: 0.022, floor: y0f, k: k * ((e.beam ?? 0.12) * 0.62 + 0.09 * smooth((e.beam ?? 0.12) / 0.03)) })); // 给一点点也要认得出是一道光，不许只剩一团暗红
       if (dots.visible) { for (let i = 0; i < 2; i++) dots.setMatrixAt(i, m4.makeTranslation(f.x + s.x * (i ? -1 : 1) * (e.dotGap ?? 1), f.y, f.z + s.z * (i ? -1 : 1) * (e.dotGap ?? 1))); dots.instanceMatrix.needsUpdate = true; dm.uniforms.uB.value = k; dm.uniforms.uPx.value = e.dot; }
     },
   };

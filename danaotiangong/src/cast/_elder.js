@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mesh } from '../engine/mat.js';
 import { Actor } from '../engine/actor.js';
-import { INDEX } from '../lib/skeleton.js';
+import { INDEX, BONES } from '../lib/skeleton.js';
 import * as K from './kit.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, D = Math.PI / 180;
@@ -34,7 +34,7 @@ export function sleeve(J, H, s, o = {}) {
   return { nu: o.nu ?? 18, nv: o.nv ?? 13, wrap: true, at, bone: (u, v) => { const l = v * T, k = Math.min(1, Math.max(0, (l - Le) / (0.07 * H) + 0.5)); return [['arm' + s, 1 - k], ['fore' + s, k]].filter((x) => x[1] > 0.001); }, pin: (u, v) => (v === 0 ? 1 : 0.16 * Math.pow(Math.max(0, Math.cos(u * Math.PI * 2)), 3)), hold: o.hold ?? [26, 2.5], gravity: 1, drag: o.drag ?? 1.6, iter: 5, bend: 0.2, pad: 0.012, skip: ['head', 'neck', 'arm' + s, 'legL', 'legR', 'shinL', 'shinR', 'fore' + (s === 'L' ? 'R' : 'L')], mat: o.mat, sub: 3 };
 }
 /** 只留下 keep(顶点序号) 为真的三角（共用原来的顶点）：被外袍整个罩住的里层手臂，一弯肘就会从布里扎出来，干脆不画 */
-export function pickTris(g, keep) { const o = new THREE.BufferGeometry(), I = g.index.array, R = []; for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); for (let i = 0; i < I.length; i += 3) if (keep(I[i]) && keep(I[i + 1]) && keep(I[i + 2])) R.push(I[i], I[i + 1], I[i + 2]); o.setIndex(new THREE.BufferAttribute(new I.constructor(R), 1)); o.computeBoundingSphere(); return o; }
+export function pickTris(g, keep, any = false) { const o = new THREE.BufferGeometry(), I = g.index.array, R = []; for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); for (let i = 0; i < I.length; i += 3) if (any ? keep(I[i]) || keep(I[i + 1]) || keep(I[i + 2]) : keep(I[i]) && keep(I[i + 1]) && keep(I[i + 2])) R.push(I[i], I[i + 1], I[i + 2]); o.setIndex(new THREE.BufferAttribute(new I.constructor(R), 1)); o.computeBoundingSphere(); return o; }
 /** 里层中衣：小臂上半截和上臂裁掉，剩下袖口里露出的一小截改用镶边色（m1=1）。本来是一截惨白的亚麻，背手时像光着小臂 */
 export function innerCuff(g, J, len = 0.42) {
   const P = g.attributes.position, n = P.count, W = J.handL, E = J.foreL, d = V.sub(W, E), L = Math.hypot(...d), dn = V.norm(d), b0 = g.attributes.bake, B = new Uint8Array(n * 4), arm = new Uint8Array(n);
@@ -43,33 +43,84 @@ export function innerCuff(g, J, len = 0.42) {
 }
 /** 圆脊尖谷的褶：-1 谷 .. 1 脊。正弦波纹像波纹管，布的褶是鼓的地方宽、折进去的地方窄 */
 const ruck = (x) => Math.pow(Math.abs(Math.sin(x * 0.5)), 0.62) * 2 - 1;
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const SEAM = 0.16; // 袖子从上臂的几成处接出来：腋下刚分开、袍袖刚成一个筒的地方（再往里绕不成圈）
+/**
+ * 袍子在接缝处断开：接缝以外那半截短袖筒不画（它本来露在袖子外面，像短袖外头又套了一截），
+ * 接缝前后几厘米把云纹收掉（记在 bake.z 的 0–0.35 段，clothMat 的 thick 认得）。返回新几何，原来的不动
+ */
+export function openRobe(g, J, H) {
+  const P = g.attributes.position, n = P.count, b0 = g.attributes.bake, B = new Uint8Array(n * 4), far = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const p = [Math.abs(P.getX(i)), P.getY(i), P.getZ(i)], A = J.armL, E = J.foreL, d = V.sub(E, A), L = Math.hypot(...d), q = V.sub(p, A), l = (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / L, r = Math.hypot(...[0, 1, 2].map((k) => q[k] - d[k] / L * l)), near = 1 - ss(0.05 * H, 0.075 * H, r), k = ss(L * SEAM - 0.085, L * SEAM - 0.02, l) * near;
+    far[i] = l > L * SEAM + 0.012 && near > 0.3 ? 1 : 0; B[i * 4] = b0.getX(i) * 255; B[i * 4 + 1] = b0.getY(i) * 255; B[i * 4 + 2] = Math.max(b0.getZ(i), 0.34 * k) * 255; B[i * 4 + 3] = b0.getW(i) * 255; }
+  const o = pickTris(g, (i) => !far[i], true); o.setAttribute('bake', new THREE.BufferAttribute(B, 4, true)); return o;
+}
+/** 从手臂轴线上一点往外打一条线，落在袍面的哪儿：返回 { r 距离, w 那一点的骨权重 } */
+function robeHit(g, o, dir) {
+  const P = g.attributes.position.array, I = g.index.array, si = g.attributes.skinIndex, sw = g.attributes.skinWeight; let best = null, r = 0.1; // 要最近的一层：再远就打到身子那一侧去了
+  for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, e1 = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], e2 = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], h = [dir[1] * e2[2] - dir[2] * e2[1], dir[2] * e2[0] - dir[0] * e2[2], dir[0] * e2[1] - dir[1] * e2[0]], det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2]; if (Math.abs(det) < 1e-12) continue;
+    const s = [o[0] - P[a], o[1] - P[a + 1], o[2] - P[a + 2]], u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det; if (u < -1e-4 || u > 1.0001) continue; const q = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]], v = (dir[0] * q[0] + dir[1] * q[1] + dir[2] * q[2]) / det; if (v < -1e-4 || u + v > 1.0001) continue; const t = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det; if (t > 0.03 && t < r) { r = t; best = [[I[i], 1 - u - v], [I[i + 1], u], [I[i + 2], v]]; } }
+  if (!best) return null; const W = {}; for (const [i, k] of best) for (let q = 0; q < 4; q++) { const w = sw.getComponent(i, q) * k; if (w > 0) { const b = BONES[si.getComponent(i, q)]; W[b] = (W[b] || 0) + w; } } const bk = g.attributes.bake, mixB = (k) => best.reduce((a, [i, q]) => a + bk.getComponent(i, k) * q, 0); return { r, w: Object.entries(W).filter((x) => x[1] > 0.02), ao: mixB(0), cv: mixB(1) };
+}
 /**
  * 厚绸大袖（太白、仙官近景用）。与 sleeve 的分别：
- *  袖山三圈钉死在上臂上、半径从袍子里头长出来：接缝在刚性的地方，弯肘时里层不会顶出破口；
- *  肘弯前后堆着三四道斜褶，小臂往下是顺着垂的长褶；碰撞垫得厚，布离开手臂将近两厘米，才像厚料子不像雨衣。
- * o: { wide, over, from, mat, hold, tuck 堆褶深浅 1 }
+ *  头一圈就长在袍面上（位置、骨权重都取自袍子），接缝处两块布是同一张面，看不出断口；
+ *  上臂是三道斜着绕下来的长褶（肩后往肘前拉），肘弯里侧挤着几道堆褶，小臂往下是顺着垂的长褶；
+ *  碰撞垫得厚，布离开手臂将近两厘米，才像厚料子不像雨衣。
+ * o: { robe 袍子几何（不给就按老法子从袍子里头长出来）, wide, over, from, mat, hold, tuck 褶深浅 1 }
  */
 export function silkSleeve(J, H, s, o = {}) {
-  const m = s === 'L' ? 1 : -1, A = J['arm' + s], E = J['fore' + s], W = J['hand' + s], d = V.norm(V.sub(W, E)), n = V.norm([d[1] * m, -d[0] * m, 0]), wide = o.wide ?? 0.25, over = o.over ?? 0.045, tk = o.tuck ?? 1, nv = o.nv ?? 20, sd = m > 0 ? 0 : 1.7;
-  const P0 = V.mix(A, E, o.from ?? 0.1), Le = Math.hypot(...V.sub(E, P0)), Lw = Math.hypot(...V.sub(W, E)) + over, T = Le + Lw, row = T / (nv - 1), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const cen = (l) => (l < Le ? V.mix(P0, E, l / Le) : V.add(E, d, l - Le));
-  /** 褶：-1 谷 .. 1 脊。肘弯一带斜着绕臂堆四道，内侧挤得密、外侧摊开；小臂往下换成顺着垂的长褶。不进布料模拟（弹簧会把它抹平），每帧模拟完再沿法线压上去，见 creased */
-  const crease = (u, v) => { const l = v * T, a = u * Math.PI * 2, el = Math.exp(-(((l - Le + 0.03) / (l < Le ? 0.19 : 0.12)) ** 2)) * ss(row * 1.2, row * 4, l), lo = ss(Le * 0.95, T * 0.9, l) * (0.55 - 0.45 * Math.cos(a)), ph = (l + 0.05 * Math.sin(a + sd + 0.6) + 0.014 * Math.sin(a * 2 + 1 + sd)) * Math.PI * 2 / 0.082 + sd, q = (ruck(ph) + 0.25) * (0.12 + 0.88 * Math.pow(0.5 + 0.5 * Math.sin(a - ph * 0.42 + sd * 2), 1.2)) - 0.1, w = ruck(a * 7 + 1.3 * Math.sin(a * 2 + sd) + sd + v * 2.2); return Math.max(-1, Math.min(1, el * q + lo * w)); };
-  const at = (u, v) => { const l = v * T, a = u * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), g = ss(0, row * 2.2, l), k = Math.pow(ss(Le * 0.8, T, l), 0.95), up = lerp(0.030, 0.0408, g) * H, rt = lerp(up, 0.032 * H, k), rb = lerp(up, wide, k), rn = lerp(up, 0.044 * H, k), z = c > 0 ? c * rt : c * rb, p = cen(l); return [p[0] + n[0] * sn * rn, p[1] + n[1] * sn * rn - (c < 0 ? -c * wide * 0.12 * k : 0), p[2] + z]; };
-  return { nu: o.nu ?? 20, nv, wrap: true, at, crease, tuck: tk * 0.0135, bone: (u, v) => { const k = Math.min(1, Math.max(0, (v * T - Le) / (0.07 * H) + 0.5)); return [['arm' + s, 1 - k], ['fore' + s, k]].filter((x) => x[1] > 0.001); }, pin: (u, v) => (v * (nv - 1) < 2.5 ? 1 : 0.16 * Math.pow(Math.max(0, Math.cos(u * Math.PI * 2)), 3)), hold: o.hold ?? [34, 4], gravity: 1, drag: o.drag ?? 1.4, iter: 5, bend: 0.22, pad: o.pad ?? 0.015, skip: ['head', 'neck', 'legL', 'legR', 'shinL', 'shinR', 'fore' + (s === 'L' ? 'R' : 'L')], mat: o.mat, sub: 3 };
+  const m = s === 'L' ? 1 : -1, A = J['arm' + s], E = J['fore' + s], W = J['hand' + s], d = V.norm(V.sub(W, E)), d0 = V.norm(V.sub(E, A)), n = V.norm([d[1] * m, -d[0] * m, 0]), n0 = V.norm([d0[1] * m, -d0[0] * m, 0]), wide = o.wide ?? 0.25, over = o.over ?? 0.045, tk = o.tuck ?? 1, nv = o.nv ?? 20, sd = m > 0 ? 0 : 1.7, turn = -m; // turn：左右两只袖子都让布的正面朝外，袖口里头才分得出是里子
+  const P0 = V.mix(A, E, o.from ?? (o.robe ? SEAM - 0.012 : 0.1)), Le = Math.hypot(...V.sub(E, P0)), Lw = Math.hypot(...V.sub(W, E)) + over, T = Le + Lw, row = T / (nv - 1);
+  const cen = (l) => (l < Le ? V.mix(P0, E, l / Le) : V.add(E, d, l - Le)), hits = {}, hit = (u, j) => (hits[u.toFixed(4) + '|' + j] ??= (() => { const a = u * Math.PI * 2 * turn, p = V.mix(P0, E, j * row / Le), q = [0, 1, 2].map((k) => n0[k] * Math.sin(a) + (k === 2 ? Math.cos(a) : 0)); return robeHit(o.robe, p, q) || { r: 0.04 * H, w: [['arm' + s, 1]] }; })());
+  /** 褶：-1 谷 .. 1 脊。a=0 是手臂朝前的一线（弯肘时的里侧）。不进布料模拟（弹簧会把它抹平），每帧模拟完再沿法线压上去，见 creased */
+  const crease = (u, v) => { const l = v * T, a = u * Math.PI * 2 * turn, x = l / Le;
+    const e1 = ss(row * 0.5, row * 3.2, l) * (1 - ss(Le - 0.01, Le + 0.10, l)) * (0.72 + 0.28 * ss(0.3, 0.8, x)), p1 = a * 3 * m + l * Math.PI * 2 / 0.19 + 0.7 * Math.sin(a + sd) + 0.5 * Math.sin(l * 23 + sd) + sd * 1.3, q1 = ruck(p1) * (0.72 + 0.28 * Math.sin(a * 2 * m + l * 9 + sd)) - 0.1;
+    const e2 = Math.exp(-(((l - Le + 0.02) / 0.06) ** 2)) * Math.pow(0.5 + 0.5 * Math.cos(a - 0.35 * m), 1.6), q2 = ruck((l + 0.016 * Math.sin(a * 2 + sd)) * Math.PI * 2 / 0.062 + sd);
+    const lo = ss(Le * 1.02, T * 0.88, l) * (0.55 - 0.45 * Math.cos(a)), w = ruck(a * 7 + 1.3 * Math.sin(a * 2 + sd) + sd + v * 2.2);
+    return Math.max(-1, Math.min(1, e1 * (1 - 0.75 * e2) * q1 + e2 * q2 * 0.8 + lo * w)); };
+  const at = (u, v) => { const l = v * T, j = Math.round(v * (nv - 1)), a = u * Math.PI * 2 * turn, c = Math.cos(a), sn = Math.sin(a), k = Math.pow(ss(Le * 0.8, T, l), 0.95), p = cen(l), nn = V.norm(V.mix(n0, n, ss(Le - 0.05, Le + 0.05, l)));
+    if (o.robe && j < 3) { const h = hit(u, j).r + [-0.0035, 0.0012, 0.002][j], q = [0, 1, 2].map((i) => n0[i] * sn + (i === 2 ? c : 0)); return V.add(p, q, h); } // 头一圈埋在袍面底下三毫米，第二圈起贴着袍面浮出来
+    const g = o.robe ? ss(row * 2, row * 5, l) : ss(0, row * 2.2, l), r0 = o.robe ? hit(u, 2).r : 0.03 * H, up = lerp(r0, 0.0408 * H, g), rt = lerp(up, 0.032 * H, k), rb = lerp(up, wide, k), rn = lerp(up, 0.044 * H, k), z = c > 0 ? c * rt : c * rb; return [p[0] + nn[0] * sn * rn, p[1] + nn[1] * sn * rn - (c < 0 ? -c * wide * 0.12 * k : 0), p[2] + z]; };
+  const bone = (u, v) => { const j = Math.round(v * (nv - 1)), l = v * T, k = Math.min(1, Math.max(0, (l - Le) / (0.09 * H) + 0.5)); if (o.robe && j < 9) { const f = 1 - ss(2, 9, j), W = Object.fromEntries(hit(u, Math.min(j, 2)).w.map(([b, w]) => [b, w * f])); W['arm' + s] = (W['arm' + s] || 0) + 1 - f; return Object.entries(W); } return [['arm' + s, 1 - k], ['fore' + s, k]].filter((x) => x[1] > 0.001); };
+  return { nu: o.nu ?? 20, nv, wrap: true, at, crease, tuck: tk * 0.0205, root: o.robe && ((u, v) => { const a = u * Math.PI * 2 * turn, h = robeHit(o.robe, V.mix(P0, E, Math.min(v * T, row * 2) / Le), [0, 1, 2].map((k) => n0[k] * Math.sin(a) + (k === 2 ? Math.cos(a) : 0))); return h && [h.ao, h.cv]; }), Le, T, row, bone, pin: (u, v) => (v * (nv - 1) < 2.5 ? 1 : 0.16 * Math.pow(Math.max(0, Math.cos(u * Math.PI * 2)), 3)), hold: o.hold ?? [34, 4], gravity: 1, drag: o.drag ?? 1.4, carry: 0.8, iter: 5, bend: 0.22, pad: o.pad ?? 0.015, skip: ['head', 'neck', 'legL', 'legR', 'shinL', 'shinR', 'fore' + (s === 'L' ? 'R' : 'L')], mat: o.mat, sub: 3 };
 }
-/** 配 silkSleeve：把褶的明暗烙进布里（谷暗脊亮），袖口镶边 */
-export function silkBake(cloth, edge = 0.92) { const uv = cloth.geo.attributes.uv.array.slice(), f = cloth.d.crease; clothBake(cloth, (u, v) => [v > edge ? 1 : 0, 0, 1]); const b = cloth.geo.attributes.bake.array; for (let i = 0; i < uv.length / 2; i++) { const q = f(uv[i * 2], uv[i * 2 + 1]); b[i * 4] = 255 * (0.7 + 0.3 * q); b[i * 4 + 1] = 255 * (0.5 + 0.25 * q); } creased(cloth, uv); }
-/** 模拟完的布面再压上一层褶：位置沿法线推，法线照新位置重算。肘弯得越狠堆得越深由布自己的疏密决定，这里只给固定深浅 */
+/** 配 silkSleeve：把褶的明暗烙进布里（谷暗脊亮），袖口镶边；袖根的明暗照抄袍面上那一点、云纹渐隐，接缝两边看着就是同一块布 */
+export function silkBake(cloth, edge = 0.92) { const uv = cloth.geo.attributes.uv.array.slice(), D0 = cloth.d, f = D0.crease; clothBake(cloth, (u, v) => [v > edge ? 1 : 0.34 * (1 - ss(D0.row * 1.2, D0.row * 3.6, v * D0.T)), 0, 1]); const b = cloth.geo.attributes.bake.array; for (let i = 0; i < uv.length / 2; i++) { const q = f(uv[i * 2], uv[i * 2 + 1]), k = D0.root ? 1 - ss(D0.row * 0.8, D0.row * 3.4, uv[i * 2 + 1] * D0.T) : 0, h = k > 0 ? D0.root(uv[i * 2], uv[i * 2 + 1]) : null; b[i * 4] = 255 * lerp(Math.min(1, 0.74 + 0.42 * q), h ? h[0] : 0.8, k); b[i * 4 + 1] = 255 * lerp(0.53 + 0.36 * Math.min(0.4, q), h ? h[1] : 0.53, k); } creased(cloth, uv); }
+/** 模拟完的布面再压上一层褶：位置沿法线推，法线照新位置重算。另管两件事，都是为了抬手那半秒不碎：牵绳和贴身 */
 function creased(c, uv) {
-  const { MU, MV } = c, n = MU * MV, h = new Float32Array(n), s0 = c.skin, P = c.geo.attributes.position.array, N = c.geo.attributes.normal.array; for (let i = 0; i < n; i++) h[i] = c.d.crease(uv[i * 2], uv[i * 2 + 1]) * c.d.tuck;
-  // 牵绳：手一下子抬得太快，布会被甩在身后、袖口落单。贴着胳膊上沿的那一线离开胳膊超过几厘米，就把整圈布平移跟上，形状不变，平时不起作用
-  const sim0 = c.simStep, leash = () => { const { x, g, nu, nv } = c, sc = c.sc ?? 1; let hit = false; for (let j = 3; j < nv; j++) { let a = 0, b = 0, d = 0; for (const i of [nu - 1, 0, 1]) { const k = (j * nu + i) * 3; a += (g[k] - x[k]) / 3; b += (g[k + 1] - x[k + 1]) / 3; d += (g[k + 2] - x[k + 2]) / 3; } const l = Math.hypot(a, b, d), m = (0.045 + 0.03 * j / nv) * sc; if (!(l > m)) continue; hit = true; const q = 1 - m / l; for (let i = 0; i < nu; i++) { const k = (j * nu + i) * 3; x[k] += a * q; x[k + 1] += b * q; x[k + 2] += d * q; } } return hit; };
-  c.simStep = function (dt) { sim0.call(this, dt); if (this.on && leash()) this.skin(); };
+  const { MU, MV, nu, nv } = c, n = MU * MV, h = new Float32Array(n), s0 = c.skin, P = c.geo.attributes.position.array, N = c.geo.attributes.normal.array, D0 = c.d; for (let i = 0; i < n; i++) h[i] = D0.crease(uv[i * 2], uv[i * 2 + 1]) * D0.tuck;
+  // 每个布点离手臂轴线本来有多远：贴臂的那一圈几乎不许离队，垂着的下摆才有晃的余地
+  const free = new Float32Array(nu * nv); { const s = c.d.name?.endsWith('L') || c.pts[nu * nv - 1][0] > 0 ? 'L' : 'R', J = c.a.J, A = J['arm' + s], E = J['fore' + s], W = J['hand' + s], seg = (p, a, b) => { const e = V.sub(b, a), q = V.sub(p, a), t = Math.min(1.3, Math.max(0, (q[0] * e[0] + q[1] * e[1] + q[2] * e[2]) / (e[0] ** 2 + e[1] ** 2 + e[2] ** 2))); return Math.hypot(...[0, 1, 2].map((k) => q[k] - e[k] * t)); }; for (let k = 0; k < nu * nv; k++) { const r = Math.min(seg(c.pts[k], A, E), seg(c.pts[k], E, W)); free[k] = 0.012 + 1.25 * Math.max(0, r - 0.05 * c.a.H); } }
+  let quick = 0, last = null; const sim0 = c.simStep, reset0 = c.simReset; c.simReset = function () { quick = 0; last = null; reset0.call(this); };
+  const tidy = (dt) => { const { x, g, root } = c, sc = c.sc ?? 1, e = (nv - 1) * nu * 3; // 袖口这一帧比身子快多少
+    let sp = 0; if (last && dt > 0) sp = Math.hypot(g[e] - root[0] - last[0], g[e + 1] - root[1] - last[1], g[e + 2] - root[2] - last[2]) / dt / sc; last = [g[e] - root[0], g[e + 1] - root[1], g[e + 2] - root[2]]; quick = Math.max(ss(1.1, 2.6, sp), quick - dt / 0.4); const f = ss(0, 1, quick) * 0.92;
+    for (let j = 3; j < nv; j++) {
+      let a = 0, b = 0, d = 0; for (const i of [nu - 1, 0, 1]) { const k = (j * nu + i) * 3; a += (g[k] - x[k]) / 3; b += (g[k + 1] - x[k + 1]) / 3; d += (g[k + 2] - x[k + 2]) / 3; } const l = Math.hypot(a, b, d), m = (0.03 + 0.03 * j / nv) * sc, q = l > m ? 1 - m / l : 0; // 牵绳：贴着胳膊上沿的那一线离开太远，整圈平移跟上
+      for (let i = 0; i < nu; i++) { const o = j * nu + i, k = o * 3; if (q) { x[k] += a * q; x[k + 1] += b * q; x[k + 2] += d * q; } const X = x[k] - g[k], Y = x[k + 1] - g[k + 1], Z = x[k + 2] - g[k + 2], r = Math.hypot(X, Y, Z), lim = free[o] * sc, z = Math.min(1, lim / (r || 1)) * (1 - f); if (z < 0.999) { x[k] = g[k] + X * z; x[k + 1] = g[k + 1] + Y * z; x[k + 2] = g[k + 2] + Z * z; } } } };
+  c.simStep = function (dt) { sim0.call(this, dt); if (this.on) { tidy(dt); this.skin(); } };
   c.skin = function () {
     s0.call(this); const sc = this.sc ?? 1; for (let i = 0; i < n; i++) { const k = i * 3, a = h[i] * sc; P[k] += N[k] * a; P[k + 1] += N[k + 1] * a; P[k + 2] += N[k + 2] * a; }
     for (let j = 0; j < MV; j++) for (let i = 0; i < MU; i++) { const l = (j * MU + (i > 0 ? i - 1 : MU - 2)) * 3, r = (j * MU + (i < MU - 1 ? i + 1 : 1)) * 3, u = (Math.max(0, j - 1) * MU + i) * 3, w = (Math.min(MV - 1, j + 1) * MU + i) * 3, ax = P[r] - P[l], ay = P[r + 1] - P[l + 1], az = P[r + 2] - P[l + 2], bx = P[w] - P[u], by = P[w + 1] - P[u + 1], bz = P[w + 2] - P[u + 2]; const nx = by * az - bz * ay, ny = bz * ax - bx * az, nz = bx * ay - by * ax, q = 1 / (Math.hypot(nx, ny, nz) || 1), k = (j * MU + i) * 3; N[k] = nx * q; N[k + 1] = ny * q; N[k + 2] = nz * q; }
   };
+}
+/**
+ * 下摆跟着两条腿走：每步模拟完做两件事。
+ *  1 牵绳：整圈布的中心落后（被风和惯性甩开）超过几厘米就平移跟上，走得再快袍子也不会和腿脱开；
+ *  2 包腿：把小腿、靴筒、靴子看成一串球，每一圈布都撑到能把够得着的球全围住（取支撑面，撑出来是圆鼓鼓的一圈，不会顶出个尖）。
+ * 鞋尖留在外头。坐下、蹲下时小腿不是竖着的，这套撑法不成立，自动退出。
+ */
+export function wrapLegs(w) {
+  const c = w.cloths.skirt, { nu, nv } = c, H = w.H, B = []; for (const s of 'LR') { const G = w.J['shin' + s], F = w.J['foot' + s]; for (let i = 0; i <= 5; i++) { const t = i / 5; B.push({ i: INDEX['shin' + s], p: [lerp(G[0], F[0], t), lerp(G[1], F[1] * 1.1, t), lerp(G[2], F[2], t)], r: (0.036 + 0.008 * t) * H }); } for (const [z, y, r] of [[-0.024, 0.6, 0.032], [0.012, 0.75, 0.034], [0.042, 0.62, 0.028]]) B.push({ i: INDEX['foot' + s], p: [F[0], F[1] * y, F[2] + z * H], r: r * H }); }
+  const X = B.map(() => [0, 0, 0]), T1 = [0, 0, 0], q = new THREE.Vector3(), sim0 = c.simStep, need = new Float32Array(nu), dx = new Float32Array(nu), dz = new Float32Array(nu), rad = new Float32Array(nu);
+  c.simStep = function (dt) {
+    sim0.call(this, dt); if (!this.on) return; const M = w.root.matrixWorld, sc = this.sc ?? 1, { x, g } = this, hip = w.pos[INDEX.hips][1], leg = Math.min(...[...'LR'].map((s) => (hip - w.pos[INDEX['shin' + s]][1]) / (w.J.hips[1] - w.J['shin' + s][1]))), k0 = ss(0.62, 0.85, leg); if (k0 <= 0) return; // leg：大腿还竖着几成
+    B.forEach((b, i) => { w.skin(T1, b.i, b.p); q.set(T1[0], T1[1], T1[2]).applyMatrix4(M); X[i][0] = q.x; X[i][1] = q.y; X[i][2] = q.z; });
+    for (let j = 1; j < nv; j++) { const v = j / (nv - 1); let a = 0, b = 0, cx = 0, cy = 0, cz = 0; for (let i = 0; i < nu; i++) { const k = (j * nu + i) * 3; a += g[k] - x[k]; b += g[k + 2] - x[k + 2]; cx += x[k]; cy += x[k + 1]; cz += x[k + 2]; } a /= nu; b /= nu; cx /= nu; cy /= nu; cz /= nu;
+      const l = Math.hypot(a, b), m = (0.012 + 0.06 * v) * sc, z = l > m ? (1 - m / l) * k0 : 0; if (z) { for (let i = 0; i < nu; i++) { const k = (j * nu + i) * 3; x[k] += a * z; x[k + 2] += b * z; } cx += a * z; cz += b * z; }
+      for (let i = 0; i < nu; i++) { const k = (j * nu + i) * 3, X0 = x[k] - cx, Z0 = x[k + 2] - cz, r = Math.hypot(X0, Z0) || 1e-6; dx[i] = X0 / r; dz[i] = Z0 / r; rad[i] = r; let s = 0; for (let e = 0; e < B.length; e++) { const p = X[e], R = (B[e].r + 0.012) * sc, up = p[1] - x[k + 1], rr = up >= 0 ? (up < 0.16 * sc ? R : R * (1 - ss(0.16 * sc, 0.4 * sc, up))) : up > -R ? Math.sqrt(R * R - up * up) : 0; if (rr <= 0) continue; const f = up > 0.16 * sc ? 1 - ss(0.16 * sc, 0.4 * sc, up) : 1, h = ((p[0] - cx) * dx[i] + (p[2] - cz) * dz[i]) * f + rr; if (h > s) s = h; } need[i] = Math.max(0, s - r); }
+      for (let i = 0; i < nu; i++) { const e = Math.max(need[i], 0.5 * (need[i] + 0.5 * (need[(i + 1) % nu] + need[(i + nu - 1) % nu]))) * k0; if (e > 0) { const k = (j * nu + i) * 3; x[k] += dx[i] * e; x[k + 2] += dz[i] * e; } } }
+    this.skin(); };
 }
 /** 下摆认得脚：给两只靴子各加一根碰撞胶囊，走起来脚后跟顶着布，不会从袍子后面戳出来 */
 export function feetIn(w, r = 0.034) { for (const s of 'LR') { const f = w.J['foot' + s], y = f[1] * 0.55, c = { i: INDEX['foot' + s], a: [f[0], y, f[2] - 0.022 * w.H], b: [f[0] + Math.sign(f[0]) * 0.004 * w.H, y * 1.3, f[2] + 0.1 * w.H], ra: r * w.H, rb: r * 0.86 * w.H, A: [0, 0, 0], B: [0, 0, 0] }; w.caps.push(c); w.cloths.skirt.caps.push(c);

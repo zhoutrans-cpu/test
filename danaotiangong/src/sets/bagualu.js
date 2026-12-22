@@ -51,7 +51,7 @@ defineSet('bagualu', function* (stage) {
   const oq = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), DV.clone().normalize());
   const eyes = L.goldEyes(); root.add(eyes.root);
 
-  const def = { mode: 'in', door: 1, ring: 0, hot: 0, heat: 1, breath: 0, quilt: 1, back: 1, burst: 0, inhale: 0, spin: 1, clouds: 1, eyes: null, vol: true };
+  const def = { mode: 'in', door: 1, ring: 0, hot: 0, heat: 1, breath: 0, quilt: 1, back: 1, wall: 1, sheets: null, nest: null, burst: 0, inhale: 0, spin: 1, turn: 0, clouds: 1, eyes: null, vol: true };
   const X = V(1, 0, 0), Y = V(0, 1, 0), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), ax = V();
   console.log(`# 构建 bagualu ${Math.round(performance.now() - T0)} ms`);
   return {
@@ -69,10 +69,10 @@ defineSet('bagualu', function* (stage) {
       // 火光：慢的呼吸叠快的抖
       const fl = 0.90 + 0.10 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1) + 0.07 * Math.sin(t * 17.7 + 2 * Math.sin(t * 5.1)); L.heatU.uFlick.value = fl; L.heatU.uHeat.value = p.heat; this.flick = fl * p.heat;
       eyes.set(p.eyes || {});
-      if (inn) { door.set({ open: p.door, ring: p.ring, hot: p.hot }); sky0.material.uniforms.uB.value = p.back; const b = p.breath; S.forEach((s, i) => s.set({ k: i === 2 || i === 3 ? 0.85 : 1, lo: [0.10, 0.16, 0.20 + 0.07 * b, 0][i] })); quilt.set({ k: p.quilt, rise: b }); quilt.root.scale.set(0.62, 0.36 + 0.05 * b, 0.42); return; }
+      if (inn) { door.set({ open: p.door, ring: p.ring, hot: p.hot }); sky0.material.uniforms.uB.value = p.back; const b = p.breath; cham.material.userData.u.uHl.value.z = 1 - p.wall; const ks = p.sheets || [1, 1, 0.85, 0.85], N = p.nest || [0, 0.76, 0.22, 0.62, 0.36, 0.42]; /* wall 炉壁亮度 0..1；sheets 四层火帘各自的浓淡（第四层在他身前，会糊脸）；nest 火被盖在哪儿 [x,y,z,半宽,高,半深] */ S.forEach((s, i) => s.set({ k: ks[i], lo: [0.10, 0.16, 0.20 + 0.07 * b, 0][i] })); quilt.set({ k: p.quilt, rise: b }); quilt.root.position.set(N[0], N[1], N[2]); quilt.root.scale.set(N[3], N[4] + 0.05 * b, N[5]); return; }
       const B = clamp(p.burst), ex = B > 0 ? 1 - Math.pow(1 - B, 3) : 0; ball.set({ k: 1 - 0.25 * p.inhale, open: B > 0 ? Math.min(1, B * 4.2) : 0 }); ball.root.scale.setScalar(FR * (1 - 0.10 * p.inhale));
       RINGS.forEach(([R, w, th, a, b, sp, ph], i) => {
-        const m = rings[i]; ax.set(Math.sin(b), 0, Math.cos(b)); q0.setFromAxisAngle(ax, a + 0.10 * Math.sin(t * 0.3 + ph)); q1.setFromAxisAngle(Y, t * sp * p.spin + ph); m.quaternion.copy(q0).multiply(q1); q2.setFromAxisAngle(Y, t * 0.10 * p.spin); m.quaternion.premultiply(q2);
+        const m = rings[i]; ax.set(Math.sin(b), 0, Math.cos(b)); q0.setFromAxisAngle(ax, a + 0.10 * Math.sin(t * 0.3 + ph)); q1.setFromAxisAngle(Y, t * sp * p.spin + ph); m.quaternion.copy(q0).multiply(q1); q2.setFromAxisAngle(Y, t * 0.10 * p.spin + p.turn); m.quaternion.premultiply(q2); /* turn 八道环整体转过去多少弧度：让哪一面不挡着炉门 */
         m.position.copy(FC); m.scale.setScalar(1 - 0.035 * p.inhale); m.material.userData.u.uHot.value = p.hot; if (B > 0) { const d = V(...FLY[i]).normalize(); m.position.addScaledVector(d, 46 * Math.pow(B, 1.25) * (0.8 + 0.05 * i)); m.position.y -= 14 * B * B; q2.setFromAxisAngle(V(d.z, 0.3, -d.x).normalize(), B * (10 + i * 1.7) * (i % 2 ? 1 : -1)); m.quaternion.premultiply(q2); } });
       odoor.root.position.copy(FC).addScaledVector(DV, FR * (1.10 - 0.1 * p.inhale)); odoor.root.quaternion.copy(oq); odoor.set({ open: p.door * 0.5, ring: 0, hot: p.hot }); odoor.root.visible = B < 0.8; if (B > 0) { odoor.root.position.addScaledVector(V(0.4, 0.75, 1).normalize(), 42 * Math.pow(B, 1.1)); q2.setFromAxisAngle(X, -B * 16); odoor.root.quaternion.premultiply(q2); }
       if (p.vol) { const h = 14 + 120 * (B > 0 ? 1 - Math.pow(1 - B, 2) : 0); c.vol('sea', { y: -26, h: 22, size: 24, cover: 0.76, softness: 1.4, flow: [1.6, 0, 0.4], far: 1000, lit: 0xfff6e6, ambT: 0xf2f6fa, ambB: 0x9cb4c8, amb: 0.95, holes: [[0, -4, 0, h * (B > 0 ? 1 : 0.9)]] }); }

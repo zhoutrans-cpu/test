@@ -1,6 +1,7 @@
 // 五行山：全片同一座（7-7 刚化成山、8-1 五百年、8-4 开花，0-1 的石缝也照它）。
 // 第一眼是五座山峰拢着中间一盏灯，像一朵将开的莲花；再看一眼，才认出是那只手。
 // 做法：骨架、姿势、掌中灯都借巨掌（src/cast/foshou.js），皮换成真正的山——每根手指是一座青绿峰，刚性跟着指骨走，手掌是一束倒垂的莲托。
+import { yanStrip } from '../../fx/yanguang.js';
 import * as THREE from 'three';
 import { defineActor, defineFx } from '../../engine/registry.js';
 import { mat, fx } from '../../engine/mat.js';
@@ -172,5 +173,7 @@ defineFx('wuxing_guang', () => {
   const u = { uA: { value: V() }, uB: { value: V() }, uW: { value: new THREE.Vector4(1, 6, 1, 0) } }, g = new THREE.PlaneGeometry(1, 1, 1, 24), m = fx({ add: true, fog: 0, side: THREE.DoubleSide, uniforms: u, vdecl: 'uniform vec3 uA, uB; uniform vec4 uW;', decl: 'uniform vec4 uW;',
     vs: 'float v = uv.y; vec3 c = mix(uA, uB, v), ax = normalize(uB - uA), sd = normalize(cross(ax, cameraPosition - c)); p = c + sd * position.x * mix(uW.x, uW.y, v);',
     fs: 'float v = vUv.y, x = abs(vUv.x * 2. - 1.); float e = exp(-x * x * 5.) * (1. - x); float st = .72 + .56 * vnoise(vec3(vUv.x * 9., v * 1.5 - uTime * .05, uTime * .07)); float mt = pow(vnoise(vec3(vUv.x * 60., v * 130. - uTime * .35, uTime * .2)), 14.) * 4.; col = vec3(1., .30, .085) * e * (st + mt) * mix(1.25, .40, pow(v, .6)) * smoothstep(0., .05, v) * (1. - smoothstep(.90, 1., v)); a = uW.z;' });
-  const root = new THREE.Mesh(g, m); root.frustumCulled = false; root.renderOrder = 11; return { root, set({ a, b, w0 = 3, w1 = 12, k = 1 } = {}) { u.uA.value.copy(a); u.uB.value.copy(b); u.uW.value.set(w0, w1, k, 0); root.visible = k > 0.002; } };
+  const root = new THREE.Group(), L = new THREE.Mesh(g, m), eye = yanStrip(), D = V(); L.frustumCulled = false; L.renderOrder = 11; root.add(L, eye);
+  return { root, set({ a, b, w0 = 3, w1 = 12, k = 1 } = {}) { // 只有巴掌宽的不是山缝里的灯，是他眼里的光（7-6）：换成全片同一种柔锥，见 fx/yanguang.js
+    const y = w1 < 1; L.visible = !y && k > 0.002; eye.visible = false; if (y) { D.copy(b).sub(a); const l = D.length(); eye.aim(a, D.normalize(), { len: l * 2.6, slope: 0.52, w0: 0.03, k: k * 11 }); return; } u.uA.value.copy(a); u.uB.value.copy(b); u.uW.value.set(w0, w1, k, 0); } };
 });

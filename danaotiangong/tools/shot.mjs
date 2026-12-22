@@ -27,17 +27,23 @@ mkdirSync(out, { recursive: true });
 // —— 排队：同时最多 SLOTS 个 Chromium
 const SLOTS = +(process.env.SHOT_SLOTS || 4), lockDir = join(tmpdir(), 'dntg-slots'); mkdirSync(lockDir, { recursive: true });
 let lock = null;
+// 先来后到，小活略优先：每人进门先领一张号（排队时刻 + 每格 4 秒的折算），空位只给号最小的几位。以前是谁碰巧先看见谁占，十几个人同时用时有人会一直等到超时
+const wait0 = Date.now() + 4000 * (opt.motion ? 12 : opt.frames ? +(opt.frames.split(':')[1] || 6) * Math.max(1, opt.frames.split(',').length) : ids.length || 6), ticket = join(lockDir, `t${wait0}-${process.pid}`);
+const queue = () => readdirSync(lockDir).filter((f) => f[0] === 't').map((f) => { const [t, pid] = f.slice(1).split('-').map(Number); return { f, t, pid }; }).sort((x, y) => x.t - y.t || x.pid - y.pid);
 async function acquire() {
+  writeFileSync(ticket, '');
   for (;;) {
+    let free = 0; const mine = queue().filter((x) => { try { process.kill(x.pid, 0); return true; } catch { try { unlinkSync(join(lockDir, x.f)); } catch { /* 已删 */ } return false; } }).findIndex((x) => x.pid === process.pid);
     for (let i = 0; i < SLOTS; i++) {
-      const f = join(lockDir, 'slot' + i);
-      try { closeSync(openSync(f, 'wx')); writeFileSync(f, String(process.pid)); lock = f; return; } catch { /* 被占 */ }
-      try { const pid = +readFileSync(f, 'utf8'); let alive = true; try { process.kill(pid, 0); } catch { alive = false; } if ((pid && !alive) || Date.now() - statSync(f).mtimeMs > 600000) unlinkSync(f); } catch { /* 别的进程刚处理过 */ }
+      const f = join(lockDir, 'slot' + i); let held = true;
+      try { const pid = +readFileSync(f, 'utf8'); let alive = true; try { process.kill(pid, 0); } catch { alive = false; } if ((pid && !alive) || Date.now() - statSync(f).mtimeMs > 600000) { unlinkSync(f); held = false; } } catch { held = false; }
+      if (held || mine > free++) continue; // 空位不够轮到我
+      try { closeSync(openSync(f, 'wx')); writeFileSync(f, String(process.pid)); lock = f; unlinkSync(ticket); return; } catch { /* 被占 */ }
     }
-    await new Promise((r) => setTimeout(r, 400 + Math.random() * 400));
+    await new Promise((r) => setTimeout(r, 300 + Math.random() * 200));
   }
 }
-const release = () => { if (lock) { try { unlinkSync(lock); } catch { /* 已删 */ } lock = null; } };
+const release = () => { try { unlinkSync(ticket); } catch { /* 没在排队 */ } if (lock) { try { unlinkSync(lock); } catch { /* 已删 */ } lock = null; } };
 process.on('exit', release); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { release(); process.exit(1); });
 
 const work = join(tmpdir(), `dntg-${process.pid}`); mkdirSync(work, { recursive: true });

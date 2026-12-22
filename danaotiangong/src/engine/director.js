@@ -132,7 +132,7 @@ export class Film {
   sim(dt, reset) {
     const f = (this.simNo = (this.simNo || 0) + 1), h = dt || 1 / 30, cut = this.camCut(h);
     for (const e of this.pool.used) {
-      if (!e.simStep) continue; const fresh = reset || e._simNo !== f - 1; if (fresh && e.jp) e.jp.s = null;
+      if (!e.simStep) continue; e.near?.(this.pool.used); const fresh = reset || e._simNo !== f - 1; if (fresh && e.jp) e.jp.s = null;
       if (e.jumped?.(h, cut) || fresh) { e.simReset?.(); if (!reset) for (let i = 0; i < 22; i++) e.simStep(1 / 30); } if (dt > 0) e.simStep(dt); e._simNo = f;
     }
   }

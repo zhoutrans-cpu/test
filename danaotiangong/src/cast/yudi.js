@@ -56,6 +56,8 @@ class Curtain {
   simStep(dt) {
     const { x, v, xp, S, g, g0, gi, o, R, F, c, sc } = this, m = Math.max(1, Math.min(10, Math.round(dt * 150))), h = dt / m, L = this.L * sc, t = U.uTime.value, W = U.uWind.value, rad = 0.0183 * sc, H = 0.143, ex = 0.3 * H * 2, k0 = 0.35;
     for (let q = 0; q < 3; q++) { const d = (this.root[q] - this.root0[q]) * 0.6; for (let i = q; i < x.length; i += 3) x[i] += d; this.root0[q] = this.root[q]; }
+    // 切镜时头一格之内换了姿势，挂点跳一截：那不是动作，多出来的整串跟着平移，不许把珠子甩平（6-5 掀帘那一刀，从前整排横着飞出去）
+    const lim = 1.1 * sc * dt; let cut = false; for (let i = 0; i < S; i++) { const e = i * 3, dx = g[e] - g0[e], dy = g[e + 1] - g0[e + 1], dz = g[e + 2] - g0[e + 2], l = Math.hypot(dx, dy, dz); if (l <= lim) continue; const f = 1 - lim / l; cut = true; g0[e] += dx * f; g0[e + 1] += dy * f; g0[e + 2] += dz * f; for (let j = 0; j < NODE; j++) { const q = (i * NODE + j) * 3; x[q] += dx * f; x[q + 1] += dy * f; x[q + 2] += dz * f; } }
     for (let s = 1; s <= m; s++) {
       const k = s / m; for (let i = 0; i < gi.length; i++) gi[i] = g0[i] + (g[i] - g0[i]) * k; xp.set(x);
       if (o.calm > 0) for (let i = 0; i < S; i++) for (let z = 0; z < 3; z++) { const dd = ((g[i * 3 + z] - g0[i * 3 + z]) / m) * o.calm * 0.86; for (let j = 1; j < NODE; j++) { const e = (i * NODE + j) * 3 + z; x[e] += dd; xp[e] += dd; } } // 稳重：珠串跟着头走，只留一点点余摆
@@ -74,6 +76,7 @@ class Curtain {
       }
       for (let i = 0; i < x.length; i++) v[i] = clamp((x[i] - xp[i]) / h, -8, 8);
     }
+    if (cut) for (let i = 0; i < v.length; i++) v[i] = clamp(v[i], -0.5, 0.5); // 换姿势时脸把珠子顶开的那一下也不算速度
     g0.set(g); this.place();
   }
   place() {

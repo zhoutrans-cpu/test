@@ -145,7 +145,7 @@ export default {
   // 10.08     噗
   '1-2': (t, u, c) => {
     const DAY = 1.55, day = t < DAY, SUNP = [3.2, lerp(13.5, 4.5, at(t, -0.6, 1.5, 'lin')), -46], s = day ? c.set('huaguo', { mode: 'dusk', sun: 1 - 0.4 * at(t, 0, 1.5), sunAt: SUNP, sweep: at(t, 0.16, 1.40, 'lin'), sweepFrom: [-19, 0, -9], sweepTo: [5.4, 0, -1.2], orb: false }) : c.set('huaguo', { mode: 'night', moteAt: [1.1, 1.0, 2.8] });
-    if (day) { daySky(c, s, SUNP, { r: 2.4, k: 1 - 0.8 * at(t, 0.9, 1.4), air: 0.8 }); U.uLidK.value.z = 0.13; } // 盖过去的地方不是死黑：山还认得出石头
+    if (day) { daySky(c, s, SUNP, { r: 2.4, k: 1 - 0.8 * at(t, 0.9, 1.4), air: 0.8 }); U.uLidK.value.z = 0.17; const sh = at(t, 0.1, 1.3); c.hemi({ sky: 0x5f8fd8, gnd: 0x2a3f66, int: 1.2 + 1.5 * sh }); c.fill({ dir: [0.3, 0.35, 1], col: 0x5a86d0, int: 1.2 + 1.2 * sh }); } // 盖过去的地方不是死黑：山还认得出石头
     const [Q0, Q1, Q2, Q3, Q4] = [0, 1, 2, 3, 4].map((i) => c.line(i)), R = V(...DARK.right), Z = V(...DARK.deep), on = (p, h = 0) => V(p[0], s.height(p[0], p[1]) + h, p[1]), gnd = (v, h = 0) => V(v.x, s.height(v.x, v.z) + h, v.z);
     const STEP3 = Q2.end + 0.02, TREAD = STEP3 + 0.31, YANK = TREAD + 0.14, FIND = 7.18, HUG = 7.42, PU = Q4.end + 0.46;
     // 有光的时候站远一点，把家全看一眼；黑下来的那一刻悄悄换到近处（没有光，看不见接缝），以后再也不动
@@ -178,10 +178,11 @@ export default {
     x.gaze(add(tp[tp.length - 1], 0, 0.02, 0), win(t, HUG + 0.3, Q4.at + 0.70, 0.25, 0.25), { head: 0.45 }).gaze(eyeK, at(t, Q4.at + 0.60, Q4.at + 0.92)); x.head({ roll: 9 * at(t, Q4.at + 0.7, Q4.at + 1.0) + 2.2 * gg * hug, yaw: 2.5 * gg * hug }).spine([0, 7 * gg * hug, 5 * gg * hug], 0.5 * hug * min(1, ge * 3)); x.mood('好奇', hug).mood('偷笑', at(t, PU + 0.12, PU + 0.3));
     // —— 悟空：慢慢转过脸 → “在。” → 被踩得一激灵 → 装没事 → 捂嘴憋着，肩膀直抖 → 噗
     const TURN = Q4.at + 1.38, OFF = PU - 0.20, off = at(t, OFF, PU - 0.02), shr = hit(t, TURN - 0.36, 9) * at(t, TURN - 0.40, TURN - 0.36) + hit(t, TURN - 0.17, 9) * at(t, TURN - 0.21, TURN - 0.17), cov = at(t, 7.5, 7.95), ouch = hit(t, TREAD, 6) * at(t, TREAD, TREAD + 0.05);
-    k.gaze(V(...SUNP), 0.5 * (1 - at(t, 1.2, 1.8)), { chest: 0 }); k.gaze(eyeX, at(t, 2.35, 2.85)); k.gaze(B.clone().addScaledVector(Z, -1.1).addScaledVector(R, -0.55).add(V(0, 0.30, 0)), at(t, 7.35, 7.9) * (1 - at(t, TURN, TURN + 0.30))); // 埋着头不敢看他；被说中了，肩膀抖两下，才转过去看
-    k.mood('平静').mood('愣', win(t, TREAD, TREAD + 0.35, 0.05, 0.2)).mood('憋笑', at(t, 6.9, 7.5)).mood('大笑', at(t, PU - 0.01, PU + 0.09)).expr({ open: 0.36, smile: 0.95 }, at(t, PU - 0.01, PU + 0.09)).expr({ pucker: 0.95 }, off * (1 - at(t, PU - 0.01, PU + 0.05)))
-      .expr({ blink: at(t, 1.6, 1.9) * (1 - at(t, OFF - 0.06, OFF + 0.10)) }); if (off > 0) { k.crescent(lerp(0.72, 0.9, at(t, PU, PU + 0.1))); k.X.innerUp = 17 * off; } // 黑里一直闭着眼；手拿开的时候眼睛才弯弯地睁开
-    k.ears(-6 + 30 * ouch).lean([6 + 5 * at(t, Q3.at - 0.1, Q3.at + 0.4) - 12 * ouch + 9 * puff, 0, -3 * at(t, 2.4, 3.0)]).spine([22 - 10 * ouch + 10 * cov + 4 * puff + 7 * shr, 0, 3 * gg * cov]).head({ pitch: 9 * cov * (1 - off) + 2 * puff - 8 * ouch + 5 * shr + 6 * at(t, PU, PU + 0.2), roll: -7 * at(t, PU, PU + 0.25) });
+    k.gaze(V(...SUNP), 0.5 * (1 - at(t, 1.2, 1.8)), { chest: 0 }); k.gaze(eyeX, at(t, 2.35, 2.85)); k.gaze(B.clone().addScaledVector(Z, -1.1).addScaledVector(R, -0.55).add(V(0, 0.30, 0)), at(t, 7.35, 7.9) * (1 - at(t, TURN, TURN + 0.32))).gaze(eyeK.clone().addScaledVector(R, 0.9).addScaledVector(Z, -0.62).add(V(0, -0.20, 0)), at(t, TURN, TURN + 0.32)); // 停在侧脸：脸朝小猴，不正对镜头
+    // 埋着头不敢看他；被说中了，肩膀抖两下，才转过去看
+    k.mood('平静').mood('愣', win(t, TREAD, TREAD + 0.35, 0.05, 0.2)).mood('憋笑', at(t, 6.9, 7.5)).mood('大笑', at(t, PU - 0.01, PU + 0.09)).expr({ open: 0.5, smile: 1.05, pucker: 0 }, at(t, PU - 0.01, PU + 0.09)).expr({ pucker: 0.95 }, off * (1 - at(t, PU - 0.01, PU + 0.05)))
+      .expr({ blink: at(t, 1.6, 1.9) * (1 - at(t, OFF - 0.06, OFF + 0.10)) }); if (cov > 0) { k.X.innerUp = 16 * cov; k.crescent(lerp(lerp(1, 0.74, off), 0.95, at(t, PU, PU + 0.1))); } // 黑里一直闭着眼；手拿开的时候眼睛才弯弯地睁开
+    k.ears(-6 + 30 * ouch).lean([6 + 5 * at(t, Q3.at - 0.1, Q3.at + 0.4) - 12 * ouch + 9 * puff, 0, -3 * at(t, 2.4, 3.0)]).spine([22 - 10 * ouch + 10 * cov + 4 * puff + 7 * shr, 0, 3 * gg * cov]).head({ pitch: 9 * cov * (1 - off) + 2 * puff - 8 * ouch + 5 * shr - 7 * at(t, PU, PU + 0.2), roll: -7 * at(t, PU, PU + 0.25) });
     k.hips([0.008 * gg * cov, -0.84 + 0.03 * ouch + 0.012 * Math.abs(gg) * cov + 0.026 * shr, -0.22]); k.arm('L', { p: gnd(on(DARK.seat).addScaledVector(Z, 0.20).addScaledVector(R, 0.02), 0.07), space: 'world', pole: [0.8, 0.1, -0.6], fingers: [0.5, -0.5, -0.3], palm: [0, -0.95, 0.2], hand: 'relax' }, at(t, 7.1, 7.7)); hush(k, 'R', cov * (1 - off * 0.55 - 0.45 * at(t, PU, PU + 0.14)), 0.02);
     if (still < 0.5) for (const [w, i] of [[k, 1], [x, 4]]) w.head({ yaw: 1.2 * wob(t * 0.5, i), pitch: 0.9 * wob(t * 0.42, i + 3), roll: 1.0 * wob(t * 0.36, i + 6) }); else { k.alive(0); x.alive(0); } // 坐着的人不能用 idle()：它会把重心抬回站姿
     // 尾巴抽走时带起一小撮沙；他憋不住那一下，也喷起一点
@@ -189,7 +190,8 @@ export default {
     c.say(x, '小猴'); c.say(k, '悟空');
     if (day) c.shadow([1, 1, 0], 9); else {
       // 黑里只剩两道冷边、地上一层微光、小猴眼里两粒亮；“你在笑”起，托脸的光一秒里抬上来，观众和小猴一起看见他憋成什么样
-      const lit = at(t, Q4.at, Q4.at + 1.0, 'io'), f = k.dir('head', [0, 0, 1]); night(c, { at: [k, x], deep: DARK.deep, right: DARK.right, lv: lerp(0.85, 1.15, lit), hero: lerp(0.7, 0.35, lit) }); c.shadow([1, 0.8, 1.2], 2.2); k.faceLight(lit, 0.05 * lit);
+      const lit = at(t, Q4.at, Q4.at + 1.0, 'io'); night(c, { at: [k, x], deep: DARK.deep, right: DARK.right, lv: lerp(0.85, 1.15, lit), hero: lerp(0.7, 0.35, lit) }); c.shadow([1, 0.8, 1.2], 2.2); k.faceLight(lit, 0.05 * lit); k.tint(0x2c4a80, 0.95 * (1 - lit)); if (lit < 0.02) k.hide('eyeL', 'eyeR'); x.tint(0x34466a, 0.82 * (1 - lit)); c.rim({ col: 0xa8c8ff, int: lerp(1.5, 0.5, lit), dir: [-0.55, 0.7, -0.7], p: 2.6 });
+      for (const S of ['L', 'R']) { const e = x.point('eye' + S).clone(), cd = V(...DARK.cam.p).sub(e).normalize(); c.fx('lidian', { key: 'yan' + S, p: e.addScaledVector(cd, 0.036).add(V(0, 0.010, 0)), col: 0xcfe2ff, px: 9, k: 1.3 * (1 - 0.8 * lit) * at(t, 1.75, 2.2) * (1 - clamp((x.shut ?? 0) * 1.4)) * clamp(x.dir('head', [0, 0, 1]).dot(cd) * 3 + 0.6) }); }
       c.light(0, [1.42, B.y + 0.80, 2.35], 0xbcd2ff, lerp(0.05, 1.15, lit), 3.4); c.fade(0.88 * (1 - at(t, DAY, 2.25)));
     }
     c.focus(V(1.05, 0.9, 1.2), 0.10);

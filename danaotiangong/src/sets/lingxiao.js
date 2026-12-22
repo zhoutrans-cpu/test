@@ -61,7 +61,10 @@ defineSet('lingxiao', function* (stage) {
   const Ls = G.map((ids, j) => lamps({ items: ids.map((i) => items[i]), twig: true, cone: false, detail: j ? 0 : 1 })); for (const l of Ls) hall.add(l.root);
   yield;
   // 6-5 的灯柄近景：左前柱旁那一小簇换成特写模（near:1 才显示，平时不占面）
-  const NEAR = V(-5.95, 7.35, 4.6), hero = items.map((_, i) => i).filter((i) => NEAR.distanceTo(V(...items[i].p)) < 1.35), isHero = new Set(hero), Lh = lamps({ items: hero.map((i) => items[i]), twig: true, cone: false, detail: 2 }); hall.add(Lh.root); Ls.push(Lh); G.push(hero);
+  const NEAR = V(-5.95, 7.35, 4.6), EYE = V(-4.17, 6.58, 2.28), AIM = V(-5.72, 7.55, 4.5).sub(EYE).normalize(), eyeTo = V(0, 0, 0);
+  // 只挑镜头前的：同在一簇里的，加上镜头看得见、占画面超过两成高的那些。每颗都把桃沟转过来、歪一点，颜色换成真桃的淡色（白里透粉、青里透红），不再是一个个玻璃球
+  const hero = items.map((_, i) => i).filter((i) => { eyeTo.set(...items[i].p).sub(EYE); const d = eyeTo.length(), a = Math.acos(eyeTo.dot(AIM) / d); return a < 0.47 && items[i].s / d > 0.0195; }), isHero = new Set(hero);
+  const HT = { 0xfff3dc: [0xffe8bc, 0xffe2c0, 0xfff0cc], 0xdceeee: [0xfff0c4, 0xeef2cc], 0xffe3dc: [0xffd0cc, 0xffd8d2] }, Lh = lamps({ items: hero.map((i, j) => { const o = items[i], q = HT[o.tint]; return { ...o, tint: q[j % q.length], k: 1.42, face: EYE.toArray(), turn: (j % 2 ? 1 : -1) * (0.34 + 0.38 * hash(i * 1.3)), tilt: [(hash(i * 2.1) - 0.5) * 0.36, (hash(i * 3.7) - 0.5) * 0.36] }; }), twig: true, cone: false, detail: 2, lod: false }); hall.add(Lh.root); Ls.push(Lh); G.push(hero);
   yield;
   // 座底下那盏最大的灯：平时垫在白玉里，6-7 里走在最前
   const big = lamps({ items: [{ p: [0, D.ht + 0.12, D.zt - 0.1], s: 0.46, tint: 'bai' }], twig: true, cone: false, detail: 2 }); hall.add(big.root);
@@ -92,7 +95,7 @@ defineSet('lingxiao', function* (stage) {
     LX.uCrk.value = br > 0.001 ? 34 * (1 - (1 - clamp(br * 1.25)) ** 2) : 0; LX.uHole.value = br > 0.001 ? 5.6 * smooth(br / 0.22) : 0; LX.uNight.value = n; LX.uSeat.value = st.seatLamp; LX.uGlow.value = st.glow; LX.uLant.value = st.lantern; ext.visible = st.roof > 0; tree.set({ lit: st.tree, cut: st.cut, k: st.treeK, cone: st.cone });
     // 灯：摇、随风、熄走
     const keep = clamp(st.lamps), fl = clamp(st.flow), sway = st.sway, wd = st.wind;
-    const gone = fl >= 1 ? st.home : 1; Ls.forEach((L, g) => { L.root.visible = gone > 0.004 && (L !== Lh || st.near > 0); if (!L.root.visible) return; L.set({ k: st.lampK * gone, breath: 0.35, halo: st.halo, each: st.near > 0 && L !== Lh ? (j) => (isHero.has(G[g][j]) ? -1 : 1) : null, move: (j, o) => { const i = G[g][j];
+    const gone = fl >= 1 ? st.home : 1; Ls.forEach((L, g) => { L.root.visible = gone > 0.004 && (L !== Lh || st.near > 0); if (!L.root.visible) return; L.set({ k: st.lampK * gone, breath: L === Lh ? 0.12 : 0.35, halo: L === Lh ? st.halo * 0.55 : st.halo, each: st.near > 0 && L !== Lh ? (j) => (isHero.has(G[g][j]) ? -1 : 1) : null, move: (j, o) => { const i = G[g][j];
       const p = items[i].p, h = i * 0.618, r = rank[i];
       o.y += Math.sin(t * 0.55 + h * 9) * 0.07; o.x += Math.sin(t * 0.43 + h * 5) * 0.04;
       if (sway) { const a = Math.sin(t * 5.2 - r * 2.5) * sway; o.x += a * 0.55; o.y += Math.abs(a) * 0.12; o.z += Math.cos(t * 4.4 - r * 3) * sway * 0.35; }
@@ -155,5 +158,13 @@ defineSet('lingxiao', function* (stage) {
     '7-1': { a: pullBack(0), b: pullBack(1) },
   };
   console.log(`# 构建 lingxiao ${(performance.now() - T0).toFixed(0)} ms`);
-  return { root, look: DAY, NIGHT, anchors, cams, outside, sky, tree, NEAR, lampsKit: Ls, S, stage, reset() { Object.assign(st, def); outside.visible = true; hall.visible = true; }, set(o, c) { Object.assign(st, o); apply(c); } };
+  /** 姿态、机位都定了以后：小孩的影子落到沙滩上；快要撞上镜头的碎片让开 */
+  const cq = V(0, 0, 0), kq = V(0, 0, 0);
+  function commit(t, c) {
+    if (isle.root.visible) isle.cast([...c.pool.used].filter((e) => e.kind === 'actor' && /haizi/.test(e.id)));
+    // 6-7 镜头从破洞里拔出去，要穿过外檐的重檐：人还在屋顶夹层里时先不画外壳，不然有几十毫秒满屏是瓦背的黑
+    if (ext.visible) { const p = stage.camPos; if (p.y > 13 && p.y < 31 && Math.abs(p.x) < 14 && p.z > -26 && p.z < 16) ext.visible = false; }
+    if (S.m.visible) { const cam = stage.camPos; let hit = false; for (let i = 0; i < S.list.length; i++) { S.m.getMatrixAt(i, m4); cq.setFromMatrixPosition(m4); const big = Math.max(...S.list[i].s) * 0.75, d = cq.distanceTo(cam) - big, k = smooth((d - 0.9) / 2.6); if (k >= 1) continue; m4.scale(kq.setScalar(Math.max(k, 1e-4))); S.m.setMatrixAt(i, m4); hit = true; } if (hit) S.m.instanceMatrix.needsUpdate = true; }
+  }
+  return { commit, root, look: DAY, NIGHT, anchors, cams, outside, sky, tree, NEAR, lampsKit: Ls, S, stage, reset() { Object.assign(st, def); outside.visible = true; hall.visible = true; }, set(o, c) { Object.assign(st, o); apply(c); } };
 });

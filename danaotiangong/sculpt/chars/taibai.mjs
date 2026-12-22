@@ -24,7 +24,11 @@ export default ({ fast } = {}) => {
   // —— 袍
   const robe0 = e.robe({}), nk = e.neckRing(0.041 * H, 0.043 * H, yN + 0.008 * H, 0.03 * H, 0.0075), robe = robe0.add(nk, 0.006);
   const lapel = [[0.028 * H, yN - 0.02 * H, 0.05 * H], [0.062 * H, yN - 0.05 * H, 0.06 * H], [0.077 * H, yN - 0.12 * H, 0.05 * H], [0.076 * H, yB + 0.03 * H, 0.045 * H]].map(([x, y, z]) => [-x, y, z]); // 大襟：从领口斜到右腋下
-  const robe2 = robe.stroke(lapel, 0.006, -0.004, { sharp: true, taper: 0.05 });
+  // 肩窝的垂褶：重绸从脖根往上臂斜着坠，腋下拽出两道。没有这几道，肩头就是两个充了气的球
+  let robe2 = robe.stroke(lapel, 0.006, -0.004, { sharp: true, taper: 0.05 }); for (const [p, w, a] of [
+    [[[0.066, 1.292, 0.034], [0.125, 1.278, 0.05], [0.18, 1.236, 0.058], [0.214, 1.19, 0.056]], 0.0125, -0.0085], [[[0.072, 1.262, 0.06], [0.122, 1.236, 0.07], [0.165, 1.196, 0.064], [0.19, 1.16, 0.05]], 0.0115, -0.0075], [[[0.075, 1.31, 0.012], [0.135, 1.3, 0.02], [0.195, 1.258, 0.028], [0.232, 1.21, 0.03]], 0.013, -0.007],
+    [[[0.082, 1.206, 0.078], [0.118, 1.186, 0.072], [0.148, 1.152, 0.056]], 0.0105, -0.007], [[[0.134, 1.128, 0.045], [0.12, 1.06, 0.06], [0.1, 0.97, 0.07]], 0.013, -0.007], [[[0.128, 1.11, 0.02], [0.128, 1.04, 0.035], [0.118, 0.96, 0.045]], 0.012, -0.006],
+    [[[0.07, 1.29, -0.05], [0.13, 1.272, -0.06], [0.185, 1.225, -0.066], [0.215, 1.18, -0.062]], 0.0125, -0.008], [[[0.07, 1.24, -0.075], [0.122, 1.21, -0.078], [0.165, 1.165, -0.062]], 0.0115, -0.007], [[[0.13, 1.115, -0.05], [0.118, 1.05, -0.06], [0.1, 0.96, -0.07]], 0.013, -0.007]]) robe2 = robe2.stroke2(p, w, a, { taper: 0.32 });
   const inner = e.neckRing(0.036 * H, 0.038 * H, yN + 0.017 * H, 0.026 * H, 0.0065).add(S.tube([v3.mix(J.armL, J.foreL, 0.6), J.foreL, v3.mix(J.foreL, J.handL, 0.5), v3.add(J.handL, e.dir, -0.004)], [0.02 * H, 0.0225 * H, 0.0215 * H, 0.0185 * H]).sub(S.capsule(v3.mix(J.foreL, J.handL, 0.85), v3.add(J.handL, e.dir, 0.05), 0.014 * H, 0.016 * H), 0.002).displace((x, y, z) => { const a = v3.dot(v3.sub([Math.abs(x), y, z], J.handL), e.dir); return a > -0.2 ? 0.0022 * Math.sin(a * 190 + 2 * S.noise(x * 30, y * 30, z * 30)) * sstep(-0.2, -0.03, a) : 0; }, 0.004).mirrorX());
   // —— 腰带：对他来说大了一号的官带，前低后高，嵌玉
   const wy = yB, ring = e.waist(robe0, wy, 0.012).map(([x, y, z]) => [x * 1.04, y - 0.012 * (z / 0.09), z * 1.04 + 0.004]);
@@ -47,7 +51,7 @@ export default ({ fast } = {}) => {
     stache: { sdf: stache, voxel: 0.0011, tris: 1000, uv: vAlong(cy - 0.18 * u, 0.1), ao: { dist: 0.015, self: true }, skin: (x, y, z) => { const X = Math.abs(x) / u, w = sstep(0.0, 0.12, X) * 0.75; return { ['mouth' + (x > 0 ? 'L' : 'R')]: w, head: 1 - w }; } },
     brows: { sdf: brows, voxel: 0.001, tris: 1000, uv: (x, y, z) => [y * 30, clamp((Math.abs(x) / u - 0.05) / 0.25)], ao: { dist: 0.015, self: true }, skin: (x) => ({ ['brow' + (x > 0 ? 'L' : 'R')]: 1 }) },
     hair: { sdf: hair, voxel: 0.0016, tris: 1600, uv: vAlong(cy + 0.2 * u, 0.2), ao: { dist: 0.02, self: true }, skin: (x, y, z) => { const j = sstep(cy - 0.2 * u, cy - 0.36 * u, y) * (z > cz ? 0.6 : 0); return { jaw: j, head: 1 - j }; } },
-    robe: { sdf: robe2, voxel: 0.0024, eps: 0.0018, tris: 2600, skin: { bones: [...B.torso.slice(0, 4), 'clavL', 'clavR', 'armL', 'armR'] }, m1: (x, y, z) => (nk.d([x, y, z]) < 0.0018 ? 1 : 0) },
+    robe: { sdf: robe2, voxel: 0.0024, eps: 0.0014, tris: 5200, skin: { bones: [...B.torso.slice(0, 4), 'clavL', 'clavR', 'armL', 'armR'] }, m1: (x, y, z) => (nk.d([x, y, z]) < 0.0018 ? 1 : 0) },
     badge: { mesh: () => e.badge(robe0, yN - 0.115 * H), m1: e.badgeM1(yN - 0.115 * H), ao: false, skin: { from: 'robe' } },
     inner: { sdf: inner, voxel: 0.0018, tris: 1200, skin: { bones: ['neck', 'chest', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR'] } },
     belt: { sdf: belt, voxel: 0.0018, tris: 700, skin: () => ({ hips: 0.35, spine: 0.65 }) }, plaque: { mesh: scatter(pl, plq), skin: () => ({ hips: 0.35, spine: 0.65 }), m2: (x, y, z) => { const p = plq.reduce((b, q) => { const d = v3.dist(q.p, [x, y, z]); return d < b[0] ? [d, q] : b; }, [9, null])[1], t = v3.sub([x, y, z], p.p), s = v3.dot(t, [p.n[2], 0, -p.n[0]]); return Math.max(Math.abs(s), Math.abs(t[1])) < 0.0128 ? 1 : 0; } },

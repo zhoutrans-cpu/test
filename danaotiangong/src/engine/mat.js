@@ -121,14 +121,14 @@ ${/\bs\.g\s*[+=]/.test(o.surf || '') ? '	{ vec3 px = dFdx(-vViewPosition), py = 
 	  if (uYanP.w > 0.) { // 悟空的眼光落在身上：一片没有边的橘光，越往外越淡越金
 	    vec3 yv = vWPos - uYanP.xyz; float yd = dot(yv, uYanD.xyz), yr = length(yv - uYanD.xyz * yd) / (uYanK.x + max(yd, 0.) * uYanD.w), yl = dot(Nw, -yv) / max(length(yv), 1e-4);
 	    float yi = (exp(-yr * yr * 1.5) + .16 * exp(-yr * yr * .38)) * smoothstep(uYanK.y, uYanK.y * 3., yd) * (1. - smoothstep(uYanK.z * .45, uYanK.z * 1.2, yd)) / (1. + yd * yd * uYanK.w) * (.8 * max(yl, 0.) + .2 * smoothstep(-.35, .4, yl));
-	    outgoingLight += (diffuseColor.rgb * (1. - .6 * metalnessFactor) + .012) * mix(vec3(1., .42, .17), vec3(1., .296, .098), smoothstep(.02, .5, yi)) * (yi * uYanP.w * (.4 + .6 * bAo)); } }${o.fin ? '\n	{ ' + o.fin + ' }' : ''}
+	    outgoingLight += (diffuseColor.rgb * (1. - .6 * metalnessFactor) + .012) * mix(vec3(1., .54, .25), vec3(1., .32, .105), smoothstep(.02, .5, yi)) * (yi * uYanP.w * (.4 + .6 * bAo)); } }${o.fin ? '\n	{ ' + o.fin + ' }' : ''}
 	#include <opaque_fragment>`)
     .replace('#include <fog_fragment>', o.fog === false ? '' : 'gl_FragColor.rgb = applyFog(gl_FragColor.rgb, vWPos);');
   Object.assign(s.uniforms, U, YAN, useMir ? MIR : {}, o.u);
 }
 
 /** patch() 的写法一改就把它加一：截图工具的常驻浏览器跨版本共用着色程序，键不变就会拿到旧程序，看见的是别人的画面 */
-const PATCH_V = 4;
+const PATCH_V = 5;
 /**
  * 受光材质。
  *   mat({ color, roughness, metalness, side, ... three 的 MeshPhysical/Standard 参数,
