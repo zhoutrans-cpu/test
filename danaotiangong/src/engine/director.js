@@ -18,6 +18,19 @@ export class Ctx {
   /** 特效/道具。opts.key 区分同类多个；其余参数交给 set(opts)。 */
   fx(name, opts = {}) { const e = this.pool.get('fx', name, opts.key ?? ''); e.set?.(opts, this); return e; }
 
+  // —— 台词（时间表见 src/script.js；配音实测后 at/dur 会变，动作请以它们为准，不要写死秒数）
+  /** 本镜第 i 句台词 { at, dur, end, who, text }；没有这一句时给一个落在镜头中段的替身，实验台里也不会报错 */
+  line(i) { const l = this.shot.lines?.[i], at = l?.at ?? this.dur * 0.5, dur = l?.dur ?? 1; return { at, dur, end: at + dur, who: l?.who || '', text: l?.text || '' }; }
+  /** 某人此刻嘴张多大 0..1（来自配音包络）。who 用剧本里的名字，如 '悟空' */
+  mouth(who) {
+    for (const l of this.shot.lines || []) if (l.who === who && this.t >= l.at && this.t < l.at + l.dur) {
+      const e = l.env, x = this.t - l.at; if (!e) return 0.55 * Math.abs(Math.sin(x * 11)) * smooth(x / 0.08) * smooth((l.dur - x) / 0.1);
+      const f = x * 25, i = Math.floor(f), a = +e[Math.min(i, e.length - 1)] / 9, b = +e[Math.min(i + 1, e.length - 1)] / 9; return a + (b - a) * (f - i);
+    } return 0;
+  }
+  /** 让角色说话：嘴型跟配音走，头随重音微微点。k 嘴张的幅度 */
+  say(w, who, k = 0.8) { const m = this.mouth(who); if (m > 0) w.expr({ open: m * k }); this._say = m; return w; }
+
   // —— 摄影机
   cam(pos, look, fov = 35, roll = 0) { const s = this.stage; s.camPos.copy(v3(pos)); s.camLook.copy(v3(look)); s.fov = fov; s.roll = roll; return this; }
   /** 围绕 center 的球坐标机位：az 方位角(0=正前方 +z)、el 仰角，弧度 */

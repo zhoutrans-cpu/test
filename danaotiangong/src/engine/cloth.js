@@ -1,0 +1,189 @@
+// 柔体：Strand 一维链（尾巴、翎子、飘带、丝绦），Cloth 二维网格（披风、战裙、袍摆）。
+// 都在世界空间里积分，由导演台步进；目标形状来自角色当前姿态，所以跳转后 0.9 秒预滚就能稳定。
+// 积分用“弹簧拉向目标形状 + 位置约束”，子步固定在 1/120 秒左右，刚度怎么调都不会炸。
+import * as THREE from 'three';
+import { U } from './globals.js';
+import { mat } from './mat.js';
+import { INDEX } from '../lib/skeleton.js';
+import { clamp, lerp, wob } from '../lib/util.js';
+import { v3, qt, vset, vsub, vadd, vnorm, vdot, vcross, vmad, vlen, qrot, qmul, qconj, qcopy, qfromTo, D2R } from './ik.js';
+
+const H = 1 / 120, G = 9.8, _p = new THREE.Vector3(), A = v3(), B = v3(), C = v3(), D = v3(), E = v3(), Q = qt();
+const steps = (dt) => Math.max(1, Math.min(12, Math.round(dt / H)));
+/** 点推出胶囊（只推一次，够用） */
+function pushCaps(x, i, caps, pad, fr, xp) {
+  for (const c of caps) {
+    const ax = c.A[0], ay = c.A[1], az = c.A[2], bx = c.B[0] - ax, by = c.B[1] - ay, bz = c.B[2] - az, px = x[i] - ax, py = x[i + 1] - ay, pz = x[i + 2] - az, l = bx * bx + by * by + bz * bz, t = l > 1e-9 ? Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / l)) : 0;
+    const dx = px - bx * t, dy = py - by * t, dz = pz - bz * t, r = (c.ra + (c.rb - c.ra) * t) * c.k + pad, d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 < r * r && d2 > 1e-12) { const d = Math.sqrt(d2), k = (r - d) / d; x[i] += dx * k; x[i + 1] += dy * k; x[i + 2] += dz * k; if (fr) { xp[i] += (x[i] - xp[i]) * fr; xp[i + 1] += (x[i + 1] - xp[i + 1]) * fr; xp[i + 2] += (x[i + 2] - xp[i + 2]) * fr; } }
+  }
+}
+/** 阵风：同一时刻全场一致，随位置略有相位差 */
+function windAt(o, x, z, t) { const w = U.uWind.value, g = 0.55 + 0.75 * (0.5 + 0.5 * wob(t * 1.3 - (x * w.x + z * w.z) * 0.35, 5)), k = w.w * 2.6 * g; o[0] = w.x * k + wob(t * 2.1 + z, 6) * 0.35 * w.w; o[1] = w.y * k + wob(t * 1.7 + x, 7) * 0.3 * w.w; o[2] = w.z * k + wob(t * 1.9 + x * 0.7, 8) * 0.35 * w.w; return o; }
+
+class Soft {
+  init(actor, d, n) {
+    this.a = actor; this.d = d; this.n = n; this.x = new Float64Array(n * 3); this.v = new Float64Array(n * 3); this.xp = new Float64Array(n * 3); this.g = new Float64Array(n * 3); this.g0 = new Float64Array(n * 3); this.gi = new Float64Array(n * 3); this.on = true; this.root = [0, 0, 0]; this.root0 = [0, 0, 0]; this.has = false;
+    const skip = d.skip || (d.bones || d.tail ? ['hips', 'spine', 'chest', 'legL', 'legR'] : []); this.caps = d.collide === false ? [] : actor.caps.filter((c) => !skip.some((s) => c.i === INDEX[s]));
+  }
+  show(v) { this.on = v; if (this.mesh) this.mesh.visible = v; return this; }
+  /** 每个子步：把上帧到本帧的目标线性插值，动作快时也不抖 */
+  target(k) { const { g, g0, gi } = this; for (let i = 0; i < g.length; i++) gi[i] = g0[i] + (g[i] - g0[i]) * k; return gi; }
+  carry(dt) { // 整个人平移的一部分直接带走，否则飞行时飘带全被扯直
+    const k = this.d.carry ?? 0.55, r = this.root, q = this.root0, dx = (r[0] - q[0]) * k, dy = (r[1] - q[1]) * k, dz = (r[2] - q[2]) * k;
+    for (let i = 0; i < this.x.length; i += 3) { this.x[i] += dx; this.x[i + 1] += dy; this.x[i + 2] += dz; } q[0] = r[0]; q[1] = r[1]; q[2] = r[2];
+  }
+  capScale() { const s = this.a.w.sc; for (const c of this.caps) c.k = s; }
+}
+
+export class Strand extends Soft {
+  /**
+   * d: { bone:'head', pts:[静止姿态模型坐标的折线] 或 from+dir+len, n:12 节数,
+   *      stiff:[根,梢] 弹簧频率 rad/s（尾巴 [26,9]，翎子 [30,5]，飘带 [10,1]）, zeta 阻尼比 .3, gravity 1, drag 随风程度 1/s, carry,
+   *      kind:'tube'|'ribbon'|'feather'|null, r:[根半径,…,梢半径] 米 或 u=>r, width 同理（带/羽）, mat, seg 每节细分, skip:[不碰撞的骨], bones:[要驱动的骨], tail:true 听 w.tail() }
+   */
+  constructor(actor, d) {
+    super(); const J = actor.J, bones = d.bones; let pts = d.pts;
+    if (bones) { pts = bones.map((b) => J[b]); const a = pts.at(-1), b = pts.at(-2); pts = [...pts, [a[0] * 2 - b[0], a[1] * 2 - b[1], a[2] * 2 - b[2]]]; }
+    else { if (!pts) { const f = d.from || J[d.bone], q = vnorm(v3(), d.dir || [0, -1, 0]), L = d.len ?? 0.5; pts = [0, 1].map((u) => [f[0] + q[0] * L * u, f[1] + q[1] * L * u, f[2] + q[2] * L * u]); } const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), n = d.n ?? 12; pts = Array.from({ length: n }, (_, i) => c.getPointAt(i / (n - 1)).toArray()); }
+    this.init(actor, d, pts.length); this.bone = INDEX[d.bone || (bones ? 'hips' : 'head')]; this.pts = pts; this.len = 0; this.seg = []; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]); this.seg.push(l); this.len += l; }
+    this.bones = bones?.map((b) => INDEX[b]); if (bones) actor.tailSim = this; this.isTail = d.tail ?? !!bones;
+    const [a, b] = d.stiff || (this.isTail ? [26, 9] : [18, 3]); this.w = pts.map((_, i) => lerp(a, b, Math.pow(i / (pts.length - 1), 0.6)));
+    if (d.kind !== null && (!bones || d.kind)) this.build(); this.reset();
+  }
+  reset() { this.sh = null; this.k = 1; if (this.mesh) this.mesh.visible = this.on = true; }
+  /** 临时改目标形状：{ lift, curl, side } 角度，叠加弯曲在静止形状上；k 刚度倍率 */
+  shape(o, k = 1) { this.sh = o; this.k = k; return this; }
+  stiff(k) { this.k = k; return this; }
+  /** 当前姿态下的目标折线（世界坐标） */
+  follow() {
+    const a = this.a, J = a.rest[this.bone], n = this.n, g = this.g, M = a.root.matrixWorld;
+    if (this.isTail) {
+      const t = this.sh ? { wave: 0, stiff: 1, ...a.tailShape(), ...this.sh } : a.tailShape(); this.ks = t.stiff; vsub(A, this.pts[0], J); let x = A[0], y = A[1], z = A[2]; this.put(0, x, y, z, M);
+      for (let i = 1; i < n; i++) { const u = (i - 0.5) / (n - 1), wv = Math.sin(t.t * 2.0 - u * 3.6) * t.wave * u, th = (t.lift + t.curl * Math.pow(u, 1.25) + Math.sin(t.t * 1.37 - u * 3) * t.wave * u * 16) * D2R, ps = (t.side * (0.35 + u) + wv * 34) * D2R, l = this.seg[i - 1], c = Math.cos(ps); x += Math.sin(ps) * l; y += Math.sin(th) * c * l; z -= Math.cos(th) * c * l; this.put(i, x, y, z, M); }
+    } else if (this.sh) { // 静止折线逐节附加弯曲
+      this.ks = 1; const s = this.sh; vsub(A, this.pts[0], J); let x = A[0], y = A[1], z = A[2]; this.put(0, x, y, z, M);
+      for (let i = 1; i < n; i++) { const u = i / (n - 1); vsub(B, this.pts[i], this.pts[i - 1]); const p = ((s.lift || 0) + (s.curl || 0) * u) * D2R, r = (s.side || 0) * u * D2R; vset(C, B[0], B[1] * Math.cos(p) - B[2] * Math.sin(p), B[1] * Math.sin(p) + B[2] * Math.cos(p)); x += C[0] * Math.cos(r) - C[1] * Math.sin(r); y += C[0] * Math.sin(r) + C[1] * Math.cos(r); z += C[2]; this.put(i, x, y, z, M); }
+    } else { this.ks = 1; for (let i = 0; i < n; i++) { vsub(A, this.pts[i], J); this.put(i, A[0], A[1], A[2], M); } }
+    this.root[0] = M.elements[12]; this.root[1] = M.elements[13]; this.root[2] = M.elements[14]; this.sc = a.w.sc; if (this.has && this.bones) this.drive();
+  }
+  put(i, x, y, z, M) { const a = this.a, p = a.pos[this.bone]; vset(D, x, y, z); qrot(D, a.rot[this.bone], D); _p.set(D[0] + p[0], D[1] + p[1], D[2] + p[2]).applyMatrix4(M); const g = this.g; g[i * 3] = _p.x; g[i * 3 + 1] = _p.y; g[i * 3 + 2] = _p.z; }
+  simReset() { this.follow(); this.x.set(this.g); this.g0.set(this.g); this.v.fill(0); this.root0 = this.root.slice(); this.has = true; for (let i = 0; i < 4; i++) this.simStep(1 / 30); }
+  simStep(dt) {
+    if (!this.on) { this.g0.set(this.g); return; } const { x, v, xp, n, d, seg } = this, m = steps(dt), h = dt / m, t0 = U.uTime.value, z = d.zeta ?? (this.isTail ? 0.5 : 0.4), gr = (d.gravity ?? (this.isTail ? 0.25 : 1)) * G, drag = d.drag ?? (this.isTail ? 0.6 : 2.2), sc = this.sc, k = this.k * (this.ks ?? 1);
+    this.capScale(); this.carry(dt); const W = windAt(E, x[0], x[2], t0), fl = this.a.floorY + 0.01;
+    for (let s = 1; s <= m; s++) {
+      const g = this.target(s / m); xp.set(x); x[0] = g[0]; x[1] = g[1]; x[2] = g[2];
+      for (let i = 1; i < n; i++) { const j = i * 3, w = this.w[i] * k, w2 = w * w, c = 2 * z * w, u = i / (n - 1), fl2 = 1 + 0.5 * Math.sin(t0 * 7 + s * h * 7 - i * 0.9) * (d.flutter ?? (this.isTail ? 0 : 0.5)); // 飘带沿长度的小波浪
+        for (let q = 0; q < 3; q++) { let a = (g[j + q] - x[j + q]) * w2 - v[j + q] * c + (W[q] * fl2 - v[j + q]) * drag * u; if (q === 1) a -= gr; v[j + q] = (v[j + q] + a * h) / (1 + c * h * 0.5); x[j + q] += v[j + q] * h; } }
+      const L = (i) => seg[i] * sc;
+      for (let it = 0; it < 3; it++) for (let i = 0; i < n - 1; i++) { const a = i * 3, b = a + 3; let dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2]; const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, e = (l - L(i)) / l, wa = i ? 0.42 : 0, wb = i ? 0.58 : 1; x[a] += dx * e * wa; x[a + 1] += dy * e * wa; x[a + 2] += dz * e * wa; x[b] -= dx * e * wb; x[b + 1] -= dy * e * wb; x[b + 2] -= dz * e * wb; }
+      for (let i = 0; i < n - 2; i++) { const a = i * 3, b = a + 6; const dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, mn = (L(i) + L(i + 1)) * (d.bend ?? 0.94); if (l < mn) { const e = (mn - l) / l * 0.5; x[b] += dx * e; x[b + 1] += dy * e; x[b + 2] += dz * e; } } // 防止折成死角
+      for (let i = 2; i < n; i++) { pushCaps(x, i * 3, this.caps, d.pad ?? 0.012, 0, xp); if (x[i * 3 + 1] < fl) x[i * 3 + 1] = fl; }
+      for (let i = 1; i < n; i++) { const a = i * 3 - 3, b = a + 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], e = L(i - 1) / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6); x[b] = x[a] + dx * e; x[b + 1] = x[a + 1] + dy * e; x[b + 2] = x[a + 2] + dz * e; }
+      for (let i = 0; i < x.length; i++) v[i] = clamp((x[i] - xp[i]) / h, -40, 40);
+    }
+    this.g0.set(this.g); if (this.bones) this.drive(); if (this.mesh) this.skin();
+  }
+  /** 把链条写回骨骼（蒙皮的尾巴） */
+  drive() {
+    const a = this.a, inv = this.inv ??= new THREE.Matrix4(); inv.copy(a.root.matrixWorld).invert(); const x = this.x, P = (i, o) => { _p.set(x[i * 3], x[i * 3 + 1], x[i * 3 + 2]).applyMatrix4(inv); return vset(o, _p.x, _p.y, _p.z); }; let par = a.rot[this.bone];
+    P(0, A); for (let i = 0; i < this.bones.length; i++) { const b = this.bones[i]; P(i + 1, B); vsub(C, B, A); vnorm(C, C); vsub(D, this.pts[i + 1], this.pts[i]); vnorm(D, D); qrot(D, par, D); qfromTo(Q, D, C); qmul(a.rot[b], Q, par); vset(a.pos[b], A[0], A[1], A[2]); a.writeBone(b); par = a.rot[b]; vset(A, B[0], B[1], B[2]); }
+    a.tex.needsUpdate = true;
+  }
+  build() {
+    const d = this.d, kind = this.kind = d.kind || 'tube', sub = d.seg ?? 3, M = this.M = (this.n - 1) * sub + 1, K = this.K = kind === 'tube' ? (d.sides ?? 8) + 1 : kind === 'ribbon' ? 3 : 5, nv = M * K, f = (r, def) => (u) => { const q = r ?? def; if (typeof q === 'function') return q(u); if (typeof q === 'number') return q; const y = u * (q.length - 1), i = Math.min(q.length - 2, Math.floor(y)); return lerp(q[i], q[i + 1], y - i); };
+    this.R = f(d.r, kind === 'tube' ? [0.02, 0.008] : [0.002, 0.001]); this.Wd = f(d.width, kind === 'feather' ? (u) => 0.03 * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.88)) : [0.05, 0.05]);
+    const g = this.geo = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(nv * 3), 3), nor = new THREE.BufferAttribute(new Float32Array(nv * 3), 3), uv = new Float32Array(nv * 2), rest = new Float32Array(nv * 3), idx = []; pos.usage = nor.usage = THREE.DynamicDrawUsage;
+    for (let i = 0; i < M; i++) for (let j = 0; j < K; j++) { const k = i * K + j, u = i / (M - 1), a = j / (K - 1), an = a * Math.PI * 2, r = this.R(u); uv[k * 2] = a; uv[k * 2 + 1] = u; if (kind === 'tube') { rest[k * 3] = Math.cos(an) * r; rest[k * 3 + 1] = u * this.len; rest[k * 3 + 2] = Math.sin(an) * r; } else { rest[k * 3] = (a - 0.5) * 2 * this.Wd(u); rest[k * 3 + 1] = u * this.len; } if (i < M - 1 && j < K - 1) idx.push(k, k + 1, k + K, k + 1, k + K + 1, k + K); }
+    g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('rest', new THREE.BufferAttribute(rest, 3)); g.setIndex(idx);
+    const m = this.mesh = new THREE.Mesh(g, d.mat || mat({ color: d.color ?? 0xb0342a, roughness: 0.7, rest: true, side: kind === 'tube' ? THREE.FrontSide : THREE.DoubleSide }));
+    m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.castShadow = d.cast ?? true; m.receiveShadow = true; m.name = d.name;
+  }
+  skin() {
+    const { x, n, M, K, kind } = this, P = this.geo.attributes.position.array, Nn = this.geo.attributes.normal.array, sc = this.sc, sub = (M - 1) / (n - 1), a = this.a;
+    // 起始侧向：跟着骨头，之后沿链平行移动，带子不会乱拧
+    qrot(A, a.rot[this.bone], this.d.sideDir || [1, 0, 0]); _p.set(A[0], A[1], A[2]).transformDirection(a.root.matrixWorld); let sx = _p.x, sy = _p.y, sz = _p.z; const c = [0, 0, 0], tg = [0, 0, 0];
+    for (let i = 0; i < M; i++) {
+      const f = i / sub, s = Math.min(n - 2, Math.floor(f)), t = f - s, a0 = Math.max(0, s - 1) * 3, a1 = s * 3, a2 = a1 + 3, a3 = Math.min(n - 1, s + 2) * 3, t2 = t * t, t3 = t2 * t, w0 = -0.5 * t3 + t2 - 0.5 * t, w1 = 1.5 * t3 - 2.5 * t2 + 1, w2 = -1.5 * t3 + 2 * t2 + 0.5 * t, w3 = 0.5 * t3 - 0.5 * t2, e0 = -1.5 * t2 + 2 * t - 0.5, e1 = 4.5 * t2 - 5 * t, e2 = -4.5 * t2 + 4 * t + 0.5, e3 = 1.5 * t2 - t;
+      for (let q = 0; q < 3; q++) { c[q] = x[a0 + q] * w0 + x[a1 + q] * w1 + x[a2 + q] * w2 + x[a3 + q] * w3; tg[q] = x[a0 + q] * e0 + x[a1 + q] * e1 + x[a2 + q] * e2 + x[a3 + q] * e3; } vnorm(tg, tg);
+      const dd = sx * tg[0] + sy * tg[1] + sz * tg[2]; sx -= tg[0] * dd; sy -= tg[1] * dd; sz -= tg[2] * dd; const l = Math.hypot(sx, sy, sz) || 1; sx /= l; sy /= l; sz /= l; const bx = tg[1] * sz - tg[2] * sy, by = tg[2] * sx - tg[0] * sz, bz = tg[0] * sy - tg[1] * sx, u = i / (M - 1), r = this.R(u) * sc, wd = this.Wd(u) * sc;
+      for (let j = 0; j < K; j++) {
+        const k = (i * K + j) * 3; let ca, sa, na, nb;
+        if (kind === 'tube') { const an = (j / (K - 1)) * Math.PI * 2, end = i === 0 || i === M - 1 ? 0.15 : 1; na = Math.cos(an); nb = -Math.sin(an); ca = na * r * end; sa = nb * r * end; }
+        else { const q = (j / (K - 1)) * 2 - 1; ca = q * wd; sa = kind === 'feather' ? (1 - Math.abs(q)) * wd * 0.7 : (1 - q * q) * wd * 0.12; na = q * (kind === 'feather' ? 0.6 : 0.24); nb = 1; const e = Math.hypot(na, nb); na /= e; nb /= e; }
+        P[k] = c[0] + sx * ca + bx * sa; P[k + 1] = c[1] + sy * ca + by * sa; P[k + 2] = c[2] + sz * ca + bz * sa; Nn[k] = sx * na + bx * nb; Nn[k + 1] = sy * na + by * nb; Nn[k + 2] = sz * na + bz * nb;
+      }
+    }
+    this.geo.attributes.position.needsUpdate = true; this.geo.attributes.normal.needsUpdate = true;
+  }
+  /** 第 u 处的世界坐标（镜头/特效用） */
+  at(u, out = new THREE.Vector3()) { const f = clamp(u) * (this.n - 1), i = Math.min(this.n - 2, Math.floor(f)), t = f - i, x = this.x, a = i * 3; return out.set(lerp(x[a], x[a + 3], t), lerp(x[a + 1], x[a + 4], t), lerp(x[a + 2], x[a + 5], t)); }
+}
+
+export class Cloth extends Soft {
+  /**
+   * d: { nu, nv 网格点数, at:(u,v)=>[x,y,z] 静止姿态模型坐标（u 横向 0..1，v 从挂点到下摆 0..1）, bone:'chest' 或 (u,v)=>名字|[[名字,权重],…],
+   *      pin:(u,v)=>0..1（默认 v==0 固定）, wrap:true 围成一圈, hold:[上,下] 跟随姿态的弹簧频率 rad/s（披风 [8,0]，战裙 [16,3]）,
+   *      gravity 1, drag 2.5 随风, pad 与身体的间隙 .015, sub 渲染细分 3, iter 4, stretch .9 抗拉, skip:[不碰撞的骨], mat, carry }
+   */
+  constructor(actor, d) {
+    super(); const nu = this.nu = d.nu ?? 13, nv = this.nv = d.nv ?? 14, wrap = this.wrap = !!d.wrap; this.init(actor, d, nu * nv);
+    this.pts = []; this.pin = new Float32Array(nu * nv); this.bw = []; this.w = new Float32Array(nu * nv); const [h0, h1] = d.hold || [8, 0];
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const u = i / (wrap ? nu : nu - 1), v = j / (nv - 1), k = j * nu + i; this.pts.push(d.at(u, v)); this.pin[k] = d.pin ? d.pin(u, v) : j === 0 ? 1 : 0; const b = typeof d.bone === 'function' ? d.bone(u, v) : d.bone || 'chest', l = typeof b === 'string' ? [[b, 1]] : b, s = l.reduce((a, q) => a + q[1], 0); this.bw.push(l.map(([q, w]) => [INDEX[q], w / s])); this.w[k] = lerp(h0, h1, Math.pow(v, 0.5)); }
+    const con = []; const id = (i, j) => j * nu + (wrap ? (i + nu) % nu : i), add = (a, b, k) => con.push([a, b, Math.hypot(this.pts[a][0] - this.pts[b][0], this.pts[a][1] - this.pts[b][1], this.pts[a][2] - this.pts[b][2]), k]); const imax = wrap ? nu : nu - 1, st = d.stretch ?? 0.9;
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { if (j < nv - 1) add(id(i, j), id(i, j + 1), st); if (i < imax) add(id(i, j), id(i + 1, j), st); if (i < imax && j < nv - 1) { add(id(i, j), id(i + 1, j + 1), d.shear ?? 0.35); add(id(i + 1, j), id(i, j + 1), d.shear ?? 0.35); } if (j < nv - 2) add(id(i, j), id(i, j + 2), d.bend ?? 0.12); if (i < imax - (wrap ? 0 : 1)) add(id(i, j), id(i + 2, j), d.bend ?? 0.12); }
+    this.ci = new Uint16Array(con.flatMap((c) => [c[0] * 3, c[1] * 3])); this.cl = new Float32Array(con.map((c) => c[2])); this.ck = new Float32Array(con.map((c) => c[3])); this.build(); this.reset();
+  }
+  reset() { this.k = 1; this.mesh.visible = this.on = true; }
+  /** 临时改听话程度（倍率）：大风大浪时调小，定格亮相时调大 */
+  stiff(k) { this.k = k; return this; }
+  follow() {
+    const a = this.a, M = a.root.matrixWorld, g = this.g;
+    for (let k = 0; k < this.n; k++) { let x = 0, y = 0, z = 0; for (const [i, w] of this.bw[k]) { a.skin(A, i, this.pts[k]); x += A[0] * w; y += A[1] * w; z += A[2] * w; } _p.set(x, y, z).applyMatrix4(M); g[k * 3] = _p.x; g[k * 3 + 1] = _p.y; g[k * 3 + 2] = _p.z; }
+    this.root[0] = M.elements[12]; this.root[1] = M.elements[13]; this.root[2] = M.elements[14]; this.sc = a.w.sc;
+  }
+  simReset() {
+    this.follow(); const x = this.x, fl = this.a.floorY + 0.012, h = this.a.pos[INDEX.hips]; x.set(this.g); this.g0.set(this.g); this.v.fill(0); this.root0 = this.root.slice(); this.has = true;
+    // 坐下、跪下时下摆会落在地面以下：先沿离开身体的方向摊到地上，再开始模拟，免得从肚子里穿出来
+    _p.set(h[0], h[1], h[2]).applyMatrix4(this.a.root.matrixWorld); const cx = _p.x, cz = _p.z; for (let i = 0; i < x.length; i += 3) if (x[i + 1] < fl) { const e = fl - x[i + 1], dx = x[i] - cx, dz = x[i + 2] - cz, l = Math.hypot(dx, dz) || 1; x[i] += dx / l * e; x[i + 2] += dz / l * e; x[i + 1] = fl; }
+    for (let i = 0; i < 6; i++) this.simStep(1 / 30);
+  }
+  simStep(dt) {
+    if (!this.on) { this.g0.set(this.g); return; } const { x, v, xp, n, d, ci, cl, ck, pin } = this, m = steps(dt), h = dt / m, t0 = U.uTime.value, gr = (d.gravity ?? 1) * G, drag = d.drag ?? 2.5, sc = this.sc, it = d.iter ?? 4, fl = this.a.floorY + 0.012, nu = this.nu;
+    this.capScale(); this.carry(dt); const nrm = this.wn ??= new Float32Array(n); 
+    // 迎风面才受风：用上一帧的面法线估一次
+    { const w = U.uWind.value, N0 = this.cn; if (N0) for (let k = 0; k < n; k++) nrm[k] = 0.35 + 0.65 * Math.abs(N0[k * 3] * w.x + N0[k * 3 + 1] * w.y + N0[k * 3 + 2] * w.z); else nrm.fill(1); }
+    const W = [0, 0, 0];
+    for (let s = 1; s <= m; s++) {
+      const g = this.target(s / m); xp.set(x);
+      for (let k = 0; k < n; k++) { const j = k * 3, p = pin[k]; if (p >= 1) { x[j] = g[j]; x[j + 1] = g[j + 1]; x[j + 2] = g[j + 2]; continue; } if (k % 3 === 0) windAt(W, x[j], x[j + 2] + x[j + 1], t0 + s * h);
+        const w = this.w[k] * this.k, w2 = w * w, c = 0.7 * w; for (let q = 0; q < 3; q++) { let a = (g[j + q] - x[j + q]) * w2 + (W[q] - v[j + q]) * drag * nrm[k]; if (q === 1) a -= gr; v[j + q] = (v[j + q] + a * h) / (1 + c * h); x[j + q] += v[j + q] * h; if (p > 0) x[j + q] += (g[j + q] - x[j + q]) * p; } }
+      for (let q = 0; q < it; q++) for (let e = 0; e < cl.length; e++) { const a = ci[e * 2], b = ci[e * 2 + 1], wa = 1 - pin[a / 3], wb = 1 - pin[b / 3], ws = wa + wb; if (ws <= 0) continue; const dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, df = (l - cl[e] * sc) / l * ck[e] / ws, ka = df * wa, kb = df * wb; x[a] += dx * ka; x[a + 1] += dy * ka; x[a + 2] += dz * ka; x[b] -= dx * kb; x[b + 1] -= dy * kb; x[b + 2] -= dz * kb; }
+      if (this.caps.length) for (let k = nu; k < n; k++) if (pin[k] < 1) pushCaps(x, k * 3, this.caps, (d.pad ?? 0.015) * sc, 0.35, xp);
+      for (let k = 0; k < n; k++) { const j = k * 3; if (x[j + 1] < fl) { x[j + 1] = fl; xp[j] += (x[j] - xp[j]) * 0.6; xp[j + 2] += (x[j + 2] - xp[j + 2]) * 0.6; } for (let q = 0; q < 3; q++) v[j + q] = clamp((x[j + q] - xp[j + q]) / h, -30, 30) * 0.999; }
+    }
+    this.g0.set(this.g); this.skin();
+  }
+  build() {
+    const { nu, nv, wrap, d } = this, sub = this.sub = d.sub ?? 3, MU = this.MU = (wrap ? nu : nu - 1) * sub + 1, MV = this.MV = (nv - 1) * sub + 1, n = MU * MV, g = this.geo = new THREE.BufferGeometry(), uv = new Float32Array(n * 2), rest = new Float32Array(n * 3), idx = [];
+    let W = 0, L = 0; for (let i = 1; i < nu; i++) W += Math.hypot(...[0, 1, 2].map((q) => this.pts[(nv - 1) * nu + i][q] - this.pts[(nv - 1) * nu + i - 1][q])); const mid = nu >> 1; for (let j = 1; j < nv; j++) L += Math.hypot(...[0, 1, 2].map((q) => this.pts[j * nu + mid][q] - this.pts[(j - 1) * nu + mid][q])); this.size = [W, L];
+    for (let j = 0; j < MV; j++) for (let i = 0; i < MU; i++) { const k = j * MU + i, u = i / (MU - 1), v = j / (MV - 1); uv[k * 2] = u; uv[k * 2 + 1] = v; rest[k * 3] = (u - 0.5) * W; rest[k * 3 + 1] = -v * L; if (i < MU - 1 && j < MV - 1) idx.push(k, k + MU, k + 1, k + 1, k + MU, k + MU + 1); }
+    const P = new THREE.BufferAttribute(new Float32Array(n * 3), 3), Nn = new THREE.BufferAttribute(new Float32Array(n * 3), 3); P.usage = Nn.usage = THREE.DynamicDrawUsage; g.setAttribute('position', P); g.setAttribute('normal', Nn); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('rest', new THREE.BufferAttribute(rest, 3)); g.setIndex(idx);
+    // 两个方向的 Catmull-Rom 权重预先算好
+    const wt = (M, cnt, wr) => { const I = new Uint16Array(M * 4), K = new Float32Array(M * 4); for (let i = 0; i < M; i++) { const f = i / sub, s = Math.min(cnt - (wr ? 1 : 2), Math.floor(f)), t = f - s, t2 = t * t, t3 = t2 * t, w = [-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1, -1.5 * t3 + 2 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2]; for (let q = 0; q < 4; q++) { const c = s - 1 + q; I[i * 4 + q] = wr ? (c + cnt * 2) % cnt : clamp(c, 0, cnt - 1); K[i * 4 + q] = w[q]; } } return { I, K }; };
+    this.wu = wt(MU, nu, wrap); this.wv = wt(MV, nv, false); this.tmp = new Float32Array(MU * nv * 3);
+    const m = this.mesh = new THREE.Mesh(g, d.mat || mat({ color: d.color ?? 0x9a2418, roughness: 0.75, rest: true, side: THREE.DoubleSide })); m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.castShadow = d.cast ?? true; m.receiveShadow = true; m.name = d.name;
+  }
+  skin() {
+    const { x, nu, nv, MU, MV, tmp, wu, wv } = this, P = this.geo.attributes.position.array, Nn = this.geo.attributes.normal.array;
+    for (let j = 0; j < nv; j++) for (let i = 0; i < MU; i++) { const o = (j * MU + i) * 3, q = i * 4; let a = 0, b = 0, c = 0; for (let k = 0; k < 4; k++) { const s = (j * nu + wu.I[q + k]) * 3, w = wu.K[q + k]; a += x[s] * w; b += x[s + 1] * w; c += x[s + 2] * w; } tmp[o] = a; tmp[o + 1] = b; tmp[o + 2] = c; }
+    for (let j = 0; j < MV; j++) { const q = j * 4, a = wv.I[q] * MU, b = wv.I[q + 1] * MU, c = wv.I[q + 2] * MU, d = wv.I[q + 3] * MU, wa = wv.K[q], wb = wv.K[q + 1], wc = wv.K[q + 2], wd = wv.K[q + 3]; for (let i = 0; i < MU * 3; i++) P[j * MU * 3 + i] = tmp[a * 3 + i] * wa + tmp[b * 3 + i] * wb + tmp[c * 3 + i] * wc + tmp[d * 3 + i] * wd; }
+    const wr = this.wrap; for (let j = 0; j < MV; j++) for (let i = 0; i < MU; i++) {
+      const il = i > 0 ? i - 1 : wr ? MU - 2 : 0, ir = i < MU - 1 ? i + 1 : wr ? 1 : MU - 1, l = (j * MU + il) * 3, r = (j * MU + ir) * 3, u = (Math.max(0, j - 1) * MU + i) * 3, w = (Math.min(MV - 1, j + 1) * MU + i) * 3, ax = P[r] - P[l], ay = P[r + 1] - P[l + 1], az = P[r + 2] - P[l + 2], bx = P[w] - P[u], by = P[w + 1] - P[u + 1], bz = P[w + 2] - P[u + 2];
+      let nx = by * az - bz * ay, ny = bz * ax - bx * az, nz = bx * ay - by * ax; const q = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1), k = (j * MU + i) * 3; Nn[k] = nx * q; Nn[k + 1] = ny * q; Nn[k + 2] = nz * q;
+    }
+    const cn = this.cn ??= new Float32Array(this.n * 3), s = this.sub; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = (j * s * MU + i * s) * 3, b = (j * nu + i) * 3; cn[b] = Nn[a]; cn[b + 1] = Nn[a + 1]; cn[b + 2] = Nn[a + 2]; }
+    this.geo.attributes.position.needsUpdate = true; this.geo.attributes.normal.needsUpdate = true;
+  }
+}

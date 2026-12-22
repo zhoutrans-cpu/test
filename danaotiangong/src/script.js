@@ -87,7 +87,7 @@ export const SHOTS = [
 ];
 
 // 把实测的配音时长并进来：voice.json 的键是 镜头编号/第几句（从 0 数）
-for (const s of SHOTS) s.lines.forEach((l, i) => { l.dur = VOICE[`${s.id}/${i}`]?.dur ?? 0.35 + l.text.replace(/[^\u4e00-\u9fff]/g, '').length * 0.21; });
+for (const s of SHOTS) s.lines.forEach((l, i) => { const v = VOICE[`${s.id}/${i}`]; l.env = v?.env; l.dur = v?.dur ?? 0.35 + l.text.replace(/[^\u4e00-\u9fff]/g, '').length * 0.21; });
 
 export const META = {
   search: '《太空西游记之大闹天宫》，一部在浏览器里实时渲染的三维动画短片。一只石猴上天，要给怕黑的小猴摘一盏不走的灯，把天庭闹得人仰马翻。女娲补天、东海借棒、弼马温、蟠桃宴、大战哪吒与二郎神、八卦炉、凌霄殿、如来掌心、五行山。可以拖动进度，暂停时可以转动视角，附完整剧本。',

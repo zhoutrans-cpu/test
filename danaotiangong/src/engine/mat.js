@@ -94,7 +94,7 @@ ${o.surf || ''}
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #ifdef SURF_BUMP
 	{ vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); vec3 r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1) * faceDirection;
-	  vec3 gr = sign(det) * (dFdx(S.h) * r1 + dFdy(S.h) * r2); normal = normalize(abs(det) * normal - gr); }
+	  vec3 gr = sign(det) * (dFdx(S.h) * r1 + dFdy(S.h) * r2); vec3 nb = abs(det) * normal - gr; float nl = dot(nb, nb); if (nl > 1e-28) normal = nb / sqrt(nl); }
 #endif`)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n	totalEmissiveRadiance += S.emit;')
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>

@@ -112,8 +112,9 @@ export class Stage {
     // 斜近裁剪面：切掉镜面以下的东西
     const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(y + 0.01)).applyMatrix4(m.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = m.projectionMatrix.elements;
     const q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w; m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
-    MIR.uMirVP.value.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse); MIR.uMirK.value = 0; // 镜中不再套镜
-    this.r.setRenderTarget(this.mrt); this.r.clear(); this.r.render(this.scene, m); MIR.uMirK.value = k;
+    MIR.uMirVP.value.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse); MIR.uMirK.value = 0; // 镜中不再套镜；渲染期间换成空贴图，否则会形成反馈回路而整块地面不画
+    MIR.uMir.value = this.mblank ??= new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); if (!this.mblank.version) this.mblank.needsUpdate = true;
+    this.r.setRenderTarget(this.mrt); this.r.clear(); this.r.render(this.scene, m); MIR.uMirK.value = k; MIR.uMir.value = this.mrt.texture;
   }
   render(out = null) { if (this.mir) this.renderMirror(); else MIR.uMirK.value = 0; this.post.render(this.scene, this.camera, this.post.p, out); }
 }
