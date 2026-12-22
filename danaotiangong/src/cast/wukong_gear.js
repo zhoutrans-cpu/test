@@ -100,24 +100,33 @@ function hatLift(p, out) { // 以檐口方位角 a 为中心，掀起一个拱
   const an = Math.atan2(p[0], p[2]) - LIFT.a * -1, k = Math.max(0, 1 - (an / LIFT.w) ** 2), y = p[1] - HATY, top = LIFT.h * Math.pow(k, 1.7); if (k <= 0 || p[2] < 0 || y > LIFT.h + 0.06) return vset3(out, 0, 0, 0);
   const span = top + 0.035, f = clamp(1 - y / span), ny = top + (y / span) * (span - top) * 1, r = Math.hypot(p[0], p[2]) || 1, bul = f * k * 0.034 + Math.sin(f * Math.PI) * k * 0.016; return y < span ? vset3(out, (p[0] / r) * bul, ny - y, (p[2] / r) * bul) : vset3(out, 0, 0, 0);
 }
+/** peek：像掀布帘一样，把檐口捏住往上翻起一道窄缝，刚够露一只眼。缝口上沿的布往外卷一道边，两侧起一条褶 */
+const PEEK = { a: 0.37, w: 0.27, h: 0.225 };
+function hatPeek(p, out) {
+  const an = Math.atan2(p[0], p[2]) + PEEK.a, q = an / PEEK.w, y = p[1] - HATY; if (Math.abs(q) > 1.5 || p[2] < 0 || y > PEEK.h + 0.085) return vset3(out, 0, 0, 0);
+  const k = Math.max(0, 1 - q * q), top = PEEK.h * Math.pow(k, 0.72), span = PEEK.h + 0.085, s = clamp(y / span), r = Math.hypot(p[0], p[2]) || 1, e = Math.abs(q), pleat = Math.exp(-(((e - 1.08) / 0.2) ** 2)) * 0.013 * (1 - s), roll = k > 0 ? Math.sin(Math.min(1, s * 2.4) * Math.PI) * 0.030 * Math.sqrt(k) + (1 - s) * (1 - s) * 0.012 * k : 0;
+  const ny = k > 0 ? top + s * (span - top) : y, rr = roll + pleat; return vset3(out, (p[0] / r) * rr, ny - y, (p[2] / r) * rr);
+}
 const vset3 = (o, a, b, c) => { o[0] = a; o[1] = b; o[2] = c; return o; };
-function morph(g, fn) { const P = g.attributes.position, n = P.count, d = new Float32Array(n * 3), t = [0, 0, 0], P2 = new Float32Array(n * 3); for (let i = 0; i < n; i++) { fn([P.getX(i), P.getY(i), P.getZ(i)], t); d.set(t, i * 3); P2[i * 3] = P.getX(i) + t[0]; P2[i * 3 + 1] = P.getY(i) + t[1]; P2[i * 3 + 2] = P.getZ(i) + t[2]; } const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.BufferAttribute(P2, 3)); h.setIndex(g.index); h.computeVertexNormals(); const N = g.attributes.normal, M = h.attributes.normal, nd = new Float32Array(n * 3); for (let i = 0; i < n; i++) nd.set([M.getX(i) - N.getX(i), M.getY(i) - N.getY(i), M.getZ(i) - N.getZ(i)], i * 3); g.morphAttributes.position = [new THREE.BufferAttribute(d, 3)]; g.morphAttributes.normal = [new THREE.BufferAttribute(nd, 3)]; g.morphTargetsRelative = true; return g; }
+/** 变形目标：可以给几个，先后就是 morphTargetInfluences 的下标 */
+function morph(g, ...fns) { g.morphAttributes.position = []; g.morphAttributes.normal = []; for (const f of fns) morph1(g, f); g.morphTargetsRelative = true; return g; }
+function morph1(g, fn) { const P = g.attributes.position, n = P.count, d = new Float32Array(n * 3), t = [0, 0, 0], P2 = new Float32Array(n * 3); for (let i = 0; i < n; i++) { fn([P.getX(i), P.getY(i), P.getZ(i)], t); d.set(t, i * 3); P2[i * 3] = P.getX(i) + t[0]; P2[i * 3 + 1] = P.getY(i) + t[1]; P2[i * 3 + 2] = P.getZ(i) + t[2]; } const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.BufferAttribute(P2, 3)); h.setIndex(g.index); h.computeVertexNormals(); const N = g.attributes.normal, M = h.attributes.normal, nd = new Float32Array(n * 3); for (let i = 0; i < n; i++) nd.set([M.getX(i) - N.getX(i), M.getY(i) - N.getY(i), M.getZ(i) - N.getZ(i)], i * 3); g.morphAttributes.position.push(new THREE.BufferAttribute(d, 3)); g.morphAttributes.normal.push(new THREE.BufferAttribute(nd, 3)); }
 function makeHat() {
   const root = new THREE.Group(), piv = new THREE.Group(); root.add(piv); piv.position.set(0, 0, 0);
   const gauze = K.clothMat({ color: 0x131218, trim: 0x0c0b10, gold: 0xcfa04a, lining: 0x6a1410, pat: K.PAT.gui, freq: 58, gilt: 0.2, silk: 1, uv: true, hemFreq: 44, hemGold: 0.95, rim: 0.6 }), gold = K.metalMat({ color: 0xc79c3e, trim: 0xe6c56c, rough: 0.28 });
   gauze.sheen = 0.12; gauze.sheenColor.set(0x40404c); const tubeG = (pts, r, seg, rad = 8, closed = false, flat = 1) => { const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed), seg, r, rad, closed); return g; };
   const bk = (g) => { const n = g.attributes.position.count, b = new Float32Array(n * 4); for (let i = 0; i < n; i++) b.set([1, 0.62, 0, 0], i * 4); g.setAttribute('bake', new THREE.BufferAttribute(b, 4)); return g; };
-  const front = morph(gridGeo(96, 34, HATF, { closeU: true, flip: false, bake: (u, v) => [ss(-0.1, 0.4, 1 - Math.max(0, v - 0.62) * 0), v < 0.02 ? 0.4 : 0.6, v < 0.085 ? 1 : 0, 0] }), hatLift);
-  const inner = morph(gridGeo(72, 16, (u, v) => HATF(u, v * 0.7, 0.004), { closeU: true, flip: true, bake: () => [0.5, 0.5, 0, 1] }), hatLift), backG = gridGeo(72, 26, HATB, { closeU: true });
+  const front = morph(gridGeo(168, 34, HATF, { closeU: true, flip: false, bake: (u, v) => [ss(-0.1, 0.4, 1 - Math.max(0, v - 0.62) * 0), v < 0.02 ? 0.4 : 0.6, v < 0.085 ? 1 : 0, 0] }), hatLift, hatPeek);
+  const inner = morph(gridGeo(168, 16, (u, v) => HATF(u, v * 0.7, 0.004), { closeU: true, flip: true, bake: () => [0.5, 0.5, 0, 1] }), hatLift, hatPeek), backG = gridGeo(72, 26, HATB, { closeU: true });
   // 檐口、束带、前后山交缝：细金线
   const lip = (v, k) => Array.from({ length: 72 }, (_, i) => { const p = HATF(i / 72, v), r = Math.hypot(p[0], p[2]); return [p[0] * (1 + k / r), p[1], p[2] * (1 + k / r)]; });
-  const wire = mergeGeometries([tubeG(lip(0.0, 0.001), 0.0046, 160, 8, true), tubeG(lip(0.09, 0.001), 0.0021, 160, 6, true)].map((g) => bk(g))); morph(wire, hatLift);
+  const wire = mergeGeometries([tubeG(lip(0.0, 0.001), 0.0046, 160, 8, true), tubeG(lip(0.09, 0.001), 0.0021, 160, 6, true)].map((g) => bk(g))); morph(wire, hatLift, hatPeek);
   // 交缝：后山每个方位向下找第一次穿进前帽的高度
   const seam = []; const fr = (p) => { const r = Math.hypot(p[0], p[2]), a = Math.atan2(p[0], p[2]) / (Math.PI * 2); let lo = 0, hi = 1; const y = p[1]; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (HATF(a, m)[1] < y) lo = m; else hi = m; } const q = HATF(a, lo); return Math.hypot(q[0], q[2]) - r; };
   for (let i = 0; i <= 60; i++) { const u = 0.25 - 0.5 * (i / 60); let v = 0.72, hit = null; for (; v > 0; v -= 0.004) if (fr(HATB(u, v)) > 0) { hit = HATB(u, v); break; } if (hit) seam.push([hit[0], hit[1] + 0.001, hit[2] + 0.002]); }
   const top = mergeGeometries([tubeG(seam, 0.0028, 90, 6), tubeG(Array.from({ length: 48 }, (_, i) => { const p = HATB(i / 48, 0.735); return [p[0] * 1.004, p[1], p[2] + (p[2] + 0.13) * 0.01]; }), 0.0018, 120, 6, true)].map(bk));
   // 帽正：一方白玉嵌在金框里
-  const fz = HATF(0, 0.47), jade = mesh(new THREE.BoxGeometry(0.034, 0.042, 0.012, 4, 4, 2).scale(1, 1, 1), K.jadeMat({ color: 0xa8b596, bake: false })), frame = mesh(bk(new THREE.TorusGeometry(0.031, 0.0042, 8, 4, Math.PI * 2).rotateZ(Math.PI / 4).scale(0.92, 1.1, 1)), gold); jade.position.set(0, 0, 0.004); frame.position.set(0, 0, 0.008); const badge = new THREE.Group(); badge.add(jade, frame); const bl = hatLift(fz, [0, 0, 0]);
+  const fz = HATF(0, 0.47), jade = mesh(new THREE.BoxGeometry(0.034, 0.042, 0.012, 4, 4, 2).scale(1, 1, 1), K.jadeMat({ color: 0xa8b596, bake: false })), frame = mesh(bk(new THREE.TorusGeometry(0.031, 0.0042, 8, 4, Math.PI * 2).rotateZ(Math.PI / 4).scale(0.92, 1.1, 1)), gold); jade.position.set(0, 0, 0.004); frame.position.set(0, 0, 0.008); const badge = new THREE.Group(); badge.add(jade, frame); const bl = hatLift(fz, [0, 0, 0]), bp = hatPeek(fz, [0, 0, 0]);
   // 帽翅：薄纱绷在金丝框里，长得离谱
   const wingP = (u, v) => { const x = u * 0.47, w = 0.007 + 0.047 * Math.pow(ss(0.0, 0.8, u), 0.8), e = u > 0.86 ? Math.sqrt(Math.max(0, 1 - ((u - 0.86) / 0.14) ** 2)) : 1; return [x, (v - 0.5) * 2 * w * e + 0.03 * Math.sin(u * 2.6) - 0.012 * u, -0.1 * u * u]; };
   const rimP = []; for (let i = 0; i <= 26; i++) rimP.push(wingP(i / 26, 1)); for (let i = 25; i >= 0; i--) rimP.push(wingP(i / 26, 0));
@@ -126,8 +135,8 @@ function makeHat() {
   piv.add(...mo, mesh(backG, gauze), mesh(top, gold), badge);
   for (const m of [1, -1]) { const w = new THREE.Group(); const a = mesh(wg, gauze), b = mesh(wr, gold); w.add(a, b); w.position.set(m * 0.198, HATY + 0.098, -0.092); w.scale.x = m; piv.add(w); wings.push(w); }
   piv.traverse((o) => { o.frustumCulled = false; });
-  /** turn 度：左右转；lift 0..1 右前方帽檐被扒开；flap 度：帽翅上下扇；drop 米：还差多高没落到肩（默认 0） */
-  const set = ({ turn = 0, lift = 0, flap = 0, drop = 0, pitch = 0 } = {}) => { piv.rotation.set(pitch * D, turn * D, 0, 'YXZ'); piv.position.y = drop; badge.position.set(bl[0] * lift + 0.02 * lift, fz[1] + bl[1] * lift, fz[2] + bl[2] * lift); badge.rotation.set(-0.25 * lift, 0, -0.35 * lift); for (const x of mo) x.morphTargetInfluences[0] = lift; wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * flap * D; }); };
+  /** turn 度：左右转；lift 0..1 右前方帽檐被扒开；peek 0..1 掀起一道窄缝（只露一只眼，3-2）；flap 度：帽翅上下扇；drop 米：还差多高没落到肩（默认 0） */
+  const set = ({ turn = 0, lift = 0, peek = 0, flap = 0, drop = 0, pitch = 0 } = {}) => { piv.rotation.set(pitch * D, turn * D, 0, 'YXZ'); piv.position.y = drop; badge.position.set(bl[0] * lift + 0.02 * lift + bp[0] * peek, fz[1] + bl[1] * lift + bp[1] * peek, fz[2] + bl[2] * lift + bp[2] * peek); badge.rotation.set(-0.25 * lift, 0, -0.35 * lift); for (const x of mo) { x.morphTargetInfluences[0] = lift; x.morphTargetInfluences[1] = peek; } wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * flap * D; }); };
   set(); return { root, piv, set, mats: [gauze, gold] };
 }
 

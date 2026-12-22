@@ -214,10 +214,10 @@ export default {
     }
     c.say(w, '悟空');
     // —— 光：殿里的光一层层灭，他身上这一束不灭
-    c.rim({ col: 0xa8f4f4, int: 1.2 + 0.8 * nr, p: 2.6 }).shadow([0, 0.9, 0], lerp(14, 1.6, at(t, a2, a3 + 0.6)));
+    c.rim({ col: 0xa8f4f4, int: 1.2 + 0.8 * nr + 3.0 * (1 - at(t, a1, a1 + 0.35)), p: 2.6 - 0.8 * (1 - at(t, a1, a1 + 0.35)) }).shadow([0, 0.9, 0], lerp(14, 1.6, at(t, a2, a3 + 0.6)));
     c.key({ col: [lerp(0.45, 0.78, nr), lerp(0.88, 0.95, nr), 1], int: lerp(3.4, 2.6, dark) }); const mid = at(t, a1, a1 + 0.6), fx0 = V(sin(az + 0.55) * 2.0, 1.75, cos(az + 0.55) * 2.0);
-    const ant = 1 - at(t, a1, a1 + 0.35); // 远景里他只有一只蚂蚁大：左右各一盏冷光贴着他、稍靠镜头这边，给他两道冷边，光点别落在柱子上
-    c.light(0, [-1.5 + 0.85 * ant, 2.0 - 0.55 * ant, -0.6 + 1.25 * ant], 0xbff4f6, 7 * nr + 11 * ant).light(1, [0.45 + 0.35 * ant, 1.25 + 0.3 * ant, -0.75 + 1.4 * ant], ant > 0.5 ? 0xbff4f6 : 0xffe2a0, 1.3 * nr + 9 * ant).light(2, [lerp(1.0, fx0.x, nr), 1.7, lerp(2.0, fx0.z, nr)], 0xf6efe2, lerp(5.5 * mid, 6.5, nr)); if (nr > 0.3) c.focus([0.05, 1.3, 0], 0.4 * nr);
+    const ant = 1 - at(t, a1, a1 + 0.35); // 远景里他只有一只蚂蚁大：整圈冷边交给材质的轮廓光（只吃侧边，不在正对镜头的金柱上落光斑），身后两盏灯各补一点
+    c.light(0, [-1.5 + 0.7 * ant, 2.0 + 0.1 * ant, -0.6 + 0.4 * ant], 0xbff4f6, 7 * nr + 9 * ant).light(1, [0.45 + 0.5 * ant, 1.25 + 0.75 * ant, -0.75 + 0.55 * ant], ant > 0.5 ? 0xbff4f6 : 0xffe2a0, 1.3 * nr + 7 * ant).light(2, [lerp(1.0, fx0.x, nr), 1.7, lerp(2.0, fx0.z, nr)], 0xf6efe2, lerp(5.5 * mid, 6.5, nr)); if (nr > 0.3) c.focus([0.05, 1.3, 0], 0.4 * nr);
     c.fx('motes', { pos: [0, 2, 2], area: [9, 5, 9], n: 200, k: 0.7 });
   },
 

@@ -134,6 +134,7 @@ defineSet('lingxiao', function* (stage) {
   function night(c, n) { const a = smooth(n / 0.55), b = smooth((n - 0.55) / 0.45); c.look({ ...NIGHT, key: { ...NIGHT.key, int: lerp(1.9, 0.12, b), shadow: lerp(0.4, 1, a) }, env: { id: n > 0.5 ? 'lingxiaoNight' : 'lingxiao', k: n > 0.5 ? 0.5 : 0.55 * (1 - a) } }, a); }
 
   const officials = []; for (const s of [-1, 1]) for (let r = 0; r < 4; r++) for (let j = 0; j < 8; j++) officials.push({ p: V(s * (3.35 + r * 1.12), 0, -0.6 + j * 1.72), ry: s < 0 ? Math.PI / 2 : -Math.PI / 2, side: s, row: r, col: j });
+  officials[39].fat = 1; officials[39].tilt = 0.34; // 右列前排最靠近镜头的那一位，永远慢半拍（3-1、3-4、5-11）：胖一点、帽子歪着，满殿就他一个，好认
   const nose = V(0, D.ht + 1.42, D.zt + 0.30);
   const anchors = {
     officials, throne: V(0, D.ht, D.zt), seat: V(0, D.ht + 0.55, D.zt), aside: V(-1.3, D.ht, D.zt + 0.6), seatLamp: V(LX.uHeart.value.x, LX.uHeart.value.y, LX.uHeart.value.z), nose, crown: V(0, D.ht + 1.95, D.zt),

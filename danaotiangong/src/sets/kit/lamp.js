@@ -94,7 +94,7 @@ const inst = (g, at) => { const q = new THREE.InstancedBufferGeometry(); q.index
  * 一批桃灯。items: [{ p:[x,y,z], s 桃的半径（米）, tint, len 光锥长, w 锥底半宽, k 亮度倍率, seed }]
  * body:false 只留光晕与光锥（几百米外的大批灯用它，省面）
  * detail 0 远（几十面）1 中（默认）2 特写；twig 带一小截断枝；cone 是否投光锥
- * set({ k 总亮度, cone 光锥强度 0..1, breath 呼吸 0..1, halo 光晕 0..2, dust 锥内尘埃, each:(i)=>0..1 逐颗在不在, drop:(i)=>0..1 光锥落下多少, move:(i,out)=>{} 改位置, count })
+ * set({ k 总亮度, cone 光锥强度 0..1, breath 呼吸 0..1, halo 光晕 0..2, dust 锥内尘埃, each:(i)=>0..1 逐颗在不在, drop:(i)=>0..1 光锥落下多少, width:(i)=>光锥收窄几成, move:(i,out)=>{} 改位置, count })
  */
 export function lamps({ items = [], twig = false, cone = true, detail = 1, body = true } = {}) {
   const n = Math.max(1, items.length), M = mats(), root = new THREE.Group(), dyn = (k) => new THREE.InstancedBufferAttribute(new Float32Array(n * k), k).setUsage(THREE.DynamicDrawUsage), at = { aP: dyn(4), aC: dyn(4), aL: dyn(4), aS: dyn(4) }, R = rng(items.length * 7 + 3);
@@ -108,7 +108,7 @@ export function lamps({ items = [], twig = false, cone = true, detail = 1, body 
     root, items, mats: { body: mb, halo: mh, cone: mc },
     reset() { root.visible = true; last = ''; for (const m of [mb, mh, mc]) if (m) m.uniforms.uBreath.value = 0.6; mb.uniforms.uK.value = mh.uniforms.uK.value = 1; mh.uniforms.uHalo.value = 1; if (mc) { mc.uniforms.uK.value = 1; mc.uniforms.uCone.value = 1; mc.uniforms.uDust.value = 1; } api.apply({}); },
     apply(o) {
-      const A = at.aC.array, L = at.aL.array; for (let i = 0; i < items.length; i++) { A[i * 4 + 3] = base[i] * (o.each ? clamp(o.each(i)) : 1); L[i * 4 + 3] = o.drop ? clamp(o.drop(i)) : 1; }
+      const A = at.aC.array, L = at.aL.array; for (let i = 0; i < items.length; i++) { A[i * 4 + 3] = base[i] * (o.each ? clamp(o.each(i)) : 1); L[i * 4 + 3] = o.drop ? clamp(o.drop(i)) : 1; L[i * 4 + 1] = (items[i].w ?? 1) * (o.width ? o.width(i) : 1); }
       at.aC.needsUpdate = at.aL.needsUpdate = true;
       if (o.move || dirtyP) { const P = at.aP.array; for (let i = 0; i < items.length; i++) { const q = items[i].p; q.isVector3 ? out.copy(q) : out.set(q[0], q[1], q[2]); o.move?.(i, out); P[i * 4] = out.x; P[i * 4 + 1] = out.y; P[i * 4 + 2] = out.z; } at.aP.needsUpdate = true; dirtyP = !!o.move; }
     },
@@ -118,7 +118,7 @@ export function lamps({ items = [], twig = false, cone = true, detail = 1, body 
       if (o.breath !== undefined) for (const m of [mb, mh, mc]) if (m) m.uniforms.uBreath.value = o.breath;
       if (o.halo !== undefined) mh.uniforms.uHalo.value = o.halo; if (o.dust !== undefined && mc) mc.uniforms.uDust.value = o.dust; if (o.grain !== undefined) mh.uniforms.uGrain.value = o.grain;
       if (o.count !== undefined) for (const q of [B, H, K]) if (q) q.geometry.instanceCount = Math.min(items.length, o.count);
-      if (o.each || o.drop || o.move) api.apply(o); return api;
+      if (o.each || o.drop || o.move || o.width) api.apply(o); return api;
     },
   };
   return api;
@@ -128,7 +128,7 @@ export function lamps({ items = [], twig = false, cone = true, detail = 1, body 
 const WATTR = 'attribute vec4 aP; attribute vec4 aT; attribute vec4 aW; attribute vec3 aC; attribute vec3 aB; varying vec3 vCol; varying vec4 vW; varying vec3 vT; varying vec3 vN1; varying float vR;';
 // 没有俯视图的粗模用这一粒：全是太阳、没有窗光、没有路、没有浪
 const blank = (() => { let t; return () => { if (!t) { t = new THREE.DataTexture(new Uint8Array([255, 0, 0, 0]), 1, 1); t.needsUpdate = true; } return t; }; })();
-const worldMat = () => fx({ add: false, transparent: false, depthWrite: true, side: THREE.DoubleSide, bake: true, uniforms: { uFrost: { value: 0 }, uCold: { value: 1 }, uPool: { value: 1 }, uGain: { value: 1 }, uBelow: { value: 0 }, uMap: { value: blank() } }, vdecl: WATTR + 'uniform float uBelow;', decl: 'varying vec3 vCol; varying vec4 vW; varying vec3 vT; varying vec3 vN1; varying float vR; uniform float uFrost,uPool,uGain,uCold; uniform sampler2D uMap;',
+const worldMat = () => fx({ add: false, transparent: false, depthWrite: true, side: THREE.DoubleSide, bake: true, uniforms: { uFrost: { value: 0 }, uCold: { value: 1 }, uPool: { value: 1 }, uGain: { value: 1 }, uBelow: { value: 0 }, uSpot: { value: new THREE.Vector2(0, 0.55) }, uWin: { value: -1 }, uMap: { value: blank() } }, vdecl: WATTR + 'uniform float uBelow;', decl: 'varying vec3 vCol; varying vec4 vW; varying vec3 vT; varying vec3 vN1; varying float vR; uniform float uFrost,uPool,uGain,uCold,uWin; uniform vec2 uSpot; uniform sampler2D uMap;',
   vs: /* glsl */`vCol=aC; vT=aT.rgb; vW=vec4(aW.x,aW.y,aT.a,bake.z); float cs=cos(aW.z), sn=sin(aW.z); mat2 R=mat2(cs,sn,-sn,cs); vR=length(p.xz); float P=bake.y;
     if(P>4.5&&P<5.5) p.xz+=vec2(sin(uTime*1.1+p.x*9.+aW.y*40.),cos(uTime*.9+p.z*8.))*.006*smoothstep(0.,.3,p.y); if(P>7.5&&P<8.5){ float h=max(0.,p.y); p.x+=sin(uTime*.9)*.03*h*h; p.z+=sin(uTime*.7+1.)*.02*h*h; } if(P>3.5&&P<4.5) p.y+=.004*sin(p.x*14.+uTime*1.2)*sin(p.z*11.-uTime*.9)*step(length(p.xz),.94);
     // 衣裳被风掀着；小人在两个姿势之间来回；灯一灭人就回屋（缩没）
@@ -142,7 +142,7 @@ const worldMat = () => fx({ add: false, transparent: false, depthWrite: true, si
     float sun=mix(1.,mp.r,top), glow=mp.g*1.66*top; vec3 L=normalize(vec3(-.85,2.1,.45)-q*.6);
     if(grd>.5&&mp.b>.004){ // 小路：一块块踩圆了的石板，缝里是土
       vec3 wo=worley2(q.xz*30.); float st=smoothstep(.05,.20,wo.y-wo.x)*(1.-smoothstep(.012,.035,fw)); vec3 pc=mix(vec3(.30,.235,.165),vec3(.66,.60,.49)*(.75+.4*wo.z),mix(.75,st,1.-smoothstep(.012,.035,fw))); b=mix(b,pc*(.80+.3*tex),smoothstep(.12,.62,mp.b+(tex-.5)*.35)); }
-    float nl=dot(N,L); float wrap=mix(0.,.35,plain); float dif=pow(clamp((nl+wrap)/(1.+wrap),0.,1.),1.25-.35*plain)*.95+.07*smoothstep(-.6,.6,nl); dif*=sun; float pool=mix(1.,(.05+.95*smoothstep(1.06,.12,vR)),uPool); float up=clamp(N.y,0.,1.);
+    float nl=dot(N,L); float wrap=mix(0.,.35,plain); float dif=pow(clamp((nl+wrap)/(1.+wrap),0.,1.),1.25-.35*plain)*.95+.07*smoothstep(-.6,.6,nl); dif*=sun; float pool=mix(1.,(.05+.95*smoothstep(1.06,.12,vR)),uPool); float spt=mix(1.,smoothstep(uSpot.y+.10,uSpot.y-.13,length(q.xz)+(tex-.5)*.03),uSpot.x); pool*=spt; float lw=uWin<0.?lit:uWin; float up=clamp(N.y,0.,1.);
     float spec=0.;
     if(roof>.5){ float tl=(.5+.5*sin(vUv.x*6.2831*1.2))*(1.-smoothstep(.10,.32,fu.x*1.2)); float rw=fract(vUv.y*2.4+rn), rf=1.-smoothstep(.12,.40,fu.y*2.4); b*=.74+.42*tl; b*=mix(.96,.66+.40*smoothstep(0.,.35,rw)-.14*smoothstep(.85,1.,rw),rf); b*=.86+.28*h21(vec2(floor(vUv.x*1.2-.25),floor(vUv.y*2.4+rn))+rn*9.)*rf; spec=pow(clamp(dot(reflect(-L,N),vec3(vView.x*.0+0.,1.,0.)),0.,1.),6.)*.05; }
     if(tha>.5){ float sf=1.-smoothstep(.0025,.008,fw); float s1=vnoise(vec3(vUv.x*520.,vUv.y*26.,rn*9.)), s2=vnoise(vec3(vUv.x*190.,vUv.y*16.,rn*9.+4.)); b*=mix(1.,(.52+.62*s1)*(.70+.56*s2),sf); }
@@ -155,10 +155,10 @@ const worldMat = () => fx({ add: false, transparent: false, depthWrite: true, si
       float s=mp.a, nz=vnoise(vec3(q.xz*34.,uTime*.5)); float ed=smoothstep(.70,.90,s+(nz-.5)*.22+.05*sin(uTime*1.1+q.x*6.)); float ph=fract(-log(max(s,.02))*.62+uTime*.16+w1*.25); float bd=smoothstep(.0,.10,ph)*smoothstep(.34,.10,ph)*smoothstep(.22,.62,s)*smoothstep(.36,.62,nz+.25*w2); foam=clamp(max(ed*(.55+.6*nz),bd*.8),0.,1.); b=mix(b,vec3(.92,.96,.93),foam); spec*=1.-foam; }
     vec3 Lc=vT*lit; vec3 c=b*Lc*dif*pool*ao*2.35*uGain; c+=b*Lc*pool*.07*ao; c+=b*lit*vec3(.034,.058,.105)*(.45+.65*up)*ao*uGain*mix(1.,1.5,1.-sun); c+=Lc*spec*pool*mix(wat,1.,max(roof,jar)); if(spr>.5) c+=b*Lc*pool*(.45+.9*clamp(-nl+.3,0.,1.)); if(lef>.5) c+=b*b*Lc*pool*(.30+.9*clamp(.35-nl,0.,1.))*ao*1.6; if(clo>.5) c+=b*Lc*pool*(.35+.8*clamp(-nl+.2,0.,1.))*.8; if(fol>.5) c+=b*Lc*pool*.20;
     // 窗里的灯：各家不在同一刻熄。整村的光往下退的时候，一扇一扇地黑
-    float th=.05+.50*fract(rn*7.7+vW.y); float wl=smoothstep(.10,.45,lit); vec3 warm=vec3(1.,.74,.36); c+=b*warm*glow*wl*1.25*ao; if(wall>.5) c+=b*warm*.05*wl;
-    c+=vT*lit*pool*pow(1.-nv,3.)*.10*step(P,7.5)*(1.-win);
+    float th=.05+.50*fract(rn*7.7+vW.y); float wl=smoothstep(.10,.45,lw); vec3 warm=vec3(1.,.74,.36); c+=b*warm*glow*wl*1.25*ao; if(wall>.5) c+=b*warm*.05*wl;
+    c+=vT*lit*pool*pow(1.-nv,3.)*.10*step(P,7.5)*(1.-win)*mix(.25,1.,spt);
     float cold=1.-clamp(lit*1.3,0.,1.);
-    if(win>.5){ float on=step(.12,rn)*smoothstep(th-.05,th+.05,lit), fl=.92+.08*sin(uTime*(1.1+rn*2.)+rn*60.), df=smoothstep(.10,.40,length(fu)*3.), kind=step(.5,fract(rn*13.)); vec2 u=vUv; bool door=u.x<-.5; vec2 g=abs(fract(u*mix(vec2(4.,4.),vec2(3.,5.),kind))-.5); float bar=smoothstep(.47,.40,max(g.x,g.y)); vec2 fr=abs(u-.5); bar*=smoothstep(.49,.45,max(fr.x,fr.y)); vec2 mid=abs(u-vec2(.5,.52))-vec2(.20,.17); bar=mix(bar,1.,kind*smoothstep(.02,-.02,max(mid.x,mid.y))); bar=mix(bar,.80,df); vec2 e=u-vec2(.5,.38); float hot=exp(-dot(e,e)*4.5);
+    if(win>.5){ float on=step(.12,rn)*smoothstep(th-.05,th+.05,lw), fl=.92+.08*sin(uTime*(1.1+rn*2.)+rn*60.), df=smoothstep(.10,.40,length(fu)*3.), kind=step(.5,fract(rn*13.)); vec2 u=vUv; bool door=u.x<-.5; vec2 g=abs(fract(u*mix(vec2(4.,4.),vec2(3.,5.),kind))-.5); float bar=smoothstep(.47,.40,max(g.x,g.y)); vec2 fr=abs(u-.5); bar*=smoothstep(.49,.45,max(fr.x,fr.y)); vec2 mid=abs(u-vec2(.5,.52))-vec2(.20,.17); bar=mix(bar,1.,kind*smoothstep(.02,-.02,max(mid.x,mid.y))); bar=mix(bar,.80,df); vec2 e=u-vec2(.5,.38); float hot=exp(-dot(e,e)*4.5);
       // 窗纸上偶尔有个人影，慢慢晃
       float who=step(.62,fract(rn*5.3))*(1.-df); vec2 h=(u-vec2(.5+.16*sin(uTime*.23+rn*40.),.44))*vec2(1.15,1.); float sh=max(smoothstep(.155,.125,length(h)),smoothstep(.03,-.02,max(abs(h.x)-.24+.5*max(0.,h.y+.16),h.y+.13))); if(door){ bar=1.; who=0.; hot=.6+.5*(1.-u.y); }
       vec3 on3=mix(vec3(1.,.60,.20),vec3(1.,.83,.50),hot)*(.55+2.0*hot)*fl*mix(1.,.42,sh*who); c=mix(vec3(.030,.020,.012)*(.4+lit),on3,bar)*on+(1.-on)*mix(b*.012,vec3(.036,.050,.080)*(.35+.65*cold*mix(1.,uCold,.6)),bar*.55)*(door?.25:1.); }
@@ -176,7 +176,8 @@ const smokeMat = () => fx({ add: false, uniforms: { uSmoke: { value: 1 } }, vdec
  * 光锥尽头的小世界。items: [{ p, kind:'cun'|'tian'|'dao'|'an'|'niao'|'cao', s 半径（米）, seed, yaw, tint 照它那颗桃的颜色 }]
  * body:false 只留光晕与光锥（几百米外的大批灯用它，省面）
  * detail 0 远（一两百面）1 中 2 特写；variants 每种样子做几个不同的造型
- * set({ lit 总亮 0..1, frost 屋顶结霜, smoke 炊烟, pool 光池收边 0..1, gain, below 1=高过镜头的世界缩没（只会看见黑底，难看）, cold 灭灯后天光的倍数（默认 1；below 的世界挂在亮树底下，默认 5，不然背景一亮它就成了一片黑荷叶）, each:(i)=>0..1 逐个亮暗（负数=整个不画） })
+ * set({ lit 总亮 0..1, frost 屋顶结霜, smoke 炊烟, pool 光池收边 0..1, gain, below 1=高过镜头的世界缩没（只会看见黑底，难看）, cold 灭灯后天光的倍数（默认 1；below 的世界挂在亮树底下，默认 5，不然背景一亮它就成了一片黑荷叶）, each:(i)=>0..1 逐个亮暗（负数=整个不画）,
+ *       spot 0..1 只照亮光柱脚下 spotR（占半径几成）那一圈、圈外沉进暗蓝, win 窗里的灯单独一个亮度（不写就跟着 lit） })
  */
 export function worlds({ items = [], detail = 0, variants = detail ? 1 : 2, smoke = true } = {}) {
   const root = new THREE.Group(), groups = {}, mat = worldMat(), R = rng(items.length + 11); if (detail === 1 && items.length === 1 && /^(cun|dao|tian|an)$/.test(items[0].kind || 'cun')) detail = 2; // 单独摆一座，都是要凑近看的
@@ -194,8 +195,8 @@ export function worlds({ items = [], detail = 0, variants = detail ? 1 : 2, smok
   const push = () => { for (const p of parts) { p.ids.forEach((i, j) => { p.aT.array[j * 4 + 3] = val(i); }); p.aT.needsUpdate = true; } if (sm) { SI.forEach((i, j) => { sa.array[j] = Math.max(0, val(i)); }); sa.needsUpdate = true; } };
   const api = {
     root, items, mat,
-    reset() { lit = 1; each = null; const q = mat.uniforms; q.uFrost.value = 0.6; q.uPool.value = 1; q.uGain.value = 1; q.uBelow.value = 0; q.uCold.value = 1; q.uK.value = 1; if (sm) { sm.material.uniforms.uSmoke.value = 1; sm.visible = true; } root.visible = true; push(); },
-    set(o = {}) { const q = mat.uniforms; if (o.frost !== undefined) q.uFrost.value = o.frost; if (o.pool !== undefined) q.uPool.value = o.pool; if (o.gain !== undefined) q.uGain.value = o.gain; if (o.below !== undefined) { q.uBelow.value = o.below; if (o.cold === undefined) q.uCold.value = o.below ? 5 : 1; } if (o.cold !== undefined) q.uCold.value = o.cold; if (o.smoke !== undefined && sm) { sm.material.uniforms.uSmoke.value = o.smoke; sm.visible = o.smoke > 0.01; } if (o.lit !== undefined) lit = o.lit; if (o.each) each = o.each; if (o.lit !== undefined || o.each) push(); return api; },
+    reset() { lit = 1; each = null; const q = mat.uniforms; q.uFrost.value = 0.6; q.uPool.value = 1; q.uGain.value = 1; q.uBelow.value = 0; q.uCold.value = 1; q.uK.value = 1; q.uSpot.value.set(0, 0.55); q.uWin.value = -1; if (sm) { sm.material.uniforms.uSmoke.value = 1; sm.visible = true; } root.visible = true; push(); },
+    set(o = {}) { const q = mat.uniforms; if (o.spot !== undefined) q.uSpot.value.x = o.spot; if (o.spotR !== undefined) q.uSpot.value.y = o.spotR; if (o.win !== undefined) q.uWin.value = o.win; if (o.frost !== undefined) q.uFrost.value = o.frost; if (o.pool !== undefined) q.uPool.value = o.pool; if (o.gain !== undefined) q.uGain.value = o.gain; if (o.below !== undefined) { q.uBelow.value = o.below; if (o.cold === undefined) q.uCold.value = o.below ? 5 : 1; } if (o.cold !== undefined) q.uCold.value = o.cold; if (o.smoke !== undefined && sm) { sm.material.uniforms.uSmoke.value = o.smoke; sm.visible = o.smoke > 0.01; } if (o.lit !== undefined) lit = o.lit; if (o.each) each = o.each; if (o.lit !== undefined || o.each) push(); return api; },
   };
   return api;
 }
