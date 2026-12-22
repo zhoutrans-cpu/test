@@ -115,16 +115,17 @@ vec3 flat_(vec3 p, inout vec3 n, float up){ float sx=p.x<0.?-1.:1.; float k=sx>0
 /** 毛束材质：颜色与 bodyMat/furOn 同一口径，共用同一份 uGrey、uAge、uFrost 等 */
 export const tuftMat = (body, o = {}) => { const u = body.userData.u, m = mat({
   color: body.color.getHex(), roughness: 0.7, side: THREE.DoubleSide, sss: 0x4a2408, rim: 1.1,
-  uniforms: { uCoat: { value: 0 }, uShut: o.shut ?? { value: new THREE.Vector4() }, uShD: { value: new THREE.Vector2() }, uEy: o.ey ?? { value: new THREE.Vector4(0, 0, 0, 1) }, uTipC: { value: new THREE.Color(o.tip ?? 0xf0c890) }, uDown: { value: new THREE.Vector3(0, -1, 0) }, uGrey: u.uGrey, uAge: u.uAge, uFrost: u.uFrost, uPale: u.uPale, uSkin: u.uSkin },
+  uniforms: { uMei: { value: 0 }, uCoat: { value: 0 }, uShut: o.shut ?? { value: new THREE.Vector4() }, uShD: { value: new THREE.Vector2() }, uEy: o.ey ?? { value: new THREE.Vector4(0, 0, 0, 1) }, uTipC: { value: new THREE.Color(o.tip ?? 0xf0c890) }, uDown: { value: new THREE.Vector3(0, -1, 0) }, uGrey: u.uGrey, uAge: u.uAge, uFrost: u.uFrost, uPale: u.uPale, uSkin: u.uSkin },
   // aGr.w：0..1 深色毛，≥1.5 睫毛；负数是 hou_mao.js 的细毛，里面打包了“浅毛几成”与“根部多像皮肤”
   vdecl: `${FLAT}
-attribute vec3 aRoot; attribute vec4 aGr; attribute vec4 aSide; uniform vec3 uDown; uniform float uAge, uCoat; uniform vec2 uRes; varying vec3 vDk; varying vec3 vFz;
+attribute vec3 aRoot; attribute vec4 aGr; attribute vec4 aSide; uniform vec3 uDown; uniform float uAge, uCoat, uMei; uniform vec2 uRes; varying vec3 vDk; varying vec3 vFz;
 #ifdef USE_SKINNING
 mat4 getBoneMatrix( const in float i );
 #endif`,
   // 远了一根毛不到一个像素，撑宽的同时按比例抽掉一部分毛，总的遮盖面积不变，才不会远看成一把粗面条。
   // 风：一缕毛同根同风，所以噪声按毛根取；老了毛长，再叠一层慢慢的起伏。最后按离镜头多远给毛一个最小宽度（影子那一遍 uRes 是 0，自动跳过）
-  vert: `vDk=vec3(max(aGr.w,0.),aSide.w,1.); vFz=aGr.w<0.?vec3(fract(-aGr.w)/.92,floor(-aGr.w)/7.,1.):vec3(0.); float pk=vFz.z>.5?.72+.4*fract(dot(aRoot,vec3(7919.,6101.,4409.))):aSide.w; float g=mix(aGr.x,aGr.y,uAge); vec3 d=(p-aRoot)*g; float L=length(d); float v=uv.y; vec3 rw=toWorld(aRoot).xyz; float sw=((vnoise(rw*7.+vec3(uTime*1.1,0.,uTime*.6))-.5)*.5+(vnoise(rw*31.+vec3(0.,uTime*2.1,uTime))-.5)*.22)*uWind.w*v*(.45+.55*v);
+  // uMei（默认 0）：把眉毛的深色冲淡。贴近了拍侧脸，眉毛横着看是眶沿上一圈断断续续的黑茬，w.u('uMei', .8) 就化进皮肤里
+  vert: `vDk=vec3(max(aGr.w,0.)*(1.-uMei*step(.97,aGr.w)*step(aGr.w,1.2)),aSide.w,1.); vFz=aGr.w<0.?vec3(fract(-aGr.w)/.92,floor(-aGr.w)/7.,1.):vec3(0.); float pk=vFz.z>.5?.72+.4*fract(dot(aRoot,vec3(7919.,6101.,4409.))):aSide.w; float g=mix(aGr.x,aGr.y,uAge); vec3 d=(p-aRoot)*g; float L=length(d); float v=uv.y; vec3 rw=toWorld(aRoot).xyz; float sw=((vnoise(rw*7.+vec3(uTime*1.1,0.,uTime*.6))-.5)*.5+(vnoise(rw*31.+vec3(0.,uTime*2.1,uTime))-.5)*.22)*uWind.w*v*(.45+.55*v);
     d=mix(d,uDown*L,aGr.z*v*mix(.25,1.,uAge)); d+=vec3(sw,0.,sw*.7)*L; float l2=length(d); d*=l2>1e-6?mix(1.,L/l2,.8):1.; p=aRoot+d;
     vec3 sv=aSide.xyz*min(1.,g*3.); float sl=length(sv); if(uRes.y>0.&&sl>1e-7){ float px=distance(wp0,cameraPosition)/(uRes.y*projectionMatrix[1][1])*(1.05+.1*uCoat*uAge)*min(1.,g*6.); float ed=1.; if(vFz.z>.5){ vec3 ws=normalize(aSide.xyz);
 #ifdef USE_SKINNING
@@ -253,6 +254,16 @@ vert: 'p+=flat_(p,n,uv.x);', // uv.x：1 上眼皮 0 下眼皮（几何上另写
   };
   /** 打哆嗦 0..1（按影片时间，拖动进度条结果不变） */
   w.shiver = function (q = 1) { A.shiver = q; this.dirty = true; return this; };
+  /**
+   * 尾巴绕到脚前头：从尾根垂下去，贴着地绕过一只脚的外侧，尾尖搭在两只脚前面（冷、害怕、蹲着等的时候）。
+   * k 0..1；side 'L'|'R' 从哪一侧绕；写在腿与 floor() 之后，每帧点名。tail() 那套角度在这个朝向上会整根横着伸出去，绕不过来
+   */
+  w.wrapTail = function (q = 1, side = 'L') {
+    const st = this.strands.tail, sc = this.w.sc * k, m = side === 'L' ? 1 : -1; if (!st.wrap0) { const f0 = st.follow; st.wrap0 = f0; st.follow = function () { f0.call(this); const h = this.sh?.wrap; if (!h) return; const g = this.g, n = this.n, c = h.c, P = new THREE.Vector3(g[0], g[1], g[2]), pts = [P.clone(), ...c], cv = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), L = cv.getLength(); let l = 0; for (let i = 1; i < n; i++) { l += this.seg[i - 1] * this.sc; cv.getPointAt(Math.min(1, l / L), vB); if (l > L) vB.addScaledVector(cv.getTangentAt(1), l - L); for (let j = 0; j < 3; j++) g[i * 3 + j] += (vB.getComponent(j) - g[i * 3 + j]) * h.k; } }; }
+    if (q > 0) { const y = this.w.yaw, F = new THREE.Vector3(Math.sin(y), 0, Math.cos(y)), X = new THREE.Vector3(Math.cos(y) * m, 0, -Math.sin(y) * m), f = this.point('foot' + side).clone(), G = this.floorY ?? f.y, at = (x, z, up) => f.clone().addScaledVector(X, x * sc).addScaledVector(F, z * sc).setY(G + up * sc), h = this.point('hips').clone();
+      st.shape({ wrap: { k: q, c: [h.addScaledVector(F, -0.13 * sc).addScaledVector(X, 0.05 * sc).setY(lerp(G, h.y, 0.5)), at(0.05, -0.08, 0.06), at(0.085, 0.01, 0.025), at(0.07, 0.105, 0.02), at(-0.01, 0.145, 0.02), at(-0.11, 0.14, 0.025), at(-0.2, 0.11, 0.045)] } }, 1 + q); }
+    return this;
+  };
   /** 草毯披在身上（布料解算）。k 1 裹紧 0 不披 */
   w.blanket = function (on = true) { this.cloths.tanzi?.show(!!on); return this; };
   w.reset = function () { P0.reset.call(this); for (const c of ['coatL', 'coatR', 'handNL', 'handNR', 'jiaNL', 'jiaNR']) if (this.parts[c]) this.parts[c].visible = false; this.parts.body.geometry = geos.body; this.parts.nails.geometry = geos.nails; /* 真毛只在点名的那一刻用：总复位会把所有部件都亮出来，不收就会叠在别的镜头的壳层毛上 */ tm.userData.u.uCoat.value = 0; A.grow = 0; A.us = 1; A.wink.L = A.wink.R = 0; A.shiver = 0; furU.copy(fur0); P0.pose.call(this, 'houStand'); P0.mood.call(this, '平静'); return this; };
