@@ -235,7 +235,7 @@ export default {
     w.tailNose?.(1, 'L');
     c.fx('tao', { p: P, s: 0.066, tint: 'bai', k: 1.15, halo: 0.7 });
     // 他始终没醒：说“漏风”时只有一只眼睁开一条缝，眼里没有光
-    w.expr({ blink: 1 - 0.30 * slit, browIn: 0.8 * wake * (1 - calm), brow: -0.6 * wake * (1 - calm), smile: 0.42 * at(t, q1.end, q1.end + 0.5) }).wink('R', slit > 0 ? 1 : 0); c.say(w, '悟空');
+    w.expr({ blink: 1 - 0.58 * slit, browIn: 0.8 * wake * (1 - calm), brow: -0.6 * wake * (1 - calm), smile: 0.42 * at(t, q1.end, q1.end + 0.5) }).wink('R', slit > 0 ? 1 : 0); c.say(w, '悟空');
     w.u('uCrack', crack); w.strand('lingL')?.shape({ lift: -30, curl: 125, side: 180 }, 2.2); w.strand('lingR')?.shape({ lift: 0, curl: 30, side: 120 }, 2.2); // 两根翎子都往后、往画面左边倒，不横到老君脸前头
     c.light(0, [1.05, 1.42, -0.55], 0xe6fbff, 4.2 * fl).light(1, [-1.05, 1.42, -0.55], 0xfff3d6, 4.2 * fl).light(2, [0, 0.72, -2.25], 0xf4fcff, (5 + 3 * hold) * fl).light(3, [-0.75, 1.65, 1.5], 0xfff2e2, 1.9);
     c.shadow([0, 0.9, 0], 1.3).focus(no, 0.10);

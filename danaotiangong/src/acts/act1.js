@@ -214,7 +214,7 @@ export default {
     const X0 = 1.0, Z0 = -0.2, SUN = (wide ? mk(V(), -0.80, 0.16, 0.43) : mk(V(), -0.45, 0.80, 0.52)).multiplyScalar(76).add(V(X0, 0, Z0)), s = c.set('huaguo', { sunAt: SUN.toArray(), orb: false }), B = V(X0, s.height(X0, Z0), Z0); c.fog(HAZE); daySky(c, s, SUN, { r: 2.5 });
     const sw = 0.40 * sin(t * 1.7) * (1 - at(t, 5.3, 5.5)) + kf(t, [[5.72, 0], [5.94, -1.0, 'io'], [6.22, 1.05, 'io'], [6.45, -1.4, 'in2']]), gasp = at(t, WIDE + 0.02, WIDE + 0.14);
     const JOB = ['base', 'base', 'base', 'base', 'stackItch', 'stackYawn', 'stackItch', 'stackItch', 'stackYawn', 'stackGaze', 'stackGaze', 'stackYawn', 'stackItch', 'stackGaze', 'stackYawn'], DUR = { stackYawn: 2.6, stackItch: 1.5, stackGaze: 4 };
-    const q = c.fx('houqun', { mode: 'tower', pos: B.toArray(), yaw: -32, t, k: 0.6, lean: sw, fall, each: (i, m, o) => { if (fall > 0) { if (o.clip !== m.pose) o.clip = m.L ? 'stackDown' : 'base'; return; } o.clip = JOB[i]; if (DUR[o.clip]) { o.rate = 0; o.phase = 0.5 + (t - 2.35) / DUR[o.clip] + 0.13 * (i % 3 - 1); } // 哈欠都掐在镜头路过的那一刻打
+    const q = c.fx('houqun', { mode: 'tower', pos: B.toArray(), yaw: -32, t, k: 0.6, lean: sw, fall, each: (i, m, o) => { if (ask ? m.L > 1 : !wide && (i === 0 || i === 3)) { o.scale = 1e-4; return; } /* 画外的、被身子挡死的不画 */ if (fall > 0) { if (o.clip !== m.pose) o.clip = m.L ? 'stackDown' : 'base'; return; } o.clip = JOB[i]; if (DUR[o.clip]) { o.rate = 0; o.phase = 0.5 + (t - 2.35) / DUR[o.clip] + 0.13 * (i % 3 - 1); } // 哈欠都掐在镜头路过的那一刻打
       if (m.L) o.yaw = -32 + m.yaw * 0.35; if (m.L && gasp > 0) { o.clip2 = 'stackDown'; o.mix = gasp; } } });
     // —— 最底下那位：脸上踩着一只脚，还仰着头问
     const x = kid(c).at(q.base).turn(q.baseYaw).floor(B.y).pose('houBase').mood('盼'), xe = x.point('eye').clone();
@@ -236,8 +236,9 @@ export default {
     c.fx('dust', { key: 'd', pos: mk(B, 0.2, 0, 0.1), at: LAND - 0.08, n: 60, area: 0.9, speed: [0.6, 2.4], size: [0.35, 0.8], colors: [0xb09a7a, 0x9a8a72, 0x8a8074], k: 0.6 });
     if (ask) {
       c.fx('houqun', { list: [{ pos: mk(xe, 0.05, 0.345, 0.075), yaw: -32 - 90, clip: 'sit2', scale: 0.92, phase: 0.1 }] });
-      const w = 0.01 * sin(t * 9); cv(c, { p: mk(xe, 1.05, -0.12 + w, 0.10), l: mk(xe, 0, 0.05 + w, 0.0), fov: 28 });
+      k.root.visible = false; const w = 0.01 * sin(t * 9); cv(c, { p: mk(xe, 1.05, -0.12 + w, 0.10), l: mk(xe, 0, 0.05 + w, 0.0), fov: 28 });
     } else if (!wide) {
+      if (t < 2.25) k.hide(...['f_head', 'f_trunk', 'f_tuft', 'f_tail', 'f_hand'].filter((n) => k.parts?.[n] || k.strands?.[n])); // 他还在画外：毛先不画，身子留着投影
       const z = at(t, 3.0, 5.4, 'io'), up = kf(t, [[ASK, 0], [2.18, 0.05, 'lin'], [3.02, 1, 'io']]); // 先在半腰停一下，看清那几位都在干什么，再一口气爬到顶
       cv(c, mixCam({ p: mk(B, 2.25, -0.25, 1.50), l: mk(B, 0, 0.08, 1.52), fov: 31 }, mixCam({ p: mk(B, 1.75, -0.50, 3.80), l: mk(B, 0, 0.34, 4.02), fov: 41 }, { p: mk(B, 1.75, -0.60, 3.62), l: mk(B, 0, 0.46, 4.12), fov: 43 }, z), up));
     } else {

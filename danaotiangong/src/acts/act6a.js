@@ -74,7 +74,7 @@ defineFx('a6_yinhe', () => {
   const KD = ['cun', 'tian', 'dao', 'cun', 'an'], TT = ['bai', 'bai', 'qing', 'fen'], L = [], W = [], put = (p, s, len, w, d) => { const tint = TT[Math.floor(R() * 4)]; L.push({ p, s, len, w, tint, k: 0.8 + R() * 0.5 }); W.push({ p: p.clone().add(V(0, -len + w * 0.03, 0)), s: w * 0.94, kind: KD[Math.floor(R() * 5)], tint, seed: d ? 1 + Math.floor(R() * 2) : Math.floor(R() * 9), yaw: R() * 6.283 }); };
   for (const t of tw) for (const u of [0.5, 0.86, 1]) { if (R() < 0.34) continue; const p = t.center(u), len = 44 + R() * 56; if (p.x < -240) continue; put(p.add(V((R() - 0.5) * 5, -2 - R() * 3, (R() - 0.5) * 6)), 1.0 + R() * 0.7, len, len * lerp(0.085, 0.115, R())); }
   const nFar = L.length, FL = L.splice(0), FW = W.splice(0);
-  for (const [x, y, z, len] of [[-44, 44, -128, 40], [-25, 57, -176, 54], [16, 50, -150, 46], [37, 34, -112, 36], [58, 62, -190, 58], [-72, 66, -205, 52]]) put(V(x, y, z), len * 0.021, len, len * 0.13, 1); // 近一点的几盏：看得清灯下那户人家
+  for (const [x, y, z, len] of [[-44, 40, -128, 60], [-25, 54, -176, 80], [16, 46, -150, 72], [37, 32, -112, 56], [58, 58, -190, 86], [-72, 62, -205, 84]]) put(V(x, y, z), len * 0.014, len, len * 0.092, 1); // 近一点的几盏：看得清灯下那户人家
   const gal = galaxy(list), dust = stardust(list.filter((o) => o.sp.rad(0) > 2.2), 6000, 5), fog = mist({ trunk, mains }, 22), Lf = lamps({ items: FL, detail: 0, body: false }), Wf = worlds({ items: FW, detail: 0, smoke: false }), Ln = lamps({ items: L, detail: 1 }), Wn = worlds({ items: W, detail: 1, smoke: false }); void nFar;
   root.add(gal.root, dust.root, fog.root, Lf.root, Wf.root, Ln.root, Wn.root); const nofog = { value: new THREE.Vector4(0, 0, 0, 1) }; root.traverse((o) => { if (o.material?.uniforms?.uFogK) o.material.uniforms.uFogK = nofog; o.castShadow = o.receiveShadow = false; o.layers.set(1); }); // 窗外是虚空，不吃殿里的雾；也不进地面的倒影
   return { root, reset() { for (const q of [Lf, Ln, Wf, Wn]) q.reset?.(); }, set({ k = 1, lit = 1, cone = 1 } = {}) { gal.set({ gone: 0, k }); dust.set({ k: 0.8 * k }); fog.set({ k }); Lf.set({ k: lit, cone: 0.9 * cone, breath: 0.3, halo: 0.9 }); Ln.set({ k: 1.1 * lit, cone, breath: 0.25, halo: 1 }); for (const q of [Wf, Wn]) q.set({ lit: Math.min(1, lit), gain: 1.4, smoke: 0 }); } };
@@ -148,7 +148,7 @@ export default {
       // —— 他吐掉的核。每一颗底下都有一座黑掉的小村，屋顶上的霜是唯一看得见的东西
       c.set('taohe'); const q = t - X1, go = at(t, 2.34, X2 + 0.05, 'in'), J1 = [-0.45, 1.75, -19.2], J2 = [4.6, 2.9, -40]; c.fx('a6_hejia', { list: [J1, J2], t });
       const eye = V(0.55 - 0.10 * q, 1.30 + 0.05 * q, -13.6 - 0.42 * q - 26 * go), look = turnTo(eye, V(J1[0] + 0.35, J1[1] - 0.86, J1[2]), V(4, 0.8, -90), at(t, 2.2, 2.6, 'io')); c.cam(eye, look, lerp(39, 56, go), 0); c.clip(0.1, 900);
-      c.post({ mblur: 0.7, radial: 0.05 * rush, radialC: [0.56, 0.44], exposure: 2.6 });
+      c.post({ mblur: 0.7, radial: 0.05 * rush, radialC: [0.56, 0.44], exposure: 2.4, sat: 0.72 });
     } else {
       // —— 到了。急刹。机位就是 1-1 开头那个远景，一毫米不差：那时候山顶上有一颗小太阳
       const s = c.set('huaguo', { mode: 'frost', mist: 0.12, near: false, petals: 0 }), M = mixCam({ p: [-98, -4, 47], l: [0, -6, -25], fov: 46 }, { p: [-62, 3, 34], l: [-7, -1.5, -18], fov: 45 }, at(0.3, -0.2, 1.9, 'out')), P = V(...M.p), D = V(...M.l), br = 1 - Math.exp(-Math.max(0, t - X2) * 9), k = t > STOP ? 1 : br / (1 - Math.exp(-(STOP - X2) * 9));
@@ -158,7 +158,7 @@ export default {
       c.fx('a6_yetian', { d: 1500, k: lerp(0.45, 1, see), fov: lerp(60, M.fov, k) }); // 天比山亮一点，山就是一整块连着的影子
       c.rim({ int: 0.10 }).key({ int: 0.30 * lerp(0.3, 1, see) }); // 通体的细边收掉，只留三处柔的冷光：最高的尖峰、石桥、瀑布口
       const r = V().crossVectors(f, V(0, 1, 0)).normalize(), uu = V().crossVectors(r, f), ray = (x, y, d) => P.clone().addScaledVector(f, d).addScaledVector(r, x * d * 0.93).addScaledVector(uu, y * d * 0.4245);
-      c.light(0, ray(-0.40, 0.92, 104), 0x9cc4ff, 260 * see, 60).light(1, ray(-0.06, -0.10, 74), 0x9cc4ff, 130 * see, 40).light(2, ray(0.04, 0.34, 88), 0xa8d4ff, 150 * see, 40);
+      c.light(0, ray(-0.17, 0.97, 94), 0x9cc4ff, 900 * see, 80).light(1, ray(-0.06, -0.10, 74), 0x9cc4ff, 130 * see, 40).light(2, ray(0.04, 0.34, 88), 0xa8d4ff, 150 * see, 40);
       c.fx('a6_lengwu', { p: s.anchors.sun, r: 9, k: at(t, STOP - 0.2, STOP + 0.4) * (1 - at(t, STOP + 0.5, L.at - 0.05, 'io')), t });
       c.post({ mblur: t < STOP ? 0.7 : 0, radial: 0.05 * rush, radialC: [0.56, 0.44] });
     }
@@ -250,7 +250,7 @@ export default {
   // 9.11 风停，9.57 珠帘落回来遮住脸，剩一点余晃。该响的扣子没有响
   '6-5': (t, u, c) => {
     const L1 = c.line(0), L2 = c.line(1), L3 = c.line(2), L4 = c.line(3), cB = 1.78, cC = L1.end + 0.14, cD = L2.end + 0.26, cE = L3.end + 0.18, sh = t < cB ? 0 : t < cC ? 1 : t < cD ? 2 : t < cE ? 3 : 4;
-    const s = c.set('lingxiao', { cut: 1, near: sh === 1 ? 1 : 0, halo: sh === 1 ? 1.0 : 0.9, lampK: sh === 1 ? 1.7 : 1.2, seatLamp: sh === 1 ? 0 : 0.8, glow: sh === 1 ? 0.02 : sh === 2 || sh === 4 ? 0.45 : 0.8, treeK: 0.01, tree: 0, cone: 0 }), A = s.anchors; c.look(DUSKY); c.mirror(0, 1); if (sh !== 1) { c.key({ int: [0.62, 0, 0.50, 0.62, 0.34][sh] }); c.hemi({ int: [0.55, 0, 0.36, 0.55, 0.30][sh] }); }
+    const s = c.set('lingxiao', { cut: 1, near: sh === 1 ? 1 : 0, halo: sh === 1 ? 0.45 : 0.9, lampK: sh === 1 ? 1.5 : 1.2, seatLamp: sh === 1 ? 0 : 0.8, glow: sh === 1 ? 0.02 : sh === 2 || sh === 4 ? 0.45 : 0.8, treeK: 0.01, tree: 0, cone: 0 }), A = s.anchors; c.look(DUSKY); c.mirror(0, 1); if (sh !== 1) { c.key({ int: [0.62, 0, 0.50, 0.62, 0.34][sh] }); c.hemi({ int: [0.55, 0, 0.36, 0.55, 0.30][sh] }); }
     // —— 悟空：站在殿中央，头一回从底下往上看。手垂着，还松松捏着那一点空
     const W = A.wukongLow, w = wu(c); idle(w.pose('stand'), t, 0.4); w.at(W.x, W.y, W.z).turn(172).alive(1); w.arm('R', { p: [0.24, -0.84, 0.20], hand: 'pinchShut' }).arm('L', { p: [0.24, -0.86, 0.12], hand: 'relax' });
     w.mood('平静').mood('心疼', 0.22).expr({ smile: -0.55, brow: 0.3, browIn: 0.7, wide: sh === 3 ? 0.3 : 0.2, blink: Math.max(blink(t, 0.34, 0.2), blink(t, cD + 0.12, 0.2)) }).tail({ lift: 0, curl: 60, side: -20 }); w.u('uEye', 0.18);
@@ -263,7 +263,9 @@ export default {
     if (sh === 0) { // 低机位仰着拍他：满殿的灯都在他头顶上，他的脸慢慢抬起来
       const hd = w.point('handR').clone(), rise = at(t, 0.30, 0.98, 'io'); c.cam(V(hd.x + 0.10, hd.y - 0.16, hd.z - 1.30).lerp(V(e0.x + 0.92, e0.y - 0.34, e0.z - 1.75), rise), V(hd.x + 0.02, hd.y - 0.02, hd.z).lerp(V(e0.x + 0.16, e0.y + 0.13, e0.z), rise), lerp(17, lerp(29, 27, at(t, 0, cB, 'lin')), rise)); c.focus(rise < 0.5 ? hd : e0, 0.5); c.light(1, [hd.x - 0.45, hd.y + 0.25, hd.z - 0.55], 0xfff0da, 0.9 * (1 - rise), 1.6); c.light(0, [e0.x + 0.6, e0.y + 1.3, e0.z - 1.1], 0xfff2de, 2.6, 4); c.shadow([W.x, 0.8, W.z], 1.8);
     } else if (sh === 1) { // 他看见的：一盏一盏过去，每根柄上都有一小截折断的枝
-      const q = s.cams['6-5'], k = at(t, cB - 0.2, cC + 0.3, 'lin'), p0 = V(...q.deng.p), p1 = V(...q.deng2.p), l0 = V(...q.deng.l), l1 = V(...q.deng2.l); c.cam(p0.lerp(p1, k), l0.add(V(0.62, 0.25, 0)).lerp(l1.add(V(-0.02, 0.30, 0)), at(t, cB, cC - 0.25, 'io')), 15); c.focus(s.NEAR, 0.4); c.key({ int: 0.05 }); c.fill({ int: 0.03, col: 0x8fa4d8 }); c.hemi({ int: 0.035, sky: 0x7f98d8, gnd: 0x2a2438 }); c.look({ env: { k: 0.01 } }); c.post({ exposure: 0.80, con: 1.2, vig: 0.46, bloom: 0.62 }); c.shadow([0, 2, -2], 9); // 殿里沉到暗处，灯才像灯
+      const q = s.cams['6-5'], k = at(t, cB - 0.2, cC + 0.3, 'lin'), p0 = V(...q.deng.p), p1 = V(...q.deng2.p), l0 = V(...q.deng.l), l1 = V(...q.deng2.l); c.cam(p0.lerp(p1, k), l0.add(V(0.62, 0.25, 0)).lerp(l1.add(V(-0.02, 0.30, 0)), at(t, cB, cC - 0.25, 'io')), 15); c.focus(s.NEAR, 0.4); c.key({ int: 0.05 }); c.fill({ int: 0.03, col: 0x8fa4d8 }); c.hemi({ int: 0.035, sky: 0x7f98d8, gnd: 0x2a2438 }); c.look({ env: { k: 0.01 } }); c.fog({ col: 0x070d22, dens: 0.07 }); c.post({ exposure: 0.86, con: 1.22, vig: 0.46, bloom: 0.42, sat: 1.14 });
+      s.lampsKit.at(-1).items.forEach((o, i) => { const p = V(...o.p), z = onScreen(c, p), r = o.s / p.distanceTo(c.stage.camPos) / Math.tan(7.5 / 57.3) * 360; if (Math.abs(z.x) < 1.25 && Math.abs(z.y) < 1.6 && z.z < 1 && r > 14) c.fx('lidian', { key: 'he' + i, p, col: 0xffb868, k: 0.30, px: 1.25 * r, top: true }); }); // 每盏灯里头那粒核：亮在肉里，边上才是皮
+      c.shadow([0, 2, -2], 9); // 殿里沉到暗处，灯才像灯
     } else if (sh === 2) { // 越过他的肩：高处那个人答了一句。珠子一颗也没有动
       const k = at(t, cC - 0.5, L2.at + 1.5, 'io'); c.cam(V(e0.x + 0.55, e0.y - 0.10, e0.z + 1.9).lerp(V(e0.x + 0.62, e0.y - 0.02, e0.z + 1.0), k), V(-0.18, yn.y - 0.20, yn.z).lerp(V(-0.02, yn.y - 0.05, yn.z), k), lerp(8.4, 3.9, k)); c.focus(yn, 0.45); c.shadow([0, 3, -7.5], 2.6);
     } else if (sh === 3) { c.cam([e0.x + 0.50, e0.y - 0.16, e0.z - 1.75], [e0.x + 0.10, e0.y + 0.03, e0.z], lerp(22, 20.5, at(t, cD, cE, 'lin'))); c.focus(e0, 0.6); c.light(0, [e0.x + 0.6, e0.y + 1.1, e0.z - 1.1], 0xfff2de, 2.2, 4); c.shadow([W.x, 0.8, W.z], 1.8);
