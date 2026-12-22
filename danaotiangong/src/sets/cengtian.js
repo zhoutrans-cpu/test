@@ -118,9 +118,9 @@ defineSet('cengtian', function* (stage) {
   const chunks = mesh(cg, chunkM, { count: CH.length, cast: false, receive: false }); CH.forEach((c, i) => chunks.setMatrixAt(i, new THREE.Matrix4().makeRotationY(c.a).setPosition(Math.sin(c.a) * c.r, SLAB[c.s] - 0.45, Math.cos(c.a) * c.r).multiply(new THREE.Matrix4().makeScale(c.w * 0.985, 0.88, c.d * 0.985)))); root.add(chunks);
   yield;
   // —— 金色螺旋：悟空踩过的地方留下一道光
-  const HX = 700, hp = []; const hu = { uY: { value: 0 }, uLen: { value: 60 } };
+  let helix = null; const HX = 700, hp = []; const hu = { uY: { value: 0 }, uLen: { value: 60 } };
   { const g = new Geo(), pts = []; for (let i = 0; i <= HX; i++) { const t = lerp(-0.4, DUR + 0.4, i / HX), a = phiOf(t); pts.push([Math.sin(a) * (ROD + 0.06), yOf(t), Math.cos(a) * (ROD + 0.06), t]); } pts.forEach((p, i) => { for (const s of [-1, 1]) g.v(p[0], p[1] + s * 0.55, p[2], p[0] / ROD, 0, p[2] / ROD, p[3], s, 1, 0); if (i) { const k = i * 2; g.q(k - 2, k, k + 1, k - 1); } });
-    const hel = mesh(g.build(), fx({ uniforms: { uT }, decl: 'uniform float uT;', side: THREE.DoubleSide, fog: 0.3, fs: 'float e=uT-vUv.x; float on=smoothstep(0.,.03,e)*exp(-e*1.35); float v=vUv.y; float f=vnoise(vec3(vUv.x*26.,v*3.,uTime*2.)); float core=exp(-v*v*16.), gl=exp(-v*v*3.5)*(.3+.9*f); col=(vec3(1.,.93,.70)*core*2.4+vec3(.95,.72,.26)*gl*1.3)*on*(1.-smoothstep(.8,1.,abs(v))); a=1.;' }), { cast: false, receive: false, order: 3 }); root.add(hel); }
+    const hel = mesh(g.build(), fx({ uniforms: { uT }, decl: 'uniform float uT;', side: THREE.DoubleSide, fog: 0.3, fs: 'float e=uT-vUv.x; float on=smoothstep(0.,.03,e)*exp(-e*1.35); float v=vUv.y; float f=vnoise(vec3(vUv.x*26.,v*3.,uTime*2.)); float core=exp(-v*v*16.), gl=exp(-v*v*3.5)*(.3+.9*f); col=(vec3(1.,.93,.70)*core*2.4+vec3(.95,.72,.26)*gl*1.3)*on*(1.-smoothstep(.8,1.,abs(v))); a=1.;' }), { cast: false, receive: false, order: 3 }); root.add(hel); helix = hel; }
   yield;
   // —— 天兵瀑布的远处：几十个三角一个的剪影，近处由 fx('tianbing') 的真兵接上
   const NB = 420, bu = { uT, uYw: { value: 0 }, uPhi: { value: 0 }, uK: { value: 0 }, uNr: { value: -20 } }, bg = bingGeo().build(); bg.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: NB }, (_, i) => i)), 1)); bg.setAttribute('cA', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: NB * 4 }, () => R())), 4));
@@ -141,10 +141,10 @@ defineSet('cengtian', function* (stage) {
     anchors: { slabs: SLAB, guan: GUAN }, cams: { '5-10': camAt }, yOf, BREAK, GUAN,
     /** 镜头此刻处在第几层（带小数的过渡，换色只用 .12 秒）：0 底 1 青 2 紫 3 绛 4 金 5 白 */
     layerAt(t) { const y = yOf(t) - 3; let f = 0; for (let i = 0; i < 5; i++) f += smooth((y - SLAB[i] + 2.5) / 5); return f; },
-    reset() { O = { k: 0, t: null, bing: 0, bingFrom: -20, lit: 1, rod: true, hot: 0.1, gold: 0.8 }; },
+    reset() { O = { k: 0, t: null, bing: 0, bingFrom: -20, lit: 1, rod: true, helix: true, hot: 0.1, gold: 0.8 }; },
     /** k 0..1 攀升进度（＝镜头秒数/9.5），bing 0..1 剪影天兵瀑布的疏密，bingFrom 只画悟空头顶多少米以上的，lit 灯火 */
     set(q, c) {
-      Object.assign(O, q); const t = O.t ?? O.k * DUR, f = this.layerAt(t); uT.value = t; rod.visible = !!O.rod; { const y1 = yOf(t) + leadOf(t), y0 = yOf(t) - 160; rod.position.y = (y0 + y1) / 2; rod.userData.setSize((y1 - y0) / RK, 0.84 / 0.045); rod.userData.set({ flow: 1, hot: O.hot, gold: O.gold, slide: rod.position.y / RK }); /* 铸纹钉在世界里：他在柱上跑，纹就从脚下过去 */
+      Object.assign(O, q); const t = O.t ?? O.k * DUR, f = this.layerAt(t); uT.value = t; rod.visible = !!O.rod; helix.visible = O.helix !== false; /* helix:false 不画柱上那道脚印光（他已经离开柱子的时候） */ { const y1 = yOf(t) + leadOf(t), y0 = yOf(t) - 160; rod.position.y = (y0 + y1) / 2; rod.userData.setSize((y1 - y0) / RK, 0.84 / 0.045); rod.userData.set({ flow: 1, hot: O.hot, gold: O.gold, slide: rod.position.y / RK }); /* 铸纹钉在世界里：他在柱上跑，纹就从脚下过去 */
         const P = CELL * 0.42, k0 = Math.floor((yOf(t) - 6) / RK / P); hoops.position.y = k0 * P - rod.position.y / RK; } uLit.value = O.lit; bu.uYw.value = yOf(t); bu.uPhi.value = phiOf(t); bu.uK.value = O.bing; bu.uNr.value = O.bingFrom; bing.visible = O.bing > 0;
       const T = mixC(f).clone(), up = mixC(Math.min(5, f + 1)).clone(), w = clamp(f - 4), g = clamp(f - 3) * (1 - w);
       c.fog({ col: T.clone().multiplyScalar(lerp(0.34, 0.62, w) + 0.1 * g).addScalar(0.012 + 0.10 * w), dens: lerp(0.013, 0.0055, w), max: 0.94 }); c.hemi({ sky: up.clone().lerp(new THREE.Color(1, 1, 1), 0.35), gnd: T.clone().multiplyScalar(0.5), int: 0.5 + 0.6 * w }); c.fill({ col: T.clone().lerp(new THREE.Color(1, 1, 1), 0.2), int: 0.9 }); c.key({ col: up.clone().lerp(new THREE.Color(1, 0.96, 0.86), 0.6), int: 2.2 + 0.6 * w }); const bg = T.clone().multiplyScalar(0.12).lerp(new THREE.Color(0.80, 0.76, 0.66), w); c.look({ bg, post: { exposure: 1.05 + 0.35 * w } }); c.rim({ col: up.clone().lerp(new THREE.Color(1, 1, 1), 0.5), int: 1.1 });

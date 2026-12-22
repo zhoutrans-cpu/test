@@ -85,8 +85,8 @@ const chuang = (c, H, y, part) => {
   // —— 孩子：踮着脚，手从窗板滑到窗沿上
   const S = 0.92, w = c.actor('haizi').scale(S).at(w3(0.0, -0.85 + 0.035 * up + 0.012 * at(z, 0.1, 0.7), lerp(-0.40, -0.17, up))).turn(yaw * 57.3), m = part ? 1 : at(y, 0.36, 0.54, 'io');
   w.pose('haiChuang').pose('haiTui', 1 - m); for (const q of [-1, 1]) { const a = op * (q < 0 ? 2.0 : 1.8), h = w3(q * (0.40 - 0.20 * Math.cos(a) - 0.05 * Math.sin(a)), -0.12, 0.07 + 0.20 * Math.sin(a) - 0.17 * Math.max(0.3, Math.cos(a))), e = w3(q * 0.17, -0.30 + 0.024 * S, 0.085); w.arm(q > 0 ? 'L' : 'R', { p: h.lerp(e, m), space: 'world' }); }
-  const sky = w3(-0.55, 2.6, 2.6); w.gaze(w3(0, -0.5, 1.5)).gaze(sky, up, { head: 0.55 }).cry(1 - 0.35 * at(z, 0.2, 1.1)).awe(part ? lerp(0.42, 1, at(z, -0.1, 0.62, 'lin')) : 0.42 * at(y, 0.34, 0.8) + 0.30 * at(y, 0.78, 1.15)).expr({ smile: 0.8, open: 0.44, pucker: 0.05, squint: 0.3, wide: 0.55, brow: 0.7, browIn: 0.1 }, at(z, 0.56, 0.90)).head({ roll: -4 * at(z, 0.3, 1.1) });
-  w.u('uCry', 1 - 0.3 * at(z, 0.5, 1.2)); w.expr({ blink: part ? blink(y, 0.12) : blink(y, 0.66, 0.16) });
+  const sky = w3(-0.55, 2.6, 2.6); w.gaze(w3(0, -0.5, 1.5)).gaze(sky, up, { head: 0.55 }).cry(1 - 0.35 * at(z, 0.2, 1.1)).awe(part ? lerp(0.42, 1, at(z, -0.1, 0.62, 'lin')) : 0.42 * at(y, 0.34, 0.8) + 0.08 * at(y, 0.78, 1.15)).expr({ smile: 0.8, open: 0.44, pucker: 0.05, squint: 0.3, wide: 0.55, brow: 0.7, browIn: 0.1 }, at(z, 0.56, 0.90)).head({ roll: -4 * at(z, 0.3, 1.1) });
+  w.u('uCry', 1 - 0.3 * at(z, 0.5, 1.2)); w.expr({ blink: false }).expr({ blink: part ? blink(y, 0.12) : blink(y, 0.66, 0.16) });
   // —— 光：桃灯从头顶偏前照下来，暖白；没照到的地方是夜的蓝。近处几盏灯正往枝头飞，光在他脸上一明一明
   c.key({ dir: w3(-0.52, 0.86, 0.66).sub(Q).toArray(), col: 0xfff0cf, int: 0.25 + 4.5 * lit, shadow: 1, soft: 1.4 }); c.fill({ dir: w3(0.7, 0.1, 0.9).sub(Q).toArray(), col: 0x86a0dc, int: 0.5 + 0.1 * lit }); c.hemi({ sky: 0x93a9dc, gnd: 0xc8b08c, int: 0.35 + 0.5 * lit }); c.rim({ col: 0xfff0cf, int: 0.5 + 0.5 * lit, dir: w3(0.5, 0.8, -0.4).sub(Q).toArray(), p: 2.6 }); c.env('studio', 0.22);
   c.light(0, w3(lerp(0.9, -0.9, (y * 0.75 + 0.2) % 1), 0.75, 0.95), 0xfff0cf, 0.55 * lit * win((y * 0.75 + 0.2) % 1, 0.02, 0.98, 0.3), 3); c.light(1, w3(0.05, -0.28, 0.55), 0xfff0cf, 0.16 * lit, 2); /* 窗沿反上来的一点光：仰着头，眼白下半不发灰 */ c.shadow(Q.clone().add(V(0, 0.05, 0.1)), 0.75);
@@ -129,7 +129,7 @@ function pitchUp(c, w, { t, F, cD, thr, hitT, A }) {
   w.arm('R', { p: [lerp(0.20, 0.34, Math.sin(Math.PI * Math.min(1, back))), 0.86 * Math.sin(al * r), 0.86 * Math.cos(al * r)], space: 'root', pole: [1, 0.1, -0.5], hand: fol > 0 ? 'open' : 'grip' });
   w.arm('L', { p: [lerp(0.30, 0.16, back), lerp(lerp(-0.45, 0.10, back), -0.42, fly), lerp(lerp(0.42, 0.82, back), -0.20, fly)], space: 'root', pole: [1, -0.5, 0], fingers: [0.1, 0.5, 0.8], hand: back > 0.3 && fly < 0.4 ? 'flat' : 'fist' });
   // 脸：咬牙，抬眼看穹顶
-  const up = at(t, cD + 0.05, cD + 0.22, 'out'); w.gaze(V(F.x + 3, F.y + 1.3, F.z + 2), 1 - up).gaze(V(1.6, 14, -4.5), up, { head: 0.35 }); w.mood('用力', 0.55 + 0.45 * back).expr({ squint: 0.35, smile: -0.25, brow: -0.35, blink: 0 }); w.u('uChest', 0.35);
+  const up = at(t, cD + 0.05, cD + 0.22, 'out'); w.gaze(V(F.x + 3, F.y + 1.3, F.z + 2), 1 - up).gaze(V(1.6, 14, -4.5), up, { head: 0.35 }); w.mood('用力', 0.55 + 0.45 * back).expr({ squint: 0.35, smile: -0.55, brow: -0.4, blink: 0 }); w.u('uChest', 0.35);
   if (t < thr) { const be = kf(t, K.be) * r, dir = fw.clone().multiplyScalar(Math.cos(be)).add(V(0, Math.sin(be), 0)).addScaledVector(rt, 0.10 * back).normalize(), len = lerp(1.7, 3.3, grow); w.hold('staff', 'R', { aimW: dir, grip: lerp(0.30, 0.22, grow), two: false, len, thick: lerp(1.1, 3.1, grow), flow: 0.4 + 0.6 * grow, gold: grow }); }
   // 脚下的玉砖：蓄一次裂一圈
   c.fx('crackle', { pos: [W0.x, W0.y + 0.012, W0.z], dir: [0, 1, 0], r: 2.6, p: 0.34 * n(0.17) + 0.28 * n(0.50) + 0.38 * n(0.91), rays: 9, density: 4, int: 0.6 + 0.9 * grow + 2.4 * hit(t, thr, 6) });
@@ -176,7 +176,7 @@ export default {
     // —— 棍出手以后
     if (t >= thr) { const P = clamp((t - thr) / (hitT - thr)), a = V(F.x + 0.42, F.y + 2.3, F.z + 0.55), b = V(0, 27, -5.5), d = b.clone().sub(a).normalize(), len = lerp(3.4, 8, P), m = a.clone().lerp(b, P); if (t > hitT) m.addScaledVector(d, (t - hitT) * 70); if (t < hitT + 1.2) c.fx('ruyi', { from: m, to: m.clone().addScaledVector(d, len), thick: lerp(2.6, 6, P), flow: 1, gold: 1 }); }
     // —— 镜头
-    if (sh === 0) { cv(c, mixCam({ p: [-1.15, 2.86, -5.55], l: [0.72, 3.42, -7.25], fov: 25 }, { p: [-1.35, 2.92, -5.45], l: [0.42, 3.40, -7.55], fov: 24 }, at(t, 0, rc, 'lin'))); c.focus(w.point('eye'), 0.4); }
+    if (sh === 0) { cv(c, mixCam({ p: [-1.20, 2.86, -5.52], l: [0.58, 3.42, -7.33], fov: 25 }, { p: [-1.35, 2.92, -5.45], l: [0.42, 3.40, -7.55], fov: 24 }, at(t, 0, rc, 'lin'))); c.focus(w.point('eye'), 0.4); }
     else if (sh === 1) { cv(c, mixCam({ p: [2.72, 2.44, -8.95], l: [1.22, 2.465, -7.62], fov: 26 }, { p: [2.62, 2.42, -9.02], l: [1.20, 2.445, -7.66], fov: 23.5 }, at(t, se0, se1, 'lin'))); c.focus(w.point('eye'), 0.35); }
     else if (sh === 2) { cv(c, mixCam({ p: [-2.55, 2.72, -4.05], l: [0.20, 3.10, -7.7], fov: 27 }, { p: [-2.65, 2.55, -3.85], l: [0.10, 3.55, -7.6], fov: 30 }, at(t, push, side0, 'io'))); c.focus(y.point('head'), 0.25); }
     else if (sh === 3) { cv(c, mixCam({ p: [1.5, 2.15, 12.6], l: [-0.35, 3.0, -8], fov: 21 }, { p: [1.4, 2.15, 12.2], l: [-0.35, 3.0, -8], fov: 21 }, at(t, cC, cD, 'lin'))); c.focus(y.point('head'), 0.35); }
@@ -209,7 +209,7 @@ export default {
         for (let i = 0; i < 4; i++) { const x = (t + 0.5) * 0.85 + i * 0.27, k = x % 1, a = i * 1.7 + Math.floor(x) * 2.1; c.fx('tao', { key: 'jin' + i, p: V(1.35 + Math.cos(a) * (0.95 - 0.2 * k) + 0.12 * Math.sin(k * 9 + i), 1.9 + k * 4.6, -7.3 + Math.sin(a) * 0.55 - 0.5 * k), s: 0.12 + 0.04 * hash(i), tint: ['bai', 'fen', 'qing', 'bai'][i], k: win(k, 0.02, 0.98, 0.1), halo: 1.1 }); }
         c.light(0, V(1.7, 3.0 + 1.4 * ((t * 0.85 + 0.42) % 1), -5.6), WARM, 1.7, 5); c.light(1, [0.2, 4.4, -7.6], 0xffe9c4, 3.5, 6);
       } else { // 混在灯里往洞口冲
-        const k = at(t, cB, cC + 0.1, 'in'); c.cam([lerp(1.2, 0.5, k), lerp(9, 21.5, k), lerp(-2.6, -4.6, k)], [0, 60, -8], lerp(62, 74, k)); c.light(0, [0, 25, -5.5], 0xffe9c4, 40, 30); c.post({ radial: 0.10 * k }); c.focus([0, 34, -6], 0.9);
+        const k = at(t, cB, cC + 0.1, 'in'); c.cam([lerp(1.2, 0.5, k), lerp(9, 21.5, k), lerp(-2.6, -4.6, k)], [0, 60, -8], lerp(62, 74, k)); c.light(0, [0, 25, -5.5], 0xffe9c4, 40, 30); c.post({ radial: 0.10 * k }); c.focus([0, 30, -6], 0.3);
       }
     } else if (t < vil) { // 殿外，远远的：小小的凌霄殿在底下，灯从破顶里涌出来，拐两道弯，成了一条往上走的河
       const x = (t - cC) / (vil - cC), hd = lerp(0.10, 0.97, 1 - (1 - x) ** 1.35); c.set('lingxiao', { broken: 1, flow: 1, home: 0, roof: 1, shards: 0, lantern: 1.5, dark: 0.75, seatLamp: 0, cut: 1, tree: 0.25 }); c.clip(1, 6000);

@@ -74,6 +74,8 @@ export const DARK = {
   right: [0.951, 0, -0.309], deep: [-0.309, 0, -0.951], // 画面右、画面深处（世界坐标，好在两人之间摆尾巴、摆光）
 };
 
+const GAN = new THREE.Group(); GAN.userData.len = 5.4; // 1-3 那根竹竿的替身：竿子自己会弯，画在 fx 里；手照着它真握上去
+
 export default {
   // ———————————————————————————————— 1-1 够不到
   // 0.0–1.1   满屏一座小山，水往下挂，石桥底下三只猴在藤上荡，桥上有的跑有的跳   看：太阳那么小，山这么热闹，想住进去
@@ -182,7 +184,7 @@ export default {
     // 埋着头不敢看他；被说中了，肩膀抖两下，才转过去看
     k.mood('平静').mood('愣', win(t, TREAD, TREAD + 0.35, 0.05, 0.2)).mood('憋笑', at(t, 6.9, 7.5)).mood('大笑', at(t, PU - 0.01, PU + 0.09)).expr({ open: 0.5, smile: 1.05, pucker: 0 }, at(t, PU - 0.01, PU + 0.09)).expr({ pucker: 0.95 }, off * (1 - at(t, PU - 0.01, PU + 0.05)))
       .expr({ blink: at(t, 1.6, 1.9) * (1 - at(t, OFF - 0.06, OFF + 0.10)) }); if (cov > 0) { k.X.innerUp = 16 * cov; k.crescent(lerp(lerp(1, 0.74, off), 0.95, at(t, PU, PU + 0.1))); } // 黑里一直闭着眼；手拿开的时候眼睛才弯弯地睁开
-    k.ears(-6 + 30 * ouch).lean([6 + 5 * at(t, Q3.at - 0.1, Q3.at + 0.4) - 12 * ouch + 9 * puff, 0, -3 * at(t, 2.4, 3.0)]).spine([22 - 10 * ouch + 10 * cov + 4 * puff + 7 * shr, 0, 3 * gg * cov]).head({ pitch: 9 * cov * (1 - off) + 2 * puff - 8 * ouch + 5 * shr - 7 * at(t, PU, PU + 0.2), roll: -7 * at(t, PU, PU + 0.25) });
+    k.ears(-6 + 30 * ouch).lean([6 + 5 * at(t, Q3.at - 0.1, Q3.at + 0.4) - 12 * ouch + 9 * puff, 0, -3 * at(t, 2.4, 3.0)]).spine([22 - 10 * ouch + 10 * cov + 4 * puff + 7 * shr, 0, 3 * gg * cov]).head({ pitch: 9 * cov * (1 - off) + 2 * puff - 8 * ouch + 5 * shr - 11 * at(t, PU, PU + 0.2), roll: -5 * at(t, PU, PU + 0.25) });
     k.hips([0.008 * gg * cov, -0.84 + 0.03 * ouch + 0.012 * Math.abs(gg) * cov + 0.026 * shr, -0.22]); k.arm('L', { p: gnd(on(DARK.seat).addScaledVector(Z, 0.20).addScaledVector(R, 0.02), 0.07), space: 'world', pole: [0.8, 0.1, -0.6], fingers: [0.5, -0.5, -0.3], palm: [0, -0.95, 0.2], hand: 'relax' }, at(t, 7.1, 7.7)); hush(k, 'R', cov * (1 - off * 0.55 - 0.45 * at(t, PU, PU + 0.14)), 0.02);
     if (still < 0.5) for (const [w, i] of [[k, 1], [x, 4]]) w.head({ yaw: 1.2 * wob(t * 0.5, i), pitch: 0.9 * wob(t * 0.42, i + 3), roll: 1.0 * wob(t * 0.36, i + 6) }); else { k.alive(0); x.alive(0); } // 坐着的人不能用 idle()：它会把重心抬回站姿
     // 尾巴抽走时带起一小撮沙；他憋不住那一下，也喷起一点
@@ -197,49 +199,51 @@ export default {
     c.focus(V(1.05, 0.9, 1.2), 0.10);
   },
   // ———————————————————————————————— 1-3 缺根杆子
-  // 0.0–1.9   最底下的小猴，脸上踩着一只脚，还仰着头问“灯为什么老要走？”  看：那只睁不开的眼
-  // 1.9–2.9   镜头顺着塔往上爬：挠痒的、走神的、打哈欠的          看：每只都在使劲，每只都没在使劲
-  // 2.5–5.28  “等着，给你摘一盏不走的。”先低头许愿，再一把一把往外送竹竿   看：越弯越厉害、越来越抖的竿子头
+  // 0.0–1.9   最底下的小猴，肩头坐着一位，脚丫蹬着他腮帮，还仰着头问“灯为什么老要走？”  看：那只睁不开的眼
+  // 1.9–2.95  切到塔半腰停一下再往上爬：挠痒的、手搭凉棚的、打哈欠的     看：每只都在使劲，每只都没在使劲
+  // 2.95–5.28 “等着，给你摘一盏不走的。”先低头许愿，再两手一前一后往外送竹竿   看：他的脸；越弯越厉害、越来越抖的竿子头
   // 5.34      竹竿断。半拍的静
   // 5.6–5.8   满塔一起往下看                          看：十几双圆眼睛
   // 5.8–6.42  左（5.94）、右（6.22）、左（6.45）            看：塔尖上那位
   // 6.42–7.03 塌；机位跟着倒地
   // 7.0–8.41  尘土里只剩一条胳膊举着半截竹竿，“就是缺根杆子。”7.82 点一点   看：竿子头；上面的太阳不着急
-  // 8.44      小猴从猴堆里冒出个头，配乐的句号落在他身上
+  // 8.62      小猴从猴堆里冒出个头；8.90 竖起一只小手，配乐的句号落在这只手上
   '1-3': (t, u, c) => {
     const [Q0, Q1, Q2] = [0, 1, 2].map((i) => c.line(i)), F = V(-0.53, 0, 0.848), R = V(0.848, 0, 0.53), UP = V(0, 1, 0), mk = (o, f, r, h) => o.clone().addScaledVector(F, f).addScaledVector(R, r).addScaledVector(UP, h); // F 朝镜头，R 画面右
     const ASK = 1.92, SNAP = 5.34, WIDE = 5.60, FALL = 6.42, SPEED = 1.5, LAND = FALL + 0.92 / SPEED, NOD = 7.82, ask = t < ASK, wide = t >= WIDE, fall = max(0, t - FALL) * SPEED, heap = fall > 0.9;
-    const X0 = 1.0, Z0 = -0.2, SUN = (wide ? mk(V(), -0.80, 0.42, 0.50) : mk(V(), -0.45, 0.80, 0.52)).multiplyScalar(76).add(V(X0, 0, Z0)), s = c.set('huaguo', { sunAt: SUN.toArray() }), B = V(X0, s.height(X0, Z0), Z0); c.fog(HAZE);
+    const X0 = 1.0, Z0 = -0.2, SUN = (wide ? mk(V(), -0.80, 0.16, 0.43) : mk(V(), -0.45, 0.80, 0.52)).multiplyScalar(76).add(V(X0, 0, Z0)), s = c.set('huaguo', { sunAt: SUN.toArray(), orb: false }), B = V(X0, s.height(X0, Z0), Z0); c.fog(HAZE); daySky(c, s, SUN, { r: 2.5 });
     const sw = 0.40 * sin(t * 1.7) * (1 - at(t, 5.3, 5.5)) + kf(t, [[5.72, 0], [5.94, -1.0, 'io'], [6.22, 1.05, 'io'], [6.45, -1.4, 'in2']]), gasp = at(t, WIDE + 0.02, WIDE + 0.14);
     const JOB = ['base', 'base', 'base', 'base', 'stackItch', 'stackGaze', 'stackYawn', 'stackYawn', 'stackItch', 'stackYawn', 'stackItch', 'stackYawn', 'stackItch', 'stackGaze', 'stackYawn'], DUR = { stackYawn: 2.6, stackItch: 1.5, stackGaze: 4 };
     const q = c.fx('houqun', { mode: 'tower', pos: B.toArray(), yaw: -32, t, k: 0.6, lean: sw, fall, each: (i, m, o) => { if (fall > 0) { if (o.clip !== m.pose) o.clip = m.L ? 'stackDown' : 'base'; return; } o.clip = JOB[i]; if (DUR[o.clip]) { o.rate = 0; o.phase = 0.5 + (t - 2.35) / DUR[o.clip] + 0.13 * (i % 3 - 1); } // 哈欠都掐在镜头路过的那一刻打
       if (m.L) o.yaw = -32 + m.yaw * 0.35; if (m.L && gasp > 0) { o.clip2 = 'stackDown'; o.mix = gasp; } } });
     // —— 最底下那位：脸上踩着一只脚，还仰着头问
     const x = kid(c).at(q.base).turn(q.baseYaw).floor(B.y).pose('houBase').mood('盼'), xe = x.point('eye').clone();
-    if (!heap) x.gaze(mk(xe, 0.8, -0.15, 0.75), 1, { head: 0.55 }).head({ roll: -14 }).wink('L', 0.75).expr({ smile: -0.2 }); // 左脸被踩扁：头歪着，一只眼睁不开，还是要问
+    if (!heap) x.gaze(mk(xe, 0.8, -0.15, 0.75), 1, { head: 0.55 }).head({ roll: -12 }).wink('L', 0.96).expr({ smile: -0.2 }); // 左脸被脚丫蹬扁：头歪着，一只眼睁不开，还是要问
     // —— 塔尖：悟空踮着脚，把竹竿一把一把往太阳那边送
-    const T = q.top.clone(), dS = SUN.clone().sub(T).normalize(), away = V(dS.x, 0, dS.z).normalize(), k = wk(c).at(T).floor(T.y).face(mk(T, wide ? -0.6 : 0.45, 1, 0)).pose('stand').tilt(q.topTilt[0], 0, q.topTilt[1]);
-    const feed = at(t, 2.2, 5.2, 'inOut'), trem = at(t, 3.0, 5.3) ** 2, h0 = T.clone().addScaledVector(away, 0.20).add(V(0, 0.92, 0)), h1 = h0.clone().addScaledVector(dS, 0.40), broke = t >= SNAP;
-    k.lean([10, 0, 0]).hips([0, 0.03, 0.05]).leg('LR', { foot: [32, 6] }).gaze(wide ? SUN : mk(T, 0.95, 1.6, 1.95)).gaze(mk(T, 1.4, 0.35, -0.2), at(t, 2.0, 2.3) * (1 - at(t, 3.02, 3.3))).mood('得意', broke ? 0 : 1); if (broke && !heap) k.gaze(mk(h1, 0.45, 0.55, 0.15), 1 - at(t, WIDE - 0.02, WIDE + 0.12)).gaze(mk(B, 1.6, 0, 0), at(t, WIDE + 0.02, WIDE + 0.14)).mood('愣'); if (!heap) k.arm('R', { p: h0, space: 'world', pole: [0.5, -1, -0.5], hand: 'grip' }).arm('L', { p: h1, space: 'world', pole: [0.4, -1, 0], hand: 'grip' });
-    const from = h0.clone().addScaledVector(dS, -lerp(1.7, 0.35, feed)), bend = UP.clone().multiplyScalar(-(0.12 + 0.46 * feed) * (broke ? 0 : 1) + (0.012 + 0.05 * trem) * sin(t * 27) * (broke ? 0 : 1)).addScaledVector(R, (broke ? 0 : 1) * 0.02 * trem * sin(t * 21));
-    if (!heap) c.fx('huaguo_gan', { from, dir: dS, len: 5.4, r: 0.036, bend, sway: 0, cut: [0, broke ? 0.34 : 1] });
+    const T = q.top.clone(), dS = SUN.clone().sub(T).normalize(), away = V(dS.x, 0, dS.z).normalize(), k = wk(c).at(T).floor(T.y).face(mk(T, wide ? -0.6 : 0.85, 1, 0)).pose('stand').tilt(q.topTilt[0], 0, q.topTilt[1]);
+    const feed = at(t, 2.2, 5.2, 'inOut'), trem = at(t, 3.0, 5.3) ** 2, tail = lerp(1.7, 0.42, feed), h0 = wide ? T.clone().addScaledVector(away, 0.20).add(V(0, 0.80, 0)) : mk(T, 0.13, 0.16, 0.80), h1 = h0.clone().addScaledVector(dS, 0.36), broke = t >= SNAP;
+    k.lean([10, 0, 0]).hips([0, 0.03, 0.05]).leg('LR', { foot: [32, 6] }).gaze(wide ? SUN : mk(T, 1.6, 1.15, 1.75)).gaze(mk(T, 1.4, 0.55, 0.35), at(t, 2.0, 2.3) * (1 - at(t, 3.55, 3.95))).mood('得意', broke ? 0 : 1); if (broke && !heap) k.gaze(mk(h1, 0.45, 0.55, 0.15), 1 - at(t, WIDE - 0.02, WIDE + 0.12)).gaze(mk(B, 1.6, 0, 0), at(t, WIDE + 0.02, WIDE + 0.14)).mood('愣'); if (!heap) k.hold(GAN, 'R', { mode: 'free', pos: h0.clone().addScaledVector(dS, -tail), dir: dS, len: 5.4, grip: tail / 5.4, two: (tail + 0.36) / 5.4 }); // 两手一前一后，真握着
+    for (const n of ['hand', 'f_hand']) k.parts?.[n]?.material?.userData?.u?.uTint?.value.set(0.30, 0.17, 0.09, n === 'hand' ? 0.42 : 0);
+    const from = h0.clone().addScaledVector(dS, -tail), bend = UP.clone().multiplyScalar(-(0.12 + 0.46 * feed) * (broke ? 0 : 1) + (0.012 + 0.05 * trem) * sin(t * 27) * (broke ? 0 : 1)).addScaledVector(R, (broke ? 0 : 1) * 0.02 * trem * sin(t * 21));
+    if (!heap) c.fx('huaguo_gan', { from, dir: dS, len: 5.4, r: 0.036, bend, sway: 0, cut: [(tail - 0.42) / 5.4, broke ? 0.34 : 1] }); // 还没送出去的那截藏在胯后，不从身前斜穿过去
     if (broke && t < 6.6) { const f = t - SNAP, p = from.clone().addScaledVector(dS, 0.6 * f).add(V(0, 0.5 * f - 4.9 * f * f, 0)); c.fx('huaguo_gan', { key: 'tip', from: p, dir: dS.clone().add(V(0, -1.3 * f, 0)), len: 5.4, r: 0.036, bend: UP.clone().multiplyScalar(-0.38 * exp(-f * 9) * cos(f * 40)), cut: [0.34, 1] }); }
     if (heap) {
       // 尘土里只剩一条胳膊举着半截竹竿；说到“杆子”，竹竿朝太阳点两点
-      const up = at(t, LAND + 0.02, LAND + 0.30, 'back'), nod = hit(t, NOD, 7) * at(t, NOD - 0.08, NOD) + 0.8 * hit(t, NOD + 0.27, 6) * at(t, NOD + 0.19, NOD + 0.27), h = q.heap.clone().add(V(0, lerp(-0.25, 0.46, up) - 0.05 * nod, 0)).addScaledVector(R, 0.04 + 0.012 * sin(t * 5)), d = UP.clone().addScaledVector(R, 0.10 + 0.55 * nod).addScaledVector(F, -0.12 - 0.2 * nod).normalize();
-      k.hide(...[...FACE_PARTS, 'tail', 'f_tail', 'f_tuft', 'mao', 'maoD', 'maoL'].filter((n) => k.parts?.[n] || k.strands?.[n])).at(q.heap.x + 0.22, q.heap.y - 0.32, q.heap.z - 0.34).face(mk(B, 3, 0, 0)).floor(q.heap.y - 0.32).pose('houSit').arm('R', { p: h, space: 'world', hand: 'grip' }); c.fx('huaguo_gan', { from: h.clone().addScaledVector(d, -0.45), dir: d, len: 5.4, r: 0.036, cut: [0, 0.34] });
+      const up = at(t, LAND + 0.02, LAND + 0.30, 'back'), nod = hit(t, NOD, 7) * at(t, NOD - 0.08, NOD) + 0.8 * hit(t, NOD + 0.27, 6) * at(t, NOD + 0.19, NOD + 0.27), h = q.heap.clone().add(V(0, lerp(-0.25, 0.58, up) - 0.05 * nod, 0)).addScaledVector(R, 0.04 + 0.012 * sin(t * 5)), d = UP.clone().addScaledVector(R, 0.10 + 0.55 * nod).addScaledVector(F, -0.12 - 0.2 * nod).normalize();
+      k.hide(...[...FACE_PARTS, 'tail', 'f_tail', 'f_tuft', 'mao', 'maoD', 'maoL'].filter((n) => k.parts?.[n] || k.strands?.[n])).at(q.heap.x + 0.22, q.heap.y - 0.22, q.heap.z - 0.34).face(mk(B, 3, 0, 0)).floor(q.heap.y - 0.22).pose('houSit').hold(GAN, 'R', { mode: 'free', pos: h.clone().addScaledVector(d, -0.45), dir: d, len: 5.4, grip: 0.45 / 5.4, two: false }); c.fx('huaguo_gan', { from: h.clone().addScaledVector(d, -0.45), dir: d, len: 5.4, r: 0.036, cut: [0, 0.34] });
     }
-    if (heap) x.at(mk(B, 0.42, 0.52, -0.62 + 0.62 * at(t, 8.44, 8.68, 'back'))).pose('houSit').mood('好奇').gaze(q.heap.clone().add(V(0, 1.1, 0.3)), 1).head({ roll: 10 }); // 最后他才从土里冒出个头
+    if (heap) x.at(mk(B, 0.42, 0.52, -0.62 + 0.62 * at(t, 8.52, 8.76, 'back'))).pose('houSit').mood('好奇').gaze(q.heap.clone().add(V(0, 1.1, 0.3)), 1).head({ roll: 10 }).arm('R', { p: [0.10, 0.92, 0.12], pole: [1, -0.3, 0.2], fingers: [0, 1, 0.1], palm: [0, 0, 1], hand: 'palm' }, at(t, 8.76, 8.94, 'back')); // 最后他才从土里冒出个头，竖起一只手
     c.fx('dust', { key: 'd', pos: mk(B, 0.2, 0, 0.1), at: LAND - 0.08, n: 60, area: 0.9, speed: [0.6, 2.4], size: [0.35, 0.8], colors: [0xb09a7a, 0x9a8a72, 0x8a8074], k: 0.6 });
     if (ask) {
-      c.fx('houqun', { list: [{ pos: mk(xe, 0.0, 0.14, 0.045), yaw: -32, clip: 'stackItch', scale: 1.0 }] });
-      const w = 0.01 * sin(t * 9); cv(c, { p: mk(xe, 0.92, -0.20 + w, 0.03), l: mk(xe, 0, 0.05 + w, 0.10), fov: 34 });
+      c.fx('houqun', { list: [{ pos: mk(xe, 0.05, 0.34, -0.035), yaw: -32 - 90, clip: 'sit2', scale: 0.92, phase: 0.1 }] });
+      const w = 0.01 * sin(t * 9); cv(c, { p: mk(xe, 1.05, -0.12 + w, 0.10), l: mk(xe, 0, 0.05 + w, 0.0), fov: 28 });
     } else if (!wide) {
-      const g = at(t, ASK - 0.05, 3.05, 'inOut'), z = at(t, 3.0, 5.4, 'io'); cv(c, mixCam({ p: mk(B, 1.95, -0.35, 1.05), l: mk(B, 0, 0, 1.2), fov: 42 }, mixCam({ p: mk(B, 1.75, -0.75, 3.75), l: mk(B, 0, 0.38, 4.02), fov: 42 }, { p: mk(B, 1.75, -0.86, 3.55), l: mk(B, 0, 0.52, 4.12), fov: 43 }, z), g));
+      const z = at(t, 3.0, 5.4, 'io'), up = kf(t, [[ASK, 0], [2.18, 0.05, 'lin'], [3.02, 1, 'io']]); // 先在半腰停一下，看清那几位都在干什么，再一口气爬到顶
+      cv(c, mixCam({ p: mk(B, 2.25, -0.25, 1.50), l: mk(B, 0, 0.08, 1.52), fov: 31 }, mixCam({ p: mk(B, 1.75, -0.50, 3.80), l: mk(B, 0, 0.34, 4.02), fov: 41 }, { p: mk(B, 1.75, -0.60, 3.62), l: mk(B, 0, 0.46, 4.12), fov: 43 }, z), up));
     } else {
-      const dn = at(t, FALL, LAND, 'in2'); const bk = at(t, 5.74, 6.12, 'inOut'), p = mk(B, lerp(lerp(3.5, 5.4, bk), 2.9, dn), lerp(-0.5, 0.35, dn), 0); p.y = s.height(p.x, p.z) + lerp(lerp(1.9, 0.95, bk), 0.24, dn); cv(c, { p, l: mk(B, 0, 0.45 + 0.35 * sw * (1 - dn), lerp(lerp(2.75, 2.35, bk), 1.0, dn)), fov: 50, roll: 0.05 * sw * (1 - dn) - 0.22 * win(t, LAND - 0.25, LAND + 0.7, 0.22, 0.6) }); c.shake(0.22 * hit(t, LAND, 5) * (t > LAND));
+      const dn = at(t, FALL, LAND, 'in2'), pu = at(t, LAND + 0.2, 9.3, 'io'); const bk = at(t, 5.74, 6.12, 'inOut'), p = mk(B, lerp(lerp(lerp(3.5, 5.4, bk), 2.9, dn), 2.15, pu), lerp(lerp(-0.5, 1.45, dn), 1.1, pu), 0); p.y = s.height(p.x, p.z) + lerp(lerp(1.9, 0.95, bk), 0.24, dn); cv(c, { p, l: mk(B, 0, 0.45 + 0.35 * sw * (1 - dn), lerp(lerp(2.75, 2.35, bk), 1.0, dn)), fov: 50, roll: 0.05 * sw * (1 - dn) - 0.22 * win(t, LAND - 0.25, LAND + 0.7, 0.22, 0.6) }); c.shake(0.22 * hit(t, LAND, 5) * (t > LAND));
     }
-    c.clip(0.06, 900); c.shadow([B.x, 2.2, B.z], 4.5); c.focus(ask ? xe : wide ? mk(B, 0.4, 0, 1) : k.point('eye'), 0.15); c.hand(0.01);
+    c.clip(0.06, 900); c.shadow([B.x, 2.2, B.z], 4.5); c.focus(ask ? x.point('eye') : wide ? mk(B, 0.4, 0, 1) : k.point('eye'), ask ? 0.8 : 0.15); c.hand(0.01);
     c.say(x, '小猴'); c.say(k, '悟空');
   },
 };
