@@ -75,7 +75,7 @@ export default {
       // 拢着灯的就是五行山本人：从拇指峰与食指峰之间的石缝往里看。山极慢地转过一点，灯从石头后面露出来
       c.set('butian', { mode: 'shan' }); const h = c.actor('wuxingshan').stand({ at: [0, 0, 0], S: 60, A: kf(t, [[0, 234], [7, 246, 'io']]) }).age({ moss: 0.35, pines: 0 }), L = h.point('lamp').clone(); L.x += 0.05 * sh; h.lamp(0.8 * dim, { r: 0.034, at: L, haze: 0.12, halo: 13, shake: sh });
       const q = at(t, -1, 7, 'io'); c.cam([1.6, L.y - 1.5, lerp(80, 74, q)], [lerp(-0.6, 0.2, q), L.y + 1.2, 0], 14.5).hand(0.012, 0.3); c.clip(1, 400); c.shadow([0, 15, 0], 40);
-      c.key({ dir: [0.7, 0.6, 0.5], col: 0x7f9ad8, int: 0.16 }); c.fill({ dir: [-0.5, 0.3, 0.7], col: 0x4a5a90, int: 0.12 }); c.hemi({ int: 0.08 });
+      c.key({ dir: [0.7, 0.6, 0.5], col: 0x7f9ad8, int: 0.75 }); c.fill({ dir: [-0.5, 0.3, 0.7], col: 0x4a5a90, int: 0.3 }); c.hemi({ int: 0.16 });
       c.fx('motes', { pos: [0, L.y, 45], area: [9, 6, 24], n: 160, colors: [0xffb080, 0xff8a50, 0x803010], int: 0.5 * dim + 0.05 });
       c.fadeIn(0.5);
     } },

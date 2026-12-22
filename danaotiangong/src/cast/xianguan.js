@@ -43,7 +43,7 @@ defineFx('xianguan', (stage) => {
     /**
      * places:[{ p|pos, ry 弧度|yaw 角度, robe 0..2 }]（可直接传 lingxiao 的 anchors.officials；list 同义），或 rows:{ n 每列人数, cols 每侧几列, x 过道半宽, dx 列距, dz 行距, z0 }。
      * look 0..1 目视前方→一起抬头看天花板，stagger 个人快慢差；wind 0..1 被马群掀起；windDir 世界风向；bow 0..1 低头；sway 一人一点点的站姿差；
-     * off(i) → [帽子没了, 笏板没了]（真假值；配合 fx('guanmao').off 用，帽子飞走的那一刻头上就只剩发髻）
+     * off(i) → [帽子没了, 笏板没了]（真假值；配合 fx('maofei').off 用，帽子飞走的那一刻头上就只剩发髻）
      */
     set({ places, list, rows, look = 0, up, wind: g = 0, windDir = [1, 0, 0], stagger = 0.16, bow = 0, sway = 1, off = null } = {}) {
       let L = places || list; if (!L) { const r = { n: 8, cols: 2, x: 3.2, dx: 1.12, dz: 1.5, z0: -5, ...rows }; L = []; for (const s of [-1, 1]) for (let c = 0; c < r.cols; c++) for (let i = 0; i < r.n; i++) L.push({ p: [s * (r.x + c * r.dx), 0, r.z0 + i * r.dz], yaw: -s * 90 }); }
@@ -55,7 +55,7 @@ defineFx('xianguan', (stage) => {
 });
 
 // ————————————————————————————— 满天的帽子、笏板、奏折（3-4）：一阵风从左到右刮过去，谁头上的帽子就从谁头上飞走，打着滚落一地
-defineFx('guanmao', () => {
+defineFx('maofei', () => {
   const d = decodeMesh(lo), root = new THREE.Group(), R = (i, n) => hash(i * 1.73 + n * 57.1 + 0.37), ease3 = (x) => 1 - (1 - x) ** 3;
   // 从低模上把帽子单独切下来，原点放到帽口中央
   const cut = (g, y0, c) => { const p = g.attributes.position, n = g.attributes.normal, b = g.attributes.bake, map = new Map(), P = [], N = [], B = [], I = [], ix = g.index; const v = (i) => { if (!map.has(i)) { map.set(i, P.length / 3); P.push(p.getX(i) - c[0], p.getY(i) - c[1], p.getZ(i) - c[2]); N.push(n.getX(i), n.getY(i), n.getZ(i)); B.push(b.getX(i), b.getY(i), b.getZ(i), b.getW(i)); } return map.get(i); };

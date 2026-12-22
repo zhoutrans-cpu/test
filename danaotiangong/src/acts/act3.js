@@ -1,13 +1,276 @@
-// 动态分镜：先把布景组实验台里的同号镜头接起来，让整片能从头放到尾。导演交付后由正式的镜头替换。
-import x from '../../labs/s_lingxiao.js';
-import n from '../../labs/s_nantianmen.js';
-import m from '../../labs/s_mawu.js';
-import h from '../../labs/s_huaguo.js';
-import { L, cut } from './_animatic.js';
+// 第三幕　天上的体面
+// 全幕一条喜剧原则：镜头不动，人不动，只有一样东西在动。越对称越好笑。每一镜都先问：此刻是哪一样在动？别的统统给它让开。
+import * as THREE from 'three';
+import '../sets/lingxiao.js';
+import '../sets/nantianmen.js';
+import '../sets/mawu.js';
+import '../sets/huaguo.js';
+import '../fx/index.js';
+import '../cast/wukong.js';
+import '../cast/taibai.js';
+import '../cast/yudi.js';
+import '../cast/xianguan.js';
+import '../cast/tianma.js';
+import '../cast/tianmaqun.js';
+import '../cast/pangma.js';
+import '../cast/xiaohou.js';
+import '../cast/houqun.js';
+import { defineFx } from '../engine/registry.js';
+import { mat, mesh } from '../engine/mat.js';
+import { tileToss } from '../sets/lingxiao.js';
+import { kf, hit, hash, wob, DEG, path } from '../lib/util.js';
+import { wk, kid, taibai, cv, mixCam, idle, blink, V, at, clamp, lerp, smooth, win } from './common.js';
+
+const { sin, cos, exp, PI, max, min } = Math, D = 180 / PI;
+/** 镜内硬切：切的那一帧不要动态模糊，也别让袖子、翎子从上一个机位甩过来 */
+const cutHere = (c, t, T, ...ws) => { if (t < T || t > T + 0.045) return; c.stage.post.hasPrev = false; for (const w of ws) { w.resolve(); for (const o of [...Object.values(w.strands), ...Object.values(w.cloths)]) o.simReset?.(); } };
+/** 停下来的动作：冲过一点再回来。t0 起，d 秒到位 */
+const over = (t, t0, d, k = 0.12) => { const x = (t - t0) / d; return x <= 0 ? 0 : x < 1 ? smooth(x) * (1 + k * smooth(x)) : 1 + k * exp(-(x - 1) * 3.2) * cos((x - 1) * 3.6); };
+/** 几次眨眼叠在一起 */
+const blinks = (t, ...a) => max(...a.map((x) => blink(t, x)));
+/** 慢的永远是这一位（右列前排、最靠近镜头）。5-11 也是他 */
+const SLOW = 39;
+
+// ———————————————————————————————————————————— 这一幕自己的小零件
+/** 3-4 天上掉下来的那只官靴：粉底皂靴，厚白底、翘头、筒口一道金边。原点在脚底，靴尖朝 +z。{ p, rx, ry, rz } */
+defineFx('a3_xue', () => {
+  const root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+  const shape = (n, m, f) => { const G = new THREE.BufferGeometry(), P = [], U = [], I = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { P.push(...f(i / n, j / m)); U.push(j / m, i / n); if (i < n && j < m) { const a = i * (m + 1) + j; I.push(a, a + 1, a + m + 1, a + 1, a + m + 2, a + m + 1); } } G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); G.setIndex(I); G.computeVertexNormals(); return G; };
+  // 靴底的轮廓：z 从跟 -.085 到尖 .185，尖头往上翘
+  const zc = 0.05, L = 0.135, half = (z) => 0.05 + 0.012 * sin((z + 0.085) * 14), rise = (z) => 0.05 * max(0, (z - 0.09) / 0.095) ** 2;
+  const ring = (a, k = 1) => { const z = zc + cos(a) * L * k, x = sin(a) * half(z) * k * (cos(a) > 0 ? 1 - 0.25 * cos(a) ** 3 : 1); return [x, z]; };
+  const sole = shape(5, 40, (u, v) => { const a = -v * 2 * PI, k = u === 0 ? 0.001 : u >= 1 ? 0.001 : 1.06, [x, z] = ring(a, k), y = u <= 0.2 ? 0 : u >= 0.8 ? 0.034 : lerp(0, 0.034, (u - 0.2) / 0.6); return [x, y + rise(z), z]; });
+  // 靴身：脚面从鞋帮收拢，往后上方拔成筒
+  const up = shape(34, 40, (u, v) => { const a = -v * 2 * PI, s = smooth((u - 0.12) / 0.4), t = smooth((u - 0.35) / 0.65), [x, z] = ring(a, 1), y0 = 0.034 + rise(z) * (1 - s), bul = 1 + 0.05 * sin(min(1, u * 4) * PI), r = lerp(0.062, 0.082, t), y = y0 + 0.085 * smooth(u / 0.4) * (1 - 0) + 0.32 * max(0, u - 0.3) / 0.7; const X = lerp(x * bul, sin(a) * r, s), Z = lerp(z, -0.028 + cos(a) * r * 1.08, s); return [X, y + 0.012 * sin(u * 26) * s * (1 - t) * (0.5 + 0.5 * cos(a)), Z]; });
+  const black = mat({ color: 0x17161d, roughness: 0.5, side: THREE.DoubleSide, sheen: 0.5, sheenColor: new THREE.Color(0x56607a), rim: 1.4, surf: 'float s0=smoothstep(.93,.94,uv.y)*(1.-smoothstep(.975,.985,uv.y)); s.col=mix(s.col*(.85+.3*vnoise(p*vec3(160.,40.,160.))),vec3(.62,.36,.08),s0); s.metal=s0*.8; s.rough=mix(.52,.3,s0);' }), white = mat({ color: 0xf2ecdc, roughness: 0.75, surf: 'float l=smoothstep(.35,.5,abs(fract(p.y*150.)-.5)); s.col*=mix(.82,1.,l);' });
+  const top = new THREE.Mesh(new THREE.CircleGeometry(0.08, 24).rotateX(-PI / 2), mat({ color: 0x0b0a0e, roughness: 1, rim: 0 })); top.position.set(0, 0.36, -0.028);
+  g.add(mesh(sole, white), mesh(up, black), top);
+  return { root, reset() { root.visible = false; }, set({ p, rx = 0, ry = 0, rz = 0, sq = 0 }) { root.visible = true; root.position.set(p.x, p.y, p.z); g.rotation.set(rx, ry, rz, 'YXZ'); g.scale.set(1 + 0.5 * sq, 1 - sq, 1 + 0.5 * sq); return this; } };
+});
+
+// ———————————————————————————————————————————— 凌霄殿共用
+/** 殿A：机位、倒影、阴影范围，全片四次一毫米不动 */
+const dianA = (c, s) => { c.view(s.cams['殿A']); c.mirror(0, 1); c.shadow([0, 2, 0], 16); };
+/** 太白在殿上的中景：他身后是一排仙官。左前方平视，长焦 */
+const TB = { p: [0.55, 1.36, 3.7], l: [-2.43, 1.36, -1.75], fov: 12.2 }, TB2 = { p: [0.35, 1.37, 3.35], l: [-2.45, 1.37, -1.75], fov: 11.8 };
+/** 珠帘：正中，微仰。整张画面只有玉帝的胸口以上 */
+const ZL = { p: [0, 3.02, -2.2], l: [0, 3.36, -8], fov: 9.4 }, ZL2 = { p: [0, 3.05, -2.4], l: [0, 3.38, -8], fov: 7.6 };
+/** 满殿仙官；慢的那一位单给一条时间 */
+const guan = (c, A, o, slow) => c.fx('xianguan', { stagger: 0, ...o, places: A.officials.map((q, i) => (i === SLOW && slow ? { ...q, ...slow } : q)) });
+
 export default {
-  '3-1': L(x, '3-1'),
-  '3-2': L(n, '3-2'),
-  '3-3': L(m, '3-3'),
-  '3-4': L(x, '3-4'),
-  '3-5': L(h, '3-5'),
+  // 3-1　殿A 第一次。10 秒
+  //  秒          谁在做什么                                                              观众看哪里
+  //  0–1.4      满殿不动。只有灯在很慢地呼吸。庄严得一点不像喜剧                             圆窗、御座
+  //  1.05、1.25 正中一块地砖被从底下顶了两下，抬起一线，又落回去                             地砖
+  //  1.45       “啵”，地砖跳起来；棍子蹿出来，过了头，回稳                                   棍子
+  //  1.8–2.6    潜望镜：歪向左，停；歪向右，停
+  //  2.62–3.05  发现人很多：僵直往上一挺，停住，飞快缩回半截
+  //  3.12       两列仙官齐刷刷抬头看天花板（“我什么也没看见”）；3.42 慢的那一位才想起来       右下角那一位
+  //  2.2–3.95   地砖滴溜溜转，全殿等着它停
+  //  3.62       切太白：眼珠往下瞟那块还在转的地砖，等它停了，眼睛收回来，才开口              太白的眼睛
+  //  4.2–7.2    “陛下，地上冒出根棍子。” 说到棍子，眼珠往棍子那边溜一下，脖子没动
+  //  7.3        切珠帘，正中。什么都不动，极缓地推
+  //  7.75–9.03  “朕请他来的。” 只有正中那一串最下面的一颗珠子晃了晃                          那颗珠子
+  //  9.14       切回殿A。编钟三声：仙官们齐刷刷把头放平，慢的那一位又晚一步；棍子不声不响缩回洞里
+  '3-1': (t, u, c) => {
+    const a = c.line(0), b = c.line(1), POP = 1.45, STOP = a.at - 0.25, C1 = 3.62, C2 = a.end + 0.12, C3 = b.end + 0.11, UP = 3.12, DOWN = C3 + 0.2, near = t >= C1 && t < C3;
+    const knock = t < POP ? 0.035 * (win(t, 1.03, 1.15, 0.03, 0.08) + 1.5 * win(t, 1.23, 1.37, 0.03, 0.09)) : 0;
+    const s = c.set('lingxiao', { tile: t < POP ? knock : tileToss(t, POP, STOP, { to: [-1.25, 2.6], up: 2.3, air: 0.72 }) }), A = s.anchors;
+    // 棍子：一根会看人的棍子。先冒头、过头、回稳；左看，右看；一惊，挺直；缩回半截
+    if (t > POP - 0.02) {
+      const h = kf(t, [[POP, -0.2], [POP + 0.09, 1.72, 'out'], [POP + 0.25, 1.36], [2.56, 1.38], [2.68, 1.86, 'out'], [2.94, 1.84], [3.06, 0.56, 'in'], [3.16, 0.62], [C3 + 0.3, 0.62], [C3 + 0.42, 0.72, 'out'], [C3 + 0.62, -0.1, 'in']]);
+      const lean = kf(t, [[1.76, 0], [1.9, -0.50, 'out'], [2.12, -0.46], [2.3, 0.50, 'io'], [2.54, 0.46], [2.66, 0, 'out']]) + 0.1 * exp(-(t - POP) * 6) * sin((t - POP) * 40) * (t > POP ? 1 : 0), fwd = kf(t, [[1.76, 0], [1.9, 0.12], [2.54, 0.12], [2.66, 0]]);
+      if (h > -0.05) c.fx('ruyi', { from: [0, -1.6, 0], to: [sin(lean) * h, h * cos(lean), fwd * h], thick: 4.4, gold: 1 });
+      c.light(0, [0.9, 1.6, 1.8], 0xffe2a8, 4 * at(t, POP, POP + 0.1) * at(h, 0, 0.5), 5);
+    }
+    const lookUp = at(t, UP, UP + 0.3, 'io') * (1 - at(t, DOWN, DOWN + 0.28, 'io')), late = at(t, UP + 0.30, UP + 0.62, 'io') * (1 - at(t, DOWN + 0.28, DOWN + 0.58, 'io')); guan(c, A, { look: lookUp }, { clip: 'up', phase: late });
+    const y = c.actor('yudi').at(A.throne).mood('端坐').alive({ blink: 0, drift: 0, breathe: 0.3 }); y.curtain({ sway: 0, calm: 1, tip: [5, 0.95 * exp(-max(0, t - b.at - 0.1) * 0.9) * sin(max(0, t - b.at - 0.1) * 11) * at(t, b.at + 0.02, b.at + 0.14)] }); c.say(y, '玉帝');
+    // 太白：站得比谁都直；从头到尾只有眼珠和嘴在动
+    const T = taibai(c).at(A.taibai).face([0.9, 0, 4.2]).cradle(1).mood('体面').alive({ blink: 0, breathe: 0.6 }), e = T.point('eye'), eye = e.clone(), look = (p, k) => T.gaze(p, k, { head: 0.06, chest: 0 });
+    look([eye.x + 1.6, eye.y + 0.04, eye.z + 5], 1); look([-1.0, 0.0, 1.6], at(t, 3.66, 3.76, 'out') * (1 - at(t, STOP + 0.06, STOP + 0.16))); look([1.4, 0.7, 0.4], at(t, a.at + 1.55, a.at + 1.66, 'out') * (1 - at(t, a.end - 0.18, a.end - 0.06)));
+    T.head({ pitch: 4 * at(t, a.at - 0.06, a.at + 0.2) * (1 - at(t, a.at + 0.7, a.at + 1.1)) }).expr({ blink: blinks(t, 0.6, STOP + 0.02, a.at + 1.5, a.end + 0.02), brow: 0.35 + 0.35 * win(t, 3.66, STOP + 0.1, 0.1) }); c.say(T, '太白金星', 0.8, 0.35);
+    if (t >= C1 && t < C2) { cv(c, mixCam(TB, TB2, at(t, C1 - 0.3, C2, 'lin'))); c.clip(0.2, 400); c.focus(T.point('eye'), 0.5); c.shadow([-2.5, 1.2, -1.6], 2.6); c.light(1, [-0.6, 2.3, 0.6], 0xfff0d8, 2.2, 6); c.rim({ int: 1.6 }); c.post({ exposure: 0.92 }); }
+    else if (near) { cv(c, mixCam(ZL, ZL2, at(t, C2, C3 + 0.3, 'lin'))); c.clip(0.2, 400); c.focus(A.nose, 0.4); c.shadow([0, 3, -8], 2.2); }
+    else dianA(c, s);
+    cutHere(c, t, C1, T); cutHere(c, t, C2, y); cutHere(c, t, C3);
+  },
+
+  // 3-2　南天门。11.4 秒，机位锁死
+  //  0–4.3      悟空坐在横搁的棍子上晃腿。太白背着手，两只帽翅从他腰后戳出来，他以为别人看不见      晃着的腿、藏不住的帽翅
+  //  0.5–2.3    “上天来，求什么？”  悟空停了东张西望，看他
+  //  2.55–4.2   “求盏灯，不走的。” 右手拢住一盏看不见的灯；说到“不走”，往下按了按
+  //  4.5–5.9    “有。”——帽子从背后绕出来，平托到他眼前；“先做官。”——举高，悟空的眼睛一路跟上去
+  //  5.95–6.05  一放，“噗”。帽子扣到肩。腿停在半空                                           静
+  //  6.55       两根翎子从帽顶“噌”地弹出来，颤
+  //  6.85       腿又晃起来
+  //  7.0        “大了。” 帽翅跟着字颤；7.5 帽子往左找找，7.85 往右找找，摆正
+  //  8.1–10.7   “帽子没错，是您小了。” 微微欠身，真心诚意
+  //  9.0        两根手指从帽檐底下伸出来，勾住，停；9.35 往上一扒，露出一只眼
+  //  10.95      那只眼看着我们，眨了一下
+  '3-2': (t, u, c) => {
+    const q0 = c.line(0), q1 = c.line(1), q2 = c.line(2), q3 = c.line(3), q4 = c.line(4), PU = q2.end + 0.16, POP = PU + 0.52, GO = POP + 0.32, s = c.set('nantianmen', { glow: 0.8 }), A = s.anchors;
+    // 腿：帽子扣下的一瞬停在半路，翎子弹出来以后接着晃
+    const ph = (min(t, PU) + max(0, t - GO)) * 5.2 + (t > PU ? 0 : 0), amp = 0.24 * (1 + 0.25 * at(t, q2.at, q2.at + 0.4)) , sw = sin(ph) * amp, sw2 = sin(ph - 2.6) * amp;
+    const w = wk(c), SX = -0.46, sq = hit(t, PU, 7) * (t > PU ? 1 : 0), puff = t > PU;
+    w.at(SX, A.seat[1] - 0.41 - 0.03 * sq, 0.02).face(14).pose('sit').lean([4 * sq, 0, 0]).leg('L', { p: [0.05, 0.20 + 0.05 * sw, 0.40 + sw], foot: [20 - 40 * sw, 5], air: true }).leg('R', { p: [0.05, 0.20 + 0.05 * sw2, 0.40 + sw2], foot: [20 - 40 * sw2, 5], air: true }).arm('LR', { p: [0.16, -0.66, 0.12], hand: 'grip' }).tail({ lift: -30, curl: 70, side: 30 });
+    w.hold('staff', 'R', { mode: 'free', pos: A.staffA, dir: [1, 0, 0], len: A.staffLen, thick: 1.4 });
+    const T0 = V(0.60, 0, 0.0), step = at(t, q2.at + 0.42, q2.at + 0.85) * (1 - at(t, PU + 0.35, PU + 0.95)), TP = T0.clone().add(V(-0.30 * step, 0, 0)), b = taibai(c).at(TP).face(-46).alive({ blink: 0 }).mood('体面');
+    const eT = V(TP.x - 0.1, 1.56, 0.1);
+    // 悟空的戏
+    w.mood('平静').expr({ smile: 0.45, blink: blinks(t, 0.35, 2.45, 4.35) }); w.gaze([-2.4, 2.6, 5], win(t, -9, 0.42, 0.12, 0.2) * 0.8).gaze(eT, at(t, q0.at - 0.12, q0.at + 0.2));
+    if (!puff) {
+      const lamp = at(t, q1.at + 0.15, q1.at + 0.5, 'out') * (1 - at(t, q1.end + 0.05, q1.end + 0.4)), press = at(t, q1.at + 0.95, q1.at + 1.15, 'out') - 0.5 * at(t, q1.at + 1.2, q1.at + 1.35) + 0.4 * at(t, q1.at + 1.38, q1.at + 1.5);
+      w.arm('R', { p: [0.42, 0.02 - 0.20 * press, 0.62], pole: [1, -0.8, 0], fingers: [-0.15, 0.85 - 0.75 * press, 0.5 + 0.4 * press], palm: [-0.35, 0.3 - 1.2 * press, 0.6], hand: 'claw' }, lamp); if (lamp > 0) w.gaze(w.point('handR').clone().add(V(0, 0.1, 0)), 0.8 * win(t, q1.at + 0.1, q1.at + 0.85, 0.15));
+      w.mood('得意', at(t, q2.at + 0.15, q2.at + 0.4)); // “有。” 这么痛快！
+    }
+    c.say(w, '悟空');
+    // 帽子：背后 → 从身侧绕出来 → 托到眼前 → 举高 → 扣下
+    const f = V(sin(-46 * DEG), 0, cos(-46 * DEG)), l = V(f.z, 0, -f.x), crown = w.point('crown').clone(), top = V(crown.x, crown.y + 0.18, crown.z), k1 = over(t, q2.at - 0.12, 0.5, 0.08), k2 = at(t, q2.at + 0.72, PU - 0.16, 'io'), k3 = at(t, PU - 0.09, PU, 'in3');
+    const ang = lerp(PI, 0, k1), r = lerp(0.24, 0.50, k1), P = TP.clone().addScaledVector(f, cos(ang) * r).addScaledVector(l, sin(ang) * 0.46); P.y = lerp(0.98, 1.18, k1) + 0.06 * sin(k1 * PI); P.lerp(top, k2); P.y += 0.10 * sin(k2 * PI);
+    const hy = lerp(-46, 0, k2), hr = [lerp(0, 0, k2), hy, 0];
+    if (!puff) {
+      const down = V(crown.x, crown.y - 0.44, crown.z + 0.03); P.lerp(down, k3); c.fx('guanmao', { pos: P, rot: hr, flap: 10 * sin(t * 9) * win(t, q2.at, PU, 0.3) });
+      w.gaze(P.clone().add(V(0, 0.1, 0)), at(t, q2.at + 0.18, q2.at + 0.4), { head: 0.9 }).mood('愣', at(t, q2.at + 0.95, q2.at + 1.2)).expr({ open: 0.25 * at(t, q2.at + 0.95, q2.at + 1.2) });
+    } else {
+      const turn = kf(t, [[q3.end + 0.04, 0], [q3.end + 0.2, 34, 'out'], [q3.end + 0.36, 30], [q3.end + 0.56, -34, 'out'], [q3.end + 0.74, -30], [q3.end + 0.92, 0]]) , lift = at(t, 9.42, 9.62, 'back') , talk = c.mouth('悟空');
+      w.mood('愣').hat({ on: 1, drop: 0.035 * sq + 0.02 * talk, turn, lift, hand: false, flap: 26 * hit(t, PU, 3.5) * cos((t - PU) * 22) + 16 * talk, pitch: 0 });
+      const hk = at(t, 8.98, 9.28, 'out'); if (hk > 0) w.arm('R', { p: w.point('maoyan').clone().add(V(0, -0.012 * (1 - lift), 0.012)), space: 'world', pole: [1, -0.8, 0.3], fingers: [0.05, 0.98, 0.05], palm: [-0.75, 0, -0.65], hand: [10, 12, 16, 34, 52, 84, 96, 3] }, hk);
+      if (t < POP) w.hide('lingL', 'lingR'); else for (const q of ['lingL', 'lingR']) w.strand(q).stiff(1.5);
+      w.gaze(eT, 1, { head: 0 }).gaze([0, 1.3, 6], at(t, q4.end + 0.02, q4.end + 0.12), { head: 0 }).expr({ blink: blinks(t, 9.72, q4.end + 0.24), wide: 0.5 });
+    }
+    // 太白的手
+    const hands = (k, H, yaw, up) => { const rr = V(cos(yaw * DEG), 0, -sin(yaw * DEG)); for (const [q, m] of [['L', 1], ['R', -1]]) b.arm(q, { p: H.clone().addScaledVector(rr, m * 0.20).add(V(0, -0.02, 0)), space: 'world', pole: [0.8, -1, 0], fingers: [-0.1, lerp(0.15, 0.5, up), 1], palm: [-0.4, 1, 0], hand: 'palm' }, k); };
+    b.back(1).lean([0, 0, 0]).pose({ lean: [6, 0, 0], spine: [4, 0, 0] }, at(t, q2.at + 0.4, q2.at + 0.8) * (1 - at(t, PU + 0.2, PU + 0.7)));
+    if (t < PU + 0.7) hands(at(t, q2.at + 0.2, q2.at + 0.42) * (1 - at(t, PU + 0.12, PU + 0.6)), puff ? V(crown.x, crown.y - 0.12, crown.z) : P, hy, k2); b.report(0.1, { k: at(t, PU + 0.35, PU + 0.9) }).pose({ lean: [15, 0, 0], head: [6, 0, 0] }, 0.9 * at(t, q4.at + 1.35, q4.at + 1.75));
+    idle(b, t, 0.5); b.gaze(w.point('eye'), 0.95).gaze([crown.x, 1.9, 0], win(t, q2.at + 0.8, PU + 0.05, 0.1)).expr({ blink: blinks(t, 1.1, 2.4, q2.at - 0.15, POP + 0.12, q4.at - 0.1, q4.end + 0.1) }); c.say(b, '太白金星');
+    // 机位：正面、对称、锁死。腿要看得见，头要够大
+    c.cam([0, 1.20, 4.55], [0, 1.30, 0], 22.5); c.clip(0.3, 1500); c.shadow([0, 1.1, 0], 1.9); c.focus([0, 1.4, 0.1], 0.35, 0.6); c.rays(A.glow, 0.05, [1, 0.94, 0.8], 0.7, 1.2); c.post({ exposure: 0.94 }); c.fill({ int: 1.35 });
+    c.fx('motes', { pos: [0, 2, -2], area: [7, 4, 6], n: 120, int: 0.5 });
+  },
+
+  // 3-3　天马监。11 秒
+  //  0–5.75     匀速横移，每一条辫子、每一个蝴蝶结都一样，整齐得让人难受
+  //  0.6–2.3    “它们多久没跑了？” 悟空看着马，手里转着那顶官帽
+  //  2.45–2.95  看也不看，随手一抛，帽子扣在一匹马头上。那匹马没有动                              马头上的官帽
+  //  2.65–5.58  太白背着手跟着：“天马懂规矩，从不乱跑。”  悟空在一条辫子前站住，歪头看那个结，伸出两根手指捏住
+  //  5.75       （话音刚落）一扯。光尾炸开十丈，两个人的衣带全横过去
+  //  6.12       切那匹马：先回头看自己的尾巴，再转回来，眼睛亮了
+  //  6.66       切悟空：两指塞进嘴里，呼哨（6.70）
+  //  6.98–8.85  全片第一次放开：五排栏门同时拍倒，万马迎面冲过来、从镜头上刷过去；切到云沿外，光的河涌上天
+  //  8.85       突然安静。胖马坐着，看看跑远的伙伴，看看悟空：我就不去了
+  //  8.95–9.5   悟空用肩膀拱，脚底打滑，拱不动 → 9.62 转过身换背顶 → 9.95 骨碌碌
+  //  10.35      滚出云沿，往右下掉下去；悟空一屁股坐倒，爬过去趴着往下看，挠挠头
+  '3-3': (t, u, c) => {
+    const q0 = c.line(0), q1 = c.line(1), tb = q1.end + 0.17, C1 = tb + 0.36, tw = tb + 0.95, C2 = tw - 0.05, C3 = tw + 0.28, C4 = C3 + 0.88, C5 = max(8.85, C4 + 0.9), run = t - (C3 - 0.10), HERO = 5, CAP = 4;
+    const part = t < C1 ? 0 : t < C2 ? 1 : t < C3 ? 2 : t < C4 ? 3 : t < C5 ? 4 : 5, late = part >= 5;
+    const s = c.set('mawu', { open: at(t, C3 - 0.12, C3 + 0.40, 'lin'), run: late ? 9 : run, horses: !late || run < 4, hide: late ? [] : [HERO, CAP], wind: 0.3 + 1.2 * at(t, C3, C3 + 0.4) * (late ? 0.3 : 1), edge: late, seaY: part >= 4 ? -38 : -20 }), A = s.anchors;
+    // 走位：匀速，站住
+    const X0 = -2.6, X1 = -9.05, tS = tb - 1.15, x = lerp(X0, X1, clamp(t / tS)), z = lerp(0.35, -0.98, at(t, tS - 1.6, tS)), dist = X0 - x + 0, still = at(t, tS - 0.05, tS + 0.25);
+    if (part <= 2) {
+      const w = wk(c), b = taibai(c), h = c.actor('tianma'), m = c.actor('tianma', 'mao'), pull = at(t, tb - 0.75, tb - 0.35), yank = at(t, tb, tb + 0.12, 'out'), blow = t > tb ? exp(-(t - tb) * 1.1) : 0;
+      const HS = A.stalls[HERO], MS = A.stalls[CAP];
+      h.at(HS[0], 0, HS[2]).face(90).mood('木然').alive({ blink: 0, breathe: t < tb ? 0.2 : 1, drift: 0 }); m.at(MS[0], 0, MS[2]).face(90).mood('木然').alive({ blink: 0, breathe: 0.2, drift: 0 });
+      // 炸开以后：先愣，回头看尾巴，再转回来，眼睛亮
+      if (t > tb) { const back = at(t, C1 + 0.02, C1 + 0.2, 'out') * (1 - at(t, C1 + 0.34, C1 + 0.5)); h.unbraid(t, tb, 22).mood('愣', at(t, tb + 0.05, tb + 0.15)).mood('醒', at(t, C1 + 0.36, C1 + 0.48)).head({ yaw: 62 * back, pitch: -6 * at(t, C1 + 0.36, C1 + 0.5) }).ears({ fwd: at(t, tb + 0.03, tb + 0.12) }).u('uGlow', 0.8 + 1.0 * hit(t, tb, 3) + 0.8 * at(t, C1 + 0.36, C1 + 0.5)); }
+      // 悟空
+      w.at(x, 0, z).face(-90 - 72 * at(t, tS - 0.35, tS + 0.05)).walk(dist, {}, 1 - still).mood('平静').expr({ blink: blinks(t, 0.45, 2.36, 4.1) }).tail({ lift: 20, curl: 120, side: -20 });
+      w.gaze([x - 1.2, 2.1, -3], win(t, -9, 2.45, 0.2, 0.25)).gaze(b.at(x + 1.5, 0, z + 0.6).point('eye'), win(t, 2.75, 3.7, 0.2, 0.2) * 0.8);
+      const flick = win(t, 2.32, 2.75, 0.14, 0.2), hatP = w.point('handR').clone();
+      w.arm('R', { p: [0.35, -0.55 + 0.05 * sin(t * 5), 0.35], pole: [1, -0.5, -0.3], hand: 'grip' }, 1 - at(t, 2.6, 2.9)).arm('R', { p: [0.55, 0.45, 0.35], pole: [1, -0.4, 0], fingers: [0.6, 0.5, 0.4], palm: [0, 0.5, 1], hand: 'palm' }, flick);
+      if (t > tS - 0.3) { const bow = h.point('bow').clone(), g = bow.clone().add(V(0.02, 0.02, 0.08)), away = g.clone().add(V(-0.35, 0.28, 0.75)); w.gaze(bow, at(t, tS - 0.35, tS - 0.1) * (1 - at(t, C1, C1 + 0.1))).head({ roll: -12 * win(t, tS, tb - 0.2, 0.2) }); w.arm('L', { p: t < tb ? g : g.lerp(away, yank), space: 'world', pole: [1, -0.5, 0], fingers: [0, 0.3, 1], palm: [-0.6, -0.4, 0], hand: 'pinchShut' }, pull * (1 - at(t, tb + 0.3, tb + 0.6))).mood('坏笑', at(t, tb - 0.55, tb - 0.3)).mood('大笑', at(t, tb + 0.1, tb + 0.3)); }
+      c.say(w, '悟空');
+      // 官帽：拎着 → 随手一抛 → 端端正正扣在马头上
+      const ct = m.point('crownTop').clone().add(V(-0.02, 0.0, 0)), k = clamp((t - 2.5) / 0.46), hp = w.point('handR').clone().add(V(0, -0.12, 0)), Pm = ct.clone().add(V(0, 0.02, 0)), P = k <= 0 ? hp : hp.lerp(Pm, k); P.y += 0.55 * sin(k * PI) * (k < 1 ? 1 : 0);
+      c.fx('guanmao', { pos: P, rot: [0, k < 1 ? lerp(-90, 450, smooth(k)) : 90, k <= 0 ? 80 : 80 * (1 - k) * 0 + 14 * hit(t, 2.96, 6) * sin((t - 2.96) * 20) * (k >= 1 ? 1 : 0)], scale: 1.0, flap: k >= 1 ? 26 * hit(t, 2.96, 3) * cos((t - 2.96) * 20) : 0 });
+      // 太白
+      b.at(x + 1.5, 0, z + 0.62).face(-90 - 30 * still).stroll(dist, { }).mood('体面').expr({ blink: blinks(t, 1.4, 2.5, 4.0, q1.end - 0.1) }).gaze(w.point('head'), 0.75).gaze(h.point('bow'), at(t, tb, tb + 0.15)).mood('心虚', at(t, tb + 0.06, tb + 0.2)); if (still > 0) b.pose({ lean: [2, 0, 0] }, still * 0.5); c.say(b, '太白金星');
+      if (blow > 0) c.wind(-1, 0.15, 0.5, 0.4 + 7 * blow);
+      // 机位
+      if (part === 0) { const cx = x + 0.75, k5 = 1.0; cv(c, { p: [cx + 0.25, 1.35, 7.0], l: [cx - 0.1, 1.46, -1], fov: 22 }); c.shadow([x, 0.9, -1], 4.6); c.focus([x, 1.2, z], 0.25, 0.6); c.shake(0.12 * hit(t, tb, 4)); }
+      if (part === 1) { const e = V(HS[0] + 1.0, 2.0, HS[2]); cv(c, mixCam({ p: [e.x + 2.0, 1.95, e.z + 2.6], l: [e.x - 0.1, 1.98, e.z], fov: 24 }, { p: [e.x + 1.8, 1.95, e.z + 2.35], l: [e.x - 0.05, 2.0, e.z], fov: 22 }, at(t, C1, C2, 'lin'))); c.shadow(e, 1.6); c.focus(h.point('eye'), 0.4); }
+      if (part === 2) { w.at(X1, 0, -0.7).face(40).pose('proud').mood('坏笑').arm('R', { space: 'head', p: [0.16, -0.78, 1.12], pole: [1, -0.5, 0.1], fingers: [-0.6, 0.55, -0.55], palm: [0.1, 0, -1], hand: 'pinchShut' }).gaze([X1 + 3, 2.2, 6], 1).expr({ pucker: 0.9, squint: 0.3 }); const e = w.point('eye'); cv(c, { p: [e.x + 0.85, e.y - 0.02, e.z + 1.25], l: [e.x + 0.02, e.y - 0.05, e.z], fov: 26 }); c.shadow(e, 0.7); c.focus(e, 0.4); }
+      cutHere(c, t, C1, h); cutHere(c, t, C2, w); if (part === 2) h.root.visible = true;
+    } else if (part <= 4) {
+      // 五排栏门同时拍倒；万马迎面冲来
+      const w = wk(c), hop = max(0, sin((t - C3) * 9)) * 0.35;
+      const k3 = at(t, C3, C4, 'lin');
+      if (part === 3) { cv(c, mixCam({ p: [13.0, 0.75, 1.5], l: [4, 1.7, -2.6], fov: 46 }, { p: [13.6, 0.7, 1.6], l: [4, 2.0, -2.4], fov: 50 }, k3)); c.shadow([7, 1, -1], 7); w.root.visible = false; }
+      else { const k4 = at(t, C4, C5, 'out'); cv(c, mixCam({ p: [24, 3.2, 14], l: [10, 4.0, -8], fov: 48 }, { p: [22, 4.6, 17], l: [16, 7.0, -14], fov: 50 }, k4)); w.at(A.edge[0] - 1.0, hop, 2.2).face(60).pose('cheer').mood('大笑'); c.shadow([12, 1, 1], 6); }
+      c.clip(0.12, 1500);
+      const d = 34 + max(0, run) * 34, P = { path: [[-60, 1.5, -20], [-20, 1.8, -13], [8, 2.2, -11], [24, 4.2, -17], [44, 10, -38], [70, 20, -78], [118, 34, -140], [190, 60, -230]], dist: d, wave: 1.2 }; if (part === 4) { c.fx('tianmaqun', { ...P, n: 90, len: 60, spread: [2.6, 1.1], tail: 8, glow: 1.3 }); c.fx('tianmaqun', { ...P, key: 'he', dist: d + 4, n: 520, len: 130, spread: [4.6, 2.2], tail: 14, body: false, width: 1.1, glow: 1.15 }); }
+      c.post({ radial: 0.12 * win(t, C3 + 0.1, C5, 0.3), mblur: 0.55 }); c.shake(0.09 * (1 - k3 * 0.5) + 0.05); c.focus([8, 1.4, -1], 0.12); cutHere(c, t, C3); cutHere(c, t, C4, w);
+    } else {
+      // 胖马。音乐早跑远了，只剩它俩
+      const T1 = C5 + 0.62, T2 = C5 + 1.08, q = at(t, T2, T2 + 0.72, 'in'), R = A.roll(q), g = c.actor('pangma').look('braided'), w = wk(c), heave = at(t, T1 + 0.2, T2, 'io'), strain = win(t, C5 - 1, T1 - 0.05, 0.1), jig = strain * sin(t * 60) * 0.006;
+      g.at(R.p[0] + jig + 0.05 * heave * (q > 0 ? 0 : 1), R.p[1], R.p[2]).face(90).pose('sit').mood('不情愿').alive({ blink: 0 }).gaze([60, 14, -60], win(t, -9, C5 + 0.26, 0.1, 0.16)).expr({ blink: blink(t, C5 + 0.24) });
+      const far = V(A.push[0] - 0.1, 1.15, A.push[2] + 0.35); if (q <= 0) g.gaze(far, at(t, C5 + 0.2, C5 + 0.42)); g.mood('惊', at(t, T2 - 0.1, T2 + 0.06)); if (q > 0) g.roll(R.dist / 3.1, { k: at(q, 0, 0.12) });
+      const back = at(t, T1 - 0.06, T1 + 0.16), fall = at(t, T2 + 0.04, T2 + 0.26, 'in'), crawl = at(t, T2 + 0.42, T2 + 0.72), wx = A.push[0] + 0.34 + jig;
+      w.at(lerp(wx + 0.05 * heave, A.edge[0] - 0.98, crawl), 0, A.push[2]).mood('用力');
+      w.face(lerp(90, 270, back)); const slip = strain * 1; w.pose('push').lean([10, -28, 0]).pose({ legL: { p: [0.08, 0.10 * max(0, sin(t * 22)) * slip, -0.2 - 0.25 * sin(t * 22) * slip], foot: [20, 6] }, legR: { p: [0.14, 0.10 * max(0, -sin(t * 22)) * slip, -0.6 + 0.25 * sin(t * 22) * slip], foot: [36, 16] } }, 1);
+      w.pose({ hips: [0, -0.42, -0.16], lean: [-24, 0, 0], spine: [4, 0, 0], head: [10, 0, 0], armL: { p: [0.5, -0.5, -0.4], hand: 'palm' }, armR: { p: [0.5, -0.5, -0.4], hand: 'palm' }, legL: { p: [0.14, 0, 0.62], foot: [-8, 10] }, legR: { p: [0.14, 0, 0.42 + 0.2 * heave], foot: [-8, 10] } }, back);
+      w.pose('fallen', fall * (1 - crawl)); if (crawl > 0) w.face(lerp(270, 90, at(crawl, 0, 0.6))).pose('crawl', crawl).gaze(V(A.edge[0] + 2.4, -4, 0.9), crawl).mood('愣', crawl).arm('R', { p: [1.24, 0.62, 0.08], space: 'head', pole: [1, -0.1, 0.1], fingers: [-0.8, 0.45, -0.25], palm: [-0.5, -0.85, 0], hand: 'claw' }, at(t, T2 + 0.72, T2 + 0.9));
+      const v = s.cams['3-3'].c; cv(c, { p: [v.p[0] - 0.6, 1.35, 6.9], l: [v.l[0] - 0.9, 1.05, 0], fov: 26 }); c.clip(0.3, 1500); c.shadow([A.edge[0] - 2, 0.8, 0], 3); c.focus([A.edge[0] - 2, 0.8, 0.6], 0.25, 0.7); cutHere(c, t, C5, w, g);
+      const d = 90 + run * 26; c.fx('tianmaqun', { path: [[-60, 1.5, -20], [-20, 1.8, -13], [8, 2.2, -11], [24, 4.2, -17], [44, 10, -38], [70, 20, -78], [118, 34, -140], [190, 60, -230]], dist: d, wave: 1.2, n: 200, len: 60, spread: [4.6, 2.2], tail: 9, body: false, glow: 0.9 });
+    }
+    c.fx('motes', { pos: [x, 2, -1], area: [14, 5, 9], n: 120, int: 0.5 });
+  },
+
+  // 3-4　殿A 第二次。10.2 秒
+  //  0–0.95     万匹彗星从左到右穿殿而过，帽子奏折全横着飞；仙官纹丝不动
+  //  0.95–1.85  切太白：胡子吹成水平，抽在自己脸上；帽子一点一点歪过去。他目视前方
+  //  1.85–3.3   殿A。最后几匹过完，轰然收净。真静。2.62 一只官靴从天上掉下来，“嗒”，立正，晃一晃，站直
+  //  3.32–5.45  太白：帽子歪着，他假装没歪。“陛下，马全放了。” 说完，帽子又往下滑了一指
+  //  5.45–7.1   珠帘还在晃，晃到一半，“朕让他放的。”
+  //  7.1–9.6    靴子正中，御座在它后面。最后一顶官帽从天上飘下来，端端正正扣在靴子上。“升他，齐天大圣。”
+  //  9.6–10.2   殿A。满殿仙官整整齐齐，向那只戴着帽子的靴子鞠躬；慢的还是那一位
+  '3-4': (t, u, c) => {
+    const a = c.line(0), b = c.line(1), d = c.line(2), C1 = 0.95, C2 = 1.86, C3 = a.at - 0.2, C4 = b.at - 0.42, C5 = b.end + 0.14, C6 = d.end + 0.06, DROP = 2.86, HAT = d.at - 0.13, BOOT = V(0, 0, 3.4);
+    const k = win(t, -9, 2.35, 0.5), g = max(k, 0), s = c.set('lingxiao', { wind: k, sway: max(0.5 * hit(t, 2.2, 0.8), 0.35 * k) }), A = s.anchors, part = t < C1 ? 0 : t < C2 ? 1 : t < C3 ? 2 : t < C4 ? 3 : t < C5 ? 4 : t < C6 ? 5 : 6, wide = part === 0 || part === 2 || part === 6;
+    const mao = c.fx('maofei', { places: A.officials, t, t0: 0.05, avoid: [0, 3.4, 1.35] }), bow = at(t, C6 + 0.08, C6 + 0.36), late = at(t, C6 + 0.32, C6 + 0.62);
+    guan(c, A, { wind: 1.25 * k * (0.8 + 0.2 * sin(t * 9)), off: mao.off, bow }, bow > 0 ? { clip: 'nod', phase: late } : null);
+    // 马群：从左柱后冲进来，右柱后冲出去
+    if (t < 3.2) { const run = { path: [[-70, 3.2, -4.5], [-20, 3.0, -2.6], [0, 3.6, -1.6], [20, 3.2, -2.8], [80, 3.8, -5]], dist: 62 + t * 40, wave: 1.3 };
+      c.fx('tianmaqun', { ...run, n: 95, len: 70, spread: [2.4, 1.7], tail: 5, scale: 1.45, glow: 1.7, width: 0.8 }); c.fx('tianmaqun', { ...run, key: 'wei', n: 170, len: 70, spread: [3.0, 2.6], tail: 20, body: false, width: 0.38, glow: 1.5, wave: 4 }); if (part !== 1) c.fx('motes', { key: 'xing', pos: [0, 3.4, -1], area: [13, 3, 4], n: 420, colors: [0xbfe4ff, 0xffffff, 0x7fc0ff], int: 2.4 * k, k: 1 }); }
+    if (k > 0) { c.light(0, [-4 + 6 * sin(t * 5), 4.2, 0], 0x8fd0ff, 42 * k, 26); c.light(1, [5 - 5 * sin(t * 4), 4.2, -1], 0x8fd0ff, 42 * k, 26); if (wide) c.shake(0.05 * k); c.look({ key: { int: 0.55 }, hemi: { int: 0.42 }, env: { k: 0.3 }, post: { exposure: 0.72, con: 1.2 } }, k); s.set({ glow: 1 - 0.45 * k }, c); }
+    // 太白
+    const tilt = -0.95 * at(t, C1 + 0.1, C2 + 0.2) - 0.35 * at(t, a.end + 0.03, a.end + 0.16, 'in') , T = taibai(c).at(A.taibai).face([0.9, 0, 4.2]).cradle(1).mood('装没看见').alive({ blink: 0, breathe: 0.5 }).hat(tilt), e = T.point('eye').clone();
+    T.gaze([e.x + 1.6, e.y + 0.05, e.z + 5], 1, { head: 0.05, chest: 0 }).gaze([e.x + 0.9, e.y + 1.6, e.z + 2], win(t, a.end + 0.08, a.end + 0.34, 0.05), { head: 0, chest: 0 }).expr({ blink: blinks(t, 1.3, 1.62, a.at - 0.12, a.end + 0.36), squint: 0.5 * k }); c.say(T, '太白金星', 0.8, 0.3); if (k > 0) c.wind(1, 0.12, 0.1, 9 * k);
+    const cs = hit(t, 2.3, 0.42), y = c.actor('yudi').at(A.throne).mood('端坐').alive({ blink: 0, drift: 0, breathe: 0.3 }); y.curtain({ sway: 0.1 + 0.9 * max(k, cs * (1 - at(t, 6.6, 8.5))), gust: 1.5 * k + 0.9 * (t > 2.3 ? cs : 0) * (1 - at(t, 6.2, 7.6)), calm: at(t, 7, 9) }); c.say(y, '玉帝');
+    // 靴子，和最后那顶帽子
+    if (t > DROP - 0.42) { const x = clamp((t - DROP + 0.42) / 0.42), after = t - DROP, hop = after > 0 && after < 0.2 ? 0.16 * sin((after / 0.2) * PI) : 0, w2 = after > 0 ? 0.30 * exp(-after * 5) * sin(after * 19) : 0, hs = t > HAT ? hit(t, HAT, 9) : 0; c.fx('a3_xue', { p: V(BOOT.x, 7.5 * (1 - x * x) + hop, BOOT.z), ry: 0, rz: (1 - x) * 5 + w2, rx: (1 - x) * 3, sq: 0.12 * hs + 0.1 * hit(t, DROP, 14) }); }
+    if (t > C5 - 0.4) { const x = clamp((t - (C5 - 0.35)) / (HAT - C5 + 0.35)), n = t - HAT, y1 = 0.30, P = V(BOOT.x + 0.38 * sin((1 - x) * 7) * (1 - x), lerp(1.95, y1, x) , BOOT.z - 0.028); c.fx('guanmao', { pos: P, scale: 0.62, rot: [0, 40 * (1 - x) * sin((1 - x) * 5), 26 * cos((1 - x) * 7) * (1 - x) * (x < 1 ? 1 : 0)], flap: n > 0 ? 24 * exp(-n * 4) * cos(n * 20) : 12 * sin(t * 8) }); }
+    if (part === 1) { cv(c, mixCam(TB, TB2, at(t, C1, C2, 'lin'))); c.clip(0.2, 400); c.focus(e, 0.35); c.shadow([-2.5, 1.2, -1.6], 2.6); c.shake(0.012 * k); c.light(2, [-1.0, 1.9, 0.9], 0xbfe0ff, 3.5, 5); }
+    else if (part === 3) { cv(c, mixCam(TB2, { ...TB2, fov: 11.2 }, at(t, C3, C4, 'lin'))); c.clip(0.2, 400); c.focus(e, 0.5); c.shadow([-2.5, 1.2, -1.6], 2.6); c.light(2, [-0.6, 2.3, 0.6], 0xfff0d8, 2.2, 6); c.post({ exposure: 0.92 }); }
+    else if (part === 4) { cv(c, mixCam(ZL, ZL2, 0.5 + 0.4 * at(t, C4, C5, 'lin'))); c.clip(0.2, 400); c.focus(A.nose, 0.4); c.shadow([0, 3, -8], 2.2); }
+    else if (part === 5) { cv(c, { p: [0, 0.52, 8.2], l: [0, 1.55, -8], fov: 17 }); c.clip(0.2, 400); c.focus(BOOT.clone().add(V(0, 0.3, 0)), 0.25); c.shadow([0, 1, 1], 5); c.mirror(0, 1); }
+    else dianA(c, s);
+    for (const [T0, ...ws] of [[C1, T], [C2], [C3, T], [C4], [C5], [C6]]) cutHere(c, t, T0, ...ws);
+  },
+
+  // 3-5　花果山，流星夜。6 秒
+  //  0–1.5      小猴的脸。光一明一灭地扫过他；嘴慢慢张开。他以为是大王寄回来的                    他的眼睛
+  //  1.6        “大王！” 朝天上喊，跳了起来
+  //  2.15       切到他背后，低机位缓缓升起，满天流星；他挥着两只手，边跳边喊。群猴一只只从石头后面探头、互相挤
+  //  3.3–4.3    一颗又圆又慢的，歪歪扭扭往右下掉
+  //  4.3、4.95  “咚”，弹一下，再“咚”，落到山背后。山脊透出一小团冰蓝，留着，一呼一吸
+  '3-5': (t, u, c) => {
+    const L = c.line(0), C1 = L.end + 0.1, D1 = 4.3, D2 = 4.95, near = t < C1;
+    const s = c.set('huaguo', { mode: 'night', petals: 0, rain: at(t, -0.3, 0.6), rainT: t + 0.4 }), fl = clamp(0.62 + 0.3 * sin(c.T * 17) * sin(c.T * 9.3) + 0.35 * wob(c.T * 5, 2)) * at(t, -0.1, 0.5);
+    c.key({ dir: near ? [-0.55, 0.7, 0.35] : [-0.45, 0.75, -0.5], col: 0x9cc4ff, int: 0.25 + 2.2 * fl }); c.hemi({ sky: 0x7fa8f0, gnd: 0x20243a, int: 0.1 + 0.28 * at(t, 0, 0.6) }); c.rim({ col: 0xb0d0ff, int: 0.35 + 1.5 * fl }); c.fog({ col: 0x10203e, dens: 0.0085 });
+    const Z = 1.9, X = 0.55, G = s.height(X, Z), jump = near ? at(t, L.at - 0.04, L.at + 0.12, 'out') * (1 - at(t, L.at + 0.12, L.at + 0.32, 'in')) : max(0, sin((t - C1) * 8.6)) * (1 - at(t, 4.0, 4.4)), up = at(t, 0.85, 1.35);
+    const x = kid(c).at(X, G + 0.16 * jump, Z).face(near ? [-6, 0, 12] : [-4, 0, -9]).pose('houSit').pose('houStand', up).pose('houLookup', up * 0.8).mood('好奇').mood('盼', at(t, 0.3, 0.9)).alive({ blink: 0 });
+    c.fx('motes', { pos: [0, 1.4, 1], area: [7, 3, 6], n: 90, int: 0.35 });
+    x.gaze(near ? [-7, 16, 14] : [6, 22, -40], at(t, 0.05, 0.35)).expr({ open: 0.34 * at(t, 0.5, 1.35), wide: 0.5 * at(t, 0.3, 0.9), smile: 0.5 * at(t, 1.0, 1.5), blink: blinks(t, 0.12) });
+    if (!near) { const wv = sin(t * 13); for (const q of ['L', 'R']) x.arm(q, { p: [0.42 + 0.16 * wv * (q === 'L' ? 1 : -1), 0.86, 0.1], pole: [1, 0, 0], fingers: [0.3 * wv, 1, 0.1], palm: [0, 0, 1], hand: 'palm' }, 1 - at(t, 4.25, 4.5)); x.gaze([7, 1.5, -20], at(t, 4.1, 4.3)); }
+    c.say(x, '小猴', 1);
+    const P = [[-3.6, -1.6, 0.4], [-3.1, -1.9, 0.75], [-4.7, -0.9, 1.0], [2.6, -2.6, 0.55], [3.2, -2.3, 0.95], [1.7, -3.6, 1.2], [-0.6, -4.4, 1.5], [4.6, -3.2, 0.8]]; c.fx('houqun', { list: P.map(([a, b, T0]) => ({ pos: [a, s.height(a, b), b], yaw: 200 + 20 * hash(a), clip: 'peek', phase: at(t, C1 + T0 - 0.3, C1 + T0 + 0.4, 'lin'), rate: 0 })) });
+    // 又圆又慢的那一颗
+    const m = clamp((t - 3.1) / (D1 - 3.1)), h = clamp((t - D1) / (D2 - D1)), glow = at(t, D2, D2 + 0.2), R1 = V(6.2, 1.2, -20), R2 = V(8.0, 0.0, -20), pp = t < D1 ? V(lerp(-10, R1.x, m) + 0.5 * sin(m * 13), lerp(17, R1.y, m * m), -20) : V(lerp(R1.x, R2.x, h), lerp(R1.y, R2.y, h) + 7 * h * (1 - h), -20);
+    if (t > 3.1) c.fx('huaguo_dian', { p: pp, r: t < D2 ? 0.42 : 1.1, k: t < D2 ? 1.3 : 0.9 * (0.75 + 0.25 * sin(t * 3)), col: [0.45, 0.75, 1] });
+    c.bang(D1, 0.08, 6, [0.5, 0.7, 1]); c.shake(0.05 * hit(t, D1, 5) + 0.03 * hit(t, D2, 5));
+    if (near) { const e = V(X, G + lerp(0.5, 0.72, up), Z); cv(c, { p: [X - 0.45, G + 0.42, Z + 1.35], l: [e.x, e.y + 0.02, e.z], fov: 26 }); c.clip(0.06, 1500); c.focus(x.point('eye'), 0.35); c.shadow([X, G + 0.5, Z], 0.8); }
+    else { const q = at(t, C1 - 0.4, 5.4, 'io'); cv(c, { p: [1.55, s.height(1.55, 4.2) + lerp(0.42, 1.05, q), lerp(4.0, 4.5, q)], l: [0.6, lerp(1.7, 3.0, q), -4], fov: 54 }); c.clip(0.06, 1500); c.shadow([0.4, 0.6, 0.5], 5); c.focus(x.point('eye'), 0.1); }
+    cutHere(c, t, C1, x);
+  },
 };

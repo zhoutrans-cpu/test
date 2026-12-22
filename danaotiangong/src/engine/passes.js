@@ -22,7 +22,7 @@ export const lodEager = (v) => { ST.eager = v; };
 let wk = null, seq = 0; const FLY = new Map();
 function worker() {
   if (wk !== null) return wk; try { const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })); wk = new Worker(url); } catch { return (wk = false); }
-  wk.onmessage = ({ data }) => { const e = FLY.get(data.id); FLY.delete(data.id); if (!e) return; e.lv = data.lv.map(([ix, err]) => ({ index: new THREE.BufferAttribute(e.small ? new Uint16Array(ix) : ix, 1), err, tri: ix.length / 3 })); e.ready = true; e.g = null; };
+  wk.onmessage = ({ data }) => { const e = FLY.get(data.id); FLY.delete(data.id); if (!e) return; e.lv = data.lv.map(([ix, err]) => ({ index: new THREE.BufferAttribute(e.small ? new Uint16Array(ix) : ix, 1), err: err * e.slack, tri: ix.length / 3 })); e.ready = true; e.g = null; };
   wk.onerror = () => { const l = [...FLY.values()]; FLY.clear(); wk = false; JOBS.push(...l); }; return wk; // 有的页面不许开后台线程，那就退回主线程切小片算
 }
 export const lodPending = () => JOBS.length + FLY.size;
@@ -43,7 +43,7 @@ function build(e) {
     for (const k of RATIO) {
       const tgt = Math.floor((n * k) / 3) * 3; if (tgt < 24) break;
       const [ix, err] = useN ? Simp.simplifyWithAttributes(idx, P, 3, N.array, 3, [0.008, 0.008, 0.008], null, tgt, 1) : Simp.simplify(idx, P, 3, tgt, 1);
-      if (ix.length > last * 0.82 || !ix.length) break; last = ix.length; const a = src instanceof Uint16Array ? new Uint16Array(ix) : ix.slice(); e.lv.push({ index: new THREE.BufferAttribute(a, 1), err: err * sc, tri: ix.length / 3 });
+      if (ix.length > last * 0.82 || !ix.length) break; last = ix.length; const a = src instanceof Uint16Array ? new Uint16Array(ix) : ix.slice(); e.lv.push({ index: new THREE.BufferAttribute(a, 1), err: err * sc * e.slack, tri: ix.length / 3 });
     }
   } catch (x) { console.warn('减面失败，用原网格：', x.message); }
   ST.tris += n / 3; ST.ms += performance.now() - t0;
@@ -60,7 +60,7 @@ const NONE = [];
 function levels(g, min) {
   if (!simp || triOf(g) < min) return NONE; let e = CACHE.get(g.index), pv = g.attributes.position.version; if (e) { if (e.pv !== pv && !e.grid && ++e.moved > 6) e.lv = NONE; e.pv = pv; return e.ready ? e.lv : NONE; }
   const G = g.userData.grid; if (G) { CACHE.set(g.index, (e = { lv: grid(g, G), ready: true, grid: true })); return e.lv; } const pose = g.userData.pose, q = pose && pose.index === g.index ? pose : g; if (!simple(q)) return NONE;
-  e = { g: q, lv: NONE, ready: false, pv, moved: 0, grid: q !== g }; CACHE.set(g.index, e); if (ST.eager) { build(e); return e.lv; } JOBS.push(e); return NONE;
+  e = { g: q, lv: NONE, ready: false, pv, moved: 0, grid: q !== g, slack: q !== g ? 5 : 1 }; /* 照静止形状减的，换个姿势误差会变大，留足余量 */ CACHE.set(g.index, e); if (ST.eager) { build(e); return e.lv; } JOBS.push(e); return NONE;
 }
 window.__lv = (g) => levels(g, 60); // 体检工具看减面表用
 /** 允许误差 err（几何自身单位）时该用第几档：-1 原网格 */
@@ -110,7 +110,7 @@ export class Passes {
     this.restore(); for (const o of this.group.children) if (kind !== 'shadow' || o.userData.kind === kind) o.visible = false; if (!this.on) return;
     const st = this.st, K = KINDS[kind], shadow = K === 2, bias = Q.lod ?? 1, H = st.post.h; let vp, pxm, cp, thr, tiny;
     if (shadow) { st.key.shadow.updateMatrices(st.key, cam); cam = st.key.shadow.camera; pxm = Q.shadow / (cam.right - cam.left); thr = 1.1 * Math.sqrt(bias); tiny = 2 * bias; }
-    else { pxm = H / 2 / Math.tan((cam.fov * Math.PI) / 360); cp = _v.setFromMatrixPosition(cam.matrixWorld).clone(); thr = (K ? 3 : 0.75) * bias; tiny = K ? 12 * bias : 0.8; }
+    else { pxm = H / 2 / Math.tan((cam.fov * Math.PI) / 360); cp = _v.setFromMatrixPosition(cam.matrixWorld).clone(); thr = (K ? 3 : 0.75) * bias; tiny = K ? 14 * bias : 0.8; }
     // 影子的轮廓用不着比它的主人在画面里更细：离镜头远的东西，影子跟着放宽
     const eye = _e.setFromMatrixPosition(st.camera.matrixWorld), epx = H / 2 / Math.tan((st.camera.fov * Math.PI) / 360) / bias, loose = shadow ? (c, r) => Math.min(12, Math.max(1, (Math.max(st.camera.near, eye.distanceTo(c) - r) / epx) * pxm / thr)) : null;
     vp = _m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _f.setFromProjectionMatrix(vp, cam.coordinateSystem, cam.reversedDepth); const near = cam.near, groups = new Map(), actors = new Map(), mask = cam.layers.mask;

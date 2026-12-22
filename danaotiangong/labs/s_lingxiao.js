@@ -24,7 +24,7 @@ export default { shots: [
   S('3-4', (t, u, c) => {
     const k = win(t, -9, 2.3, 0.5), s = c.set('lingxiao', { wind: k, sway: Math.max(0.5 * hit(t, 2.2, 0.8), 0.35 * k) }), A = s.anchors; dianA(c, s);
     // 帽子从各人头上飞走、落一地；百官头上从此只剩发髻
-    const mao = c.fx('guanmao', { places: A.officials, t, t0: 0.05, avoid: [0.95, 3.4, 1.25] }); guan(c, s, 0, 1.25 * k * (0.8 + 0.2 * Math.sin(t * 9)), { off: mao.off, bow: 0.55 * at(t, 4.3, 5.0) });
+    const mao = c.fx('maofei', { places: A.officials, t, t0: 0.05, avoid: [0.95, 3.4, 1.25] }); guan(c, s, 0, 1.25 * k * (0.8 + 0.2 * Math.sin(t * 9)), { off: mao.off, bow: 0.55 * at(t, 4.3, 5.0) });
     taibai(c, A.taibai, 0.5)?.hat?.(0.7 * at(t, 1.5, 2.3)); yudi(c, s).curtain({ sway: 0.25 + 0.75 * k, gust: 1.5 * k + 0.5 * hit(t, 2.3, 1.2) });
     // 彗星一样的马群：从左边柱后冲进来、右边柱后冲出去，两秒多过完。冰身压在前，光尾压在后
     if (t < 3.2) { const run = { path: [[-70, 3.2, -4.5], [-20, 3.0, -2.6], [0, 3.6, -1.6], [20, 3.2, -2.8], [80, 3.8, -5]], dist: 62 + t * 40, wave: 1.3 };
