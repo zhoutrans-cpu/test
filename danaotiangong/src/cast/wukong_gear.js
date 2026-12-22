@@ -14,6 +14,8 @@ import * as K from './kit.js';
 import bin from '../assets/mesh/wukong_gear.bin';
 import { ZHU_GLSL, YUNLEI, zhuTex } from '../sets/kit/dinghai.js';
 import { pitWhole, pitMat } from '../sets/kit/peachsprout.js';
+import { Zhiduo } from './zhiduo.js';
+import { lite } from '../engine/passes.js';
 
 const D = Math.PI / 180, F = (x) => ({ value: x }), V2 = (a) => new THREE.Vector2(a[0], a[1]);
 const ss = (a, b, x) => smooth(clamp((x - a) / (b - a)));
@@ -181,6 +183,31 @@ vec3 tiger(vec3 p, vec2 uv, out float blk){ vec2 q=p.xy; float w=vnoise2(q*vec2(
   blk=(1.-smoothstep(wd-.12,wd+.08,f))*brk; vec3 y0=mix(vec3(.4,.225,.035),vec3(.56,.35,.08),vnoise2(q*5.+3.)); float e=smoothstep(.8,1.,uv.y+.06*vnoise2(q*vec2(26.,8.))); float s=smoothstep(.06,.0,min(uv.x,1.-uv.x)); y0=mix(y0,vec3(.72,.62,.44),max(e*.85,s*.7)); blk*=1.-.35*max(e,s); return mix(y0,vec3(.022,.014,.01),blk); }`;
 const huMat = () => mat({ color: 0xffffff, roughness: 0.9, rest: true, side: THREE.DoubleSide, rim: 0.6, sss: 0x2a1404, uniforms: { uSoot: F(0) }, decl: `uniform float uSoot;${TIGER}`, surf: 'float b; vec3 c=tiger(p,uv,b); float st=vnoise(vec3(p.x*700.,p.y*120.,0.))*lod(300.); c*=.7+.5*st; if(!gl_FrontFacing) c=vec3(.17,.11,.065)*(.8+.4*vnoise(p*40.)); s.col=c*(1.-.6*uSoot*vnoise(p*30.)); s.h=st*.0006;' });
 
+// —— 直裰的布。p 是纸样坐标（米）：x 向他左手，肩袖缝在 ±.25，袖口在 ±.70；y 上缘 1.186 是肩线；z>0 前片。领襟（bk.z=1）的 p 是（沿领走多远，离里边多远）
+const ZD = globalThis.__ZD || { bu: 0x9faab0, bu2: 0x5d7182, ling: 0x5b6f80, ling2: 0x46586a, sss: 0x1c2024, sheen: 0x8b949c };
+const ZHI = /* glsl */`{
+  float L=smoothstep(.4,.6,bk.z), nei=step(7.,uv.x)*(1.-L); vec2 t=p.xy; float hou=step(p.z,0.);
+  /* 粗布：一根根纱粗细不匀，横竖都有结子；再细就看得见平纹。远了自己淡掉 */
+  float kn=lod(300.), kw=lod(430.), kc=lod(70.); float a1=vnoise(vec3(t.x*22.,t.y*330.,1.)), a2=vnoise(vec3(t.x*22.,t.y*330.+.5,1.)), b1=vnoise(vec3(t.x*330.,t.y*22.,7.)), b2=vnoise(vec3(t.x*330.+.5,t.y*22.,7.)); vec2 w=t*1351.; vec2 sw=sin(w), cw=cos(w);
+  /* 洗过太多回的布：细碎的死褶 */ vec2 o=t*34.+.7*vec2(a1,b1)*kn; float c0=vnoise(vec3(o,p.z*9.)), cx=vnoise(vec3(o.x+.22,o.y,p.z*9.))-c0, cy=vnoise(vec3(o.x,o.y+.22,p.z*9.))-c0, cs=sign(c0-.5)*smoothstep(0.,.10,abs(c0-.5));
+  float wa=vnoise(vec3(t*8.,p.z*7.+2.)), wb=vnoise(vec3(t*2.6,p.z*3.+5.));
+  vec3 c=s.col; c/=pow(mix(vec3(.42,.4,.48),vec3(1.),smoothstep(.27,.7,bk.y)*.55+.45)*mix(.55,1.,smoothstep(0.,.75,bk.x)),vec3(.62)); /* clothMat 压褶谷压得重，竖褶一多就像条纹布：还回六成，明暗主要交给法线和影子 */
+  c*=1.+kn*(.36*(a1-.5)+.28*(b1-.5))+kw*.20*sw.x*sw.y; c*=.86+.18*wa+.10*wb; c*=mix(1.,.97+.05*smoothstep(.0,.2,abs(c0-.5)),kc);
+  vec2 g=vec2(b2-b1,a2-a1)*.62*kn+vec2(cw.x*sw.y,sw.x*cw.y)*.20*kw+vec2(cx,cy)*.55*kc;
+  /* 褶谷里积着洗不掉的灰（暗处上面已经压过一遍，这里只把颜色拧冷），褶脊磨得发白 */ float va=smoothstep(.50,.24,bk.y), ri=smoothstep(.56,.80,bk.y); c=mix(c,c*vec3(1.02,1.12,1.18),va*.35); c=mix(c,c*1.10+.012,ri*.6);
+  if(L<.5){
+    /* 缝：肩袖、后背正中。两边的布被线抽得微微起皱 */ float sx=abs(t.x)-.25, sd1=hou>.5&&abs(t.x)<.12?t.x:sx, as=abs(sd1), ks=lod(160.); c*=1.-.42*exp(-as*as*7e5)*ks; g.x+=sign(sd1)*sign(t.x*t.x-.0144)*0.+sign(sd1)*.55*exp(-as*as*9e4)*ks; g.y+=.30*sin(t.y*560.+5.*wa+9.*c0)*exp(-as*85.)*ks;
+    /* 补丁：左肩前一块，右肘一块（绕过袖底缝，前后都有）。灰蓝的旧布头，针脚粗，是个不常拿针的人缝的 */
+    vec2 d1=t-vec2(.205,1.112), d2=t-vec2(-.525,.990); d1=mat2(.978,.208,-.208,.978)*d1; d2=mat2(.995,-.10,.10,.995)*d2; float wob=.0022*(wa-.5)*2.; vec2 h1=vec2(.041,.034)+wob, h2=vec2(.043,.060)+wob; vec2 q1=abs(d1)-h1, q2=abs(d2)-h2; float e1=length(max(q1,0.))+min(max(q1.x,q1.y),0.)+hou*9., e2=length(max(q2,0.))+min(max(q2.x,q2.y),0.); float f=step(e2,e1); vec2 dd=mix(d1,d2,f), qq=mix(q1,q2,f); float e=mix(e1,e2,f); vec2 ne=(qq.x>qq.y?vec2(sign(dd.x),0.):vec2(0.,sign(dd.y))); float al=qq.x>qq.y?dd.y:dd.x;
+    float kp=lod(120.), pm=1.-smoothstep(-.0006,.0006,e); vec3 pc=uC*(1.+kn*(.40*(b1-.5)+.30*(a1-.5))+kw*.2*sw.x*sw.y)*(.82+.26*wa)*mix(vec3(.55,.55,.6),vec3(1.),smoothstep(.2,.55,bk.y)*.6+.4*smoothstep(0.,.75,bk.x)); c=mix(c,pc,pm); c*=1.-.34*smoothstep(.0045,.0,e)*(1.-pm)*mix(.6,1.,kp); g-=ne*.55*exp(-e*e*4e5)*kp;
+    float dl=fract(al*92.+f*.3+.06*sin(al*310.)), da=smoothstep(.10,.18,dl)*(1.-smoothstep(.62,.70,dl)), st=da*(1.-smoothstep(.0009,.0016,abs(e+.0052+.0012*sin(al*170.)))); st*=lod(130.); c=mix(c,vec3(.60,.60,.56),st*.85); g+=ne*sign(e+.0052)*.5*st; g+=ne.yx*.20*sin(al*578.)*exp(-abs(e+.0052)*220.)*kp;
+    /* 袖口：一道折边，线脚，口上磨毛了、脏了 */ float ax=abs(t.x), hm=ax-.683; c*=1.-.30*exp(-hm*hm*6e5)*kp*(1.-nei); g.x+=sign(t.x)*sign(hm)*.35*exp(-hm*hm*1.2e5)*kp; float gr=smoothstep(.60,.70,ax)*(.35+.65*wa); c=mix(c,c*vec3(.66,.63,.58),gr*.55);
+    if(ax>.7005){ float th=vnoise(vec3(t.y*620.,p.z*40.,3.)); if((ax-.7005)/.0060>th*1.25-.18) discard; c*=1.05; }
+    c*=mix(1.,.62,nei);
+  } else { /* 领襟：双层布，两边各一道线；颈子磨着的那边发亮发灰 */ float W=.034, v=clamp(t.y,0.,W), e=min(v,W-v), kp=lod(120.); float dl=fract(t.x*105.), da=smoothstep(.12,.2,dl)*(1.-smoothstep(.6,.68,dl)); float st=da*(1.-smoothstep(.0006,.0012,abs(e-.0045)))*lod(150.); c*=1.-.20*exp(-(e-.0045)*(e-.0045)*5e5)*kp; c=mix(c,vec3(.42,.46,.48),st*.7); g.y+=sign(v-W*.5)*sign(e-.0045)*-.32*exp(-(e-.0045)*(e-.0045)*3e5)*kp; g.x+=.16*sin(t.x*330.+6.*wa)*exp(-abs(e-.0045)*300.)*kp; c=mix(c,uG*(.7+.6*wa),.35*smoothstep(.45,.8,wb+.3*(wa-.5))); c=mix(c,c*1.25+.02,.30*smoothstep(.55,.9,vnoise(vec3(t.x*30.,t.y*90.,4.)))); }
+  if(!gl_FrontFacing){ c*=vec3(.50,.52,.56); g*=-1.; }
+  s.col=c; s.g+=vec3(g,0.); s.h=0.; s.rough=.93; s.metal=0.; s.sss*=.6+.8*wa; s.rim=.45; }`;
+
 // ═══════════════════════════════════════════════════════════ 装配
 const strip = (g) => { const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'bake', 'uv']) if (g.attributes[k]) o.setAttribute(k, g.attributes[k]); o.setIndex(g.index); return o; };
 const turned = (g, m) => { const o = g.clone(); o.applyMatrix4(m); return o; };
@@ -211,7 +238,7 @@ function drape(w, C, ra, rb) {
 /** 只换索引，把网格按三角形重心留下一部分 */
 function trim(geo, keep) {
   const g = geo.isInstancedBufferGeometry ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry(), P = geo.attributes.position.array, I = geo.index.array, out = []; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
-  for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; if (keep((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3)) out.push(I[i], I[i + 1], I[i + 2]); }
+  for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; if (keep((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3)) out.push(I[i], I[i + 1], I[i + 2]); }
   g.setIndex(out); g.boundingSphere = geo.boundingSphere; if (geo.instanceCount !== undefined) g.instanceCount = geo.instanceCount; return g;
 }
 export function gear(stage, base = {}) {
@@ -238,11 +265,17 @@ export function gear(stage, base = {}) {
   if (G.guan) { geos.guanw = turned(G.guan, tilt); mats.guanw = guanM; geos.zhuw = turned(G.zhu, tilt); mats.zhuw = pearl; }
   hei.sheen = 0.15; hei.sheenColor.set(0x3a3a46); hong.sheen = 0.25; hong.sheenColor.set(0xa03020);
   put('ye', K.clothMat({ color: 0x4d6b2a, trim: 0x5e4a26, lining: 0x8a7a2e, silk: 0.3, hemGold: 0, sss: 0x33480e, rim: 0.7, ...st })); mats.ye.sheen = 0.25; if (G.cao) { geos.cao = G.cao; mats.cao = mats.ye; }
-  // 直裰是和尚的旧粗麻：一根根粗细不匀的纱、衣料自己的横褶竖褶、肩缝。褶子压过身上的肌肉起伏，近看才是衣裳，不是光膀子
-  const MA = `{ float fw=length(fwidth(p)), k=1.-smoothstep(.25,.9,fw*340.); float a=vnoise(vec3(p.x*340.,p.y*22.,p.z*340.)), b=vnoise(vec3(p.x*24.,p.y*360.,p.z*24.)); float yarn=(a*.5+b*.5-.5)*k; vec3 q=vec3(p.x*8.,p.y*11.+abs(p.x)*9.,p.z*8.); float w=vnoise(p*15.)*1.1, r1=1.-abs(vnoise(q+w)*2.-1.), r2=1.-abs(vnoise(q*2.3+w*1.7+7.)*2.-1.); float zh=r1*r1*.65+r2*r2*.35; float fd=smoothstep(.95,.5,bk.z)*(1.-smoothstep(.4,.6,bk.z));
-    float sm=exp(-pow((abs(p.x)-.152-.02*sin(p.y*40.))/.0022,2.))*fd; s.col=mix(s.col,vec3(dot(s.col,vec3(.33)))*vec3(1.02,.96,.88),.35)*(1.+1.15*yarn)*mix(.66,1.22,zh)*(1.-.55*sm); s.h+=.0062*zh*fd+yarn*.0009-.0016*sm; s.rough=.97; s.sss*=.25; s.rim*=.55; }`;
-  put('bu', K.clothMat({ color: 0x7c7264, trim: 0x3f3a34, silk: 0, hemGold: 0, tail: MA, ...st })); mats.bu.sheen = 0.2;
-  if (G.ling) { geos.ling = G.ling; mats.ling = K.clothMat({ color: 0x9c8b6e, trim: 0x9c8b6e, silk: 0, hemGold: 0, tail: MA, ...st }); mats.ling.sheen = 0.2; }
+  // 直裰是师父的：和他身上那件同一匹布，灰蓝领，只是更旧、更粗、洗得发白。形状每帧由 zhiduo.js 摆（见那边开头），所以几何各要自己的一份；
+  // 骨头全挂在胯上（顶点已经是摆好的位置，换算到胯的静止坐标里存），shader 里的 p 换成纸样坐标：布纹、补丁、针脚长在布上，不随褶子滑
+  const zhi = d.meta.zhi && G.bu && G.ling ? ['bu', 'ling'].map((k) => {
+    const g0 = G[k], n = g0.attributes.position.count, g = new THREE.BufferGeometry(), dy = (a) => { const b = new THREE.BufferAttribute(a.array.slice(), a.itemSize, a.normalized); b.usage = THREE.DynamicDrawUsage; return b; }, U = g0.attributes.uv.array, R = new Float32Array(n * 3), ax = new Float32Array(n * 2), I4 = new Uint8Array(n * 4), W4 = new Uint8Array(n * 4);
+    for (const a of ['position', 'normal', 'bake']) g.setAttribute(a, dy(g0.attributes[a])); for (let i = 0; i < n; i++) { const u = U[i * 2], v = U[i * 2 + 1], q = Math.round(u / 4), x = k === 'bu' ? u - q * 4 : u; R[i * 3] = x; R[i * 3 + 1] = v; R[i * 3 + 2] = k === 'bu' ? (q & 1 ? -0.12 : 0.12) : 0.3; ax[i * 2] = x; ax[i * 2 + 1] = v; I4[i * 4] = INDEX.hips; W4[i * 4] = 255; }
+    if (k === 'ling') { const P = g0.attributes.position; for (let i = 0; i < n; i++) { ax[i * 2] = P.getX(i); ax[i * 2 + 1] = P.getY(i); } } // 领襟的 uv 是沿着领子量的；左右归哪只胳膊管，看它静止时在哪边
+    g.setAttribute('uv', g0.attributes.uv); g.setAttribute('rest', new THREE.BufferAttribute(R, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(I4, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W4, 4, true)); g.setIndex(g0.index); g.userData.pose = g0; /* 远处减面照静止那份形状减 */ geos[k] = g;
+    for (const [kind, r] of [['shadow', 0.3], ['mirror', 0.3]]) { const q = new THREE.BufferGeometry(); q.setIndex(lite(g0, r).index); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); g.userData[kind] = q; } // 影子、倒影里用三成面，顶点还是同一份
+    const K0 = []; for (let i = 0; G[k + (i || '')]; i++) { const a = G[k + (i || '')].attributes; K0.push({ P: a.position.array, N: a.normal.array, B: a.bake.array }); } return { g, ax, si: g0.attributes.skinIndex.array, sw: g0.attributes.skinWeight.array, K: K0 };
+  }) : null;
+  if (zhi) { const m = K.clothMat({ color: ZD.bu, trim: ZD.ling, lining: ZD.bu2, gold: ZD.ling2, silk: 0, hemGold: 0, sss: ZD.sss, rim: 0.8, ...st, rest: true, uv: true, tail: ZHI }); m.sheen = 0.3; m.sheenRoughness = 0.7; m.sheenColor.set(ZD.sheen); mats.bu = mats.ling = m; parts.bu = { order: 0.012 }; parts.ling = { order: 0.013 }; } // 次序错开：引擎会把远处同材质的部件并成一件存起来，那份是不动的
   if (G.dai) { geos.budai = G.dai; mats.budai = K.clothMat({ color: 0x9a8c76, silk: 0, hemGold: 0, ...st }); geos.kulu = G.ku; mats.kulu = K.clothMat({ color: 0x4a4238, lining: 0x8f8270, silk: 0, hemGold: 0, ...st }); }
   // —— 翎子
   const strands = {}, cloths = {}, pipe = d.meta.pipe, mir = (p, m) => [p[0] * m, p[1], p[2]], plume = [pipe, [0.085, 1.79, -0.085], [0.165, 2.02, -0.24], [0.25, 2.11, -0.48], [0.33, 2.03, -0.74], [0.39, 1.83, -0.96]];
@@ -263,16 +296,23 @@ export function gear(stage, base = {}) {
   const A0 = 0.42, SPAN = Math.PI * 2 + 0.16, hem = (u) => { const e = Math.min(u, 1 - u); return 0.232 + 0.075 * Math.exp(-e * e * 260) + 0.014 * Math.sin(u * 23) + 0.012 * Math.sin(u * 41 + 1); };
   const hupi = (R0, len, rOut) => ({ nu: 41, nv: 9, iter: 4, sub: 2, at: (u, v) => { const a = A0 + u * SPAN, k = 0.018 * (u - 0.5), ov = Math.min(u, 1 - u) < 0.06 ? (u > 0.5 ? 0.009 : -0.004) : 0, r = lerp(R0, rOut, Math.pow(v, 0.8)) + ov + k * 0.2 + 0.011 * v * Math.cos(a * 7 + 1.2), y = 0.792 - v * len(u); return [Math.sin(a) * r, y, Math.cos(a) * r * lerp(0.94, 0.9, v) - 0.004]; }, bone: (u, v) => { const x = Math.sin(A0 + u * SPAN), k = 0.62 * Math.pow(v, 0.8); return [['hips', 1 - k], ['legL', k * (0.5 + 0.5 * clamp(x * 1.6, -1, 1))], ['legR', k * (0.5 - 0.5 * clamp(x * 1.6, -1, 1))]]; }, hold: [28, 16], dev: [34, 52], vmax: 2.6, fall: 1.4, gravity: 0.8, drag: 1.1, pad: 0.036, bend: 0.3, skip: ['chest', 'spine', 'hips', 'armL', 'armR', 'foreL', 'foreR', 'head', 'neck'], mat: huMat() });
   cloths.hupi = hupi(0.112, hem, 0.158);
-  cloths.buT = { ...hupi(0.105, (u) => 0.37 + 0.012 * Math.sin(u * 19), 0.152), nu: 37, nv: 11, hold: [22, 3], pad: 0.01, gravity: 0.9, bend: 0.16, mat: chouMat({ color: 0x776d60, hem: 0, fray: 0.07, sheen: 0x5a5048, sss: 0x120e0a }) };
-  const buD = chouMat({ color: 0x94866f, hem: 0, fray: 0.1, sheen: 0x5a5048, sss: 0x120e0a }); strands.buA = { ...strands.taoA, width: (u) => 0.012 + 0.003 * u, mat: buD }; strands.buB = { ...strands.taoB, width: (u) => 0.012 + 0.003 * u, mat: buD };
+  cloths.buT = { ...hupi(0.105, (u) => 0.37 + 0.012 * Math.sin(u * 19), 0.152), nu: 37, nv: 11, hold: [22, 3], pad: 0.01, gravity: 0.9, bend: 0.16, mat: chouMat({ color: ZD.bu, hem: 0, fray: 0.07, sheen: ZD.sheen, sss: ZD.sss }) };
+  const buD = chouMat({ color: ZD.ling, hem: 0, fray: 0.1, sheen: ZD.sheen, sss: ZD.sss }); strands.buA = { ...strands.taoA, width: (u) => 0.012 + 0.003 * u, mat: buD }; strands.buB = { ...strands.taoB, width: (u) => 0.012 + 0.003 * u, mat: buD };
   // 甲下、护腕下的皮毛一律剪掉：只留肘弯那一段，免得毛从金甲里扎出来
   const along = (a, b) => (x, y) => ((Math.abs(x) - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), tA = along(J.armL, J.foreL), tF = along(J.foreL, J.handL), elbow = [];
   for (const [k, from, keep] of [['zhou', 'uarm', (x, y) => tA(x, y) > 0.2], ['wan', 'farm', (x, y) => tF(x, y) < 0.45 || tF(x, y) > 0.55], ['f_zhou', 'f_uarm', (x, y) => tA(x, y) > 0.3], ['f_wan', 'f_farm', (x, y) => tF(x, y) < 0.32 || tF(x, y) > 0.76]]) {
     const src = BG[from]; if (!src) continue; const g = trim(src.isMesh ? src.geometry : src, keep); elbow.push(k); mats[k] = src.isMesh ? src.material : def.mats[from];
     if (src.isMesh) { const m = new THREE.SkinnedMesh(g, src.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos[k] = m; } else geos[k] = g;
   }
-  // 直裰的袖子只到小臂中段：露出来的那截前臂从真身上剪（袖子里的不画）
-  const cuff = []; for (const [k, from, lo] of [['xiaobi', 'farm', 0.22], ['f_xiaobi', 'f_farm', 0.34]]) { const src = BG[from]; if (!src) continue; const g = trim(src.isMesh ? src.geometry : src, (x, y) => tF(x, y) > lo); cuff.push(k); mats[k] = src.isMesh ? src.material : def.mats[from]; if (src.isMesh) { const m = new THREE.SkinnedMesh(g, src.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos[k] = m; } else geos[k] = g; }
+  // 直裰的袖子宽，抬手就往肘上褪，露多少随姿势走：左右胳膊各备一整条（上臂下半截连小臂），三角从肩到腕排好队，zhiduo.js 每帧看袖口褪到哪儿，从那里往前画。袖子里头的毛不画，免得从布里扎出来
+  const cuff = [], lf = Math.hypot(J.handL[0] - J.foreL[0], J.handL[1] - J.foreL[1]), la = Math.hypot(J.foreL[0] - J.armL[0], J.foreL[1] - J.armL[1]) / lf, tau = (x, y) => { const f = tF(x, y); return f > 0 ? f : Math.min(0, (tA(x, y) - 1) * la); }, bare = { L: [], R: [] };
+  for (const [n0, a0, b0, far] of [['xiaobi', 'uarm', 'farm', 0], ['f_xiaobi', 'f_uarm', 'f_farm', 1]]) for (const s of 'LR') {
+    const A = BG[a0], B = BG[b0], m = s === 'L' ? 1 : -1, k = n0 + (s === 'L' ? '' : 'R'); if (!A || !B) continue; const ga = A.isMesh ? A.geometry : A, gb = B.isMesh ? B.geometry : B; if (ga.attributes.position !== gb.attributes.position) continue; const P = gb.attributes.position.array, T = [];
+    for (const I of [ga.index.array, gb.index.array]) for (let i = 0; i < I.length; i += 3) { const x = (P[I[i] * 3] + P[I[i + 1] * 3] + P[I[i + 2] * 3]) / 3, y = (P[I[i] * 3 + 1] + P[I[i + 1] * 3 + 1] + P[I[i + 2] * 3 + 1]) / 3, t = tau(x, y); if (x * m > 0 && t > (far ? -0.35 : -0.5)) T.push([t, I[i], I[i + 1], I[i + 2]]); }
+    T.sort((p, q) => p[0] - q[0]); const g = trim(gb, () => false); g.setIndex(T.flatMap((q) => q.slice(1))); g.userData = { ...g.userData, dyn: true }; /* 画多少随时变：别拿去减面、合并 */ bare[s].push({ g, t: Float32Array.from(T, (q) => q[0]), far, I: g.index.array.slice() }); parts[k] = { order: (far ? 1 : 0.01) + (s === 'L' ? 0.001 : 0.002), cast: !far }; cuff.push(k); mats[k] = B.isMesh ? B.material : def.mats[b0]; if (B.isMesh) { const q = new THREE.SkinnedMesh(g, B.material); q.castShadow = false; q.receiveShadow = true; q.renderOrder = 1; geos[k] = q; } else geos[k] = g;
+  }
+  // 领口里露出来的颈子和心口：从躯干上裁一小片（连毛）。前头只留交领那个尖口，后头只留领圈以上，免得毛从衣服里扎出来
+  for (const [k, from, m] of [['bo', 'torso', 0], ['f_bo', 'f_torso', 0.012]]) { const src = BG[from]; if (!src) continue; const g = trim(src.isMesh ? src.geometry : src, (x, y, z) => (z > -0.01 ? (m ? y > 1.02 && x > -0.022 * ss(1.04, 1.15, y) && x < 0.012 + 0.036 * ss(1.02, 1.15, y) : y > 0.985 && x > -0.012 - 0.036 * ss(1.02, 1.15, y) && x < 0.014 + 0.042 * ss(1.0, 1.15, y)) : y > 1.172 + m * 1.5 && Math.abs(x) < 0.05)); cuff.push(k); mats[k] = src.isMesh ? src.material : def.mats[from]; if (src.isMesh) { const q = new THREE.SkinnedMesh(g, src.material); q.castShadow = false; q.receiveShadow = true; q.renderOrder = 1; geos[k] = q; } else geos[k] = g; }
   if (BG.nail) { geos.zhijia = trim(BG.nail, (x, y) => y > 0.35); mats.zhijia = def.mats.nail; } // 穿靴时只留手指甲
   const props = { staff: makeRuyi(stage) };
   const DS = ['guan', 'zhu', 'jia', 'jin', 'jian', 'dai', 'jinzi', 'ku', 'lv', 'hupi', 'hupiF', 'taoA', 'taoB', 'lingL', 'lingR', 'jinL', 'jinR'], swap = { guan: 'guanw', zhu: 'zhuw', /* 左翎烧短的 lingLw 不再自动换上：两根一长一短，看着像穿帮 */ lingR: 'lingRw', jinL: 'jinLb', jinR: 'jinRb', jinzi: 'jinzib' };
@@ -281,6 +321,10 @@ export function gear(stage, base = {}) {
     for (const k of ['jin', 'jian', 'jia']) if (w.parts[k]) w.parts[k].userData.lod = false; // 减面只管轮廓，不认得“这一圈嵌乌蓝、那一圈是金箍”，中远景里护腕就糊成一只纯金筒。甲一共一万七千面，一直用原网格
     const HU = w.cloths.hupi; { const m = HU.mesh, f = fur(m.geometry, { rest: true, length: 0.0125, density: 300, color: 0xffffff, tip: 0xd9c49a, mask: 'mix(.55,1.15,smoothstep(.75,1.,uv.y))', comb: 'vec3(0.,-1.,0.)', lean: 0.85, clump: 0.6, rim: 0.7, dark: 0.42, frag: TIGER, colorGLSL: 'float bb; c=tiger(p,uv,bb)*(.8+.5*id)*(.75+.5*h);', stateGLSL: '' }); f.matrixAutoUpdate = f.matrixWorldAutoUpdate = false; f.frustumCulled = false; w.addPart('hupiF', f, f.material, { cast: false }); }
     for (const [k, ra, rb] of [['hupi', 0.1, 0.086], ['buT', 0.09, 0.077]]) if (w.cloths[k]) drape(w, w.cloths[k], ra, rb);
+    if (zhi) { // 直裰：骨头定了以后摆一遍布；惯性跟着引擎的步子走
+      const z = new Zhiduo(w, zhi, d.meta.zhi.keys, bare), c0 = w.commit, s0 = w.simStep, i0 = w.simReset, dep = new THREE.MeshDepthMaterial(); for (const k of ['bu', 'ling', 'xiaobi', 'xiaobiR']) if (w.parts[k]) w.parts[k].customDepthMaterial = dep; // 单独投影：并进全身那份影子里的话，影子也是不动的
+      w.commit = function (...a) { const r = c0.apply(this, a); if (w.parts.bu.visible || w.parts.ling.visible) z.update(); return r; }; w.simStep = function (dt) { s0.call(this, dt); if (w.parts.bu.visible) z.simStep(dt); }; w.simReset = function () { i0.call(this); z.simReset(); };
+    }
     // 飘带的根长在领巾的皮上：取领巾后颈正中那一圈顶点的权重
     { const J = geos.jinzi, P = J.attributes.position.array, I = J.attributes.skinIndex.array, W = J.attributes.skinWeight.array; for (const k of ['jinL', 'jinR', 'jinLb', 'jinRb']) { const s = w.strands[k]; if (!s) continue; const [x, y, z] = s.pts[0], m = new Map(); let sum = 0; for (let v = 0; v < P.length / 3; v++) { const e = Math.exp(-((P[v * 3] - x) ** 2 + (P[v * 3 + 1] - y) ** 2 + (P[v * 3 + 2] - z) ** 2) / 0.0009); if (e > 0.02) for (let q = 0; q < 4; q++) { const g = W[v * 4 + q] * e; if (g > 0) { const b = I[v * 4 + q]; m.set(b, (m.get(b) || 0) + g); sum += g; } } } if (sum > 0) s.anchor = [...m].map(([b, g]) => [b, g / sum]); } }
     // 围巾的飘带不许钻进头发、翻上冠去：头本来有一个球，再给冠补一截

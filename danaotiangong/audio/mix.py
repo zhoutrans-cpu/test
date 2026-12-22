@@ -48,6 +48,13 @@ def mp3(x, path, kbps, mono=False):
         subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-i', w, '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', '-compression_level', '0'] + (['-ac', '1'] if mono else ['-joint_stereo', '1']) + [path]); os.remove(w)
     go(1.); y = dec(path); u = (x if x.ndim == 2 else x[:, None]).astype(np.float64); m = min(len(u), len(y)); q = float((u[:m] * y[:m]).sum() / max(1e-9, (u[:m] ** 2).sum()))
     if .5 < q < 1.5 and abs(q - 1) > .003: go(1 / q)
+def effect(X, name, dur, seed, a):
+    """取一个音效，存一份：几百声每次现合成要好几分钟，改一两条的时候只该重做那一两条"""
+    import hashlib
+    if not hasattr(effect, 'kit'): effect.kit = b''.join(open(f'{HERE}/{f}', 'rb').read() for f in ('sfx.py', 'inst.py', 'dsp.py', 'native.c', 'themes.py')); os.makedirs(WORK + '/cache/sfx', exist_ok=True)
+    p = f"{WORK}/cache/sfx/{hashlib.md5(effect.kit + json.dumps([name, dur, seed, a], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]}.npy"
+    if os.path.exists(p): return np.load(p)
+    y = X.get(name, dur, seed, **a); np.save(p, y.astype(np.float32)); return y
 STEMS = ('mu', 'fx', 'keep', 'bare', 'vo')
 def stems(TL):
     """把总表里的声音全部摆到时间线上：配乐 mu、音效连混响 fx、不让路的 keep、静默里放行的 bare、人声 vo。这里不做任何闪避"""
@@ -58,7 +65,7 @@ def stems(TL):
     if TL.get('sfx'):
         import sfx as X
         for e in TL['sfx']:
-            a = dict(e.get('args') or {}); x = X.get(e['name'], a.pop('dur', e.get('dur')), a.pop('seed', e.get('seed', 0)), **a); 
+            a = dict(e.get('args') or {}); x = effect(X, e['name'], a.pop('dur', e.get('dur')), a.pop('seed', e.get('seed', 0)), a)
             if e.get('pitch'): x = shift(x, e['pitch'])
             x = fit(x, {k: v for k, v in e.items() if k not in ('dur',)}); x = st(x, e['pan']) if e.get('pan') else x; s = where(e['t']); w = e.get('wet', s.get('wet', .12))
             if e.get('bare'): place(bare, reverb(x, s['room'], w, tail=False) if w else x, e['t']); continue
@@ -67,7 +74,7 @@ def stems(TL):
     for r, b in sends.items(): fx += conv(eq(b, ('hp', 160)), room_ir(r))[:n]
     spans = []
     for e in TL.get('voice', []):
-        x = load(e.get('file') or f"{TL['voiceDir']}/{e['id']}.wav"); x = x.mean(1) if x.ndim == 2 else x; x = x * db(e.get('gain', 0)); place(vo, x, e['t']); spans.append((e['t'], e['t'] + len(x) / SR))
+        x = load(e.get('file') or f"{TL['voiceDir']}/{e['id']}.wav"); x = fade(x.mean(1) if x.ndim == 2 else x, .008, .012) * db(e.get('gain', 0)); place(vo, x, e['t']); spans.append((e['t'], e['t'] + len(x) / SR))
         # 配音的房间声只留极轻的一层，跟着人声轨走：关掉配音时不会露馅
     vroom = np.zeros(n, np.float32)
     for a, b in spans:
@@ -89,9 +96,12 @@ def bus(TL, S):
 def limgain(xs, ceil, look=.004, rel=.09):
     """前视真峰值限幅的增益曲线：4 倍过采样找峰，几路信号取最高的那一路"""
     from scipy.ndimage import maximum_filter1d
-    pk = 0
+    n = len(xs[0]); pk = np.zeros(n, np.float32); H = SR; m = 64
     for x in xs:
-        for c in range(x.shape[1]): pk = np.maximum(pk, np.abs(signal.resample_poly(x[:, c], 4, 1))[:len(x) * 4].reshape(-1, 4).max(1))
+        for a in range(0, n, H):          # 一秒一秒看：离上限还差 3 dB 以上的，采样之间也冒不过去，不必过采样
+            if np.abs(x[a:a + H]).max() < db(ceil - 3): continue
+            i, j = max(0, a - m), min(n, a + H + m)
+            for c in range(x.shape[1]): u = np.abs(signal.resample_poly(x[i:j, c], 4, 1))[:(j - i) * 4].reshape(-1, 4).max(1); pk[a:min(n, a + H)] = np.maximum(pk[a:min(n, a + H)], u[a - i:a - i + min(H, n - a)])
     L = N(look); g = np.minimum(1, db(ceil) / np.maximum(maximum_filter1d(pk, 2 * L + 1), 1e-6)).astype(np.float32); g = np.minimum(gain_ar(g, 1e-6, rel), 1); w = np.hanning(L + 2)[1:-1]
     return signal.fftconvolve(np.pad(g, L, 'edge'), w / w.sum(), 'same')[L:-L].astype(np.float32)
 def master(o, vo, target, over, ceil):

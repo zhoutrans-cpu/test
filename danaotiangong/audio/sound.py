@@ -84,14 +84,14 @@ ALIAS = {
     '瀑布': None, '星空': None, '水下': None, '虫鸣': None, '桃鸣': None, '炉火': None, '洞': None, '雪风': None, '风': None, '1-1/鸟鸣': None, '1-1/猴戏': None, '1-2/猴戏': None, '1-3/猴戏': None, '2-3/水泡叮咚': None,
     '3-4/风': '风', '5-7/风': ('风', dict(args=dict(hp_=170), gain=-2)), '5-10/风': ('风', dict(args=dict(hp_=170), gain=-3)), '5-8/雪风': ('雪风', dict(gain=-6)), '5-8/铁环~第二次': ('铁环', dict(lead=.05, gain=-1)), '5-8/铁环~第一次': ('铁环', dict(lead=.05, gain=-5)), '8-1/雪风': ('雪风', dict(gain=-2)), '8-4/星空': ('满天灯', dict(lead=.10, set=dict(dur=.90), gain=4)),   # 画面里第一盏在写的时刻前 0.10 秒亮，家那盏在它后 0.80 秒闪到最亮
    
-    # 命中点不在 0 秒的：把前摇让出来，落点才对得上画面
+    # 命中点不在 0 秒的（石笑、咽口水、推窗开头各有几十毫秒是空的）：把前摇让出来，落点才对得上画面
     '冲击波': ('冲击波', dict(lead=.05, args=dict(pre=.05))), '关门': ('关门', dict(lead=.55, gain=2)), '马铃': ('马铃', dict(lead=.05)), '铁环': ('铁环', dict(lead=.05)), '水泡': ('水泡叮咚', {}),
-    '0-1/石噼啪~呼': None, '0-1/石噼啪~抖': ('石笑', dict(gain=3)),
+    '0-1/石噼啪~呼': None, '0-1/石噼啪~抖': ('石笑', dict(gain=3, lead=.05)), '石笑': ('石笑', dict(lead=.05)), '咽口水': ('咽口水', dict(lead=.055)), '推窗': ('推窗', dict(lead=.045)),
     '0-2/风': None, '0-4/石裂': ('石裂', dict(gain=-3)), '0-4/吸鼻子': ('吸鼻子', dict(gain=7)), '1-2/草声~尾巴尖': ('草声', dict(gain=-2)), '1-2/云': ('云', dict(set=dict(pan=0), args=dict(pan_=[[0, -.85], [1.3, .85]]))), '3-3/万马': ('万马', dict(gain=-3)), '3-4/万马': ('万马', dict(gain=-3)), '5-4/山崩': ('山崩', dict(gain=-2)), '6-6/重击3': ('重击3', dict(gain=-6)), '6-6/石裂~闪电': ('石裂', dict(gain=-5)), '6-7/重击3': ('重击3', dict(gain=-4)), '6-7/飞掠': ('飞掠', dict(gain=-3)),
     '1-1/布料~捏': ('捏', dict(gain=12)), '1-2/噗笑': ('噗笑', dict(bare=True)), '1-3/铁环': ('竹吱', dict(gain=17, until='#竹竿断|咔嚓|5.34', duck=False)), '1-3/咔嚓': ('竹断', dict(gain=-7)),
     '2-2/针变柱': ('缩柱', dict(set=dict(dur=1.2), gain=-1)), '2-2/重击2': ('缩柱', dict(args=dict(hi=1), seed=1, gain=2)), '2-2/变小': ('变小', dict(args=dict(ding=0, up=.62))), '2-2/嗒': ('握', dict(gain=6)),
     '2-4/针变柱': ('窜天', dict(gain=-1, until='#冲出云海|2.9')), '5-10/针变柱': ('窜天', dict(gain=-3, until='line0-.08')), '5-10/石裂': ('石裂', dict(set=dict(dur=.75, out=.35), gain=-2)), '5-11/针变柱': ('窜天', dict(gain=1, until='停')),
-    '3-4/嗒': ('靴落', dict(gain=-5)), '4-1/石磕~窗': ('推窗', dict(gain=2, args=dict(lp_=3200))), '4-5/嗒': ('抿', dict(gain=12)), '4-2/熄灯~窗': ('窗灭', dict(gain=6)),
+    '3-4/嗒': ('靴落', dict(gain=-5)), '3-5/咚': ('咚', dict(gain=3)), '4-1/石磕~窗': ('推窗', dict(gain=2, args=dict(lp_=3200))), '4-5/嗒': ('抿', dict(gain=12)), '4-2/熄灯~窗': ('窗灭', dict(gain=6)),
     '5-2/咚~帆': ('砸帆', dict(gain=-6)), '5-7/飞掠': ('飞掠', dict(args=dict(hp_=220))), '5-7/冲击波': ('冲击波', dict(lead=.02, args=dict(pre=.02, hp_=110))), '5-7/布料~搂': ('布料', dict(lead=.22, gain=2)), '5-7/棍风1': ('棍风1', dict(args=dict(hp_=150))),
     '5-11/重击2': ('重击2', dict(bare=True, wet=0, set=dict(dur=.20), out=.12)), '5-11/珠帘~掀起': ('珠帘', dict(bare=True, wet=0, gain=-9)), '5-11/石裂': ('石裂', dict(gain=-2)),
     '6-1/脚步~又一下': ('拍腿', dict(gain=3, seed=1)), '6-1/脚步~腿': ('拍腿', dict(gain=3)), '6-1/脚步~窗沿': ('落窗沿', dict(gain=1)), '6-1/珠子': ('珠子', dict(bare=True)),
@@ -118,7 +118,7 @@ HUSH = [
     (('0-1', '停', .15), ('0-1', 'end'), {'in': .3, 'out': .05}),
     (('1-2', 'line4end', .005), ('1-2', '#噗笑|10.08', -.004), {'in': .02, 'out': .3}),                          # 忍住的那半秒：连风都屏着
     (('3-4', '停', .02), ('3-4', '#官靴|2.86', -.004), {'in': .05, 'out': .01}),                                # 过完即收净，到靴子落地之前是真的静
-    (('5-7', '停', .02), ('5-7', '#光索下来|停+.46', -.01), {'in': .05, 'out': .3}),                                             # 抱住：世界没了
+    (('5-7', '停', .0), ('5-7', '#光索下来|停+.46', -.01), {'in': .04, 'out': .3}),                                             # 抱住：世界没了
     (('5-11', '停', .0), ('5-11', '#地砖打转|停+.38', -.01), {'in': .03, 'out': .01}),                          # 关门一样干净；只有那一声“咚”和几颗珠子
     (('6-1', '停'), ('6-1', 'end'), {'in': .03, 'out': .02}),                                                  # 第七拍的位置。只剩一颗珠子
     (('6-2', '#目风>|雪风>|3.1', -.01), ('6-2', 'end'), {'in': .03, 'out': .02}),                       # 急刹以后，只有“灯呢”
@@ -166,6 +166,17 @@ EXTRA = [
     dict(s='8-7', t=('#补上|挥完|3.4', -.12), sfx='挥手', gain=-2, pan=.15, bare=True, unless='挥手'),                            # 两下大挥，各踩一个音
     dict(s='8-7', t=('#补上|挥完|3.4', .40), sfx='挥手', gain=0, pan=-.15, seed=1, bare=True, unless='挥手'),
 ]
+# 个别台词底下太满的，单独再让：mid = 1–4 kHz 再让几分贝（字的清楚全在这一段），dig = 整个再让几分贝。都是量过成品以后才加的
+SAY = {
+    '0-2/0': dict(mid=4), '0-3/0': dict(mid=2), '5-8/1': dict(mid=3, dig=2), '5-9/0': dict(mid=5, dig=2), '6-7/0': dict(mid=3, dig=2), '8-1/0': dict(mid=6, dig=3), '8-1/1': dict(mid=5), '8-2/2': dict(mid=2), '8-6/1': dict(mid=2),
+    '5-10/0': dict(mid=3, dig=2), '5-10/1': dict(mid=5, dig=2), '5-10/2': dict(mid=3, dig=3),
+    # 该让人往前凑的几处，话本身也说得轻：底下几乎没有声音，轻两三分贝照样听得清
+    **{f'1-2/{k}': dict(gain=-2) for k in range(5)}, **{f'7-6/{k}': dict(gain=-3) for k in range(5)}, '6-2/0': dict(gain=-2), '6-4/0': dict(gain=-3), '7-7/0': dict(gain=-2),
+}
+# 配乐为一声极小的动静低一低头：(哪一刻, 多久, 分贝)。一条配乐里只能有一处
+DIP = [
+    (('6-7', '#孩子'), .55, -7),      # 全片最辉煌的合奏刚落下来，窗里那个孩子“呵”了一声。听不见它，这一段就只剩热闹
+]
 # 导演标“极轻”的那些，常常轻到谁也听不见（还要再被台词压 6.5 dB）。听不见的声音等于没有，还占着混响：低于 FLOOR 的，超出部分只算一半。
 # 本来就不响的（低于 SMALL）也不再为台词让路：它已经在台词底下十分贝以上，再压就没了；要让路的是炸、撞、万马这些响的
 FLOOR, SMALL = -26, -22
@@ -205,7 +216,7 @@ def bed(TL, b):
     return {'duck': False, 'wet': 0, **o, 'args': args, 'name': n, 't': round(t0, 3), 'dur': round(L, 3), 'gain': g + TRIM, 'in': i, 'out': q, 'env': e, 'bed': True, 's': a[0]}
 def build(TL, voice, music=None):
     import sfx as X
-    LOST.clear(); nth = {}; out = dict(total=TL['total'], scenes=[dict(t=TL['shots'][k]['t'], room=r, wet=w) for k, (r, w) in ROOMS.items()], music=[], sfx=[], voice=[], voiceDir=voice, hush=[]); miss = {}; room = lambda t: [s for s in out['scenes'] if s['t'] <= t + 1e-6][-1]
+    LOST.clear(); nth = {}; out = dict(total=TL['total'], over=0., scenes=[dict(t=TL['shots'][k]['t'], room=r, wet=w) for k, (r, w) in ROOMS.items()], music=[], sfx=[], voice=[], voiceDir=voice, hush=[]); miss = {}; room = lambda t: [s for s in out['scenes'] if s['t'] <= t + 1e-6][-1]
     out['sfx'] += [bed(TL, b) for b in BEDS]; said = {}
     for q in (q for q in TL['cues'] if q.get('sfx')): said.setdefault(q['s'], []).append(' '.join([str(q.get(v) or '') for v in ('sfx', 'note')] + [str(alias(q)[0]) if q.get('sfx') else '']))
     ex = [{**e, 'abs': when(TL, (e['s'], *(e['t'] if isinstance(e['t'], (list, tuple)) else (e['t'],))))} for e in EXTRA if not any(u in x for u in e.get('unless', '\0').split('|') for x in said.get(e['s'], []))]
@@ -226,8 +237,9 @@ def build(TL, voice, music=None):
         if v < FLOOR: e['gain'] = round(e['gain'] + (FLOOR - v) * .5, 1)
         if v < SMALL: e.setdefault('duck', False)
         out['sfx'].append({**e, 'name': n, 't': round(max(0, q['abs'] - lead), 3), 's': q['s'], 'from_': q['sfx'], 'extra': bool(q.get('unless'))})
+    p = voice + '/cues.json'; hd = {c['id']: c.get('head', 0) for c in json.load(open(p, encoding='utf8'))} if os.path.exists(p) else {}   # 字头：软起头的字，声音比时长表先出来，提前这么多放
     for k, s in TL['shots'].items():
-        for i, l in enumerate(s['lines']): out['voice'].append(dict(t=l['t'], id=f'{k}/{i}'))
+        for i, l in enumerate(s['lines']): j = f'{k}/{i}'; out['voice'].append(dict(t=round(l['t'] - hd.get(j, 0), 3), id=j, **SAY.get(j, {})))
     for a, z, *o in HUSH: h = {**(o[0] if o else {}), 't': round(when(TL, a), 3), 'end': round(when(TL, z), 3), 's': a[0]}; assert h['end'] > h['t'], f'静默的头尾反了 {a} {z}'; out['hush'].append(h)
     # 闸门只管关着的时候；门一开，之前那些声音的混响会接着响。所以把它们的混响就地做好，在关门那一刻一起剪掉
     out['mute'] = []
@@ -241,6 +253,10 @@ def build(TL, voice, music=None):
         if not e['args']: e.pop('args')
     if music:
         for m in json.load(open(music, encoding='utf8')): out['music'].append(m)
+        for w, L, g in DIP:       # 配乐低一低头，让一声要紧的小动静出来
+            t = when(TL, w)
+            for m in out['music']:
+                if m['t'] < t < m['t'] + m['len']: x = t - m['t']; m['env'] = [[0, 0], [round(x - .35, 3), 0], [round(x - .05, 3), g], [round(x + L, 3), g], [round(x + L + .5, 3), 0]]
     out['music'].sort(key=lambda m: m['t']); return out, miss
 if __name__ == '__main__':
     a = [x for x in sys.argv[1:] if not x.startswith('-')]; mu = sys.argv[sys.argv.index('--music') + 1] if '--music' in sys.argv else None; a = [x for x in a if x != mu]; TL = json.load(open(a[0], encoding='utf8')); o, miss = build(TL, os.path.abspath(a[1]), mu); json.dump(o, open(a[2], 'w', encoding='utf8'), ensure_ascii=False, indent=1)

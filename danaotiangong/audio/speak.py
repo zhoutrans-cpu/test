@@ -20,6 +20,14 @@ def lines():
     for l in L: l.pop('say', None); l.update(C.get(l['id'], {}))
     return L
 
+def head(y, t0, back=.16):
+    """这句话的声音其实从哪儿开始。模型给的时长表常常比声音晚：「我」「压」「五」「请」这类软起头的字，表上还没轮到它，气已经出来一百毫秒了，
+    照表切就把字头切掉一半，开口还带一声“嗒”。从表上的起点往回找：找到静下来的地方，或者（跟前文连着念的）找能量最低的那个谷"""
+    h = K.SR // 200; lo = max(0, int((t0 - back) * K.SR)); e = np.array([np.sqrt((y[i:i + h] ** 2).mean() + 1e-12) for i in range(lo, int(t0 * K.SR), h)]); 
+    if len(e) < 4: return t0
+    e = np.convolve(np.pad(e, 1, 'edge'), np.ones(3) / 3, 'valid'); pk = np.sqrt((y[int(t0 * K.SR):int((t0 + .25) * K.SR)] ** 2).mean()) + 1e-9; i = len(e) - 1
+    while i > 0 and e[i] > pk * .03: i -= 1
+    return (lo + (i if i > 0 else int(np.argmin(e[:-6]))) * h) / K.SR
 def record(parts, sid, speed, before, after, dstyle=0, end=None):
     """整句念一条 → [(该段 24k 声音, [(起, 止, 音素)…])…]。parts 是按停顿分好的各段"""
     if end: parts = parts[:-1] + [re.sub(r'[。！？…]*$', '', parts[-1]) + end]
@@ -32,7 +40,7 @@ def record(parts, sid, speed, before, after, dstyle=0, end=None):
         me = [(j, seg[j]) for j in range(i, i + len(tk)) if seg[j][2] not in NOT]; a, b = me[0][0], me[-1][0]; i += len(tk)
         while b + 1 < len(seg) and seg[b + 1][2] in '12345/ ': b += 1  # 声调标在韵母后面，算这个字的
         pre = seg[a - 1] if a else (0., seg[0][0], '。'); nxt = seg[b + 1] if b + 1 < len(seg) else (seg[b][1], len(y) / K.SR, '。')
-        k0 = max(seg[a][0] - .07, pre[0] + .3 * (pre[1] - pre[0]) if pre[2] in PAUSE or not a else seg[a][0] - .012, 0.); room = nxt[1] - nxt[0]
+        k0 = max(seg[a][0] - .07, pre[0] + .3 * (pre[1] - pre[0]) if pre[2] in PAUSE or not a else seg[a][0] - .012, 0.); k0 = k0 if i > len(T[0]) + len(tk) else min(k0, head(y, seg[a][0])); room = nxt[1] - nxt[0]
         k1 = min(seg[b][1] + (min(.16, .75 * room) if nxt[2] in PAUSE or b + 1 >= len(seg) else .015), len(y) / K.SR); x = y[int(k0 * K.SR):int(k1 * K.SR)].astype(np.float32).copy()
         x = tidy(x, seg[a][0] - k0, seg[b][1] - k0); o.append((x, [(q[0] - k0, q[1] - k0, q[2]) for _, q in me]))
     return o
@@ -86,12 +94,13 @@ def finish(L, P, S, parts, gaps, r, Sg):
             have = len(y) / SR - last + on; need = gaps[k - 1] - have; y = np.concatenate([y, np.zeros(max(0, N(need)), np.float32), z]); base = (len(y) - len(z)) / SR
         else: y = z; base = 0.
         last = base + off; spans.append([base + on, last]); ph += [(base + a / tp, base + b / tp, q) for a, b, q in me]
-    y = loud(y, -20.); d0 = max(0., ph[0][0] - .05); y = y[N(d0):]; ph = [(a - d0, b - d0, q) for a, b, q in ph]; spans = [[round(a - d0, 3), round(b - d0, 3)] for a, b in spans]; dry = min(ph[-1][1] + .06, len(y) / SR)
+    y = loud(y, -20.); d0 = max(0., ph[0][0] - .05)   # d0：表上的起点之前，声音多出来的一截（字头）。留在文件里，记进 cues.json 的 head，混音时提前这么多放，口型与台词时刻都不动
+    ph = [(a - d0, b - d0, q) for a, b, q in ph]; spans = [[round(a - d0, 3), round(b - d0, 3)] for a, b in spans]; dry = min(ph[-1][1] + .06, len(y) / SR - d0)
     if P.get('room') and P.get('wet'):
         w = eq(reverb(y, P['room'], 1., 0.).mean(1), ('hp', 220), ('lp', 7000)); d = pad(y, len(w)); w *= gain_ar(1 - .55 * np.minimum(1, env_ar(d, .01, .25) * 6), .02, .3); y = d + w * P['wet'] * 2.2; e = np.nonzero(env_ar(y, .001, .05) > 10 ** -2.6)[0]; y = fade(y[:min(len(y), e[-1] + 1)], 0, .25)
-    y = loud(y, -20 + P.get('gain', 0)); y = limiter(y, -2.5); y = pad(y, max(len(y), N(dry + P.get('tail', 0)))); fin = asr(signal.resample_poly(y, 160, 441), 16000); f, m = f0c(y); v = f[f > 0]
+    y = loud(y, -20 + P.get('gain', 0)); y = limiter(y, -2.5); y = pad(y, max(len(y), N(d0 + dry + P.get('tail', 0)))); fin = asr(signal.resample_poly(y, 160, 441), 16000); f, m = f0c(y); v = f[f > 0]
     rep = dict(id=L['id'], who=L['who'], text=L['text'], per=round(cer(clean(''.join(parts)), fin, True), 3), cer=round(cer(L['text'], fin), 3), raw=r['per'], heard=r['hyp'], hyp=fin, take=r['take'], slope=r['slope'], sd=round(float(12 * np.std(np.log2(v / m))), 1) if len(v) > 5 else 0, f0=round(m), lufs=round(lufs(y), 1), tp=round(truepeak(y), 1), click=clicks(y), dur=round(len(y) / SR, 3))
-    return y, rep, dict(id=L['id'], who=L['who'], text=L['text'], dur=round(len(y) / SR, 3), speech=round(dry, 3), segs=spans, mouth=mouth(y[:N(dry)]), vis=K.vis(ph, dry))
+    return y, rep, dict(id=L['id'], who=L['who'], text=L['text'], dur=round(len(y) / SR, 3), head=round(d0, 3), speech=round(dry, 3), segs=spans, mouth=mouth(y[N(d0):N(d0 + dry)]), vis=K.vis(ph, dry))
 
 def main():
     a = sys.argv[1:]; opt = {a[i]: a[i + 1] for i in range(len(a) - 1) if a[i].startswith('--')}; dst = a[0]; os.makedirs(dst, exist_ok=True); os.makedirs(V.WORK + '/cache', exist_ok=True); L = lines(); rp, cp = dst + '/report.json', dst + '/cues.json'
