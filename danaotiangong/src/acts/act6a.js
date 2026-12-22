@@ -19,7 +19,7 @@ import '../cast/xiaohou.js';
 import '../cast/pangma.js';
 import '../cast/houqun.js';
 import '../cast/straw.js';
-import { wk, taibai, kid, wave, WAVE_STOP, huiA, idle, blink, onScreen, cv, mixCam, bareHands } from './common.js';
+import { wk, taibai, kid, wave, CUP, WAVE_STOP, huiA, idle, blink, onScreen, cv, mixCam, bareHands } from './common.js';
 
 // ———————————————————————————————— 本幕的小道具
 /**
@@ -54,8 +54,8 @@ const turnTo = (p, a, b, k) => { const u = V(...a.toArray()).sub(p).normalize(),
 /** 镜内硬切的头一帧：清掉上一帧的画面，运动模糊才不会把两个机位糊在一起 */
 const cutHere = (c, t, T) => { if (t >= T && t <= T + 0.045) c.stage.post.hasPrev = false; };
 
-/** 拢嘴的左手：指尖齐着嘴角，掌心半朝自己。common.js 的 wave 里那只手抬到了太阳穴，像在听；8-7 请用同一份（见交付说明） */
-export const CUP = { space: 'head', p: [0.66, -1.5, 1.3], pole: [1, -0.65, 0.1], fingers: [-0.3, 0.9, 0.35], palm: [-0.88, 0.06, -0.42], hand: 'flat' };
+/** 拢嘴的左手：姿势写在 common.js，6-1 与 8-7 同一份 */
+export { CUP };
 
 export default {
   // 6-1 动作单（9 秒，一口气）

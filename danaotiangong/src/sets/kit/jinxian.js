@@ -26,7 +26,7 @@ export function climb() {
 }
 
 /**
- * 冲天那根棍的近身样子（2-4）：看得见棍身上的云纹往下飞驰，越快越拉成一道道金丝；棍尖顶开空气，拖出一顶气锥和一圈圈推开的气环。
+ * 冲天那根棍的近身样子（2-4）：k＝0 时是一根静着的乌铁棍，k 往上走，金从底下往上烧，同时顶出气锥；之后看得见棍身上的云纹往下飞驰，越快越拉成一道道金丝；棍尖顶开空气，拖出一顶气锥和一圈圈推开的气环。
  * set({ at:[x,z] 棍的轴心, y0 棍底, y1 棍尖, r 半径, scroll 纹路已滑过的米数, sp 0..1 速度感, k 气锥强度, t 镜头秒 })
  */
 export function rushStaff() {
@@ -37,7 +37,12 @@ export function rushStaff() {
     fs: `vec3 n=normalize(vec3(vQ.x,0.,vQ.z)); float nv=clamp(dot(n,vView),0.,1.); float dist=length(cameraPosition-vWPos); float sp=uQ.z, fy=mix(2.6,.42,sp)/max(uQ.x*14.,.55); vec3 q=vec3(n.x*1.5,(vQ.y+uQ.y)*fy,n.z*1.5);
       q.xz+=(vnoise(q*vec3(1.6,.9,1.6)+3.)-.5)*1.1; float b=sin((vnoise(q*1.7)*2.+vnoise(q*3.9+7.)*.7)*15.); float ln=smoothstep(.35,.75,b), ed=1.-smoothstep(.0,.35,abs(b-.45)); /* 嵌金云纹：宽窄不一的金线绕着乌金底子走 */
       float ring=smoothstep(.93,.985,abs(sin((vQ.y+uQ.y)*fy*.62))); float st=pow(vnoise(vec3(atan(n.z,n.x)*9.,(vQ.y+uQ.y)*.10*fy,uTt*3.)),5.)*sp; vec3 r=reflect(-vView,n); float env=.12+.5*pow(clamp(r.y*.5+.5,0.,1.),3.)+.9*smoothstep(.80,.97,dot(r,normalize(uKeyDir+vec3(0.,.2,0.)))); 
-      vec3 gd=vec3(1.,.74,.30), dk=vec3(.10,.065,.03); col=mix(dk,gd*.75,max(ln,ring)*.9)*(env+.10)*2.2+gd*(ed*.5+ln*.30+ring*.6)*(.35+1.3*sp)+vec3(1.,.92,.7)*st*7.; col+=gd*pow(1.-nv,3.)*(.5+1.2*sp); col=mix(col,vec3(1.,.90,.64)*2.6,smoothstep(8.,90.,dist)*.9); col+=vec3(1.,.93,.75)*4.*smoothstep(uQ.x*9.,0.,uAt.w-vQ.y)*(.4+sp); a=1.;` }), { cast: false, receive: false, order: 0 });
+      vec3 gd=vec3(1.,.74,.30), dk=vec3(.10,.065,.03); col=mix(dk,gd*.75,max(ln,ring)*.9)*(env+.10)*2.2+gd*(ed*.5+ln*.30+ring*.6)*(.35+1.3*sp)+vec3(1.,.92,.7)*st*7.; col+=gd*pow(1.-nv,3.)*(.5+1.2*sp); col=mix(col,vec3(1.,.90,.64)*2.6,smoothstep(8.,90.,dist)*.9); col+=vec3(1.,.93,.75)*4.*smoothstep(uQ.x*9.,0.,uAt.w-vQ.y)*(.4+sp); 
+      /* 起手是一根乌铁（中段一截云雷纹、梢上一道金箍，与别处同一根棍）；开始长的那一下，金从手底下往上烧，烧到哪儿哪儿变金，火线一道白 */
+      float lit=uQ.w, F=mix(uAt.z-uQ.x*4.,uAt.w+uQ.x*16.,lit), d=(vQ.y-F)/uQ.x; if(d>-9.){ float an=atan(n.x,n.z)/6.2831853, u1=uAt.w-vQ.y, wy=fwidth(vQ.y)/uQ.x; float mid=smoothstep(.2,0.,abs(vQ.y-uAt.w+uQ.x*24.)/uQ.x-9.5); vec2 h=vec2(an*6.,vQ.y*6./(6.2831853*uQ.x)); float lei=huiwen(h)*mid*(1.-smoothstep(.12,.34,wy*.95)); float cap=smoothstep(uQ.x*5.9,uQ.x*5.6,u1);
+        float str=.10*pow(1.-nv,1.5)+.55*pow(clamp(dot(normalize(vView+normalize(uKeyDir)),n),0.,1.),40.)+.25*smoothstep(.86,.97,dot(r,normalize(vec3(-.8,.25,.3)))); vec3 fe=vec3(.020,.022,.028)*(.6+env*2.)+vec3(.55,.75,.95)*(str*.55+.35*pow(1.-nv,5.)); fe=mix(fe,gd*(env*1.1+.10)*.85+gd*str,max(lei*.8,cap*(.75+.25*step(.12,abs(fract(u1/uQ.x*.52)-.5)))));
+        fe+=vec3(1.,.90,.62)*(3.2*exp(-abs(d)*.55)+.9*exp(-max(d,0.)*.16))*smoothstep(0.,.04,lit)*smoothstep(1.,.9,lit); col=mix(col,fe,smoothstep(-1.2,.6,d)); }
+      a=1.;` }), { cast: false, receive: false, order: 0 });
   // 气锥
   const cg = new THREE.CylinderGeometry(1, 1, 1, 64, 24, true); cg.translate(0, 0.5, 0); const cone = mesh(cg, fx({ side: THREE.DoubleSide, fog: 0, uniforms: u, vdecl: D, vs: 'float s=1.-p.y; vQ=vec3(atan(p.z,p.x),s,0.); float R=uQ.x*1.6+pow(s,.62)*uQ.x*24.; vec2 d2=normalize(p.xz); p=vec3(uAt.x+d2.x*R,uAt.w+uQ.x*5.-s*uQ.x*70.,uAt.y+d2.y*R); n=normalize(vec3(d2.x,.35,d2.y));', decl: D,
     fs: 'float s=vQ.y; vec2 ca=vec2(cos(vQ.x),sin(vQ.x)); float nv=abs(dot(normalize(vNW),vView)); float w=vnoise(vec3(ca*5.,s*3.-uTt*9.))*.6+vnoise(vec3(ca*16.,s*4.-uTt*14.))*.4; col=vec3(.55,.86,1.)*(pow(1.-nv,2.4)*1.1+.10)*pow(smoothstep(.36,.86,w),1.4)*pow(1.-s,1.5)*smoothstep(0.,.04,s)*uQ.w*1.5; a=1.;' }), { cast: false, receive: false, order: 7 });

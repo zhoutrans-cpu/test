@@ -1,4 +1,5 @@
 // 桃灯、小世界、银枝三样零件的样片：近看是桃、远看是灯；亮时有人家，黑时只剩霜。
+import '../src/sets/kit/yinhe.js';
 import { defineSet } from '../src/engine/registry.js';
 import * as THREE from 'three';
 import { lamps, worlds } from '../src/sets/kit/lamp.js';
@@ -13,6 +14,7 @@ defineSet('lk', () => {
   const L2 = lamps({ items: F, detail: 0 }), W2 = worlds({ items: FW, detail: 0 }); root.add(L2.root, W2.root); const br = branch({ pts: [[-2, 30, 0], [0, 30.3, 0], [2, 30, 0.2]], r0: 0.3, r1: 0.22, broken: true, twigs: 2 }); root.add(br.root);
   const all = [L, w, b, L2, W2, br]; return { root, look: LOOK, reset() { all.forEach((x) => x.reset()); }, set(o) { L2.root.visible = W2.root.visible = !!o.far; for (const x of [L, w, b, br]) x.root.visible = !o.far; if (o.lit !== undefined) { w.set({ lit: o.lit, frost: 1 - o.lit }); L.set({ each: () => o.lit }); } if (o.half) w.set({ each: (i) => i % 2 }), L.set({ each: (i) => i % 2 }); } };
 });
+defineSet('lk0', () => ({ root: new THREE.Group(), look: LOOK, reset() {}, set() {} }));
 const S = (id, run) => ({ id, dur: 4, run });
 export default { shots: [
   S('all', (t, u, c) => { c.set('lk'); c.cam([0, 5, 21], [0, 3.6, 0], 24); }),
@@ -23,6 +25,9 @@ export default { shots: [
   ...KINDS.map((k, i) => S(k, (t, u, c) => { const x = (i - 2.5) * 3.2; c.set('lk'); c.cam([x + 0.8, 2.0, 3.8], [x, 0.12, 0], 32); })),
   S('down', (t, u, c) => { c.set('lk'); c.cam([-8 + 0.55, 7, 0.9], [-8, 0, 0], 34); }),
   S('far', (t, u, c) => { c.set('lk', { far: 1 }); c.cam([0, 60, 260], [0, 40, -300], 40); }),
+  ...[1, 2, 3, 4].map((b) => S('yao' + b, (t, u, c) => { c.set('lk0'); c.fx('yaotao', { p: [0, 0, 0], s: 0.06, rot: [0.1, 0.75, 0.08], bite: b }); c.cam([0, 0.02, 0.42], [0, 0, 0], 26); })),
+  S('he', (t, u, c) => { c.set('lk0'); c.fx('taohezi', { p: [-0.024, 0, 0], s: 0.02, rot: [0.3, 0.5, 0.5], glow: 0.3 }); c.fx('taohezi', { key: 'b', p: [0.024, 0, 0], s: 0.02, rot: [0.1, 1.3, 1.2], glow: 0, wet: 1 }); c.cam([0, 0.01, 0.2], [0, 0, 0], 26); }),
+  S('datao', (t, u, c) => { c.set('lk0'); c.fx('tao', { p: [0, 0, 0], s: 0.34, tint: 'bai', k: 1.1 }); c.cam([0, 0.1, 2.6], [0, 0.1, 0], 34); }),
   S('br', (t, u, c) => { c.set('lk'); c.cam([1.2, 7.8, 3.2], [0, 7.1, 0], 34); }),
   S('duan', (t, u, c) => { c.set('lk'); c.cam([3.3, 30.8, 2.2], [1.6, 30, 0], 30); }),
 ] };

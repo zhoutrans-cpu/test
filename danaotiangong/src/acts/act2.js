@@ -64,6 +64,7 @@ defineFx('a2_zhou', () => {
 function face21(c, y, hand = 0) {
   c.key({ dir: [-0.30, 0.82, -0.50], col: 0xc4f6ff, int: 3.6 }).fill({ dir: [0.1, 0.15, 1], col: 0x9fd4d8, int: 1.2 }).rim({ col: 0xaef6f4, int: 1.3, p: 2.6 });
   c.light(0, [-0.05, y - 0.10 - 0.1 * hand, 31.0 - 0.35 * hand], 0xfff0d2, 1.9 - 0.45 * hand).light(1, [-1.9, 2.3, 28.8], 0x8ff0f0, 7).light(2, [1.9, 1.5, 28.8], 0x8ff0f0, 7);
+  c.light(3, [0.42, y - 0.72, 31.15], 0xffe4c4, 1.7 + 0.5 * hand); // 倒着的脸从下面托一盏，眼窝和嘴才亮
   c.shadow([0, 1.8, 30], 1.6).focus([-0.05, y, 30.15], 0.24).fx('motes', { pos: [0, 2, 30], area: [6, 4, 5], n: 160, k: 0.7 });
 }
 /** 失了海以后只剩星光：左后上方一束冷白逆光，把每颗水珠与两个人都剪出来 */
@@ -89,14 +90,13 @@ export default {
   // 2.0　　　　镜头自己也扎进去：青白一片，气泡，大殿，一路不减速　　　　　　　　殿心越来越大的那颗龙头
   // 2.70–2.92　悟空从画面上沿倒着落下来，镜头同时钉死，冲过头三十厘米再弹回来　　两张脸
   // 2.95–3.5　 龙王眼珠一瞪，珠冠跳一下；半秒之内把脸端回去　　　　　　　　　　　龙王
-  // 话1　　　　龙王“上仙，要点什么？”，像掌柜的　　　　　　　　　　　　　　　　龙王
-  // 话2　　　　悟空“杆子。要长的。”说到“长”，鼻子快顶上去了　　　　　　　　　悟空
+  // 话1　　　　龙王“上仙，要点什么？”，“上仙”欠一欠身。悟空荡着，挠两下肚皮　　　龙王，然后那只挠痒的手
+  // 话2　　　　悟空“杆子。要长的。”说到“长”，鼻子快顶上去了，龙王往后让一让　　　悟空
   // 5.4–7.0　　听着听着，龙王的胡子往上漂，漂到嘴边；一只爪子伸上来按下去，笑容不变　胡子
-  // 话3　　　　龙王“多长？”　　　　　　　　　　　　　　　　　　　　　　　　　　龙王
-  // 话4　　　　悟空一根手指往上一竖。他倒着，指的是地　　　　　　　　　　　　　　手指
-  // +0.30　　　龙王的眼珠跟着手指往下，头不动　　　　　　　　　　　　　　　　　　龙王的眼睛
-  // 天字落　　 悟空低头看一眼手指（眨一下），手腕一转，指头掉了个头　　　　　　　手指
-  // +0.18　　　龙王的眼珠跟着往上。笑容还是那个笑容。停　　　　　　　　　　　　　龙王的眼睛
+  // 话3　　　　龙王“多长？”眼珠自己往上估，估完收回来，笑僵在脸上　　　　　　　　龙王
+  // 话4　　　　悟空先往头顶瞟一眼，一根手指朝画面上方竖起来，“天”字往上一顶　　　　手指
+  // +0.15　　　龙王的眼珠跟着往上翻，头不动　　　　　　　　　　　　　　　　　　　　龙王的眼睛
+  // 9.08–10　　两个人都不动。只有气泡在升　　　　　　　　　　　　　　　　　　　　　这一停就是笑点
   '2-1': (t, u, c) => {
     const L = [0, 1, 2, 3].map((k) => c.line(k)), CUT = 2.0, HIT = 1.05, STOP = 2.92;
     if (t < CUT) {
@@ -113,35 +113,39 @@ export default {
     }
     // 水下：速度一路拎着不放，撞到两张脸跟前才钉死
     const x = t - CUT, S = STOP - CUT, A = 2.5, r = clamp(1 - x / S), far = 40 * (exp(A * r) - 1) / (exp(A) - 1), k = 1 - far / 40, ov = 0.34 * boing(t, STOP, 15, 7.5), fin = L[3];
-    // 手指的钟点：竖起、龙王看下去、他低头、转过来、龙王看上来
-    const F0 = fin.at + 0.02, F1 = F0 + 0.28, G0 = F1 + 0.08, N0 = fin.end - 0.06, N1 = N0 + 0.24, R1 = N1 + 0.20, G1 = N1 + 0.18, pt = over(t, F0 - 0.10, 0.38, 0.06), rot = over(t, N1, 0.20, 0.10), gap = at(t, F0 - 0.7, F1, 'io');
+    // 手指的钟点：瞟一眼、竖起、“天”字一顶、龙王看上去、全停
+    const E0 = L[2].end + 0.14, F0 = fin.at + 0.02, F1 = F0 + 0.36, SKY = fin.at + 0.62, G0 = F1 + 0.02, HOLD = 9.08, ta = min(t, HOLD), still = 1 - at(t, fin.at - 0.1, HOLD - 0.1), pt = over(ta, F0, 0.34, 0.05), gap = at(t, F0 - 0.7, F1, 'io');
     c.set('longgong', { mode: 'in', pr: 12, coil: true, t: t + 3, shafts: 1 - 0.65 * at(t, 2.7, 3.1), bub: bub21(t, L) });
     const lw = c.actor('longwang'), w = wk(c);
     // —— 龙王
-    const spook = win(t, 2.86, 3.32, 0.07, 0.22), jump = boing(t, 2.93, 19, 8);
-    lw.at(-0.58 - 0.02 * gap, 0.012 * wob(t * 0.5, 3), 30).face(45 - 3 * gap).proper().body(false).mood('端着').mood('吃惊', spook); idle(lw, t, 0.5, 2);
-    lw.crown({ lift: 0.055 * max(0, jump), tilt: 4 * jump });
-    // —— 悟空：脚在画外勾着贝壳灯，身子还在晃
-    const amp = exp(-max(0, t - 2.95) * 0.95), sw = sin((t - 2.95) * 3.1) * 9 * amp + 1.2 * sin(t * 1.1), drop = t < 2.90 ? at(t, 2.60, 2.90, 'in') : 1 + 0.07 * boing(t, 2.90, 17, 6), near = 0.045 * at(t, L[1].at + 0.62, L[1].at + 0.95) * (1 - at(t, L[2].at, L[2].at + 0.5));
-    w.scale(1.24).at(0, 0, 0).face(-27 + 4 * gap).pose('neutral').flip([0, 0, 180 + sw]).ears(-10 + 14 * win(t, L[2].at + 0.1, L[2].end + 0.3, 0.12));
+    const spook = win(t, 2.86, 3.32, 0.07, 0.22), jump = boing(t, 2.93, 19, 8), bow = win(t, L[0].at - 0.08, L[0].at + 0.86, 0.30, 0.36), duck = win(t, L[1].at + 0.66, L[2].at + 0.1, 0.22, 0.4), gu = at(t, G0, G0 + 0.16), stiff = at(t, L[2].end - 0.06, L[2].end + 0.10);
+    lw.at(-0.60 - 0.02 * gap - 0.012 * duck, 0.012 * wob(ta * 0.5, 3), 30).face(47 - 3 * gap).proper().body(false).mood('端着').mood('吃惊', spook); idle(lw, ta, 0.8 * still, 2); lw.alive(still);
+    lw.spine([9 * bow - 6 * duck, 0, 2 * bow], 1).head({ pitch: 9 * bow - 4 * duck, roll: 3 * bow - 2 * duck });
+    lw.crown({ lift: 0.055 * max(0, jump), tilt: 4 * jump + 2.5 * bow });
+    // —— 悟空：脚在画外勾着贝壳灯，身子一直在荡；头荡得最多，听到最后一句才停
+    const amp = exp(-max(0, t - 2.95) * 0.95), pend = sin((ta - 2.95) * 2.35 + 0.5) * (1 - amp) * still, sw = sin((ta - 2.95) * 3.1) * 9 * amp + 3.2 * pend, drop = t < 2.90 ? at(t, 2.60, 2.90, 'in') : 1 + 0.07 * boing(t, 2.90, 17, 6), near = 0.05 * at(t, L[1].at + 0.62, L[1].at + 0.95) * (1 - at(t, L[2].at, L[2].at + 0.5));
+    const scr1 = win(t, L[0].at + 0.42, L[1].at - 0.02, 0.24, 0.26), rub = sin(t * 21) * win(t, L[0].at + 0.68, L[1].at - 0.22, 0.08); // 听着听着，挠两下肚皮
+    w.scale(1.24).at(0, 0, 0).face(-10 + 4 * gap).pose('neutral').flip([0, 0, 180 + sw]).ears(-10 + 14 * win(t, L[2].at + 0.1, L[2].end + 0.3, 0.12)).alive(still);
     for (const s of 'LR') w.arm(s, { space: 'mid', p: [-0.06, s === 'L' ? -0.10 : -0.02, 0.42], pole: [1, -0.5, 0], fingers: [-1, 0.12, 0.1], palm: [0, -0.2, -1], hand: 'relax' }); // 抱着胳膊，自在得很
-    w.mood('坏笑').mood('得意', at(t, L[1].at, L[1].at + 0.2)).mood('愣', win(t, N0 + 0.04, N1 + 0.08, 0.06)).mood('得意', at(t, N1 + 0.10, R1));
-    const le = lw.point('eye'), e0 = w.point('eye'), wx = 0.13 + 0.10 * gap - near; w.at(wx - e0.x + 0.02 * sin((t - 2.95) * 3.1) * amp, le.y - 0.05 - e0.y + 1.9 * (1 - drop), 30.08 - e0.z);
-    // —— 那根手指：在两张脸正中间竖着转，掌心朝镜头
-    const eye = w.point('eye'), C = V(-0.075, le.y - 0.045, 30.17), th = PI * rot, half = 0.115, wr = C.clone().add(V(-sin(th) * half * 0.6, cos(th) * half, 0)), tip = C.clone().add(V(sin(th) * half * 0.6, -cos(th) * half, 0)), jab = 0.022 * hit(t, F0 + 0.62, 9) * sin(clamp((t - F0 - 0.62) * 9) * PI);
-    if (pt > 0) w.arm('L', { p: [0.1, 0.2, 0.7] }, min(1, pt)).arm('L', { space: 'world', p: [wr.x, wr.y - jab * cos(th), wr.z], pole: [1, -0.4, 0.4], fingers: own(w, 'L', [sin(th), -cos(th), 0.10]), palm: own(w, 'L', [0.25, 0, 1]), hand: 'point' }, min(1, pt));
+    w.arm('R', { space: 'mid', p: [0.05 + 0.03 * rub, -0.34 + 0.07 * rub, 0.36], pole: [1, 0.1, -0.2], fingers: [-0.8, -0.55, 0.05], palm: [0.1, -0.1, -1], hand: 'claw' }, scr1);
+    w.mood('坏笑').mood('得意', 0.75 * at(t, L[1].at, L[1].at + 0.2)).expr({ lid: 0.04, squint: 0.08 + 0.4 * scr1, wide: 0.22 }, 0.9).u('uPu', 0.37).u('uSpark', 1.9);
+    const le = lw.point('eye'), e0 = w.point('eye'), wx = 0.13 + 0.07 * gap - near; w.at(wx - e0.x + 0.02 * sin((ta - 2.95) * 3.1) * amp + 0.024 * pend, le.y - 0.05 - e0.y + 1.9 * (1 - drop), 30.08 - e0.z);
+    // —— 那根手指：在两张脸正中间竖着，指着画面上方（他是倒着的，指的却是真的天）
+    const C = V(-0.075, le.y - 0.09, 30.19), rise = lerp(-0.10, 0, pt), jab = 0.035 * hit(ta, SKY, 7) * at(ta, SKY - 0.05, SKY + 0.02), wr = V(C.x, C.y - 0.115 + rise + jab, C.z), tip = V(C.x, C.y + 0.115 + rise + jab, C.z);
+    if (pt > 0) w.arm('L', { p: [0.1, 0.2, 0.7] }, min(1, pt)).arm('L', { space: 'world', p: wr, pole: [1, -0.4, 0.4], fingers: own(w, 'L', [0, 1, 0.10]), palm: own(w, 'L', [0.25, 0, 1]), hand: 'point' }, min(1, pt));
     // —— 眼神：先眼后头
-    const gd = at(t, G0, G0 + 0.13), gu = at(t, G1, G1 + 0.12), track = eye.clone().lerp(V(C.x - 0.08, C.y - 0.50, C.z + 0.10), gd * (1 - gu)).lerp(V(C.x - 0.08, C.y + 0.62, C.z + 0.10), gu);
-    lw.gaze(track, 1, { head: 0.12, chest: 0 }).expr({ wide: 0.45 * gd, lid: 0.05 }, gd);
-    w.gaze(le, 1, { head: 0.5 }).gaze(tip, win(t, N0, G1 + 0.05, 0.10, 0.16), { head: 0.55 }).expr({ blink: blink(t, N0 + 0.02, 0.14) });
+    const eye = w.point('eye'), glance = win(t, E0, F1 + 0.1, 0.10, 0.2), est = win(t, L[2].at + 0.04, L[2].end + 0.34, 0.16, 0.14);
+    lw.gaze(eye, 1, { head: 0.12, chest: 0 }).gaze(V(le.x + 0.55, le.y + 0.62, le.z + 0.25), est, { head: 0.10, chest: 0 }).gaze(tip, at(t, F0 + 0.12, F0 + 0.26), { head: 0.10, chest: 0 }).gaze(V(le.x + 0.5, le.y + 1.3, le.z + 0.45), gu, { head: 0.06, chest: 0 });
+    lw.eyes({ pitch: -7 * max(gu, 0.6 * est) }).expr({ smile: 0.8, squint: 0, brow: 0.75, lid: 0, wide: 0.35 }, max(stiff, 0.6 * est)).expr({ wide: 0.75, brow: 1 }, gu); if (t > L[2].at) lw.expr({ blink: blink(t, L[2].end + 0.30, 0.13) });
+    w.gaze(le, 1, { head: 0.26 }).gaze(V(eye.x - 0.15, eye.y + 1.2, eye.z + 0.7), glance, { head: 0.16 }).head({ pitch: 13 + 4 * win(t, L[1].at + 0.6, L[2].at, 0.15), yaw: 0 }).expr({ blink: max(blink(t, L[0].at + 0.5), blink(t, F1 + 0.08, 0.14)) });
     // —— 胡子：水托着它往上漂，漂到嘴边，爪子把它按回去
-    const up = kf(t, [[3.0, 0.5], [3.5, 0.15], [4.6, 0.25], [5.7, 1, 'io'], [6.05, 0.95], [6.38, 0, 'io'], [6.9, 0], [8.2, 0.12], [10, 0.8, 'in']]), pk = win(t, 5.62, 7.25, 0.42, 0.5), pd = at(t, 6.02, 6.38);
-    lw.strand('beardS').shape({ lift: -88 * up, curl: -30 * up, side: 8 * sin(t * 1.7) * up });
+    const up = kf(t, [[3.0, 0.5], [3.5, 0.15], [4.6, 0.25], [5.7, 1, 'io'], [6.05, 0.95], [6.38, 0, 'io'], [6.9, 0], [8.2, 0.10], [9.0, 0.22, 'io']]), pk = win(t, 5.62, 7.25, 0.42, 0.5), pd = at(t, 6.02, 6.38);
+    lw.strand('beardS').shape({ lift: -88 * up, curl: -30 * up, side: 8 * sin(ta * 1.7) * up });
     if (pk > 0) lw.arm('R', { space: 'head', p: [0.52, lerp(-0.45, -1.02, pd), 0.98], pole: [1, -0.8, 0.1], fingers: [-0.95, 0.05, 0.25], palm: [-0.1, -1, 0.1], hand: 'flat' }, pk).mood('为难', 0.35 * win(t, 5.75, 6.3, 0.15));
-    c.say(lw, '龙王'); c.say(w, '悟空');
+    c.say(lw, '龙王', 1.5); c.say(w, '悟空', 0.95);
     // —— 镜头
-    const push = at(t, L[2].at - 0.3, F1, 'io'), to = V(-0.02 + 0.02 * push, le.y + 0.10 - 0.05 * push, 33.2), dirp = V(7.3, 23.5, 27).normalize(), p = to.clone().addScaledVector(dirp, far), look = V(lerp(-6, -0.03 + 0.02 * push, k), lerp(4, le.y - 0.005 - 0.03 * push, k), lerp(20, 30.1, k));
-    p.x += -5 * sin(k * PI) * (far > 0 ? 1 : 0); p.z -= ov; c.cam(p, look, t < STOP ? lerp(62, 15.6, k ** 1.5) : 15.6 - 1.7 * push + 0.5 * boing(t, STOP, 15, 7), 0.24 * (1 - k)); c.clip(0.1, 900); c.shake(0.05 * hit(t, STOP, 7)); if (t > STOP) c.hand(0.008);
+    const push = at(t, 5.5, HOLD, 'io'), to = V(-0.02 + 0.02 * push, le.y + 0.10 - 0.06 * push, 33.2), dirp = V(7.3, 23.5, 27).normalize(), p = to.clone().addScaledVector(dirp, far), look = V(lerp(-6, -0.03 + 0.02 * push, k), lerp(4, le.y + 0.035 - 0.05 * push, k), lerp(20, 30.1, k));
+    p.x += -5 * sin(k * PI) * (far > 0 ? 1 : 0); p.z -= ov; c.cam(p, look, t < STOP ? lerp(62, 16.8, k ** 1.5) : 16.8 - 2.5 * push + 0.5 * boing(t, STOP, 15, 7), 0.24 * (1 - k)); c.clip(0.1, 900); c.shake(0.05 * hit(t, STOP, 7)); if (t > STOP) c.hand(0.008 * still);
     c.flash((1 - at(t, CUT, CUT + 0.26, 'out')) * 0.5, [0.45, 0.95, 1]); face21(c, le.y, gap);
     c.fx('bubbles', { key: 'way', pos: [0, 0.2, 29.2], area: 2.2, n: 40, k: 0.7 }); c.fx('bubbles', { key: 'rush', pos: [p.x * 0.6, p.y - 6, p.z - 7], area: 3.5, n: 160, speed: [3, 9], size: [0.03, 0.22], k: 1 - at(t, 2.6, 3.4) });
   },

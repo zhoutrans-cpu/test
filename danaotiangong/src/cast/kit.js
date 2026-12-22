@@ -26,10 +26,18 @@ vec2 crackLine(vec3 p){
   vec3 w=worley(q); float e=w.y-w.x, n=vnoise(p*6.+3.), br=smoothstep(.3,.62,vnoise(p*14.+40.));
   float zone=smoothstep(0.,.3,uCrack*1.55-length(p-uChestP)*1.15+(n-.5)*.6); float wd=.012+.034*n*br;
   return vec2((1.-smoothstep(wd*.25,wd,e))*mix(.25,1.,br),exp(-e*12.)*mix(.35,1.,br))*zone; }
-/* fur: 0 裸面 … 1 毛梢 */
+/* 石皮（uDust 大于 1 时）：uDust-1 是还剩几成没震落，2 = 从头到脚一身石头，往 1 走就从头顶一块块掉到脚背，底下只留一层浮灰。连毛带皮都是灰的，块与块之间的细裂里漏出一点自己的金毛 */
+float gStone=0.;
 void bodyState(inout Surf s, vec3 p, vec3 wp, vec3 n, vec4 bk, float fur){
-  if(uDust>0.){ float d=smoothstep(1.02-uDust*1.05,1.25-uDust*1.05,vnoise(p*38.)*.45+vnoise(p*9.)*.35+max(n.y,0.)*.35); s.col=mix(s.col,vec3(.42,.4,.37)*(.75+.4*vnoise(p*160.)),d*.92); s.rough=mix(s.rough,.98,d); s.sss*=1.-d*.8; }
-  if(uSoot>0.){ float d=smoothstep(1.-uSoot*.8,1.3-uSoot*.8,vnoise(p*14.+7.)*.6+vnoise(p*47.)*.35+.15); s.col*=mix(1.,.16,d); }
+  if(uDust>1.){ float k=uDust-1.; vec3 q=p*9.5+(vec3(vnoise(p*17.),vnoise(p*17.+9.),vnoise(p*17.+21.))-.5)*1.1, w=worley(q), w2=worley(q*2.3+4.); float n1=vnoise(p*46.), n2=vnoise(p*150.), n3=vnoise(p*7.+3.);
+    float ln=k*2.35-.22-p.y+(w.z-.5)*.34+(n1-.5)*.07, cv=smoothstep(-.012,.012,ln), e=min(w.y-w.x,(w2.y-w2.x)*.75+.02), wd=.018+.05*smoothstep(.45,.75,n3), ck=(1.-smoothstep(wd*.35,wd,e))*(1.-.45*fur);
+    vec3 st=mix(vec3(.100,.098,.094),vec3(.300,.290,.265),clamp(n3*.55+n1*.5-.08+(w.z-.5)*.35,0.,1.))*(.72+.5*n2); st=mix(st,vec3(.47,.455,.415)*(.8+.35*n2),smoothstep(.25,.85,n.y*.75+n1*.45)*.62); st=mix(st,vec3(.085,.115,.045),smoothstep(.62,.80,vnoise(p*13.+31.)*.8+max(n.y,0.)*.2)*.6); st*=(.62+.55*fur)*mix(.45,1.,bk.x);
+    s.emit+=vec3(1.,.50,.17)*.55*(1.-smoothstep(0.,.05,abs(ln)))*step(k,.985)*(.3+n2); /* 正在脱落的那道边：被喷出来的金光扫亮 */
+    s.col=mix(s.col*(1.-.35*(1.-fur)*smoothstep(.0,.8,n.y)),mix(st,s.col*.55,ck*.85),cv); s.rough=mix(s.rough,1.,cv); s.sss*=1.-cv; s.rim*=1.-.72*cv; gStone=cv*(1.-ck*.7); }
+  else if(uDust>0.){ float d=smoothstep(1.02-uDust*1.05,1.25-uDust*1.05,vnoise(p*38.)*.45+vnoise(p*9.)*.35+max(n.y,0.)*.35); s.col=mix(s.col,vec3(.42,.4,.37)*(.75+.4*vnoise(p*160.)),d*.92); s.rough=mix(s.rough,.98,d); s.sss*=1.-d*.8; }
+  if(uSoot>0.){ float d=smoothstep(1.-uSoot*.8,1.3-uSoot*.8,vnoise(p*14.+7.)*.6+vnoise(p*47.)*.35+.15); s.col*=mix(1.,.16,d); 
+    /* 毛梢先焦：越靠梢越黑，一片一片的；熏得重的时候（>.4，刚出炉）焦梢上还剩几点没灭的火星，淡米金，不是橘红 */
+    float tp=smoothstep(.5,.95,fur); if(tp>0.){ float a=tp*min(1.,uSoot*2.4)*smoothstep(.34,.6,vnoise(p*17.+3.)); s.col*=mix(1.,.2,a); s.sss*=1.-.8*a; float e=smoothstep(.4,.6,uSoot)*tp*smoothstep(.955,.985,vnoise(p*88.+5.)); s.emit+=vec3(1.,.74,.42)*e*2.6*(.35+.65*vnoise(vec3(p.xy*40.,uTime*2.2))); } }
   if(uFrost>0.){ float d=smoothstep(.95-uFrost*.9,1.2-uFrost*.75,max(n.y,0.)*.75+vnoise(p*30.)*.35+vnoise(p*120.)*.2); s.col=mix(s.col,vec3(.72,.8,.9),d*.9); s.rough=mix(s.rough,.7,d); s.emit+=vec3(.03,.045,.06)*d*step(.93,vnoise(p*520.))*6.*lod(260.); }
   /* 怀里揣着的光：只在心口巴掌大一团。金属板自己几乎不亮（1 成），光从甲片缝、领口、护心镜边上漏出来；布和毛被它透亮，透出来的是自己的颜色，不是一片白 */
   if(uChest>0.){ vec3 q=p-uChestP; float d2=dot(q,q); float mt=smoothstep(.3,.7,s.metal), k=(exp(-d2*494.)*1.4+exp(-d2*60.)*.12)*mix(1.,.1+1.1*smoothstep(.72,.35,bk.x),mt); s.emit+=mix(vec3(1.,.9,.7),vec3(1.2,.95,.7),mt)*uChest*smoothstep(-.24,-.1,q.z)*k*mix(vec3(.06),vec3(.35),max(mt,fur))+mix(vec3(1.),vec3(1.,.9,.7),mt)*uChest*smoothstep(-.24,-.1,q.z)*k*.8*s.col/(max(max(s.col.r,s.col.g),max(s.col.b,.04))); }

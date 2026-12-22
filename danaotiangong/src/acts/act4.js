@@ -15,7 +15,7 @@ import { kf, bez, hit, hash, wob } from '../lib/util.js';
 import { lamps, worlds } from '../sets/kit/lamp.js';
 import { pitGeo } from '../sets/kit/yinhe.js';
 import { peachGeo } from '../sets/kit/nature/flora.js';
-import { wk, taibai, cv, mixCam, idle, blink, nieA, FACE_PARTS, bareHands, BEAT, biteAt, ORANGE, ORANGE_LIT, V, at, clamp, lerp, smooth, win } from './common.js';
+import { nieTao, wk, taibai, cv, mixCam, idle, blink, nieA, FACE_PARTS, bareHands, BEAT, biteAt, ORANGE, ORANGE_LIT, V, at, clamp, lerp, smooth, win } from './common.js';
 
 const { max, min, sin, cos, exp, log, PI } = Math, arr = (p) => (p.isVector3 ? p.toArray() : p), add = (a, x, y, z) => V(a.x + x, a.y + y, a.z + z);
 /** 停下来的动作：冲过一点再回来。t0 起，d 秒到位 */
@@ -217,13 +217,13 @@ export default {
     }
     // —— 捏A。相机只认“缝”和“光”两个点，不跟手
     const m0 = E.clone().addScaledVector(d, 0.6).add(V(0.007, 0.024, 0)), flat = V(d.x, 0, d.z).normalize(), K = nieA(m0.add(V(flat.z, 0, -flat.x).multiplyScalar(0.007)), O), KP = V(...K.p), m = O.clone().sub(KP).setLength(0.30).add(KP); // m：眼睛到光的连线上、两指该在的地方
-    x.scale(0.76).at(E.x, E.y - 1.03, E.z).face(O).pose({ base: 'stand' }).alive(0.3); const e = x.point('eyeR'); x.at(E.x * 2 - e.x, E.y - 1.03 + E.y - e.y, E.z * 2 - e.z); // 人缩到 0.76：指头在画面里才和 1-1 那只小手一般粗，光夹得进去
+    x.scale(0.76).at(E.x, E.y - 1.03, E.z).face(O).pose({ base: 'stand' }).alive(0.3); const e = x.point('eyeR'); x.at(E.x * 2 - e.x + 0.17 * d.x, E.y - 1.03 + E.y - e.y + 0.17 * d.y, E.z * 2 - e.z + 0.17 * d.z); // 人往前挪一截，手才够得着那颗桃（脸藏着，镜头不跟人）。人缩到 0.76：指头在画面里才和 1-1 那只小手一般粗，光夹得进去
     const kIn = over(t, 2.4, 1.0, 0.05), tease = win(t, 3.62, 4.02, 0.16, 0.18), shut = max(0.62 * tease, 0.30 * at(t, 4.15, 4.6, 'io') + 0.70 * at(t, 4.6, 4.97, 'io')), still = 1 - at(t, 4.1, 4.4) * (1 - at(t, pick + 0.6, pick + 0.9)), tw = 0.62 * over(t, pick + 0.02, 0.32, 0.14) * (1 - 0.55 * at(t, l2.at - 0.3, l2.at + 0.1)) + 0.16 * win(t, l2.at, l2.at + 1.3, 0.2, 0.5) * sin((t - l2.at) * 15);
-    const drift = V().addScaledVector(r, (0.0022 * wob(t * 0.9, 1) + 0.004 * at(t, pick + 0.35, pick + 0.9)) * still).addScaledVector(v, (0.0022 * wob(t * 0.8, 2) - 0.003 * at(t, pick + 0.35, pick + 0.9)) * still), g = m.clone().add(drift), TW = 0.85;
-    const rot = (a) => V(...a).applyAxisAngle(d, TW + tw).toArray(), A = [13, 11, 7, -2, 36, -16, 10, 12], Z = [23, 20, 14, 16, 46, -14, 12, 12], sq = shut, H = A.map((a, i) => lerp(a, Z[i], sq)), arm = (p) => ({ space: 'world', p, pole: [0.9, -0.8, 0], fingers: rot([-0.3, 0.72, 0.62]), palm: rot([-0.6, -0.25, 0.75]) }), W = g.clone(), off = V().addScaledVector(r, 0.0101 + 0.0012 * sq).addScaledVector(v, 0.014 + 0.014 * sq).applyAxisAngle(d, tw).addScaledVector(r, -0.0202 * Math.sqrt(clamp(tw / 0.62))); // off：外推的指尖和真正夹东西的指腹差这么多，量画面量出来的
-    x.hand('R', H, 1); for (let i = 0; i < 5; i++) { x.arm('R', arm(W), 1); W.add(g).add(off).sub(gapWk(x)); } W.addScaledVector(r, 0.08 * (1 - kIn)).addScaledVector(v, -0.16 * (1 - kIn)); x.arm('R', arm(W), 1);
+    const drift = V().addScaledVector(r, (0.0022 * wob(t * 0.9, 1) + 0.004 * at(t, pick + 0.35, pick + 0.9)) * still).addScaledVector(v, (0.0022 * wob(t * 0.8, 2) - 0.003 * at(t, pick + 0.35, pick + 0.9)) * still), g = m.clone().add(drift);
+    // 两块指腹真贴在桃上（common.js 的 nieTao）；桃在手里多大，按远近折回来的
+    const R0 = 0.056 * g.distanceTo(KP) / O.distanceTo(KP), N = nieTao(x, g, d, { r: R0, open: 1 - shut, roll: tw, slip: V().addScaledVector(r, 0.08 * (1 - kIn)).addScaledVector(v, -0.16 * (1 - kIn)) });
     // 摘下来以后换成手里的一颗：离眼睛近了十倍，大小按远近折回去，画面上看不出换过
-    s.set(pk > 0.5 ? { orange: 0, pick: 1, pickTo: add(O, 0, -900, 0) } : { orange: 1 }); if (pk > 0.5) c.fx('tao', { key: 'o', p: g, s: 0.056 * g.distanceTo(KP) / O.distanceTo(KP), tint: 'home', k: 1.75, halo: 0, rot: [0, 0, -tw] });
+    s.set(pk > 0.5 ? { orange: 0, pick: 1, pickTo: add(O, 0, -900, 0) } : { orange: 1 }); if (pk > 0.5) /* 摘下来顺手在指间一捻，蒂与叶子转到指头外面去 */ c.fx('tao', { key: 'o', p: g, s: R0, tint: 'home', k: 1.75, halo: 0, rot: [0, 0, 0.75 * at(t, pick, pick + 0.45, 'io') - tw], dent: [{ at: N.thumb }, { at: N.index }] });
     c.fx('lidian', { key: 'g', p: g.clone().sub(KP).multiplyScalar(6).add(KP), col: ORANGE, px: 200, k: 0.26 * pk }); // 光晕摆在手的后头，手指才不会被它切开
     x.hide(...FACE_PARTS.filter((k) => x.parts?.[k] || x.strands?.[k])); cv(c, K); c.clip(0.19, 4000); c.hand(0.0016 * still);
     if (t < l2.at + 0.02 || t > l2.at) c.say(x, '悟空');

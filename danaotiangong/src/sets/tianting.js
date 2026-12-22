@@ -39,14 +39,14 @@ defineSet('tianting', function* (stage) {
   let O;
   const set = {
     root, look: LOOK, sky, city, anchors: { bottom: V(...BOTTOM), lingxiao: V(0, 412, 0), top: V(0, 470, 0) }, cams: { '2-4': { burst: { p: [70, -455, 640], l: [0, -160, 0], fov: 56 }, hit: { p: [115, -240, 1090], l: [0, -120, 0], fov: 46 }, end: { p: [230, 300, 1620], l: [0, 62, 0], fov: 43 } } },
-    reset() { O = { mode: 'city', tap: -1, tapAmp: 5, tip: -400, rodR: 4.5, hot: 1.4, fly: 0, warp: 0, glow: 1.5, y: 0, rod: 1, glory: 1, cranes: null }; },
-    /** mode 'space' 太空段（y 为镜头高度，warp 星光拉丝长度米） | 'city'；tip 棒尖高度；tap 顶上去之后过了几秒 */
+    reset() { O = { mode: 'city', tap: -1, tapAmp: 5, tip: -400, rodR: 4.5, hot: 1.4, fly: 0, warp: 0, glow: 1.5, y: 0, rod: 1, glory: 1, cranes: null, debris: 1 }; },
+    /** mode 'space' 太空段（y 为镜头高度，warp 星光拉丝长度米） | 'city'；tip 棒尖高度；tap 顶上去之后过了几秒；debris 0..1 落瓦与落灰的多少（1 = 满城簌簌往下掉，轻轻一碰给 .2–.3） */
     set(q, c) { Object.assign(O, q); if (O.mode === 'space') c.look({ key: { dir: [0.4, 0.5, 0.6], col: 0xcfe4ff, int: 1.6 }, fill: { int: 0.2 }, hemi: { sky: 0x3f6a90, gnd: 0x101820, int: 0.4 }, env: { id: 'studio', k: 0.3 }, fog: { col: 0x04101c, sun: [0, 0, 0], dens: 0.004, max: 1 }, rim: { col: 0x9fdcff, int: 1 }, bg: 0x02040a, post: { exposure: 1, bloom: 0.8, bloomThr: 0.9, bloomTint: [1, 1, 1], sat: 1.15, con: 1.08, vig: 0.4 } }); },
     commit(t) {
       const sp = O.mode === 'space'; city.visible = !sp; space.visible = sp; const N = sp ? NT : day; sky.u.uTop.value.copy(N.top); sky.u.uMid.value.copy(N.mid); sky.u.uBot.value.copy(N.bot); sky.u.uSunCol.value.copy(day.sun).multiplyScalar(sp ? 0 : 1); sky.u.uNebK.value = sp ? 1.9 : 0; sky.u.uStarK.value = sp ? 1.2 : 0;
       rod.visible = tip.visible = !!O.rod; rod.scale.set(O.rodR, 3000, O.rodR); rod.position.set(0, O.tip - 1500, 0); tip.scale.set(O.rodR, O.rodR * 0.8, O.rodR); tip.position.set(0, O.tip, 0); rodM.userData.u.uHot.value = O.hot;
-      u.uTap.value.set(O.tap, O.tapAmp, 1100, 0); u.uGlow.value = O.glow; T.glory.material.uniforms.uH.value = O.glory * Math.min(1, Math.max(0, (stage.camPos.y + 120) / 220)); if (sp) { st.material.uniforms.uS.value.set(O.y, O.warp, 1, 0); return; }
-      T.commit(t, { cam: stage.camPos, tap: O.tap, cranes: O.cranes });
+      u.uTap.value.set(O.tap, O.tapAmp, 1100, 1 - O.debris); u.uGlow.value = O.glow; T.glory.material.uniforms.uH.value = O.glory * Math.min(1, Math.max(0, (stage.camPos.y + 120) / 220)); if (sp) { st.material.uniforms.uS.value.set(O.y, O.warp, 1, 0); return; }
+      T.commit(t, { cam: stage.camPos, tap: O.tap, cranes: O.cranes, debris: O.debris });
     },
   };
   console.log(`# 构建 tianting ${(performance.now() - T0).toFixed(0)} ms，千三角 ${Object.entries(T.tri).map(([k, v]) => k + ':' + v).join(' ')}`); return set;

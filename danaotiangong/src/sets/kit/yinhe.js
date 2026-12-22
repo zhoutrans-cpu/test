@@ -5,6 +5,8 @@ import { defineFx } from '../../engine/registry.js';
 import { V, TAU, clamp, lerp, smooth, rng, hash } from '../../lib/util.js';
 import { makeSky } from '../../engine/sky.js';
 import { lamps, worlds } from './lamp.js';
+import { pitWhole } from './peachsprout.js';
+import './peachbite.js';
 
 const inst = (g, at, n) => { const q = new THREE.InstancedBufferGeometry(); q.index = g.index; for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); for (const k in at) q.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(at[k][0]), at[k][1])); q.instanceCount = n; return q; };
 
@@ -76,10 +78,14 @@ export function seaIsle(at, { len = 15, s = 2.1 } = {}) {
 }
 
 // ———————————————————————————————————————————— 导演手边的小件：c.fx('tao'|'lidian'|'heliu', {...})
-/** 手里、嘴边的一颗桃。{ p 世界点, s 半径, tint 或颜色, k 亮度, halo 光晕, cone 0..1 是否投光锥, len, w } */
+/** 手里、嘴边的一颗桃。{ p 世界点, s 半径, tint 或颜色, k 亮度, halo 光晕, cone 0..1 是否投光锥, len, w, twig 带一截断枝 }
+ *  s ≥ .3 时默认带断枝、光晕收小：那就是御座底下拔出来、领着灯河的那一盏（lingxiao.js 的 big），种子、灯色都一样 */
 defineFx('tao', () => {
-  const root = new THREE.Group(), it = {}, make = (tint) => (it[tint] ??= (() => { const l = lamps({ items: [{ p: [0, 0, 0], s: 1, tint, len: 60, w: 8, seed: 0.2 }], detail: 2 }); root.add(l.root); return l; })());
-  return { root, reset() { for (const k in it) it[k].root.visible = false; }, set({ p, s = 0.09, tint = 'bai', k = 1, halo = 0.8, cone = 0, rot = [0, 0, 0] }) { const l = make(tint); l.root.visible = k > 0.004; l.root.position.set(...(p.isVector3 ? p.toArray() : p)); l.root.scale.setScalar(s); l.root.rotation.set(...rot); l.set({ k, breath: 0.1, halo, cone }); } };
+  const bigSeed = (() => { const r = rng(1 * 7 + 3); r(); return r(); })(); // 与 lamps 给单独一盏、没写 seed 的灯分到的数相同
+  // 大桃正对着头顶或脚底看就只剩一个圆球：没给 rot 时，让它朝侧面歪过来，桃尖、断枝、叶子总在轮廓上
+  const v = V(), e = V(), Y = V(0, 1, 0), side = (o, eye) => { v.copy(o.position).sub(eye).normalize(); const d = v.y; if (Math.abs(d) < 0.42) return void o.rotation.set(0, 0, 0); e.copy(Y).addScaledVector(v, -d); if (e.lengthSq() < 0.02) e.set(0.2, 0, -1).addScaledVector(v, 0.2 * -v.x + v.z); e.normalize().multiplyScalar(0.907).addScaledVector(v, 0.42 * Math.sign(d)); o.quaternion.setFromUnitVectors(Y, e.normalize()); };
+  const root = new THREE.Group(), it = {}, make = (tint, twig) => (it[tint + (twig ? '|t' : '')] ??= (() => { const l = lamps({ items: [{ p: [0, 0, 0], s: 1, tint, len: 60, w: 8, seed: twig ? bigSeed : 0.2 }], detail: 2, twig }); root.add(l.root); return l; })());
+  return { root, reset() { for (const k in it) it[k].root.visible = false; }, set({ p, s = 0.09, tint = 'bai', k = 1, halo = 0.8, cone = 0, rot, twig = s >= 0.3 }, c) { const l = make(tint, twig); l.root.visible = k > 0.004; l.root.position.set(...(p.isVector3 ? p.toArray() : p)); l.root.scale.setScalar(s); if (rot || !twig || !c?.stage?.camPos) l.root.rotation.set(...(rot || [0, 0, 0])); else side(l.root, c.stage.camPos); l.set({ k, breath: 0.1, halo: twig ? Math.min(halo, 0.7) : halo, cone }); } };
 });
 /** 极远处针尖大的一粒光。{ p, col, k, px 720p 下的像素大小, top 不被挡住 } */
 defineFx('lidian', () => {
@@ -94,8 +100,8 @@ defineFx('heliu', () => {
 });
 
 // ———————————————————————————————————————————— 桃核
-/** 桃核：扁橄榄形，满是弯沟 */
-export function pitGeo(nu = 40, nv = 30) { const g = new THREE.SphereGeometry(1, nu, nv), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(x, z), gr = Math.sin(a * 7 + Math.sin(y * 5 + a * 2) * 1.6 + y * 2.4), pit = Math.sin(y * 13 + a * 5) * Math.sin(a * 9 - y * 7), r = 1 - 0.07 * Math.max(0, gr) ** 2 - 0.05 * Math.max(0, pit) ** 2 + 0.05 * Math.exp(-((Math.abs(Math.abs(a) - Math.PI / 2) / 0.12) ** 2)), k = 1 - 0.28 * Math.max(0, -y) ** 3; P.setXYZ(i, x * r * 0.8 * k, y * r * 1.12 - 0.1 * Math.exp(-((1 + y) / 0.08)), z * r * 0.62 * k); } g.computeVertexNormals(); return g; }
+/** 桃核：扁橄榄形，满是弯沟。与镜 8-3 冒芽的那颗同一个形（peachsprout.js 的 pitAt），尖头朝 -y */
+export function pitGeo(nu = 40, nv = 30) { const g = pitWhole(nu + (nu & 1), nv, false); g.rotateX(Math.PI); g.scale(1.06, 1.03, 1.08); return g; }
 /** 黑里飘着他吐掉的桃核，每颗底下一个黑掉的小世界。沿 -z 排成一条走廊，镜头从中间高速掠过。set({ sprout 0..1 核里亮起一点芽, each }) */
 export function buildTaohe(stage) {
   const t0 = performance.now(), root = new THREE.Group(), R = rng(71), N = 46, P = [], A = [], WN = [], WF = [], pts = [];

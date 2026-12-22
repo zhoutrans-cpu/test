@@ -85,7 +85,7 @@ defineSet('lingxiao', function* (stage) {
   for (const x of [zhi, tao, isle]) { const f = { value: new THREE.Vector4(0, 0, 0, 1) }; x.root.traverse((q) => { if (q.material?.uniforms?.uFogK) q.material.uniforms.uFogK = f; else if (q.material?.userData?.u) q.material.userData.u.uFogK = f; }); }
   const order = items.map((o, i) => ({ i, d: Math.hypot(o.p[0], o.p[2] - D.dz) + (D.hc - o.p[1]) * 0.6 + hash(i) * 3 })).sort((a, b) => a.d - b.d); const rank = new Float32Array(items.length); order.forEach((o, j) => (rank[o.i] = j / items.length));
 
-  const st = {}, def = { lamps: 1, flow: 0, sway: 0, seatLamp: 1, tile: 0, broken: 0, dark: 0, wind: 0, glow: 1, lampK: 1, halo: 1, big: 0, roof: 0, lantern: 0, tree: 0.7, cut: 0, treeK: 1, cone: 0.6, zhi: 0, tao: null, isle: -1, home: 1, near: 0 };
+  const st = {}, def = { lamps: 1, flow: 0, sway: 0, seatLamp: 1, tile: 0, broken: 0, dark: 0, wind: 0, glow: 1, lampK: 1, halo: 1, big: 0, roof: 0, lantern: 0, tree: 0.7, cut: 0, treeK: 1, cone: 0.6, zhi: 0, tao: null, isle: -1, home: 1, near: 0, zhiAt: null, shards: 1, skyRot: 0 }; // zhiAt { d:[x,y,z] 挪多远, yaw 绕梢头转多少弧度 }；shards 0 = 不要悬着的碎片；skyRot 转动窗外的星空
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), P = V(0, 0, 0), sc = V(1, 1, 1);
   const apply = (c) => {
     const t = c.T, br = clamp(st.broken), n = clamp(st.dark);
@@ -101,11 +101,11 @@ defineSet('lingxiao', function* (stage) {
       const go = Math.max(fl > 0 ? clamp(fl * 2.1 - r * 1.1) : 0, keep < 1 ? clamp((1 - keep) * 1.12 - r) * 6 : 0); if (go > 0) stream(o, i, go, t);
     } }); });
     big.root.visible = st.big > 0; if (st.big > 0) big.set({ k: 0.9, breath: 0, halo: 1, move: (i, o) => { bigPath(o, st.big, t); } });
-    zhi.root.visible = st.zhi > 0; if (zhi.root.visible) zhi.set({ k: st.zhi });
+    zhi.root.visible = st.zhi > 0; if (zhi.root.visible) { zhi.set({ k: st.zhi }); const z = st.zhiAt, g = zhi.root, B = [0.60, 4.18, -22.84]; g.rotation.y = z?.yaw ?? 0; g.position.set(...(z ? B : [0, 0, 0])); if (z) { const cy = Math.cos(g.rotation.y), sy = Math.sin(g.rotation.y); g.position.x += (z.d?.[0] ?? 0) - (cy * B[0] + sy * B[2]); g.position.y += (z.d?.[1] ?? 0) - B[1]; g.position.z += (z.d?.[2] ?? 0) - (-sy * B[0] + cy * B[2]); } } sky.u.uRot.value = st.skyRot;
     tao.root.visible = !!st.tao; if (st.tao) { const q = st.tao, p = q.p; tao.set({ k: q.k ?? 1, cone: q.cone ?? 1, breath: 0, halo: q.halo ?? 1, move: (i, o) => { if (p) p.isVector3 ? o.copy(p) : o.set(...p); } }); }
     isle.root.visible = kid.root.visible = st.isle >= 0; if (isle.root.visible) kid.set({ lit: 0.22 + 0.78 * st.isle, up: st.isle }), isle.set({ lit: st.isle, frost: 1 - st.isle, smoke: st.isle });
     // 碎片：从洞口炸开，随即悬住，慢慢转
-    S.m.visible = br > 0.02; if (S.m.visible) { const e = 1 - (1 - clamp((br - 0.03) / 0.8)) ** 3; S.list.forEach((o, i) => { const e2 = clamp(e * (1.12 - o.d)), r = lerp(o.r0, o.r1, e2), a = o.a + e2 * 0.25 + t * 0.008; P.set(Math.cos(a) * r, lerp(o.y0, o.y1, e2) + Math.sin(t * 0.4 + o.sd) * 0.09, D.dz + Math.sin(a) * r); q4.setFromAxisAngle(o.ax, o.w0 + o.w * e2 + t * 0.07 * Math.sign(o.w)); sc.set(...o.s).multiplyScalar(smooth(br / 0.06)); S.m.setMatrixAt(i, m4.compose(P, q4, sc)); }); S.m.instanceMatrix.needsUpdate = true; }
+    S.m.visible = br > 0.02 && st.shards > 0; if (S.m.visible) { const e = 1 - (1 - clamp((br - 0.03) / 0.8)) ** 3; S.list.forEach((o, i) => { const e2 = clamp(e * (1.12 - o.d)), r = lerp(o.r0, o.r1, e2), a = o.a + e2 * 0.25 + t * 0.008; P.set(Math.cos(a) * r, lerp(o.y0, o.y1, e2) + Math.sin(t * 0.4 + o.sd) * 0.09, D.dz + Math.sin(a) * r); q4.setFromAxisAngle(o.ax, o.w0 + o.w * e2 + t * 0.07 * Math.sign(o.w)); sc.set(...o.s).multiplyScalar(smooth(br / 0.06)); S.m.setMatrixAt(i, m4.compose(P, q4, sc)); }); S.m.instanceMatrix.needsUpdate = true; }
     // 地砖
     const q = typeof st.tile === 'object' ? st.tile : { up: st.tile }; tile.position.set(q.x ?? 0, (q.up ?? 0), q.z ?? 0); tile.rotation.set(0, 0, 0); if (q.tilt || q.spin) { const a = q.spin ?? 0; tile.quaternion.setFromAxisAngle(V(Math.cos(a), 0, Math.sin(a)), q.tilt ?? 0); tile.quaternion.multiply(q4.setFromAxisAngle(V(0, 1, 0), q.yaw ?? 0)); tile.position.y += Math.abs(Math.sin(q.tilt ?? 0)) * D.tile * 0.55; } tile.position.y += q.up || q.tilt || q.x || q.z ? 0.16 : 0;
     // 座灯照亮台阶与人的下半身（占用 3 号点光）

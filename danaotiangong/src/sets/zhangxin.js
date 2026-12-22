@@ -87,7 +87,7 @@ defineSet('zhangxin', function* (stage) {
       near.visible = mode === 'near'; const k = e ? e.k ?? 1 : 0; for (const b of beams) b.visible = k > 0.003 && (e.beam ?? 0.12) > 0; dots.visible = k > 0.003 && (e.dot || 0) > 0; if (!e) return;
       const f = e.from.isVector3 ? e.from : V(...e.from), d = aimEyes({ ...e, k: k * (e.power ?? 1) }), s = V().crossVectors(d, V(0, 1, 0)).normalize().multiplyScalar((e.gap ?? 0.12) / 2);
       // 旧参数照收：spread 再小也不窄过二十五度的锥，不然就成了激光；w0、fall 不再起作用
-      beams.forEach((b, i) => b.aim(m0.copy(f).addScaledVector(s, i ? -1 : 1).addScaledVector(d, e.start ?? 0.04), d, { len: (e.len ?? 5) * 1.35, slope: Math.max(0.22, e.spread ?? 0.22) * 2.5, w0: 0.022, k: k * (e.beam ?? 0.12) * 0.7 }));
+      beams.forEach((b, i) => b.aim(m0.copy(f).addScaledVector(s, i ? -1 : 1).addScaledVector(d, e.start ?? 0.04), d, { len: (e.len ?? 5) * 1.35, slope: Math.max(0.22, e.spread ?? 0.22) * 2.5, w0: 0.022, k: k * (e.beam ?? 0.12) * 0.5 }));
       if (dots.visible) { for (let i = 0; i < 2; i++) dots.setMatrixAt(i, m4.makeTranslation(f.x + s.x * (i ? -1 : 1) * (e.dotGap ?? 1), f.y, f.z + s.z * (i ? -1 : 1) * (e.dotGap ?? 1))); dots.instanceMatrix.needsUpdate = true; dm.uniforms.uB.value = k; dm.uniforms.uPx.value = e.dot; }
     },
   };

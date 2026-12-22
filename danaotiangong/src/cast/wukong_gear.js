@@ -31,13 +31,17 @@ float cloudy(vec2 q, float px, float f){ return yunwen(q)*(1.-smoothstep(.1,.32,
     float g=vnoise(vec3(cos(a*6.2831853)*3.,sin(a*6.2831853)*3.,pm.y*f1*1.7)), g2=vnoise(vec3(p.xz*17.,pm.y/R*5.)), gr=vnoise(vec3(p.xz*60.,pm.y/R*1.5));
     float hot=uRk.x; vec3 gold=vec3(.62,.4,.105);
     if(cap<.5||cap>1.5){
-      float ln=max(c1,c2*.32);
-      vec3 iron=vec3(.024,.026,.033)*(.7+.7*g); float wear=smoothstep(.55,.85,g2)*.5; iron+=wear*vec3(.03,.028,.026);
-      vec3 inl=gold*(.55+.5*g2); s.col=mix(iron,inl,ln*.62); s.col=mix(s.col,gold*(.75+.5*g)*(1.-.45*ln),uSz.w); s.metal=1.; s.rough=mix(.36+.16*gr,.3,ln); s.h=-(c1*.012+c2*.004)*R*(1.-big);
+      /* 细棍：乌铁一身，只在正中一段嵌细云雷纹，两头各一道细金线收住。纹是嵌平的，不起凹凸；离远了自己淡掉，剩一根黑、两头金 */
+      float ym=abs(pm.y), mz=min(uSz.y*.17,13.*R), en=smoothstep(mz+.05*R,mz-.05*R,ym), f3=6./C, w3=px/R; vec2 hq=vec2(a*6.,pm.y*f3); hq.x+=.0001;
+      float lei=huiwen(hq)*en*(1.-smoothstep(.12,.34,px*f3)); float bd=max(1.-smoothstep(.10,.10+max(.05,w3),abs(ym-mz-.12*R)/R),(1.-smoothstep(.04,.04+max(.04,w3),abs(ym-mz-.42*R)/R))*.8)*(1.-smoothstep(.25,.7,w3));
+      float ln=max(lei*.85,bd)*(1.-big);
+      vec3 iron=vec3(.040,.042,.052)*(.75+.5*g); float wear=smoothstep(.55,.85,g2)*.5; iron+=wear*vec3(.034,.033,.032);
+      vec3 inl=gold*(.75+.5*g2); s.col=mix(iron,inl,ln*.9); s.col=mix(s.col,gold*(.75+.5*g)*(1.-.45*max(ln,lei)),uSz.w); s.metal=1.; s.rough=mix(.30+.12*gr,.27,ln);
+      { float q=1.-clamp(dot(n,normalize(cameraPosition-wp)),0.,1.); s.emit+=vec3(.30,.36,.46)*pow(q,4.)*.16*(1.-big)*(1.-uSz.w); } /* 暗处也有一道冷冷的亮边 */
       if(cap>1.5) z=vec4(0.,0.,1.,.12+.5*smoothstep(0.,.03,length(p.xz)-1.)); /* 立体箍环 */
       float far=smoothstep(.012,.05,px/R); z=mix(z,vec4(0.,0.,.75,.05),far); /* 小到看不清刻纹时收成一根干净的金柱，不发灰不闪 */ vec3 mc; float mr; zhuCol(z,uSz.w,mc,mr); mc*=(.78+.4*g)*(.88+.24*g2); s.col=mix(s.col,mc,big); s.rough=mix(s.rough,mr+.10*(gr-.5),big); s.ao=mix(1.,mix(.4,1.,smoothstep(-.35,.1,z.w)),big); if(cap<.5) s.g=zhuG(z,p,R,uSz.y,kz)*big;
       float hi=smoothstep(.22,.95,z.z)*big, fl=uSz.z; { float t=uTime*.16; float w=vnoise(vec3(cy.x*1.6,cy.y*.42-t*2.2,cy.z*1.6)); float band=smoothstep(.42,.75,w); s.emit+=vec3(1.,.71,.27)*max(fl,0.)*((c2*(.12+1.5*band))*(.35+.9*g)+hi*s.ao*(.015+.22*band*band)); }
-      s.emit+=vec3(1.,.76,.36)*hot*mix(ln*4.2+.35+.7*pow(max(g,0.),2.),.12+1.1*hi,big);
+      /* 热：细棍凉下来从中段先退，往两头的箍上收，退尽是一身乌铁 */ float ht=clamp((hot-.14)/.86,0.,1.), hz=smoothstep(0.,.45,ht*1.45-1.+ym/max(uSz.y*.5,1e-3))*smoothstep(0.,.1,ht); s.emit+=vec3(1.,.76,.36)*mix(hz*(.25+1.1*ht+ln*2.6*ht+.5*g*g),hot*(.12+1.1*hi),big);
     } else {
       float y=uv.y, lot=0.; float zone=smoothstep(1.95,2.1,y)*(1.-smoothstep(4.35,4.5,y)); /* 箍身：上下两圈莲瓣夹一带云 */
       float k=a*12., pa=abs(fract(k)-.5)*2.; float e1=abs((y-2.1)-(.78*sqrt(max(0.,1.-pa*pa*.96)))), e2=abs((4.4-y)-(.78*sqrt(max(0.,1.-pa*pa*.96)))); float pw=px/R; float lk=1.-smoothstep(.05,.2,pw);
@@ -57,7 +61,7 @@ function ruyiGeo() {
 }
 /**
  * 如意金箍棒。返回 THREE.Group（长轴 +Y，原点在正中），可直接交给 w.hold，也可放进布景。
- * userData.setSize(len 米, thick 粗细倍率=直径/4.5厘米)；userData.set({ hot 0..1 发热发光, flow 0..1 流动的暗金云纹(默认随粗细自动), gold 0..1 通体变金, slide 粗柱的铸纹沿轴平移几米 })；userData.mat 可拿去画套在柱上的箍环（hoopGeo）；userData.reset()
+ * userData.setSize(len 米, thick 粗细倍率=直径/4.5厘米)；userData.set({ hot 0..1 发热发光, flow 0..1 流动的暗金云纹(默认随粗细自动), gold 0..1 通体变金（平时别给：全片认的是乌铁棍身、两头金箍、中段一截云雷纹，长到成柱子才是金的）, slide 粗柱的铸纹沿轴平移几米 })；userData.mat 可拿去画套在柱上的箍环（hoopGeo）；userData.reset()
  */
 export function makeRuyi(stage, { len = 1.9, r = 0.0225 } = {}) {
   ruyiGeo(); const g = new THREE.Group(), u = { uZhu: F(zhuTex(stage.r)), uSz: F(new THREE.Vector4(r, len, 0, 0)), uRk: F(new THREE.Vector4()) }, m = mat({ color: 0xffffff, metalness: 1, roughness: 0.35, bake: true, rim: 0.8, uniforms: u, ...RUYI });
@@ -241,10 +245,12 @@ export function gear(stage, base = {}) {
     const src = BG[from]; if (!src) continue; const g = trim(src.isMesh ? src.geometry : src, keep); elbow.push(k); mats[k] = src.isMesh ? src.material : def.mats[from];
     if (src.isMesh) { const m = new THREE.SkinnedMesh(g, src.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos[k] = m; } else geos[k] = g;
   }
+  // 直裰的袖子只到小臂中段：露出来的那截前臂从真身上剪（袖子里的不画）
+  const cuff = []; for (const [k, from, lo] of [['xiaobi', 'farm', 0.22], ['f_xiaobi', 'f_farm', 0.34]]) { const src = BG[from]; if (!src) continue; const g = trim(src.isMesh ? src.geometry : src, (x, y) => tF(x, y) > lo); cuff.push(k); mats[k] = src.isMesh ? src.material : def.mats[from]; if (src.isMesh) { const m = new THREE.SkinnedMesh(g, src.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos[k] = m; } else geos[k] = g; }
   if (BG.nail) { geos.zhijia = trim(BG.nail, (x, y) => y > 0.35); mats.zhijia = def.mats.nail; } // 穿靴时只留手指甲
   const props = { staff: makeRuyi(stage) };
   const DS = ['guan', 'zhu', 'jia', 'jin', 'jian', 'dai', 'jinzi', 'ku', 'lv', 'hupi', 'hupiF', 'taoA', 'taoB', 'lingL', 'lingR', 'jinL', 'jinR'], swap = { guan: 'guanw', zhu: 'zhuw', lingL: 'lingLw', lingR: 'lingRw', jinL: 'jinLb', jinR: 'jinRb' };
-  const looks = { shihou: [...BARE, 'ye', 'cao'], dasheng: [...FACE, ...LIMB, ...elbow, ...DS], bagua: [...FACE, ...LIMB, ...elbow, ...DS.map((k) => swap[k] || k)], lu: [...FACE, ...LIMB, 'tuft', 'foot', 'nail', 'bu', 'ling', 'budai', 'kulu', 'hupi', 'hupiF', 'buT', 'buA', 'buB'] };
+  const looks = { shihou: [...BARE, 'ye', 'cao'], dasheng: [...FACE, ...LIMB, ...elbow, ...DS], bagua: [...FACE, ...LIMB, ...elbow, ...DS.map((k) => swap[k] || k)], lu: [...FACE, ...LIMB, ...cuff, 'tuft', 'foot', 'nail', 'bu', 'ling', 'budai', 'kulu', 'hupi', 'hupiF', 'buT', 'buA', 'buB'] };
   function setup(w) {
     const HU = w.cloths.hupi; { const m = HU.mesh, f = fur(m.geometry, { rest: true, length: 0.0125, density: 300, color: 0xffffff, tip: 0xd9c49a, mask: 'mix(.55,1.15,smoothstep(.75,1.,uv.y))', comb: 'vec3(0.,-1.,0.)', lean: 0.85, clump: 0.6, rim: 0.7, dark: 0.42, frag: TIGER, colorGLSL: 'float bb; c=tiger(p,uv,bb)*(.8+.5*id)*(.75+.5*h);', stateGLSL: '' }); f.matrixAutoUpdate = f.matrixWorldAutoUpdate = false; f.frustumCulled = false; w.addPart('hupiF', f, f.material, { cast: false }); }
     for (const [k, ra, rb] of [['hupi', 0.1, 0.086], ['buT', 0.09, 0.077]]) if (w.cloths[k]) drape(w, w.cloths[k], ra, rb);

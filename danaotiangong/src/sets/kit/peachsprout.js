@@ -8,13 +8,23 @@ import { V, clamp, lerp, smooth, noise3, fbm3, TAU } from '../../lib/util.js';
 import { geoOf, bakeCurv } from './nature/core.js';
 
 const HOMEC = 'vec3(1.,.195,.045)', sm = (a, b, x) => smooth((x - a) / (b - a));
+/** 全片只有这一颗核：表面一点。a 0..π 绕长轴走半圈（两头是合缝），v 0..1 从钝头到尖头，sg 哪一瓣。x ≤ .74 y ≤ 1.1 z ≤ .56 */
+export function pitAt(a, v, sg) {
+  const th = v * Math.PI, y = -Math.cos(th), pr = Math.sin(th) ** 0.82 * (1 - 0.16 * y * Math.abs(y) - 0.10 * smooth((y - 0.5) * 2)), x = Math.cos(a) * pr * 0.74, z = Math.sin(a) * pr * 0.56, Y = y * (1 + 0.10 * smooth((y - 0.75) * 4));
+  // 沟：顺长轴的弯曲深纹，断断续续；近缝处平下来，像一道唇
+  const w = (noise3(x * 3 + 5, Y * 2.2, z * 3 + sg * 7) - 0.5) * 1.3, g1 = Math.abs(noise3(a * 2.6 + w * 1.4 + sg * 9, Y * 1.25 + w, 3.3) * 2 - 1), g2 = Math.abs(noise3(a * 5.2 + w * 2 + sg * 5, Y * 3.1 - w, 8.8) * 2 - 1), pit = smooth((noise3(x * 8, Y * 7, z * 8 + sg * 3) - 0.62) * 6), lip = smooth(Math.min(a, Math.PI - a) / 0.16), d = 1 - lip * (0.13 * Math.exp(-g1 * 7) + 0.065 * Math.exp(-g2 * 6) + 0.05 * pit) + 0.03 * (1 - lip);
+  return [x * d, Y * (0.97 + 0.03 * d), z * d * sg];
+}
+/** 合着的一整颗核（不带内壁）。nu 绕一圈的格数 */
+export function pitWhole(nu = 144, nv = 110, curv = true) { const P = [], I = [], T = [], h = nu >> 1, w = h + 1; for (const sg of [1, -1]) { const b = P.length / 3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= h; i++) { P.push(...pitAt((i / h) * Math.PI, j / nv, sg)); T.push(i / h, j / nv); } for (let j = 0; j < nv; j++) for (let i = 0; i < h; i++) { const a = b + j * w + i; sg > 0 ? I.push(a, a + w, a + 1, a + 1, a + w, a + w + 1) : I.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); } } const g = geoOf(P, I, { uv: T }); if (curv) { bakeCurv(g, 2.6, 1); const B = g.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) B[i * 4 + 2] = 0; } return g; }
+/** 桃核的料。uGl 核里的光（缝里透出来） uSz 半长（米） uGc 光色 uWet 刚吐出来的水光 */
+export const pitMat = () => mat({ color: 0x7a4a2a, roughness: 0.72, bake: true, uniforms: { uGl: { value: 0 }, uSz: { value: 0.017 }, uEm: { value: 0 }, uWet: { value: 0 } }, decl: 'uniform float uGl,uSz,uEm,uWet;', surf: `float cv=smoothstep(.25,.75,bk.y), nz=fbm3(p*vec3(9.,4.,9.)), g=vnoise(p*46.); vec3 c=mix(vec3(.045,.018,.009),vec3(.36,.19,.095),cv*(.55+.6*nz)); c*=.75+.5*g; c=mix(c,vec3(.26,.24,.20),smoothstep(.55,.95,nz+cv*.35)*.22); s.col=mix(c,vec3(.20,.09,.04),bk.z); s.rough=.74-.14*cv; s.h=(nz*.05+g*.012)*uSz; s.rim=.6; s.sss=vec3(.05,.015,.005);
+    float sl=exp(-abs(p.z)*22.); s.emit+=${HOMEC}*uGl*(bk.z*.9*smoothstep(1.,.2,p.y*p.y+abs(p.x))+sl*.05*(1.-bk.z));
+    if(uEm>0.) s.emit+=mix(${HOMEC},vec3(1.,.36,.09),.4)*uEm*((1.-cv)*.55*smoothstep(1.15,.2,abs(p.y))+sl*.30+.05); s.rough=mix(s.rough,.26,uWet*.8); s.col*=1.-.25*uWet;` }); // uEm：沟底还留着的一点余光
 /** 半片桃核：y 为长轴（尖头朝 +y），z≥0 的一半；密密的沟与坑 */
 function half(sg) {
   const nu = 96, nv = 150, P = [], I = [];
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const v = j / nv, th = v * Math.PI, a = (i / nu) * Math.PI, y = -Math.cos(th), pr = Math.sin(th) ** 0.82 * (1 - 0.16 * y * Math.abs(y) - 0.10 * smooth((y - 0.5) * 2)); let x = Math.cos(a) * pr * 0.74, z = Math.sin(a) * pr * 0.56; const Y = y * (1 + 0.10 * smooth((y - 0.75) * 4));
-    // 沟：顺长轴的弯曲深纹，断断续续；近缝处平下来，像一道唇
-    const w = (noise3(x * 3 + 5, Y * 2.2, z * 3 + sg * 7) - 0.5) * 1.3, g1 = Math.abs(noise3(a * 2.6 + w * 1.4 + sg * 9, Y * 1.25 + w, 3.3) * 2 - 1), g2 = Math.abs(noise3(a * 5.2 + w * 2 + sg * 5, Y * 3.1 - w, 8.8) * 2 - 1), pit = smooth((noise3(x * 8, Y * 7, z * 8 + sg * 3) - 0.62) * 6), lip = smooth(Math.min(a, Math.PI - a) / 0.16); const d = 1 - lip * (0.13 * Math.exp(-g1 * 7) + 0.065 * Math.exp(-g2 * 6) + 0.05 * pit) + 0.03 * (1 - lip);
-    P.push(x * d, Y * (0.97 + 0.03 * d), z * d * sg); }
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(...pitAt((i / nu) * Math.PI, j / nv, sg));
   const w = nu + 1; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * w + i; sg > 0 ? I.push(a, a + w, a + 1, a + 1, a + w, a + w + 1) : I.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
   // 内壁：一张略凹的面，封住里头
   const b0 = P.length / 3; for (let j = 0; j <= nv; j++) { const l = j * w, r = l + nu; for (let q = 0; q <= 6; q++) { const u = q / 6, x = lerp(P[l * 3], P[r * 3], u), y = P[l * 3 + 1]; P.push(x, y, sg * (0.30 * Math.sqrt(Math.max(0, 1 - y * y)) * (1 - (2 * u - 1) ** 2) * 0.9)); } } for (let j = 0; j < nv; j++) for (let q = 0; q < 6; q++) { const a = b0 + j * 7 + q; sg > 0 ? I.push(a, a + 1, a + 7, a + 1, a + 8, a + 7) : I.push(a, a + 7, a + 1, a + 1, a + 7, a + 8); }
@@ -25,8 +35,7 @@ function leaf() { const nu = 16, nv = 22, P = [], I = [], T = []; for (const s o
 
 defineFx('peachsprout', () => {
   const root = new THREE.Group(), pit = new THREE.Group(), grow = new THREE.Group(); root.add(pit, grow);
-  const pm = mat({ color: 0x7a4a2a, roughness: 0.72, bake: true, uniforms: { uGl: { value: 0 }, uSz: { value: 0.017 } }, decl: 'uniform float uGl,uSz;', surf: `float cv=smoothstep(.25,.75,bk.y), nz=fbm3(p*vec3(9.,4.,9.)), g=vnoise(p*46.); vec3 c=mix(vec3(.045,.018,.009),vec3(.36,.19,.095),cv*(.55+.6*nz)); c*=.75+.5*g; c=mix(c,vec3(.26,.24,.20),smoothstep(.55,.95,nz+cv*.35)*.22); s.col=mix(c,vec3(.20,.09,.04),bk.z); s.rough=.74-.14*cv; s.h=(nz*.05+g*.012)*uSz; s.rim=.6; s.sss=vec3(.05,.015,.005);
-    float sl=exp(-abs(p.z)*22.); s.emit+=${HOMEC}*uGl*(bk.z*.9*smoothstep(1.,.2,p.y*p.y+abs(p.x))+sl*.05*(1.-bk.z)); ` });
+  const pm = pitMat();
   const hs = [1, -1].map((s) => { const p = new THREE.Group(); p.position.y = -1; const o = mesh(half(s), pm, { pos: [0, 1, 0] }); p.add(o); pit.add(p); return p; });
   // 茎：每帧在 CPU 上弯
   const NS = 40, NR = 12, sg = new THREE.BufferGeometry(), sp = new Float32Array((NS + 1) * NR * 3), sn = new Float32Array(sp.length), su = new Float32Array((NS + 1) * NR * 2), si = []; for (let i = 0; i <= NS; i++) for (let j = 0; j < NR; j++) { su.set([i / NS, j / NR], (i * NR + j) * 2); if (i < NS) { const a = i * NR + j, b = i * NR + (j + 1) % NR; si.push(a, b, a + NR, b, b + NR, a + NR); } }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { YAN } from '../engine/globals.js';
 import { V, at, clamp, lerp, smooth, win, wob } from '../lib/util.js';
 import { nieA } from '../sets/huaguo.js';
+import { INDEX } from '../lib/skeleton.js';
 import { huiA, HUI_A, DIAN_A } from '../sets/lingxiao.js';
 export { nieA, huiA, HUI_A, DIAN_A };
 
@@ -68,14 +69,32 @@ export const nip = (w, eye, target, { side = 'R', k = 1, reach = 0.6 } = {}) => 
   return w.arm(side, { p: W, ...o }, k);
 };
 
+/**
+ * 真捏住一颗球（特写用；远景的 nip 只管把两根指尖凑到视线上）。拇指腹与食指腹各贴在球的一侧，轴在画面平面里，手从右下方进来，两根指头都侧着给镜头看，掌背不挡东西。
+ * 写在 pose() / scale() 之后。g 球心（世界），d 镜头看出去的方向，r 球半径（米），open 0 贴住 → 1 张开，roll 绕 d 转（拧一下），slip 整只手离开球心多少（世界向量，进出画用）。
+ * 手够不着时会悄悄差出一截（以前 4-3 就差了七厘米，近大远小，手指看着像香肠）：返回值 miss 是还差几米，大于 .002 就把人往前挪。
+ * 返回 { thumb, index 两块指腹在哪, miss }，直接喂给 c.fx('tao', { dent: [{ at: thumb }, { at: index }] })。
+ */
+const PAD = { index: [0.6857, 0.4845, 0.0556], thumb: [0.6341, 0.529, 0.0978] }; // 指腹正中，静止姿态的左手；与 sculpt/chars/wukong.mjs 的指形对得上
+export const padOf = (w, f, s = 'R') => { w.resolve(); const o = [0, 0, 0], p = PAD[f]; w.skin(o, INDEX[f + s + '2'], [s === 'R' ? -p[0] : p[0], p[1], p[2]]); return w.toWorldV(o); };
+const NIE = [[0.002, 56, 4, 0, 45.8, 41.6], [0.012, 56, 1, -4, 43.4, 34], [0.0234, 54, -4, -5.5, 39, 27], [0.036, 44, -4, -8, 31.5, 25], [0.048, 23.4, -4, -8, 30, 27]], NIE_OPEN = [30, -2, 0, 14, 20, -16, 10, 12]; // 两块指腹相距多少（按 1.5 米的身量）时，五个关节各弯几度
+export const nieTao = (w, g, d, { r = 0.009, open = 0, roll = 0, slip = null, k = 1 } = {}) => {
+  const D = (r * 1.96) / w.w.sc, i = Math.max(0, Math.min(3, NIE.findIndex((q) => q[0] > D) - 1 + (D > 0.048 ? 5 : 0))), a = NIE[i], b = NIE[i + 1], q = clamp((D - a[0]) / (b[0] - a[0])), H = [...a.slice(1).map((v, j) => lerp(v, b[j + 1], q)), -14, 12, 12].map((v, j) => lerp(v, NIE_OPEN[j], open));
+  const R = V().crossVectors(d, V(0, 1, 0)).normalize(), U = V().crossVectors(R, d), dir = (x, y, z) => V().addScaledVector(R, x).addScaledVector(U, y).addScaledVector(d, z).applyAxisAngle(d, 0.5 + roll).toArray(), o = { space: 'world', pole: [0.9, -0.8, 0], fingers: dir(-0.715, 0.605, -0.351), palm: dir(-0.391, -0.207, -0.897) }, W = g.clone().addScaledVector(d, -0.1), m = V();
+  w.hand('R', H, 1); let th, ix; for (let n = 0; n < 7; n++) { w.arm('R', { ...o, p: W }, 1); th = padOf(w, 'thumb'); ix = padOf(w, 'index'); m.copy(th).add(ix).multiplyScalar(0.5); if (n < 6) W.add(g).sub(m); }
+  const miss = m.distanceTo(g); if (slip) W.add(slip); if (slip || k < 1) w.arm('R', { ...o, p: W }, k); return { thumb: th, index: ix, miss };
+};
+
 // ———————————————————————————————— 挥：镜 6-1 与镜 8-7 是同一个姿势、同一条弧线
 /**
  * 左手拢嘴，右手高举挥动。cup 拢嘴进度，up 举手进度，a 挥到哪儿（-1 向外，0 正中，1 向里）。
  * 6-1 停住的位置就是 WAVE_STOP；8-7 停在同一处顿一下，再挥完。
  */
 export const WAVE_STOP = 0.35;
+/** 左手拢在嘴边喊话的样子，全片只有这一份（6-1、8-7 都用它：w.arm('L', CUP, 进度)）。肘落在肩的前下方，前臂竖着迎向镜头，一整截都看得见；肘要是往外、往后去，大臂小臂叠成一短桩，就像断了 */
+export const CUP = { space: 'head', p: [0.84, -1.24, 1.08], pole: [0.4, -0.9, 0.05], fingers: [-0.08, 0.97, 0.17], palm: [-0.74, -0.02, 0.66], hand: [-4, 2, 8, 8, 16, 10, 20, -7] };
 export const wave = (w, { cup = 1, up = 1, a = 0 } = {}) => {
-  if (cup > 0) w.arm('L', { space: 'head', p: [0.78, -0.98, 1.02], pole: [1, -0.65, 0.1], fingers: [-0.18, 0.9, 0.22], palm: [-0.88, 0.06, -0.42], hand: 'palm' }, cup);
+  if (cup > 0) w.arm('L', CUP, cup);
   if (up > 0) { const s = a * 0.30; w.arm('R', { p: [0.40 - s, 0.86 - 0.05 * Math.abs(a), 0.18], pole: [1, -0.1, 0], fingers: [-a * 0.42, 1, 0.08], palm: [0, 0.08, 1], hand: 'wave' }, up); }
   return w;
 };
