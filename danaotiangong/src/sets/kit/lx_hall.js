@@ -13,8 +13,8 @@ import { lamps } from './lamp.js';
  */
 export function farTree() {
   const root = new THREE.Group(), R = rng(31), Z = -330, P = (x, y, z = 0) => [x, y, Z + z], list = [], tw = [], items = [];
-  const add = (o, n, len, droop, dead = 0) => { const sp = spine(o), t = twigsOf(sp, { n, seed: o.seed, len, droop, r: 0.4 }); list.push({ sp, rad: 9, dead }, ...t.map((q) => ({ sp: q, rad: 5, k: 0.95, dead }))); if (!dead) tw.push(...t); return sp; };
-  const trunk = add({ pts: [P(-900, -330, 160), P(-560, -150, 90), P(-330, -34, 40), P(-190, 26, 20), P(-96, 58), P(-30, 74), P(34, 96), P(120, 104), P(230, 150, -30), P(330, 214, -60)], radii: [46, 36, 26, 19, 10, 6.5, 5.5, 6.5, 5, 2], seed: 3 }, 10, 0.09, 0.4);
+  const add = (o, n, len, droop, dead = 0) => { const sp = spine(o), t = twigsOf(sp, { n, seed: o.seed, len, droop, r: 0.4 }); list.push({ sp, rad: 10, seg: o.seg, dead }, ...t.map((q) => ({ sp: q, rad: 5, k: 0.95, dead }))); if (!dead) tw.push(...t); return sp; };
+  const trunk = add({ pts: [P(-900, -330, 160), P(-560, -150, 90), P(-330, -34, 40), P(-190, 26, 20), P(-96, 58), P(-30, 74), P(34, 96), P(120, 104), P(230, 150, -30), P(330, 214, -60)], radii: [46, 36, 26, 19, 10, 6.5, 5.5, 6.5, 5, 2], seed: 3, seg: 84 }, 10, 0.09, 0.4);
   const limb = (u0, d, r, seed, n = 6, dead = 0) => { const p = trunk.center(0.475 + 0.525 * u0), pts = [p.toArray()]; for (const q of d) pts.push([p.x + q[0], p.y + q[1], p.z + (q[2] || 0)]); return add({ pts, r0: r, r1: r * 0.16, seed }, n, 0.34, 0.75, dead); };
   limb(0.30, [[24, 26], [66, 40], [104, 33], [128, 14]], 3.4, 5, 8); limb(0.43, [[14, -12], [42, -22], [74, -40], [92, -64]], 2.6, 8, 7); limb(0.36, [[-14, 30], [-40, 62], [-78, 84], [-120, 88]], 3.4, 12, 7); limb(0.22, [[30, -16], [58, -40], [66, -70]], 2.6, 15, 6); limb(0.60, [[30, 40], [70, 70], [120, 84]], 3.4, 18, 7);
   limb(0.52, [[26, -10], [70, -14], [124, -40], [160, -82]], 4.0, 22, 7, 1); // 被吃空的那一枝

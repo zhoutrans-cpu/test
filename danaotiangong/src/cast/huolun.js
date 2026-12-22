@@ -40,7 +40,8 @@ defineFx('huolun', (stage) => {
       if (o.path) o = { ...rollPath({ r: o.r ?? .24, ...o.path }), ...o }; const { r = .24, lie = 0, side = 1, flame = 1, smoke = 0, air = 0 } = o, y = (o.yaw || 0) * D + (o.spinY || 0) * Math.PI * 2, p = o.pos?.isVector3 ? [o.pos.x, o.pos.y, o.pos.z] : o.pos || [0, 0, 0], a = lie * Math.PI / 2, half = .075 * r;
       vz.set(Math.sin(y), 0, Math.cos(y)); vx.set(Math.cos(y), 0, -Math.sin(y)).multiplyScalar(side); // 前进方向、倒向
       vy.set(0, Math.cos(a), 0).addScaledVector(vx, Math.sin(a)); n.crossVectors(vz, vy).normalize(); // 轮面里“朝上”的半径方向；轮轴
-      const R = r * 1.08; // 轮缘外还有一圈金焰齿 e.center.set(p[0], p[1] + air + half * Math.sin(a), p[2]).addScaledVector(vy, R); e.axis.copy(n);
+      const R = r * 1.08; // 轮缘外还有一圈金焰齿
+      e.center.set(p[0], p[1] + air + half * Math.sin(a), p[2]).addScaledVector(vy, R); e.axis.copy(n);
       m4.makeBasis(vy.clone().cross(n), vy, n); q1.setFromRotationMatrix(m4); const roll = o.spin !== undefined ? o.spin * Math.PI * 2 : (o.dist || 0) / R; q2.setFromAxisAngle(Z, roll); q1.multiply(q2); M.matrix.compose(e.center, q1, vx.set(r, r, r)); M.matrixWorldNeedsUpdate = true;
       const s = (o.dir ?? 1) * (o.whirl ?? 7); F.set({ shape: 'wheel', pos: e.center, dir: n, size: r * 1.02, lift: r * 2, spin: s, col: FLAME, int: 1.15, cov: .25, k: Math.min(1, flame), dens: 16 * Math.max(.3, flame), seed: o.seed || 0, t: o.t }, c); F.gy(air > .5 * r ? undefined : p[1]);
       E.set({ pos: e.center, dir: n, area: r, tube: r * .08, k: flame * (o.embers ?? 1), size: [.01 * r, .03 * r], speed: [1 * r, 5 * r], seed: o.seed || 0, t: o.t }, c); E.root.visible = flame > .01;

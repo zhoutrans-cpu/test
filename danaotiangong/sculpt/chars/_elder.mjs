@@ -83,9 +83,9 @@ export function elder(P) {
   const m1 = (x, y, z) => { const [X, Y, Z] = loc(x, y, z); if (Math.abs(X) > 0.325 && Y < 0.12) return 0; return clamp(hairline(X, Y, Z)); };
   const face = faceSkin(J, { mouth: { y: cy + M.y * u, z: cz + M.z * u, w: M.w * u }, gap: (x) => cy + seamY(x / u) * u, back: cz + 0.02 * u, soft: 0.09 * u, low: cy - 0.52 * u, cornerR: 0.1 * u, browR: r3(0.13, 0.1, 0.16) });
   const skin = (x, y, z) => { const o = face(x, y, z); let s = 0; for (const b in o) s += o[b]; const yy = y + Math.max(0, z - cz) * 0.3, a = sstep(cy - 0.62 * u, cy - 0.42 * u, yy), c = sstep(J.neck[1] - 0.045 * H, J.neck[1] + 0.02 * H, y); o.head = Math.max(0, 1 - s); for (const b in o) o[b] *= a; o.neck = (1 - a) * c; o.chest = (1 - a) * (1 - c); return o; };
-  const faceBox = (x, y, z) => { const [X, Y, Z] = loc(x, y, z); return Y > -0.44 && Y < 0.24 && Z > 0.03 && Math.abs(X) < 0.27 ? 1 : 0; }, earBox = (x, y, z) => { const [X, Y] = loc(x, y, z); return Math.abs(X) > 0.29 && Y > -0.24 ? 1 : 0; };
-  const neckBox = (x, y, z) => { const [X, Y] = loc(x, y, z); return Y <= -0.44 && Math.abs(X) < 0.3 ? 1 : 0; };
-  const headPart = (s, o = {}) => ({ sdf: s, voxel: 0.0013, tris: P.headTris ?? 8300, dense: P.dense ?? [{ at: faceBox, tris: 5400 }, { at: earBox, tris: 800 }, { at: neckBox, tris: 800 }], m1, m2, skin, ...o });
+  const faceBox = (x, y, z) => { const [X, Y, Z] = loc(x, y, z); return Y > -0.44 && Y < (P.faceTop ?? 0.24) && Z > 0.03 && Math.abs(X) < 0.27 ? 1 : 0; }, earBox = (x, y, z) => { const [X, Y] = loc(x, y, z); return Math.abs(X) > 0.29 && Y > -0.24 ? 1 : 0; };
+  const neckBox = (x, y, z) => { const [X, Y, Z] = loc(x, y, z); return Math.abs(X) < 0.3 && (Y <= -0.44 || (Y < -0.1 && Z < 0.03)) ? 1 : 0; };
+  const headPart = (s, o = {}) => ({ sdf: s, voxel: 0.0013, tris: P.headTris ?? 8500, dense: P.dense ?? [{ at: faceBox, tris: P.faceTris ?? 5400 }, { at: earBox, tris: 800 }, { at: neckBox, tris: 1100 }], m1, m2, skin, ...o });
 
   // —— 手：骨节分明的文人手，指甲压平
   const W0 = J.handL, dir = v3.norm(v3.sub(W0, J.foreL)), pn = v3.norm([dir[1], -dir[0], 0]), kk = 0.06 * H, hp = (a, z, n = 0) => v3.add(v3.add(v3.add(W0, dir, a * kk), pn, n * kk), [0, 0, z * kk]);

@@ -1,17 +1,12 @@
-// 凌霄殿实验台：每一镜一个实验镜头，id 就是镜号。人物、特效是替身，机位 / 运镜 / 布光 / 后期可整段照抄。
+// 凌霄殿实验台：每一镜一个实验镜头，id 就是镜号。人物只摆了姿态，机位 / 运镜 / 布光 / 后期可整段照抄。
 import '../src/sets/lingxiao.js';
 import '../src/fx/index.js';
-import '../src/cast/taibai.js';
-import '../src/cast/wukong.js';
-import '../src/cast/yudi.js';
-import '../src/cast/tianmaqun.js';
 import { SHOTS } from '../src/script.js';
 import { tileToss, pullBack } from '../src/sets/lingxiao.js';
 import { V, at, kf, hit, win, smooth, lerp, clamp, wob, path } from '../src/lib/util.js';
-import { guan, taibai, yudi, yudiStand, wukong } from './s_lingxiao_tishen.js';
+import { guan, taibai, yudi, wukong } from './s_lingxiao_tishen.js';
 
 const S = (id, run, of = id) => ({ ...SHOTS.find((s) => s.id === of), id, run });
-const UP = 0.62;   // 仙官抬头的角度（弧度）
 /** 殿A 的四次共用：机位、倒影、阴影范围 */
 const dianA = (c, s, k = 0) => { c.view(s.cams['殿A'], s.cams['殿A推'], k); c.mirror(0, 1); c.shadow([0, 2, 0], 16); };
 /** 第六幕的殿内：灯河更亮、殿身压下来一档，人才站得住 */
@@ -21,7 +16,7 @@ export default { shots: [
   // —————————————————————— 殿A 第一次：地上冒出一根棍子
   S('3-1', (t, u, c) => {
     const s = c.set('lingxiao', { tile: tileToss(t, 1.5, c.line(0).at - 0.35) }); dianA(c, s, at(t, c.dur - 2.2, c.dur + 0.4));
-    guan(c, s, UP * at(t, 3.0, 3.45)); taibai(c, s.anchors.taibai, 0.5); yudi(c, s);
+    guan(c, s, at(t, 3.0, 3.45)); taibai(c, s.anchors.taibai, 0.5); yudi(c, s);
     // 棍子：冒头、左晃、右晃、缩回半截
     const h = kf(t, [[1.5, -0.2], [1.62, 1.15, 'out'], [2.0, 1.0], [2.9, 1.0], [3.2, 0.5]]), a = 0.24 * Math.sin((t - 2.0) * 7) * win(t, 1.9, 2.9, 0.15); if (t > 1.5) c.fx('ruyi', { from: [0, -1.4, 0], to: [a, h, 0], thick: 3, gold: 1 }); c.light(0, [0.9, 1.6, 1.6], 0xffe2a8, 3 * at(t, 1.5, 1.7), 4);
   }),
@@ -39,7 +34,7 @@ export default { shots: [
   // —————————————————————— 殿A 第三次：金柱停在玉帝鼻尖前一寸
   S('5-11', (t, u, c) => {
     const t0 = 0.25, s = c.set('lingxiao', { tile: tileToss(t, t0, c.line(0).at - 0.3, { to: [-2.0, 2.4], up: 2.4 }), sway: 0.6 * hit(t, 0.7, 0.9), cut: 1 }), A = s.anchors, p = A.pillar; dianA(c, s);
-    guan(c, s, UP * at(t, 1.5, 1.95)); taibai(c, A.taibai, 0.5); yudi(c, s);
+    guan(c, s, at(t, 1.5, 1.95)); taibai(c, A.taibai, 0.5); yudi(c, s);
     if (t > t0) c.fx('ruyi', { from: p.a, to: p.a.clone().lerp(p.b, at(t, t0, 0.7, 'out3')), thick: p.r / 0.0225, gold: 1 }); c.light(0, [1.6, 3.2, -4.2], 0xffe2a8, 9 * at(t, t0, 0.7), 8); c.shake(0.12 * hit(t, 0.7, 7));
     if (t > 1.0) wukong(c, p.sit).turn(24).pose('sit');
   }),
@@ -72,7 +67,7 @@ export default { shots: [
   // —————————————————————— 让让，你坐在人家灯上了 → 掷棒
   S('6-6', (t, u, c) => {
     const thr = 4.7, hitT = 5.3, s = c.set('lingxiao', { broken: at(t, hitT, hitT + 2.2, 'lin'), sway: 0.9 * hit(t, hitT, 0.35) * at(t, hitT, hitT + 0.2), cut: 1, seatLamp: 1.3 }), A = s.anchors, q = s.cams['6-6'], aside = at(t, 3.0, 4.0); c.look(DUSKY);
-    if (aside < 0.02) yudi(c, s); else yudiStand(c, A.throne.clone().add(V(-1.3 * aside, 0, 0.62)), 0.5); wukong(c, A.front).turn(236).head({ pitch: 26 * (1 - at(t, 0.7, 1.2)) });
+    yudi(c, s, at(t, 2.05, 2.95), aside); wukong(c, A.front).turn(236).head({ pitch: 26 * (1 - at(t, 0.7, 1.2)) });
     if (t < thr) c.view(q.a, q.b, at(t, 0, thr)); else if (t < hitT + 0.2) c.view(q.c, q.d, at(t, thr, hitT + 0.2, 'io')); else c.view(q.d, q.e, at(t, hitT + 0.2, c.dur + 1.5, 'io')); c.shake(0.35 * hit(t, hitT, 4)); c.shadow([0, 3.2, -7], 4); c.post({ radial: 0.2 * win(t, thr, hitT + 0.3, 0.2) });
     if (t > thr) { const y = lerp(3.4, 27, clamp((t - thr) / (hitT - thr))) + Math.max(0, t - hitT) * 60; c.fx('ruyi', { from: [A.front.x, y - 1.6, A.front.z], to: [A.front.x, y + 1.6, A.front.z], thick: 5, flow: 1 }); } c.bang(hitT, 0.12, 7);
   }),
@@ -84,7 +79,7 @@ export default { shots: [
   // —————————————————————— 殿A 第四次：天黑了
   S('6-8', (t, u, c) => {
     const s = c.set('lingxiao', { broken: 1, flow: lerp(0.62, 1, at(t, 0, 5)), seatLamp: 0, dark: at(t, 0.1, 6.6, 'lin'), cut: 1, tree: 1 }), A = s.anchors; dianA(c, s);
-    guan(c, s); taibai(c, A.taibai, 0.5); yudiStand(c, A.aside, 0.1); wukong(c, A.wukong68).turn(-28); c.light(0, A.wukong68.clone().add(V(-0.1, 0.95, 0.4)), 0xfff4e0, 1.5, 7);
+    guan(c, s); taibai(c, A.taibai, 0.5); yudi(c, s, 1, 1).starlight(at(t, 2.5, 5)); wukong(c, A.wukong68).turn(-28); c.fx('motes', { pos: [0, 4, 2], area: [15, 8, 22], n: 260, colors: [0xcfdcff, 0xe8ecff, 0xcfdcff], int: 0.9, k: at(t, 1.5, 4) }); c.light(0, A.wukong68.clone().add(V(-0.1, 0.95, 0.4)), 0xfff4e0, 1.5, 7);
   }),
   // —————————————————————— 窗边：把桃挂回去
   S('6-9', (t, u, c) => {
@@ -102,9 +97,10 @@ export default { shots: [
   // —————————————————————— 那不是夜空，是一张脸
   S('7-1', (t, u, c) => {
     const v = pullBack(t / c.dur), z = v.p[2], out = at(z, 26, 60), s = c.set('lingxiao', { broken: 1, flow: 1, seatLamp: 0, dark: 1, cut: 1, roof: z > 24 ? 1 : 0, lantern: 1, zhi: 1, tao: { cone: 0.4 * (1 - out), p: [0.58, 3.98, -22.83] }, tree: 1 - at(t, 0.8, 3.2), treeK: 1 - at(t, 0.8, 3.8), home: 1 - at(t, 0.8, 3.4) }), A = s.anchors;
-    wukong(c, A.sill).turn(180).pose('sit'); c.cam(v.p, v.l, v.fov); c.clip(0.3, 9000); c.light(0, A.tao, 0xfff0cf, 6, 14); c.light(1, [0, 22, -5.5], 0xffdca8, 5 * out, 34); c.key({ int: 0.12 * (1 - 0.75 * out) }); c.shadow([0, 3, -21], 4); c.rim({ col: 0xbcd2ff, int: 2.6, dir: [0.1, 0.5, -1], p: 2.0 }); c.fill({ dir: [-0.4, 0.5, 1], col: 0x7f9ad8, int: 0.30 * (1 - out) });
-    // 脸：窗外的星星慢慢挪成的（替身），退出殿门后在画面左上占满
-    c.fx('ts_lian', { p: [lerp(-40, -590, out), lerp(150, 285, out), -1500], h: lerp(900, 1040, out), k: at(t, 0.8, 5.2), t, rx: 0.12, gain: lerp(0.42, 0.9, out) });
+    wukong(c, A.sill).turn(180).pose('sit'); c.cam(v.p, v.l, v.fov); c.clip(0.3, 9000); c.light(0, A.tao, 0xfff0cf, 6, 14); c.light(1, [0, 22, -5.5], 0xffdca8, 5 * out, 34); c.key({ int: 0.12 * (1 - 0.75 * out) }); c.look({ env: { k: 0.12 } }, out);
+    if (z < 26) c.fx('motes', { pos: [0, 5, -6], area: [16, 9, 30], n: 260, colors: [0xcfdcff, 0xe8ecff, 0xcfdcff], int: 0.9 }); c.shadow([0, 3, -21], 4); c.rim({ col: 0xbcd2ff, int: 2.6 * (1 - 0.8 * out), dir: [0.1, 0.5, -1], p: 2.0 }); c.fill({ dir: [-0.4, 0.5, 1], col: 0x7f9ad8, int: 0.30 * (1 - out) });
+    // 脸：窗外的星星慢慢挪成的，退出殿门后在画面左上占满
+    c.fx('rulai', { at: [lerp(-40, -590, out), lerp(150, 285, out), -1500], scale: lerp(900, 1040, out), rot: [lerp(0, 10, out), lerp(0, 16, out), 2], form: at(t, 0.8, 5.4), eyes: 0.3 + 0.25 * at(t, 5.4, 7), k: lerp(0.5, 1, out) });
   }),
   // 只有布景、不带人：量预算用
   { id: '空殿', dur: 2, run(t, u, c) { const s = c.set('lingxiao', {}); dianA(c, s); } },

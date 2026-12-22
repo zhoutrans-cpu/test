@@ -8,16 +8,14 @@ import '../src/cast/pangma.js';
 import '../src/cast/wukong.js';
 import '../src/cast/houqun.js';
 import '../src/cast/straw.js';
-import * as THREE from 'three';
 import { SHOTS } from '../src/script.js';
 import { Q } from '../src/engine/globals.js';
-import { defineActor, has } from '../src/engine/registry.js';
+import { defineActor } from '../src/engine/registry.js';
 import { makeMannequin } from '../src/cast/mannequin.js';
 import { nieA } from '../src/sets/huaguo.js';
-import { V, at, kf, hit, win, lerp, clamp, smooth, wob, hash, DEG } from '../src/lib/util.js';
+import { V, at, kf, hit, win, lerp, clamp, wob, hash } from '../src/lib/util.js';
 
 const S = (id) => { const s = SHOTS.find((x) => x.id === id); return { ...s, lines: s.lines }; };
-const X = (id, run) => ({ id, dur: 5, lines: [], run });
 const mixA = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), mixCam = (a, b, k) => ({ p: mixA(a.p, b.p, k), l: mixA(a.l, b.l, k), fov: lerp(a.fov, b.fov, k) });
 const cv = (c, m) => c.cam(m.p, m.l, m.fov, m.roll || 0);
 
@@ -26,19 +24,19 @@ defineActor('替悟空', (st) => makeMannequin(st, { H: 1.5, heads: 5.2, color: 
 const wk = (c, look) => { try { return c.actor('wukong').look(look); } catch (e) { return c.actor('替悟空'); } };
 const moodOf = (w, n, k = 1) => (w.def.moods?.[n] ? w.mood(n, k) : w);
 /** 小猴骑上悟空肩头：把他的胯放到后颈上，朝向跟着悟空 */
-const ride = (k, x) => { const n = k.point('neck'), a = k.w.yaw; x.at(n.x - Math.sin(a) * 0.09, n.y - 0.19, n.z - Math.cos(a) * 0.09).turn((k.w.yaw * 180) / Math.PI).pose('houRide').arm('LR', { p: [-0.12, 0.12, 0.72], pole: [1, -0.2, 0], fingers: [-0.5, -0.1, 0.8], palm: [0, -1, 0.1], hand: 'relax' }); return n; };
+const ride = (k, x) => { const n = k.point('neck'), a = k.w.yaw; x.at(n.x - Math.sin(a) * 0.09, n.y - 0.19, n.z - Math.cos(a) * 0.09).turn((k.w.yaw * 180) / Math.PI).pose('houRide').arm('LR', { p: [-0.10, 0.22, 0.60], pole: [1, -0.2, 0], fingers: [-0.5, -0.1, 0.8], palm: [0, -1, 0.1], hand: 'relax' }); return n; };
 /** 捏A：右手举到肩前，虎口朝自己，食指在右上、拇指在左下，两指之间那道缝正对目标。先摆好身体、gaze、wink 再调用；k 抬手进度，nip 0 留缝 1 捏拢 */
 const PIN = [41, 29, 32, 40, 43, -30, 4, 12], NIP = [52, 31, 27, 62, 52, -26, 4, 12]; // 拇指食指捏着，另外三指向后张开，别挡住太阳
 const gapOf = (x) => x.point('thumbTipR').add(x.point('indexTipR')).multiplyScalar(0.5);
 const nieHand = (x, target, { k = 1, nip = 0, hand = PIN, out = 0.13, fwd = 0.24, tw = 0.5 } = {}) => {
   const sc = x.H * x.w.sc, sh = x.point('armR').clone(), d = V(target.x, target.y, target.z).sub(sh).normalize(), r = V().crossVectors(d, V(0, 1, 0)).normalize(), uu = V().crossVectors(r, d), G = sh.clone().addScaledVector(d, fwd * sc).addScaledVector(uu, 0.12 * sc).addScaledVector(r, out * sc), W = G.clone();
   const e = Math.asin(d.y), cs = Math.cos(tw), sn = Math.sin(tw), U1 = [Math.cos(e), -Math.sin(e)], o = (p) => ({ p, space: 'world', pole: [0.5, -1, 0], fingers: [sn, cs * U1[0], cs * U1[1] + 0.12], palm: [-cs, sn * U1[0], sn * U1[1]] });
-  x.hand('R', hand.map((v, i) => lerp(v, NIP[i], nip)), k); for (let i = 0; i < 5; i++) { x.arm('R', o(W), 1); W.add(G).sub(gapOf(x)); } x.arm('R', o(W), k); return G;
+  x.hand('R', hand.map((v, i) => lerp(v, NIP[i], nip)), k); for (let i = 0; i < 5; i++) { x.arm('R', o(W), 1); W.add(G).sub(gapOf(x)); } x.arm('R', o(W), k); G.arm = o(W); return G; // G.arm：最后用的手位，接着做别的手势时从它渐变过去
 };
 /** 主观镜头：相机在“两指之间 → 目标”的延长线上 */
 const pov = (c, x, target, gap) => { x.hide('tuft', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue'); const r = V(target.x - gap.x, 0, target.z - gap.z).normalize(); cv(c, nieA(gap.clone().add(V(r.z, 0, -r.x).multiplyScalar(0.007)), target)); c.clip(0.19, 1500); };
 
-const LAB = {
+export default {
   setup() { if (Q.name === 'draft') { Q.volScale = 0.45; Q.volSteps = 48; } },
   shots: [
     // ———————————————————————————————— 0-3 后半：巨手把石头放上山顶（4.6 秒以前是女娲掌心，属 0-1 的布景）
@@ -72,7 +70,6 @@ const LAB = {
       const s = c.set('huaguo', {}), A = s.anchors, cut1 = 1.5, cut2 = 3.0, cut3 = c.line(1).at - 0.35;
       if (t < cut1) { cv(c, mixCam({ p: [-124, -2, 56], l: [5, -11, -27], fov: 48 }, { p: [-104, 0, 42], l: [6, -10, -25], fov: 48 }, at(t, 0, 2.2, 'out'))); c.clip(2, 1500); c.shadow([2, -25, -5], 62); c.key({ dir: s.FAR_KEY, int: 8.5 }); c.post({ exposure: 1.5 }); return; }
       const sub = t >= cut2 && t < cut3, EL = t < cut2 ? A.sun : [13, 8, 1.2], k = wk(c, 'shihou').at(A.duo).face(sub ? A.sun : EL), x = c.actor('xiaohou'), n = ride(k, x); if (sub) k.root.visible = false; // 主观镜头里看不见悟空，藏起来免得头发挡镜头
-     
       const pin = at(t, 1.6, 2.3) * (1 - at(t, cut3 + 1.6, cut3 + 2.4)); k.gaze(EL, at(t, cut3 + 0.6, cut3 + 1.4), { head: 0.8 }); x.gaze(sub ? A.sun : EL).wink('L', pin); const G = pin > 0 && nieHand(x, sub ? A.sun : V(...(EL.isVector3 ? EL.toArray() : EL)), { k: pin, nip: win(t, 3.45, 3.62, 0.12, 0.2) });
       c.fx('houqun', { list: [[-7.6, -5.4, 20, 'splash'], [-8.3, -4.5, 160, 'splash'], [-6.9, -6.3, 290, 'squat'], [-7.9, -6.6, 40, 'splash'], [-5.6, -5.8, 220, 'cheer']].map(([X, Z, yaw, clip]) => ({ pos: [X, s.height(X, Z), Z], yaw, clip })) });
       const e = x.point('eye');
@@ -189,20 +186,13 @@ const LAB = {
     } },
     // ———————————————————————————————— 8-6 第一次满天星
     { ...S('8-6'), run(t, u, c) {
-      const s = c.set('huaguo', { mode: 'stars', stars: 3, seeds: 1, wish: 2, years: 1 }), A = s.anchors, W = A.wish, L = c.line(1), pr = at(t, 2.0, 2.7), op = at(t, 2.7, 3.3), up = at(t, 3.1, 3.8), wv = Math.sin((t - 3.6) * 7) * win(t, 3.6, 5.4, 0.2, 0.4);
+      const s = c.set('huaguo', { mode: 'stars', stars: 3, seeds: 1, wish: 2, years: 1 }), A = s.anchors, W = A.wish, pr = at(t, 2.0, 2.7), op = at(t, 2.7, 3.3), up = at(t, 3.1, 3.8), wv = Math.sin((t - 3.6) * 7) * win(t, 3.6, 5.4, 0.2, 0.4);
       const sd = V(W.x - A.seat.x, 0, W.z - A.seat.z).normalize(), sr = V(-sd.z, 0, sd.x), o = c.actor('xiaohou').at(A.seat.clone().addScaledVector(sr, 0.66).addScaledVector(sd, 0.02)).face([W.x, 0, W.z]).pose('houSit').age(1).mood('老').gaze(W, 0.6), x = c.actor('xiaomaohou').scale(1.6).at(A.seat.x, A.seat.y + 0.15, A.seat.z).face([W.x, 0, W.z]).pose('houSit').gaze(W).wink('L', 1);
       const E = nieHand(x, W, { fwd: 0.33, out: 0.24 }); pov(c, x, W, E); const cm = nieA(E, W), f = V(...cm.l).sub(V(...cm.p)).normalize(), r = V().crossVectors(f, V(0, 1, 0)).normalize(), uu = V().crossVectors(r, f), H0 = x.point('handR').clone();
-      // 老猴的手从右边伸进来，把小手按下、摊开、举高，左右摇一摇
-      const hx = H0.clone().addScaledVector(uu, -0.05 * pr * (1 - up) - 0.05 * up).addScaledVector(r, 0.035 * wv), nx = { p: hx, space: 'world', pole: [0.9, -0.8, 0], fingers: [0.12 * wv, 1, 0.1], palm: [0, 0, 1], hand: 'palm' }; if (pr > 0) x.arm('R', nx, Math.max(pr * 0.6, op)); if (op > 0) x.hand('R', 'palm', op);
-      o.arm('R', { p: hx.clone().addScaledVector(r, lerp(0.35, 0.045, pr)).addScaledVector(uu, lerp(-0.25, -0.05, pr)), space: 'world', pole: [0.9, -0.8, 0], fingers: [-0.7, 0.6, 0.3], palm: [-0.5, 0, 0.9], hand: 'relax' }, Math.max(pr, 0.001));
-      c.shadow([A.seat.x, A.seat.y + 0.6, A.seat.z], 0.9); c.focus(lerp(0.3, 60, at(t, 4.7, 5.6, 'inOut')), 0.10); c.key({ dir: [0.5, 0.5, 0.25], int: 1.1 }); c.light(0, V(...cm.p).addScaledVector(r, 0.12).addScaledVector(uu, 0.16).toArray(), 0xffb890, 0.05, 0); void L; c.say(o, '老猴');
+      // 小手被按下、摊开、举高，左右摇一摇（按他手的那只老手在画外，没有拍进来）
+      const hx = H0.clone().addScaledVector(uu, -0.012 * pr * (1 - up) + 0.010 * up).addScaledVector(r, 0.014 * wv), q0 = E.arm, dw = V().addScaledVector(uu, -0.02 * pr * (1 - up)), nx = { p: q0.p.clone().add(dw).lerp(hx, op), space: 'world', pole: mixA(q0.pole, [0.9, -0.8, 0], op), fingers: mixA(q0.fingers, [0.12 * wv, 1, 0.1], op), palm: mixA(q0.palm, [0, 0, 1], op) }; if (pr > 0) x.arm('R', nx, 1); if (op > 0) x.hand('R', 'palm', op);
+      // 老猴坐在画外右侧（再近，他的长胡须会戳进画面）；要让他的手入画，请导演单独摆位
+      c.shadow([A.seat.x, A.seat.y + 0.6, A.seat.z], 0.9); c.focus(lerp(0.3, 60, at(t, 4.7, 5.6, 'inOut')), 0.10); c.key({ dir: [0.5, 0.5, 0.25], int: 1.1 }); c.light(0, V(...cm.p).addScaledVector(r, 0.12).addScaledVector(uu, 0.16).toArray(), 0xffb890, 0.05, 0); c.say(o, '老猴');
     } },
-    X('mini', (t, u, c) => { const g = c.fx('huaguo_mini', [{ sun: 1 }, { sun: 0, lamp: 1 }, { sun: 0, green: 0, dark: 0 }, { sun: 0, green: 0, dark: 1 }][Math.floor(t) % 4]); g.root.position.set(0, 0, 0); c.cam([-134, -2, 60], [7, -13, -27], 52); c.clip(1, 2000); c.key({ dir: [-0.42, 0.72, -0.55], int: 5, col: 0xffd0a0 }); c.hemi({ int: 0.6 }); }),
-    X('thaw', (t, u, c) => { const s = c.set('huaguo', { mode: 'lamp', thaw: Math.max(0.001, t / 5), thawFrom: [-6, 16, 2], near: t < 0 }); c.view(s.cams['全貌']); c.clip(1, 2000); c.key({ dir: s.FAR_KEY, int: 5 }); c.shadow([2, -25, -5], 62); }),
-    X('fall', (t, u, c) => { const s = c.set('huaguo', { mode: t > 2 ? 'frost' : 'day' }), F = s.anchors.fall; t > 3 ? c.cam([-52, -84, 40], [-30, -70, 10], 50) : c.cam([F.x - 22, F.y + 4, F.z + 24], [F.x, F.y - 7, F.z], 45); c.clip(1, 2000); if (t > 2) { c.key({ int: 1.5, dir: s.FAR_KEY }); c.hemi({ int: 0.4 }); } s.set({ near: false }, c); }),
-    X('pt', (t, u, c) => { const s = c.set('huaguo', {}); for (const [n, l] of [['wukong', 'shihou'], ['xiaohou', 'young']]) for (const q of ['houStand', 'houSit', 'houRide']) { const w = c.actor(n).look(l).at(1, 0, 2).face(90).pose(q); if (t === 1) console.log('# ' + n + q + ['eye', 'neck', 'hips', 'crown', 'handR', 'footL'].map((k) => ' ' + k + ' ' + w.point(k).toArray().map((v) => v.toFixed(2)).join()).join('')); } c.cam([5, 1, 2], [1, .8, 2], 30); }),
-    X('dbg', (t, u, c) => { const s = c.set('huaguo', {}); c.view(s.cams[t > 2 ? '全貌' : '0-3'].b || s.cams['全貌']); c.clip(0.1, 1500); if (t === 1 || t === 3) setTimeout(() => { const L = []; s.root.traverse((m) => { if (!m.isMesh || !m.visible) return; let p = m.parent, v = true; while (p) { v &&= p.visible; p = p.parent; } if (!v) return; const n = (m.geometry.index?.count || m.geometry.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : m.geometry.isInstancedBufferGeometry ? m.geometry.instanceCount : 1); L.push([Math.round(n / 1000), m.castShadow ? 'S' : '-', m.isInstancedMesh ? 'I' + m.count : '', [...m.geometry.boundingSphere?.center.toArray() || []].map((x) => x | 0).join()].join(' ')); }); console.log('# tri ' + L.sort((a, b) => parseInt(b) - parseInt(a)).slice(0, 24).join(' | ')); }, 0); }),
   ],
 };
-const SH = LAB.shots; export default LAB;
-void DEG; void has; void THREE; void smooth; void moodOf;

@@ -4,7 +4,7 @@ import '../src/fx/index.js';
 import '../src/cast/tangseng.js';
 import '../src/cast/foshou.js';
 import { stoneSkin } from '../src/sets/wuxing.js';
-import { at, lerp, win, hit, kf, V } from '../src/lib/util.js';
+import { clamp, at, lerp, win, hit, kf, V } from '../src/lib/util.js';
 const S = (id) => { const s = SHOTS.find((x) => x.id === id); return { id, dur: s.dur, lines: s.lines }; };
 export default {
   shots: [
@@ -28,7 +28,7 @@ export default {
     { ...S('8-3'), run(t, u, c) {
       const s = c.set('wuxing', { mode: 'macro' }); c.view(s.cams['8-3']).hand(0.0006, 0.35); c.clip(0.05, 60); c.shadow([0, 0, 0.03], 0.17);
       const a = 3.4, f = (i) => at(t, a + i * 0.2, a + 0.55 + i * 0.2, 'io'), op = [f(4.1), f(3), f(2), f(1), f(0)], lp = (p, q, k) => p.map((v, i) => lerp(v, q[i], k)), sh = win(t, 3.0, 5.0, 0.3, 0.6) * 0.6; // 小指先松，拇指最后
-      const h = c.actor('foshou', '石手').scale(0.2).pose('fist').pose5({ pinky: lp([90, 104, 66], [16, 24, 14], op[4]), ring: lp([90, 106, 66], [12, 20, 12], op[3]), mid: lp([90, 106, 66], [9, 17, 10], op[2]), index: lp([92, 106, 66], [6, 14, 8], op[1]), thumb: lp([50, 50, 60], [0, 10, 12], op[0]), oppose: lerp(-28, 0, op[0]), hollow: 10 }).breathe(t * 9, sh); stoneSkin(h, { moss: 1, dust: 1 });
+      const h = c.actor('foshou', '石手').scale(0.2).pose('fist').pose5({ pinky: lp([90, 104, 66], [16, 24, 14], op[4]), ring: lp([90, 106, 66], [12, 20, 12], op[3]), mid: lp([90, 106, 66], [9, 17, 10], op[2]), index: lp([92, 106, 66], [6, 14, 8], op[1]), thumb: lp([50, 50, 60], [0, 10, 12], op[0]), oppose: lerp(-28, 0, clamp((op[0] - 0.55) / 0.45)), hollow: 10 }).breathe(t * 9, sh); stoneSkin(h, { moss: 1, dust: 1 });
       const P = s.anchors.pit; h.aim([0.93, 0.06, 0.36], [-0.20, 0.80, 0.56]).palmAt(P.clone().add(V(-0.004, -0.013, -0.006)));
       const k = kf(t, [[4.5, 0], [5.0, 0.24], [6.1, 0.85, 'io'], [7.4, 1]]), sp = c.fx('peachsprout', { pos: P, k, size: 0.036, rot: [0.5, 0.25, 1.35], up: [0.05, 1, 0.22] }), T = sp.tip();
       c.key({ dir: [0.7, 0.75, 0.6], col: 0xffe9c4, int: 7.5 }).fill({ dir: [-0.7, 0.2, 0.5], col: 0x4a5c96, int: 0.7 }); const g = at(t, 5.0, 5.8); c.light(0, T.clone().add(V(0, 0.004, 0.012)), 0xff7a3c, 0.010 * g).light(1, [-0.24, 0, -0.06], 0xff5a24, 0.012);

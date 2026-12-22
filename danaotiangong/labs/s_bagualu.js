@@ -14,7 +14,7 @@ function s58(t, u, c) {
   const s = c.set('bagualu', { mode: 'in', door: op, ring: k ? 1 + 0.25 * jolt * Math.cos((t - RING) * 38) : 0, hot: jolt, heat: 0.92 + 0.75 * jolt + 0.10 * k, breath: br, back: 0.9 }), fl = s.flick ?? 1;
   // 固定正中；箍紧那一下推半步
   c.cam([0, 1.35, 3.35 - 0.30 * at(t, RING, RING + 0.32, 'out5')], [0, 1.33, -2.6], 21.5); c.shake(0.035 * jolt); c.clip(0.1, 60);
-  const lao = c.actor('laojun').at(0, -0.02, -3.12).face(0).peer(0.55 + 0.35 * at(t, 1.0, 1.6) + 0.1 * at(t, 4.6, 5.2)).mood(t < RING ? '好奇' : '贪看', at(t, 0.9, 1.3)).gaze([0, 0.95, 0.2]); c.say(lao, '太上老君');
+  const lao = c.actor('laojun').scale(1.22).at(0, -0.36, -3.16).face(0).peer(0.55 + 0.35 * at(t, 1.0, 1.6) + 0.1 * at(t, 4.6, 5.2)).mood(t < RING ? '好奇' : '贪看', at(t, 0.9, 1.3)).gaze([0, 0.95, 0.2]); c.say(lao, '太上老君');
   const wk = c.actor('wukong').look('bagua').at(0.0, 0.66, -0.25).face(8).pose('sleep').mood('睡').arm('L', { space: 'head', p: [0.10, -0.75, 0.75], hand: 'relax' }).arm('R', { space: 'head', p: [-0.15, -0.8, 0.8], hand: 'relax' }).leg('L', { space: 'world', p: [-0.40, 0.86, 0.02], pole: [0, 0, 1] }).leg('R', { space: 'world', p: [-0.34, 0.74, 0.10], pole: [0, 0, 1] }); wk.tailNose?.(0.9); c.say(wk, '悟空');
   wk.expr({ brow: -0.5 * at(t, 1.2, 1.5) * (1 - at(t, 2.6, 3)) }); wk.u('uCrack', 1.0 * at(t, RING, RING + 0.12) * (1 - 0.85 * at(t, RING + 0.5, RING + 1.8)));
   // 两盏背后的火光勾边，一盏从下往上照老君的脸
@@ -47,5 +47,4 @@ function s59(t, u, c) {
   c.shadow([0, 2, 2.6], 6); if (pov) { c.fx('smoke', { key: 'veil', pos: [0, D + 0.7, 3.1], area: 1.0, n: 26, size: [0.5, 1.4], speed: [0.12, 0.4], col: 0x6f7c84, k: 0.55 }); const rv = at(t, 4.7, 6.1); c.light(2, [0.9, D + 2.2, 1.6], 0xe8f6ff, 1.6 + 4 * rv).light(3, [-0.8, D + 1.0, 3.6], 0xfff0d8, 1.3 * rv); c.look({ key: { int: lerp(0.10, 1.3, rv) }, fill: { int: 0.1 + 0.3 * rv }, hemi: { int: lerp(0.06, 0.3, rv) }, env: { k: lerp(0.08, 0.5, rv) } }); }
 }
 
-export default { shots: [ { ...S('5-8'), run: s58 }, { ...S('5-9'), run: s59 },
-  { id: 'n1', dur: 4, run(t, u, c) { c.set('bagualu', { mode: 'in' }); c.cam([0, 1.35, 3.3], [0, 1.3, -2.6], 24); } }, { id: 'n2', dur: 4, run(t, u, c) { c.set('bagualu', { mode: 'out' }); c.cam([8.6, 3.2, 11.4], [0.3, 3.5, 0.6], 37); c.shadow([0, 2, 2.6], 6); } } ] };
+export default { shots: [ { ...S('5-8'), run: s58 }, { ...S('5-9'), run: s59 } ] };

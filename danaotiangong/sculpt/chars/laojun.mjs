@@ -3,7 +3,7 @@
 import { B, meshOf, scatter, sheet, merge } from '../lib/mesh.mjs';
 import { elder, lock, strands, strandsX, S, v3, sstep, clamp } from './_elder.mjs';
 export default ({ fast } = {}) => {
-  const e = elder({ fast, heads: 4.95, headZ: 0.05, flush: 0.75, eye: { x: 0.128, y: 0.045, z: 0.205, r: 0.09, up: 0.52, low: 0.46, tilt: 5, lidT: 0.012 }, nose: { r: 0.046, top: 0.08, tipY: -0.14, tipZ: 0.425, ala: 0.034, bridge: 0.034, hump: 0.028 }, face: { cheek: 0.03, hollow: 0.034, w: 0.25, jawW: 0.15, jaw: 0.062, jawY: -0.32, chinY: -0.44, chinZ: 0.15, age: 1.15 }, mouth: { w: 0.08, y: -0.3, curve: 0.012, z: 0.325 }, ear: { out: 26, h: 1.12 }, hairline: (X, Y, Z) => Math.max(sstep(0.3, 0.345, Y + X * X * 0.5 - Math.max(0, 0.2 - Z) * 0.45), sstep(-0.02, -0.12, Z) * sstep(-0.32, -0.2, Y)) });
+  const e = elder({ fast, heads: 4.95, headZ: 0.05, faceTop: 0.44, faceTris: 5700, headTris: 9100, flush: 0.75, eye: { x: 0.128, y: 0.045, z: 0.205, r: 0.09, up: 0.52, low: 0.46, tilt: 5, lidT: 0.012 }, nose: { r: 0.046, top: 0.08, tipY: -0.14, tipZ: 0.425, ala: 0.034, bridge: 0.034, hump: 0.028 }, face: { cheek: 0.03, hollow: 0.034, w: 0.25, jawW: 0.15, jaw: 0.062, jawY: -0.32, chinY: -0.44, chinZ: 0.15, age: 1.15 }, mouth: { w: 0.08, y: -0.3, curve: 0.012, z: 0.325 }, ear: { out: 26, h: 1.12 }, hairline: (X, Y, Z) => Math.max(sstep(0.36, 0.4, Y + X * X * 0.5 - Math.max(0, 0.2 - Z) * 0.45), sstep(-0.02, -0.12, Z) * sstep(-0.32, -0.2, Y)) });
   const { H, J, h, u, cy, cz, r3, yN, yB } = e;
   // —— 三绺须
   const root = h(0, -0.37, 0.2), R1 = root[1], R2 = root[2], chain = [root, [0, R1 - 0.06, R2 + 0.034], [0, R1 - 0.17, R2 + 0.044], [0, R1 - 0.28, R2 + 0.036], [0, R1 - 0.4, R2 + 0.02]], bl = [];
@@ -20,7 +20,7 @@ export default ({ fast } = {}) => {
   // —— 发：全梳上去束进莲花冠，丝路朝冠心收
   const kn = [0, 0.5, -0.13], headS = e.head(), edge = (X, Y, Z) => Y - Math.max(0.325 - X * X * 0.55 - Math.max(0, 0.22 - Z) * 0.62, -0.24);
   // 头发就是头皮往外长一层：发际处厚度归零，不会露出断面
-  const scalp = headS.displace((x, y, z) => { const X = x / u, Y = (y - cy) / u, Z = (z - cz) / u, a = Math.atan2(X, Z - kn[2]), r = Math.hypot(X, Z - kn[2]) + 0.3; return (-0.004 + 0.021 * sstep(0, 0.12, edge(X, Y, Z))) * u + 0.0022 * (S.noise(a * 26, Y * 3, 3) * 0.6 + S.noise(a * 60, Y * 4, 9) * 0.5) * clamp(r); }, 0.012)
+  const scalp = headS.displace((x, y, z) => { const X = x / u, Y = (y - cy) / u, Z = (z - cz) / u, a = Math.atan2(X, Z - kn[2]), r = Math.hypot(X, Z - kn[2]) + 0.3; return (-0.003 + 0.013 * sstep(0, 0.035, edge(X, Y, Z)) + 0.01 * sstep(0, 0.16, edge(X, Y, Z))) * u + 0.0022 * (S.noise(a * 26, Y * 3, 3) * 0.6 + S.noise(a * 60, Y * 4, 9) * 0.5) * clamp(r); }, 0.012)
     .inter(S.ellipsoid(r3(0.362, 0.4, 0.42), h(0, 0.13, -0.058)), 0).inter(S.custom((x, y, z) => -edge(x / u, (y - cy) / u, (z - cz) / u) * u * 0.8 - 0.002, [h(-0.6, -0.5, -0.6), h(0.6, 0.7, 0.6)]), 0);
   const temple = (x, z, l) => lock([h(x, 0.2, z), h(x + 0.012, 0.08, z + 0.02), h(x + 0.008, -0.05, z + 0.03), h(x - 0.012, -0.16, z + 0.045), h(x - 0.04, -0.16 - l, z + 0.06)], 0.024 * u, 0.018 * u, { up: [0, 0, 1] });
   const hair = S.union(0.01 * u, scalp, S.ellipsoid(r3(0.12, 0.13, 0.12), h(0, 0.55, -0.13)), S.union(0.004 * u, ...[[0.29, 0.045, 0.03], [0.302, 0.005, 0.034], [0.305, -0.035, 0.03]].map(([x, z, w]) => lock([h(x - 0.015, 0.33, z - 0.03), h(x + 0.004, 0.12, z), h(x - 0.006, -0.06, z + 0.03), h(x - 0.032, -0.2, z + 0.06), h(x - 0.066, -0.34, z + 0.095)], w * u, 0.022 * u, { up: [0, 0, 1] }))).mirrorX().displace(strands(0.0009, 300), 0.003));
@@ -46,12 +46,12 @@ export default ({ fast } = {}) => {
   const vAlong = (y0, len) => (x, y, z) => [Math.atan2(x, z - 0.02) * 0.35 + 0.5, clamp((y0 - y) / len)];
   return { H, joints: J, occluder: S.union(0, headS, robe0), meta: { ...e.meta, waist: wr, beltY: wy, brow: h(0.272, 0.09, 0.2), stache: h(0.153, -0.4, 0.285), face: [[0, 0, 0], h(0, -0.36, 0.35), h(0, -0.24, 0.42), h(0, -0.13, 0.472), h(0, 0.02, 0.41), h(0, 0.16, 0.33), h(0, 0.32, 0.3), h(0, 0.5, 0.25), h(0, 0.66, 0.17), h(0, 1.0, 0.05)].slice(1) }, parts: {
     head: e.headPart(headS), ...e.eyes, ...e.mouth, hands: e.handPart(), boots: { sdf: e.boots(), voxel: 0.0025, tris: 800, skin: { bones: B.legs }, m1: (x, y) => (y < 0.024 * H ? 1 : 0) },
-    beard: { sdf: beard, voxel: 0.0015, tris: 3200, eps: 0.0009, skin: bSkin, uv: vAlong(R1, 0.4), ao: { dist: 0.03, self: true } },
-    stache: { sdf: stache, voxel: 0.0011, tris: 900, uv: vAlong(cy - 0.2 * u, 0.12), ao: { dist: 0.015, self: true }, skin: (x, y, z) => { const X = Math.abs(x) / u, w = sstep(0.0, 0.12, X) * 0.75; return { ['mouth' + (x > 0 ? 'L' : 'R')]: w, head: 1 - w }; } },
+    beard: { sdf: beard, voxel: 0.0015, tris: 3000, eps: 0.0009, skin: bSkin, uv: vAlong(R1, 0.4), ao: { dist: 0.03, self: true } },
+    stache: { sdf: stache, voxel: 0.0011, tris: 800, uv: vAlong(cy - 0.2 * u, 0.12), ao: { dist: 0.015, self: true }, skin: (x, y, z) => { const X = Math.abs(x) / u, w = sstep(0.0, 0.12, X) * 0.75; return { ['mouth' + (x > 0 ? 'L' : 'R')]: w, head: 1 - w }; } },
     brows: { sdf: brows, voxel: 0.001, tris: 1000, uv: (x, y, z) => [y * 30, clamp((Math.abs(x) / u - 0.05) / 0.25)], ao: { dist: 0.015, self: true }, skin: (x) => ({ ['brow' + (x > 0 ? 'L' : 'R')]: 1 }) },
-    hair: { sdf: hair, voxel: 0.0016, tris: 2100, uv: (x, y, z) => { const X = x / u, Y = (y - cy) / u, Z = (z - cz) / u; return [Math.atan2(X, Z - kn[2]) * 0.7, clamp(0.4 - Y * 0.4)]; }, ao: false, skin: 'head' },
+    hair: { sdf: hair, voxel: 0.0016, tris: 1900, uv: (x, y, z) => { const X = x / u, Y = (y - cy) / u, Z = (z - cz) / u; return [Math.atan2(X, Z - kn[2]) * 0.7, clamp(0.4 - Y * 0.4)]; }, ao: false, skin: 'head' },
     crown: { mesh: crown, skin: 'head', ao: { dist: 0.03, occluder: S.union(0, hair, base, pearl) }, m1: (x, y, z) => 0 }, crownbase: { sdf: base, voxel: 0.001, tris: 560, skin: 'head' }, pearl: { sdf: pearl, voxel: 0.0015, tris: 180, skin: 'head', ao: { dist: 0.02 } },
-    robe: { sdf: robe0, voxel: 0.0024, eps: 0.0018, tris: 2400, skin: { bones: [...B.torso.slice(0, 4), 'clavL', 'clavR', 'armL', 'armR'] } },
+    robe: { sdf: robe0, voxel: 0.0024, eps: 0.0018, tris: 2100, skin: { bones: [...B.torso.slice(0, 4), 'clavL', 'clavR', 'armL', 'armR'] } },
     band: { mesh: band, skin: { from: 'robe' }, ao: { dist: 0.03 } }, under: { mesh: under, skin: { from: 'robe' }, ao: { dist: 0.03 } }, trig: { mesh: trig, skin: { from: 'robe' }, ao: false },
     bagua: { mesh: bagua, skin: { from: 'robe' }, ao: false }, taiji: { mesh: taiji, skin: { from: 'robe' }, ao: false, m1: tjM },
     inner: { sdf: inner, voxel: 0.002, tris: 640, skin: { bones: ['armL', 'armR', 'foreL', 'foreR', 'handL', 'handR'] } },

@@ -43,7 +43,7 @@ export const wk = (c, id = c.shot.id, key) => { const s = WUKONG[id] || S0, w = 
 export const bareHands = (w) => { for (const p of ['hand', 'nail', 'f_hand', 'tail', 'f_tail']) if (w.parts[p]) w.show(p); return w; };
 
 /** 小猴：按镜号给年龄与霜。8-6 是老猴，8-1 的年龄自己用 w.age(k) 推 */
-export const kid = (c, id = c.shot.id) => { const w = c.actor('xiaohou'); if (id === '6-4' || id === '7-6') w.u('uFrost', 0.55); if (id === '6-4' || id === '7-6' || id === '7-7') w.hide('tanzi'); if (id === '8-6') w.age(1); return w; };
+export const kid = (c, id = c.shot.id) => { const w = c.actor('xiaohou'); if (id === '6-4' || id === '7-6') w.u('uFrost', 0.55); if (id === '8-6') w.age(1); return w; };
 /** 太白的帽子：0 端正，1 歪到快掉。3-4 掉下来过一次，6-3 一直歪着 */
 export const taibai = (c, id = c.shot.id) => { const w = c.actor('taibai'); if (id === '4-4') w.hat?.(0.55); if (id[0] >= '6' && id[0] <= '7') w.hat?.(0.6); return w; };
 

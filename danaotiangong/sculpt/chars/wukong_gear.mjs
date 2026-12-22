@@ -58,7 +58,7 @@ export default ({ fast }) => {
   const OCC = S.union(0, R.body, guan);
   const parts = {
     ...(REF ? { rough: { sdf: R.body, voxel: 0.005, tris: 9000, ao: false, skin: { bones: B.body } } } : {}),
-    guan: { sdf: guan, voxel: 0.00085, eps: 0.0005, tris: 10500, nw: 0.03, skin: 'head', ao: { occluder: guan, dist: 0.03 }, m1: (x, y, z) => 0, m2: (x, y, z) => { const dx = x, dz = z - cc[2], r = Math.hypot(dx, dz); return y > 1.484 && y < 1.548 && r < 0.054 && r > 0.014 && dome.rot(-4, 0, 0).at(cc).d([x, y, z]) < 0.0006 ? 1 : 0; } },
+    guan: { sdf: guan, voxel: 0.00085, eps: 0.0005, tris: 8800, nw: 0.03, skin: 'head', ao: { occluder: guan, dist: 0.03 }, m1: (x, y, z) => 0, m2: (x, y, z) => { const dx = x, dz = z - cc[2], r = Math.hypot(dx, dz); return y > 1.484 && y < 1.548 && r < 0.054 && r > 0.014 && dome.rot(-4, 0, 0).at(cc).d([x, y, z]) < 0.0006 ? 1 : 0; } },
     zhu: { sdf: S.sphere(0.0128, pearl), voxel: 0.0012, tris: 420, skin: 'head', ao: false },
     he: { sdf: he, voxel: 0.0005, tris: 1200, skin: 'head', ao: false },
   };
@@ -71,7 +71,7 @@ export default ({ fast }) => {
 
   // ═══════════════════════ 甲：锁子内衬 + 整块胸背甲 + 护心镜 + 兽头吞肩 + 披膊 + 护腕 + 兽头带扣
   const armD = v3.norm(v3.sub(J.foreL, J.armL)), foreD = v3.norm(v3.sub(J.handL, J.foreL)), trunk = S.union(0.03, R.torso, R.arm.mirrorX());
-  const mail = trunk.round(0.0105).inter(S.union(0.01, S.box([0.4, 0.385, 0.4], 0, [0, 0.9445, 0]).inter(S.box([0.36, 1, 1], 0, [0, 0.9, 0])), S.capsule(v3.add(J.armL, armD, -0.03), v3.add(J.armL, armD, 0.075), 0.075).mirrorX()), 0.003);
+  const mail = trunk.round(0.0105).inter(S.union(0.01, S.box([0.4, 0.385, 0.4], 0, [0, 0.9445, 0]).inter(S.box([0.36, 1, 1], 0, [0, 0.9, 0])), S.capsule(v3.add(J.armL, armD, -0.03), v3.add(J.armL, armD, 0.04), 0.072).mirrorX()), 0.003);
   const outF = [[0, 1.078], [0.026, 1.09], [0.045, 1.118], [0.088, 1.122], [0.098, 1.085], [0.103, 1.045], [0.124, 1.0], [0.127, 0.965], [0.1, 0.925], [0.05, 0.897], [0, 0.872]], outB = [[0, 1.108], [0.04, 1.122], [0.092, 1.122], [0.1, 1.08], [0.108, 1.04], [0.124, 1.0], [0.127, 0.965], [0.1, 0.93], [0.05, 0.91], [0, 0.9]];
   const sym = (h) => [...h, ...h.slice(1, -1).reverse().map((p) => [-p[0], p[1]])], half = (o, z) => S.extrude(sym(o), 0.4, { smooth: false }).at(0, 0, z), OF = half(outF, 0.2), OB = half(outB, -0.215);
   const slabOn = (o, t0, t1, inset, k) => R.torso.round(t1).inter(inset ? o.sub(o.round(-inset)) : o, k).sub(R.torso.round(t0), 0.001);
@@ -153,13 +153,13 @@ export default ({ fast }) => {
   const side = (l, r) => (x) => ({ [x > 0 ? l : r]: 1 });
   const jinSkin = (x, y, z) => (Math.abs(x) > 0.2 ? { [x > 0 ? 'foreL' : 'foreR']: 1 } : y < 0.83 ? bkW : y < 0.925 && dT(x, y, z) < 0.017 ? skinOf(x, y, z) : { chest: 1 }), bkW = skinOf(...BK);
   Object.assign(parts, {
-    jia: { sdf: mail, voxel: 0.0032, tris: 3200, skin: skinOf, ao: AOD },
-    jin: { sdf: jinS, voxel: 0.0013, eps: 0.0007, tris: 11500, nw: 0.03, skin: jinSkin, ao: { occluder: OCD, dist: 0.035 }, m1: 0, m2: (x, y, z) => (Math.abs(x) > 0.2 ? wristM2(x, y, z) : strapM(x, y, z)) },
-    jian: { sdf: jianL.mirrorX(), voxel: 0.0013, eps: 0.0007, tris: 8400, nw: 0.03, skin: side('armL', 'armR'), ao: { occluder: OCD, dist: 0.035 }, m2: lameM2 },
-    dai: { sdf: dai, voxel: 0.0022, tris: 3200, skin: skinOf, ao: AOD },
-    jinzi: { sdf: jz, voxel: 0.0024, eps: 0.002, tris: 4400, skin: skinOf, ao: AOD },
-    ku: { sdf: ku, voxel: 0.003, eps: 0.0018, tris: 4600, skin: skinOf, ao: AOD, m2: (x, y, z) => (y < yk - 0.108 ? 1 : 0) },
-    lv: { sdf: bootL.mirrorX(), voxel: 0.0018, eps: 0.001, tris: 4600, skin: skinOf, ao: { occluder: OCD, dist: 0.05 }, m1: (x, y, z) => (goldB.d([Math.abs(x), y, z]) < 0.0009 ? 1 : 0), m2: (x, y, z) => (y < 0.0215 ? 1 : 0) },
+    jia: { sdf: mail, voxel: 0.0032, tris: 2400, skin: skinOf, ao: AOD },
+    jin: { sdf: jinS, voxel: 0.0013, eps: 0.0007, tris: 8800, nw: 0.03, skin: jinSkin, ao: { occluder: OCD, dist: 0.035 }, m1: 0, m2: (x, y, z) => (Math.abs(x) > 0.2 ? wristM2(x, y, z) : strapM(x, y, z)) },
+    jian: { sdf: jianL.mirrorX(), voxel: 0.0013, eps: 0.0007, tris: 6400, nw: 0.03, skin: side('armL', 'armR'), ao: { occluder: OCD, dist: 0.035 }, m2: lameM2 },
+    dai: { sdf: dai, voxel: 0.0022, tris: 2400, skin: skinOf, ao: AOD },
+    jinzi: { sdf: jz, voxel: 0.0024, eps: 0.002, tris: 3300, skin: skinOf, ao: AOD },
+    ku: { sdf: ku, voxel: 0.003, eps: 0.0018, tris: 3600, skin: skinOf, ao: AOD, m2: (x, y, z) => (y < yk - 0.108 ? 1 : 0) },
+    lv: { sdf: bootL.mirrorX(), voxel: 0.0018, eps: 0.001, tris: 3700, skin: skinOf, ao: { occluder: OCD, dist: 0.05 }, m1: (x, y, z) => (goldB.d([Math.abs(x), y, z]) < 0.0009 ? 1 : 0), m2: (x, y, z) => (y < 0.0215 ? 1 : 0) },
   });
 
   // ═══════════════════════ 初生的石猴：藤叶短裙、草绳
@@ -190,7 +190,7 @@ export default ({ fast }) => {
   bu = bu.displace((x, y, z) => { const g = sstep(0.86, 0.79, y) * (Math.abs(x) < 0.15 ? 1 : 0), a = Math.atan2(x, z); return 0.0045 * S.noise(x * 16, y * 9, z * 16) + 0.0035 * g * Math.sin(a * 17 + 3 * S.noise(x * 9, y * 9, z * 9)); }, 0.009);
   // 交领：一条顺着胸口走的宽边，左襟压右襟，绕到颈后合拢
   const bandO = (pts, w) => { const L = [], Q = []; pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); L.push([p[0] - dy / l * w, p[1] + dx / l * w]); Q.unshift([p[0] + dy / l * w, p[1] - dx / l * w]); }); return S.extrude([...L, ...Q], 0.4, { smooth: false }).at(0, 0, 0.19); };
-  const lapS = (o, t0, t1) => R.torso.round(t1).inter(o, 0.0025).sub(R.torso.round(t0), 0.0005), lapO = lapS(bandO([[0.064, 1.176], [0.058, 1.15], [0.036, 1.085], [0.0, 1.01], [-0.045, 0.93], [-0.092, 0.855], [-0.13, 0.8]], 0.0165), 0.022, 0.0415), lapU = lapS(bandO([[-0.064, 1.176], [-0.058, 1.15], [-0.036, 1.085], [0.0, 1.01], [0.03, 0.955]], 0.0165), 0.022, 0.0385);
+  const lapS = (o, t0, t1) => R.torso.round(t1).inter(o, 0.0025).sub(R.torso.round(t0), 0.0005), lapO = lapS(bandO([[0.064, 1.176], [0.058, 1.15], [0.036, 1.085], [0.0, 1.01], [-0.045, 0.93], [-0.092, 0.855], [-0.13, 0.8]], 0.0165), 0.022, 0.0465), lapU = lapS(bandO([[-0.064, 1.176], [-0.058, 1.15], [-0.036, 1.085], [0.0, 1.01], [0.03, 0.955]], 0.0165), 0.022, 0.0435);
   const nape = S.tube(loop(0.069, 1.165, 0.012, 0.03), [[0.01, 0.021]], { closed: true, seg: 90, up: [0, 1, 0] }), cuffB = S.cylinder(0.0668, 0.026, 0.002).sub(S.cylinder(0.058, 0.2)).rot(MF).at(Ap(1.93)).mirrorX();
   const ling = S.union(0.002, lapO, lapU, nape, cuffB), buA = bu, OCB = S.union(0, buA, ling, ku, R.head);
   Object.assign(parts, {

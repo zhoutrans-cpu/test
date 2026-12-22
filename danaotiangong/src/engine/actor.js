@@ -252,6 +252,8 @@ export class Actor {
   eyes({ yaw = 0, pitch = 0 }) { this.eyeAdd = [pitch, yaw]; this.dirty = true; return this; }
   expr(o, k = 1) { if (o.blink === false) this.life.blink = 0; if (typeof o.blink === 'number') this.shut = o.blink; return this.one(() => putAll({ expr: o }, false), k); }
   /** 整张脸的神态（一组表情参数）。角色可在 def.moods 里改写或新增；k 可做过渡：mood('愣').mood('心疼', at(t,1,2)) */
+  /** 口型：叠在当前神态上（笑着说话仍然是笑着的）。open 张 0..1，round 撮圆 0..1，wide 咧扁 0..1 */
+  lips(open, round = 0, wide = 0) { const S = this.S, e = CH.expr; S[e + 6] = Math.max(open, S[e + 6] * 0.25); S[e + 7] += (Math.max(S[e + 7], round) - S[e + 7]) * 0.9; S[e + 5] = S[e + 5] * (1 - 0.55 * round) + 0.16 * wide; this.dirty = true; return this; }
   mood(name, k = 1) { const m = this.def.moods?.[name] || MOODS[name]; if (m) this.expr(m, k); else if (!this.moodWarn) { this.moodWarn = 1; console.error(`没有神态「${name}」，可用：${Object.keys({ ...MOODS, ...this.def.moods }).join(' ')}`); } return this; }
   /** 尾巴目标形状：{ lift 尾根仰角(0 平伸, 90 竖起, -60 垂), curl 总卷曲角, side 侧摆, wave 摆动幅度, stiff 听话程度 0..2 } */
   tail(o, k = 1) { return this.one(() => putAll({ tail: o }, false), k); }

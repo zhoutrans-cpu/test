@@ -68,7 +68,7 @@ function s23(t, u, c) {
   c.set('longgong', { near: true, at: [-46, 10, -400], pillar: 0, jig: 0.02 * at(t, 0, b0, 'in') * (1 - at(t, b0 + 0.6, b0 + 1)), float: at(t, b0, 8.5, 'lin') ** 0.72, nearGo: at(t, 1.9, 6.4, 'lin'), treas: at(t, 2.6, 5.2, 'out'), seaTint: 0x33557c,
     fish: t > 1.6 ? { p: fp, r: 0.6, yaw: side * 0.62, look: [side, 0.05], brow: 0.35 + 0.65 * at(t, 2.6, 3), sad: 0.6, blink: Math.max(at(t, 3.05, 3.12) * (1 - at(t, 3.16, 3.25)), at(t, 5.9, 5.96) * (1 - at(t, 6.0, 6.1))) } : null,
     heroes: [[WK.x, by, WK.z, bs], [lerp(-1.6, -3.3, pull), lerp(0.8, 0.95, pull), lerp(1.4, 5.2, at(t, 3.7, 5.2, 'lin')), 0.30], [lerp(2.2, 3.2, pull), lerp(-0.9, -1.25, pull), lerp(0, 5.6, at(t, 3.9, 5.6, 'lin')), 0.42], [-2.85, -1.45, 3.6, 0.5], [2.95, 1.45, 3.1, 0.34], [-0.5, 1.72, 2.6, 0.17]] });
-  c.cam([lerp(0, 0.12, pull) - 0.25 * dr, lerp(0.05, 0.12, pull), lerp(2.6, 8.0, pull) + 0.5 * dr], [lerp(-0.1, 0, pull), lerp(0.05, 0.02, pull), -2], lerp(36, 28, pull)); c.clip(0.1, 4000); c.focus([0, 0, lerp(0.4, 1.3, pull)], lerp(0.25, 0.42, pull)); c.hand(0.02, 0.35);
+  c.cam([lerp(0, 0.12, pull) - 0.25 * dr, lerp(0.05, 0.12, pull), lerp(2.6, 8.0, pull) + 0.5 * dr], [lerp(-0.1, 0, pull), lerp(0.05, 0.02, pull), -2], lerp(36, 28, pull)); c.clip(0.1, 4000); c.focus([0, 0, lerp(0.4, 1.3, pull)], lerp(0.25, 0.24, pull)); c.hand(0.02, 0.35);
   if (pull > 0) { const lw = c.actor('longwang').at(LW.x, LW.y - 1.05, LW.z).face(34).floaty(t).flip([0, 0, lerp(-6, 24, at(t, 3.6, 8.5))]).hook([-2.75, -0.35, 0.3], { t, r: 0.22, slack: 0.9 }).mood('强撑').gaze([1.6, 0.4, 1.2]); const pr = at(t, 5.7, 6.3); lw.crown({ tilt: 26 * (1 - pr) + 4, lift: 0.26 * (1 - pr) * at(t, 3.4, 5), x: 0.10 * (1 - pr) }).press(pr); c.say(lw, '龙王');
     const wk = c.actor('wukong').at(WK.x, WK.y, WK.z).face(-38).pose('relaxed').hold('staff', 'R', { mode: 'shoulder' }).gaze(lw.point('head')).floor(WK.y); c.say(wk, '悟空'); }
   near23(c, pull); if (pull > 0) c.light(2, [-0.9, 0.9, 3.0], 0xd8f0ee, 5 * pull).light(3, [1.0, 0.7, 2.8], 0xf4ead8, 3 * pull);
@@ -100,7 +100,7 @@ function s62(t, u, c) {
   const L = V(P[0] + 0.1, P[1] + 0.72, P[2]).lerp(V(620, -160, 260), at(t, 0.98, 1.5, 'io')); c.cam(q, L, lerp(48, 38, at(t, 0, 0.6)), -0.12 * at(t, 0.9, 1.4)); c.clip(0.1, 6000);
   // 天黑了：只剩一束极冷的侧逆光；他怀里那捧水是唯一有颜色的东西
   c.key({ dir: [-0.62, 0.42, -0.55], col: 0xcfe0ee, int: 2.6 }).fill({ dir: [0.6, 0.2, 0.8], col: 0x2c4a60, int: 0.35 }).hemi({ sky: 0x4a6478, gnd: 0x0c1218, int: 0.35 }).rim({ col: 0xcfe8f8, int: 1.3, p: 2.6 });
-  c.light(0, [sc.x + 0.05, sc.y + 0.15, sc.z + 0.3], 0x5fe0e4, 1.8).light(1, [P[0] + 1.6, P[1] + 1.6, P[2] + 1.6], 0xb8d8ea, 3.5); c.shadow([P[0], P[1] + 0.8, P[2]], 3); if (t > 0.35 && t < 1.2) c.focus(sc, 0.35);
+  c.light(0, [sc.x + 0.05, sc.y + 0.15, sc.z + 0.3], 0x5fe0e4, 1.8).light(1, [P[0] + 1.6, P[1] + 1.6, P[2] + 1.6], 0xb8d8ea, 3.5); c.shadow([P[0], P[1] + 0.8, P[2]], 3); if (t > 0.35 && t < 1.2) c.focus(sc, 0.16);
   c.post({ sat: 0.9, exposure: 0.95, mblur: 0.8 }); c.fx('motes', { pos: [P[0], P[1] + 1, P[2] + 1], area: [8, 5, 8], n: 140, k: 0.6, col: 0xcfe4f0 });
 }
 

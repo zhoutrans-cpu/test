@@ -8,7 +8,7 @@ gain    相对统一响度的偏置 dB
 """
 HP = ('hp', 80)
 CAST = {
- '旁白':     dict(sid=46, alt=57, pitch=-1.0, formant=-1.2, range=1.12, speed=.88, breath=.12, eq=[('hp', 85), ('ls', 220, 1.5), ('peak', 420, -1.5, 1.), ('peak', 2800, 1.5, .8), ('hs', 7500, -1.5)], comp=(-24, 2.2), room='plate', wet=.05, gain=0.),
+ '旁白':     dict(sid=60, alt=62, pitch=-.4, formant=-.5, range=1.1, speed=.88, breath=.12, eq=[('hp', 85), ('ls', 220, 1.5), ('peak', 420, -1.5, 1.), ('peak', 2800, 1.5, .8), ('hs', 7500, -1.5)], comp=(-24, 2.2), room='plate', wet=.05, gain=0.),
  '孙悟空':   dict(sid=98, alt=92, pitch=2.8, formant=1.5, range=1.32, speed=1.04, rasp=.34, air=.25, eq=[('hp', 110), ('peak', 300, -2.5, 1.), ('peak', 1500, 1.5, 1.), ('peak', 3200, 3.2, 1.), ('hs', 8000, 1.5)], comp=(-22, 3.2), gain=.8),
  '小猴':     dict(sid=41, alt=44, pitch=1.6, formant=2.4, range=1.3, speed=1.06, rasp=.06, eq=[('hp', 200), ('peak', 700, -1.5, 1.), ('peak', 2600, 2., 1.), ('hs', 8500, -1.)], comp=(-22, 2.6), gain=-.5),
  '玉帝':     dict(sid=100, alt=90, pitch=-1.4, formant=-1.4, range=.84, speed=.88, eq=[('hp', 70), ('ls', 180, 1.), ('peak', 350, -2.5, 1.), ('peak', 1700, 2., .9), ('hs', 5500, 3.)], comp=(-24, 3.), room='palace', wet=.11, gain=0.),

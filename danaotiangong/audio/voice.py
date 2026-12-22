@@ -144,6 +144,7 @@ def deghost(x, ref):
     for k in low:       # 尾巴：从最早的低谷试起，切得越干净越好
         if k > (a + b) * .4 and (best > 0 or e[k] < top - 11) and ok(i, k, e[k:b + 1].max() > top - 7): j = k; break
     for k in low[::-1]:  # 开头
+        if k > a and centroid(x[a * hop:k * hop]) > 1900: continue  # 这截是擦音/送气的声母（x sh f t…），不是鬼音节，不能切
         if k < (a + b) * .6 and k < j and (best > 0 or e[k] < top - 11) and ok(k, j, e[a:k + 1].max() > top - 7): i = k; break
     if (i, j) == (0, len(e)): return x
     y = x[i * hop:j * hop].copy(); m = min(len(y) // 4, 720); y[-m:] *= np.linspace(1, 0, m) ** 1.5; y[:72] *= np.linspace(0, 1, 72); return np.r_[np.zeros(480, np.float32), y, np.zeros(1200, np.float32)].astype(np.float32)
@@ -228,7 +229,7 @@ def main():
     if '--only' in opt: ids = opt['--only'].split(','); L_ = [l for l in L if l['id'] in ids]
     else: L_ = L
     for l in L_:
-        key = hashlib.md5((json.dumps([l, merge(role(l['who']), l.get('style') or {})], ensure_ascii=False, sort_keys=True) + 'v7').encode()).hexdigest()[:10]
+        key = hashlib.md5((json.dumps([l, merge(role(l['who']), l.get('style') or {})], ensure_ascii=False, sort_keys=True) + 'v8').encode()).hexdigest()[:10]
         if l['id'] in old and old[l['id']][0].get('key') == key and os.path.exists(f"{dst}/{l['id']}.wav") and '--only' not in opt: continue
         t = time.time(); y, r, c = render(l, 2 if '--fast' in a else 4); r['key'] = key; save(f"{dst}/{l['id']}.wav", y); old[l['id']] = (r, c)
         print(f"{r['id']:>6} {r['who']:<5} sid{r['sid']}{'*' if r['alt'] else ' '} 读音错{r['per']:.2f} 字错{r['cer']:.2f} F0 {r['f0']}±{r['sd']} {r['dur']:.2f}s hf{r['hf']} 爆{r['click']}  {r['text']} → {r['hyp']}  ({time.time() - t:.0f}s)", flush=True)

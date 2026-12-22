@@ -6,6 +6,8 @@ import { V, clamp, smooth, wob2, hit, polar } from '../lib/util.js';
 
 const v3 = (p) => (p && p.isVector3 ? p : p && p.isObject3D ? p.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(...p));
 
+/** 口型表：字母 → [张, 圆, 扁]。a 大张 o 圆 u 撮 i 扁 e 半开 m 闭 f 咬唇 s 齿缝 c 舌抵 . 停 */
+const VIS = { a: [1, 0, 0.1], o: [0.62, 0.6, 0], u: [0.26, 0.95, 0], i: [0.3, 0, 0.8], e: [0.55, 0.08, 0.3], m: [0, 0.18, 0], f: [0.1, 0, 0.2], s: [0.2, 0.05, 0.5], c: [0.38, 0, 0.15], '.': [0, 0, 0] };
 export class Ctx {
   constructor(film) { this.film = film; this.stage = film.stage; this.pool = film.pool; this.THREE = THREE; }
   begin(shot, t, T) { this.shot = shot; this.t = t; this.dur = shot.dur; this.u = clamp(t / shot.dur); this.T = T; }
@@ -28,8 +30,16 @@ export class Ctx {
       const f = x * 25, i = Math.floor(f), a = +e[Math.min(i, e.length - 1)] / 9, b = +e[Math.min(i + 1, e.length - 1)] / 9; return a + (b - a) * (f - i);
     } return 0;
   }
-  /** 让角色说话：嘴型跟配音走，头随重音微微点。k 嘴张的幅度 */
-  say(w, who, k = 0.8) { const m = this.mouth(who); if (m > 0) w.expr({ open: m * k }); this._say = m; return w; }
+  /** 某人此刻的口型 [张, 圆, 扁]，没在说话返回 null。配音带着逐音素口型（每秒 25 帧一个字母）时按元音走，没有就只按响度张合 */
+  viseme(who) {
+    for (const l of this.shot.lines || []) if (l.who === who && this.t >= l.at - 0.04 && this.t < l.at + l.dur) {
+      const m = this.mouth(who), v = l.vis; if (!v) return [m, 0, 0]; const f = (this.t - l.at + 0.045) * 25, o = [0, 0, 0]; let sum = 0; // 嘴总比声音早一点点
+      for (let i = Math.floor(f) - 1; i <= Math.floor(f) + 2; i++) { const w = Math.max(0, 1.5 - Math.abs(i + 0.5 - f)), p = VIS[v[i]] || VIS['.']; sum += w; for (let q = 0; q < 3; q++) o[q] += p[q] * w; }
+      const loud = 0.35 + 0.65 * m; return [(o[0] / sum) * loud, o[1] / sum, o[2] / sum];
+    } return null;
+  }
+  /** 让角色说话：口型跟配音走。k 嘴张的幅度 */
+  say(w, who, k = 0.8) { const v = this.viseme(who); this._say = v ? this.mouth(who) : 0; if (v) { if (w.lips) w.lips(v[0] * k, v[1] * k, v[2]); else w.expr?.({ open: v[0] * k }); } return w; }
 
   // —— 摄影机
   cam(pos, look, fov = 35, roll = 0) { const s = this.stage; s.camPos.copy(v3(pos)); s.camLook.copy(v3(look)); s.fov = fov; s.roll = roll; return this; }

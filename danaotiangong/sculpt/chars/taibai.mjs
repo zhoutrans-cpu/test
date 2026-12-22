@@ -43,7 +43,7 @@ export default ({ fast } = {}) => {
   const vAlong = (y0, len) => (x, y, z) => [Math.atan2(x, z - 0.02) * 0.35 + 0.5, clamp((y0 - y) / len)];
   return { H, joints: J, occluder: S.union(0, headS, robe2, hat), meta: { ...e.meta, waist: ring, beltY: wy, hatPivot: h(0, 0.25, -0.05), wing: h(0.2, 0.42, -0.36), brow: h(0.276, 0.07, 0.212), stache: h(0.163, -0.37, 0.288) }, parts: {
     head: e.headPart(headS), ...e.eyes, ...e.mouth, hands: e.handPart(), boots: { sdf: e.boots(), voxel: 0.0025, tris: 800, skin: { bones: B.legs }, m1: (x, y) => (y < 0.024 * H ? 1 : 0) },
-    beard: { sdf: beard, voxel: 0.0016, tris: 3500, eps: 0.0009, skin: bSkin, uv: vAlong(root[1], 0.49), ao: { dist: 0.03, self: true } },
+    beard: { sdf: beard, voxel: 0.0016, tris: 3300, eps: 0.0009, skin: bSkin, uv: vAlong(root[1], 0.49), ao: { dist: 0.03, self: true } },
     stache: { sdf: stache, voxel: 0.0011, tris: 1000, uv: vAlong(cy - 0.18 * u, 0.1), ao: { dist: 0.015, self: true }, skin: (x, y, z) => { const X = Math.abs(x) / u, w = sstep(0.0, 0.12, X) * 0.75; return { ['mouth' + (x > 0 ? 'L' : 'R')]: w, head: 1 - w }; } },
     brows: { sdf: brows, voxel: 0.001, tris: 1000, uv: (x, y, z) => [y * 30, clamp((Math.abs(x) / u - 0.05) / 0.25)], ao: { dist: 0.015, self: true }, skin: (x) => ({ ['brow' + (x > 0 ? 'L' : 'R')]: 1 }) },
     hair: { sdf: hair, voxel: 0.0016, tris: 1600, uv: vAlong(cy + 0.2 * u, 0.2), ao: { dist: 0.02, self: true }, skin: (x, y, z) => { const j = sstep(cy - 0.2 * u, cy - 0.36 * u, y) * (z > cz ? 0.6 : 0); return { jaw: j, head: 1 - j }; } },

@@ -60,7 +60,7 @@ defineSet('bagualu', (stage) => {
     '5-9b': { a: { p: [8.8,3.6,12.6], l: [0.2,4,0.8], fov: 44.0 }, b: { p: [2.3,3.07,3.35], l: [0,2.85,4.95], fov: 24.0 } }, // 气浪掀回 → 老君脸
     '5-9c': { a: { p: [0.06,2.69,5.14], l: [0,2.59,2.5], fov: 23.0 }, b: { p: [0.06,2.95,4.55], l: [0,2.87,2.5], fov: 23.0 } }, // 玉盘高度抬起 → 对上金眼
     },
-    anchors: { door: DOOR, laojunIn: V(0, 0, -3.42), nest: V(0, 0.80, 0.22), doorOut: FC.clone().addScaledVector(DV, FR * 1.02), laojunOut: V(0, DAIS, 4.35), plate: V(0, DAIS + 1.02, 4.0), eyes: V(0, DAIS + 1.62, 2.55), wukongOut: V(0, DAIS + 0.25, 2.5), lampL: V(1.0, 1.35, -0.6), lampR: V(-1.0, 1.35, -0.6) },
+    anchors: { door: DOOR, laojunIn: V(0, -0.36, -3.16), nest: V(0, 0.66, -0.25), doorOut: FC.clone().addScaledVector(DV, FR * 1.02), laojunOut: V(0, DAIS, 4.35), plate: V(0, DAIS + 1.02, 4.0), eyes: V(0, DAIS + 1.62, 2.55), wukongOut: V(0, DAIS + 0.25, 2.5), lampL: V(1.0, 1.35, -0.6), lampR: V(-1.0, 1.35, -0.6) },
     reset() {},
     set(o, c) {
       const p = { ...def, ...o }, t = p.t ?? c.t, inn = p.mode === 'in'; IG.visible = inn; OG.visible = !inn; c.look(inn ? IN : OUT);

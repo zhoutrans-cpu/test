@@ -86,7 +86,7 @@
 "7-6/1":{"say":"在。","style":{"range":0.6,"gain":-2,"rasp":0.15,"speed":0.9}},
 "7-6/2":{"say":"灯，|0.45|是我吃的。","style":{"range":0.55,"speed":0.86,"gain":-2.5,"rasp":0.15,"breath":0.15}},
 "7-6/3":{"say":"甜吗？","style":{"gain":-2,"speed":0.95}},
-"7-6/4":{"say":"甜。","style":{"range":0.5,"speed":0.82,"gain":-3,"rasp":0.12,"breath":0.2}},
+"7-6/4":{"say":"甜。","style":{"range":0.6,"speed":0.86,"gain":-2.5,"rasp":0.04,"breath":0}},
 "7-7/0":{"say":"他，在笑。","style":{"emotion":"柔","gain":-1.5}},
 "8-1/0":{"say":"这一压，|0.35|五百年。"},
 "8-1/1":{"say":"这盏灯，|0.4|没走。","style":{"emotion":"柔"}},

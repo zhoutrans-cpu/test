@@ -50,33 +50,29 @@ defineSet('lingxiao', (stage) => {
   const T0 = performance.now(), root = new THREE.Group(); root.name = 'lingxiao'; const mats = lxMats(), hall = new THREE.Group(); root.add(hall);
   stage.defEnv('lingxiao', { top: 0xd9d2c4, mid: 0xb8b0a2, bot: 0x6a6258, soft: [{ dir: [0.9, 0.25, 0.1], col: 0xfff6e6, int: 3.2, size: 0.5 }, { dir: [-0.9, 0.25, 0.1], col: 0xfff6e6, int: 3.2, size: 0.5 }, { dir: [0, 1, 0.1], col: 0xffffff, int: 3.5, size: 0.4 }, { dir: [0, 0.2, -1], col: 0x10162c, int: 1, size: 0.5 }] });
   stage.defEnv('lingxiaoNight', { top: 0x1a2038, mid: 0x141a30, bot: 0x0a0a10, soft: [{ dir: [0, 0.2, -1], col: 0x9fb8ff, int: 1.6, size: 0.35 }] });
-  const tk = []; let tl = T0; const mk = (n) => { const x = performance.now(); tk.push(n + ' ' + (x - tl).toFixed(0)); tl = x; };
-  mk('mats'); const k = new Kit(mats); floor(k); dais(k); throne(k); shell(k); moon(k); hall.add(k.done('lx')); mk('hall'); const drg = columns(hall); mk('cols');
+  const k = new Kit(mats); floor(k); dais(k); throne(k); shell(k); moon(k); hall.add(k.done('lx')); const drg = columns(hall);
   const tile = tileGeo(); hall.add(tile);
   const items = layout();
-  mk('layout');
   // 近看得见断枝的（河面最低的那一批）用中模，其余用远模：三角省下八成
   const low = new Set(items.map((o, i) => [o.p[1] - 0.12 * Math.abs(o.p[2] + 3), i]).sort((a, b) => a[0] - b[0]).slice(0, 64).map((o) => o[1])), rest = items.map((_, i) => i).filter((i) => !low.has(i)), G = [[...low], rest.filter((i) => i % 2), rest.filter((i) => !(i % 2))];
   const Ls = G.map((ids, j) => lamps({ items: ids.map((i) => items[i]), twig: true, cone: false, detail: j ? 0 : 1 })); for (const l of Ls) hall.add(l.root);
-  mk('lamps');
   // 6-5 的灯柄近景：左前柱旁那一小簇换成特写模（near:1 才显示，平时不占面）
   const NEAR = V(-5.95, 7.35, 4.6), hero = items.map((_, i) => i).filter((i) => NEAR.distanceTo(V(...items[i].p)) < 1.35), isHero = new Set(hero), Lh = lamps({ items: hero.map((i) => items[i]), twig: true, cone: false, detail: 2 }); hall.add(Lh.root); Ls.push(Lh); G.push(hero);
   // 座底下那盏最大的灯：平时垫在白玉里，6-7 里走在最前
   const big = lamps({ items: [{ p: [0, D.ht + 0.12, D.zt - 0.1], s: 0.46, tint: 'bai' }], twig: true, cone: false, detail: 2 }); hall.add(big.root);
-  const kx = new Kit(mats); exterior(kx); const ext = kx.done('ext'); ext.visible = false; root.add(ext); mk('big+ext');
+  const kx = new Kit(mats); exterior(kx); const ext = kx.done('ext'); ext.visible = false; root.add(ext);
   // 倒影那一遍不画盘龙、近景灯和一半远灯：只挂在 1 号图层，主相机看得见，镜像相机看不见
   stage.camera.layers.enable(1);
   const S = shards(); hall.add(S.m); S.m.visible = false;
   // 窗外（可替换层）：先用星云与银河顶着，银河树工种的树好了以后挂到 e.outside 里，把 sky 关掉即可
   const outside = new THREE.Group(); outside.name = 'outside'; root.add(outside);
-  const sky = makeSky(stage, { top: 0x04060f, mid: 0x0b1430, bot: 0x04050b, gain: 0.8, stars: 9000, starK: 1.25, seed: 9, nebula: { seed: 21, c1: 0x24406e, c2: 0x3c4a78, c3: 0xe8e4dc, c4: 0x232c46, base: 0x03050c, band: [0.34, 1, 0.28], width: 0.3, dust: 0.75, scale: 1.7, cores: [[-0.12, 0.2, -1, 1.1, 0.34], [0.3, 0.05, -1, 0.5, 0.3], [0.12, 1, -0.25, 1.1, 0.7]] }, nebK: 0.5 }); outside.add(sky.root); mk('sky'); const tree = farTree(); outside.add(tree.root); mk('tree');
+  const sky = makeSky(stage, { top: 0x04060f, mid: 0x0b1430, bot: 0x04050b, gain: 0.8, stars: 9000, starK: 1.25, seed: 9, nebula: { seed: 21, c1: 0x24406e, c2: 0x3c4a78, c3: 0xe8e4dc, c4: 0x232c46, base: 0x03050c, band: [0.34, 1, 0.28], width: 0.3, dust: 0.75, scale: 1.7, cores: [[-0.12, 0.2, -1, 1.1, 0.34], [0.3, 0.05, -1, 0.5, 0.3], [0.12, 1, -0.25, 1.1, 0.7]] }, nebK: 0.5 }); outside.add(sky.root); const tree = farTree(); outside.add(tree.root);
   for (const o of [...drg, Ls[0].root, Ls[2].root, Lh.root, big.root, tree.root]) o.traverse((x) => x.layers.set(1));
   // 6-9 窗边：从窗外伸进来的断枝、他还回去的那颗桃、桃光尽头的小岛
   const zhi = branch({ pts: [[9.1, 9.0, -31], [6.0, 7.3, -27.6], [3.5, 5.7, -24.8], [1.75, 4.70, -23.5], [0.60, 4.18, -22.84]], r0: 0.34, r1: 0.075, seed: 7, twigs: 7, twigLen: 0.2, droop: 0.35, broken: true, detail: 14 }); outside.add(zhi.root);
   const TAO = [0.0, 3.36, -22.80], tao = lamps({ items: [{ p: TAO, s: 0.085, tint: 0xffe6bc, len: 46, w: 3.6 }], twig: false, cone: true, detail: 2 }); outside.add(tao.root);
   const isle = worlds({ items: [{ p: [TAO[0], TAO[1] - 46.4, TAO[2]], kind: 'dao', s: 3.5, seed: 1, yaw: -0.35, tint: 'bai' }], detail: 1 }), kid = tinyKid(); kid.root.position.set(TAO[0] + 0.98, TAO[1] - 46.30, TAO[2] + 1.18); kid.root.scale.setScalar(0.46); outside.add(isle.root, kid.root);
   for (const x of [zhi, tao, isle]) { const f = { value: new THREE.Vector4(0, 0, 0, 1) }; x.root.traverse((q) => { if (q.material?.uniforms?.uFogK) q.material.uniforms.uFogK = f; else if (q.material?.userData?.u) q.material.userData.u.uFogK = f; }); }
-  mk('zhi+isle');
   const order = items.map((o, i) => ({ i, d: Math.hypot(o.p[0], o.p[2] - D.dz) + (D.hc - o.p[1]) * 0.6 + hash(i) * 3 })).sort((a, b) => a.d - b.d); const rank = new Float32Array(items.length); order.forEach((o, j) => (rank[o.i] = j / items.length));
 
   const st = {}, def = { lamps: 1, flow: 0, sway: 0, seatLamp: 1, tile: 0, broken: 0, dark: 0, wind: 0, glow: 1, lampK: 1, halo: 1, big: 0, roof: 0, lantern: 0, tree: 0.7, cut: 0, treeK: 1, cone: 0.6, zhi: 0, tao: null, isle: -1, home: 1, near: 0 };
@@ -92,9 +88,9 @@ defineSet('lingxiao', (stage) => {
       if (sway) { const a = Math.sin(t * 5.2 - r * 2.5) * sway; o.x += a * 0.55; o.y += Math.abs(a) * 0.12; o.z += Math.cos(t * 4.4 - r * 3) * sway * 0.35; }
       if (wd) { o.x += wd * (0.9 + 0.5 * Math.sin(t * 6 + p[2] * 0.6 + h)); o.y += wd * 0.25 * Math.sin(t * 7 + h * 11); }
       if (br > 0) { const dx = o.x, dz = o.z - D.dz, d = Math.hypot(dx, dz) + 1e-3, push = 8.2 * Math.exp(-d * d / 60) * smooth(br / 0.35) * smooth((p[1] - 7) / 5); o.x += (dx / d) * push * 0.72; o.z += (dz / d) * push; o.y -= push * 0.12; }
-      const go = Math.max(fl > 0 ? clamp(fl * 2.1 - r * 1.1) : 0, keep < 1 ? clamp((1 - keep) * 1.12 - (1 - r) * 0 - r) * 6 : 0); if (go > 0) stream(o, i, go, t);
+      const go = Math.max(fl > 0 ? clamp(fl * 2.1 - r * 1.1) : 0, keep < 1 ? clamp((1 - keep) * 1.12 - r) * 6 : 0); if (go > 0) stream(o, i, go, t);
     } }); });
-    big.root.visible = st.big > 0; if (st.big > 0) big.set({ k: 0.9, breath: 0, halo: 1, move: (i, o) => { o.y += 0.0; bigPath(o, st.big, t); } });
+    big.root.visible = st.big > 0; if (st.big > 0) big.set({ k: 0.9, breath: 0, halo: 1, move: (i, o) => { bigPath(o, st.big, t); } });
     zhi.root.visible = st.zhi > 0; if (zhi.root.visible) zhi.set({ k: st.zhi });
     tao.root.visible = !!st.tao; if (st.tao) { const q = st.tao, p = q.p; tao.set({ k: q.k ?? 1, cone: q.cone ?? 1, breath: 0, halo: q.halo ?? 1, move: (i, o) => { if (p) p.isVector3 ? o.copy(p) : o.set(...p); } }); }
     isle.root.visible = kid.root.visible = st.isle >= 0; if (isle.root.visible) kid.set({ lit: 0.22 + 0.78 * st.isle, up: st.isle }), isle.set({ lit: st.isle, frost: 1 - st.isle, smoke: st.isle });
@@ -128,7 +124,7 @@ defineSet('lingxiao', (stage) => {
   const officials = []; for (const s of [-1, 1]) for (let r = 0; r < 4; r++) for (let j = 0; j < 8; j++) officials.push({ p: V(s * (3.35 + r * 1.12), 0, -0.6 + j * 1.72), ry: s < 0 ? Math.PI / 2 : -Math.PI / 2, side: s, row: r, col: j });
   const nose = V(0, D.ht + 1.42, D.zt + 0.30);
   const anchors = {
-    officials, throne: V(0, D.ht, D.zt), seat: V(0, D.ht + 0.55, D.zt), aside: V(-1.3, D.ht, D.zt + 0.6), seatLamp: V(LX.uHeart.value.x, LX.uHeart.value.y, LX.uHeart.value.z), nose, crown: V(0, D.ht + 1.95, D.zt), 
+    officials, throne: V(0, D.ht, D.zt), seat: V(0, D.ht + 0.55, D.zt), aside: V(-1.3, D.ht, D.zt + 0.6), seatLamp: V(LX.uHeart.value.x, LX.uHeart.value.y, LX.uHeart.value.z), nose, crown: V(0, D.ht + 1.95, D.zt),
     taibai: V(-2.55, 0, -1.75), hole: V(0, 0, 0), wukong: V(1.55, 0, 0.4), wukongLow: V(-0.9, 0, 0.9), front: V(1.02, D.ht, daisFront - 0.2), window: V(0.0, D.ht, D.zw + 1.35), sill: V(0, D.ht + 0.46, D.zw - 0.1), moon: V(0, D.wy, D.zw), moonR: D.wr,
     dome: hole, columnTops: columnTops(), branchTip: V(0.60, 4.18, -22.84), tao: V(0.58, 3.98, -22.83), hold: V(...TAO), isle: V(TAO[0], TAO[1] - 46.4, TAO[2]), kid: V(TAO[0] + 0.98, TAO[1] - 46.30, TAO[2] + 1.18), door: V(0, 0, D.zf), lamps: items,
   };
@@ -144,6 +140,6 @@ defineSet('lingxiao', (stage) => {
     '6-9': { a: { p: [-0.66, 3.66, -23.95], l: [0.08, 3.62, -22.5], fov: 30 }, a2: { p: [-0.52, 3.68, -23.75], l: [0.06, 3.60, -22.5], fov: 29 }, b: { p: [0.0, 4.42, -23.0], l: [0, -43, -23.9], fov: 38 }, b2: { p: [1.9, -40.3, -17.6], l: [0.35, -42.55, -22.1], fov: 40 }, c: { p: [-0.5, 3.7, -18.7], l: [0.35, 3.85, -26], fov: 34 }, d: { p: [-0.7, 3.5, -14.8], l: [0.5, 6.7, -30], fov: 46 } },
     '7-1': { a: pullBack(0), b: pullBack(1) },
   };
-  console.log(`# 构建 lingxiao ${(performance.now() - T0).toFixed(0)} ms　${tk.join(' ')}`);
+  console.log(`# 构建 lingxiao ${(performance.now() - T0).toFixed(0)} ms`);
   return { root, look: DAY, NIGHT, anchors, cams, outside, sky, tree, NEAR, lampsKit: Ls, S, stage, reset() { Object.assign(st, def); outside.visible = true; hall.visible = true; }, set(o, c) { Object.assign(st, o); apply(c); } };
 });
