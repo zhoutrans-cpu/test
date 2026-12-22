@@ -90,7 +90,7 @@ export default {
     }
     const lookUp = at(t, UP, UP + 0.3, 'io') * (1 - at(t, DOWN, DOWN + 0.28, 'io')), late = at(t, UP + 0.30, UP + 0.62, 'io') * (1 - at(t, DOWN + 0.28, DOWN + 0.58, 'io')); guan(c, A, { look: lookUp }, { clip: 'up', phase: late });
     if (t < C1 || t > C2) c.wind(0, 0, 0, 0); // 默认的一丝微风会把珠帘吹歪：这里要它笔直，才看得出只有一颗在动
-    const y = c.actor('yudi').at(A.throne).mood('端坐').alive({ blink: 0, drift: 0, breathe: 0.3 }); y.curtain({ sway: 0, calm: 1, tip: [5, 1.15 * exp(-max(0, t - TIP) * 0.32) * sin(max(0, t - TIP) * 8.4), 0.45] }); c.say(y, '玉帝');
+    const y = c.actor('yudi').at(A.throne).mood('端坐').alive({ blink: 0, drift: 0, breathe: 0.3 }); y.curtain({ sway: 0, calm: 1, tip: [5, 1.15 * exp(-max(0, t - TIP) * 0.32) * sin(max(0, t - TIP) * 7.6), 1.25, 1.25] }); c.say(y, '玉帝');
     // 太白：站得比谁都直；从头到尾只有眼珠和嘴在动
     const T = taibai(c).at(A.taibai).face(TF).cradle(1).mood('体面').alive({ blink: 0, breathe: 0.6 }), e = T.point('eye'), eye = e.clone(), look = (p, k) => T.gaze(p, k, { head: 0.06, chest: 0 });
     look(YU, 1); look([-0.95, 0.0, -1.35], at(t, 3.66, 3.76, 'out') * (1 - at(t, STOP + 0.06, STOP + 0.16))); look([0, 0.5, 0], at(t, a.at + 1.55, a.at + 1.66, 'out') * (1 - at(t, a.end - 0.18, a.end - 0.06)));
@@ -114,7 +114,7 @@ export default {
   //  10.95      像掀布帘一样翻起一道窄缝，露出一只睁圆的眼，斜过去瞪着太白
   //  11.2       眨一下。切
   '3-2': (t, u, c) => {
-    const q0 = c.line(0), q1 = c.line(1), q2 = c.line(2), q3 = c.line(3), q4 = c.line(4), PU = q2.end + 0.16, POP = PU + 0.52, GO = POP + 0.32, OUT = q2.at - 0.14, HK = q4.end + 0.03, LF = HK + 0.19, s = c.set('nantianmen', { glow: 0.8 }), A = s.anchors;
+    const q0 = c.line(0), q1 = c.line(1), q2 = c.line(2), q3 = c.line(3), q4 = c.line(4), PU = q2.end + 0.16, POP = PU + 0.52, GO = POP + 0.32, OUT = q2.at - 0.14, HK = q4.end + 0.03, LF = HK + 0.21, s = c.set('nantianmen', { glow: 0.8 }), A = s.anchors;
     // 腿：帽子扣下的一瞬停在半路，翎子弹出来以后接着晃；太白说“帽子没错”的时候又慢慢停住——帽子里那位在听
     const hush = at(t, q4.at - 0.35, q4.at + 0.45, 'io'), ph = (min(t, PU) + max(0, t - GO)) * 5.2, amp = 0.24 * (1 + 0.25 * at(t, q2.at, q2.at + 0.4)) * (1 - hush), sw = sin(ph) * amp, sw2 = sin(ph - 2.6) * amp;
     const w = wk(c), SX = -0.46, sq = hit(t, PU, 7) * (t > PU ? 1 : 0), puff = t > PU;
@@ -138,16 +138,16 @@ export default {
       const down = V(crown.x, crown.y - 0.44, crown.z + 0.03); P.lerp(down, k3); if (t > OUT) { c.fx('guanmao', { pos: P, rot: hr, flap: 10 * sin(t * 9) * win(t, q2.at + 0.2, PU, 0.3) - 14 * hit(t, OUT + 0.6, 4) * sin((t - OUT - 0.6) * 18) * (t > OUT + 0.6 ? 1 : 0) }); }
       w.gaze(P.clone().add(V(0, 0.1, 0)), at(t, q2.at + 0.18, q2.at + 0.4), { head: 0.9 }).mood('愣', at(t, q2.at + 0.95, q2.at + 1.2)).expr({ open: 0.25 * at(t, q2.at + 0.95, q2.at + 1.2) });
     } else {
-      const turn = kf(t, [[q3.end + 0.04, 0], [q3.end + 0.2, 34, 'out'], [q3.end + 0.36, 30], [q3.end + 0.56, -34, 'out'], [q3.end + 0.74, -30], [q3.end + 0.92, 0]]), talk = c.mouth('悟空'), peek = 0.10 * at(t, HK + 0.10, HK + 0.15) + 0.90 * at(t, LF, LF + 0.13, 'back');
+      const turn = kf(t, [[q3.end + 0.04, 0], [q3.end + 0.2, 34, 'out'], [q3.end + 0.36, 30], [q3.end + 0.56, -34, 'out'], [q3.end + 0.74, -30], [q3.end + 0.92, 0]]), talk = c.mouth('悟空'), peek = 0.10 * at(t, HK + 0.11, HK + 0.16) + 0.90 * at(t, LF, LF + 0.13, 'back');
       w.mood('愣').hat({ on: 1, drop: 0.035 * sq + 0.02 * talk, turn, peek, hand: false, flap: 26 * hit(t, PU, 3.5) * cos((t - PU) * 22) + 16 * talk + 7 * hit(t, LF, 6) * sin((t - LF) * 26) * (t > LF ? 1 : 0), pitch: 0 });
       if (peek > 0) c.light(0, [crown.x + 0.10, 1.50, 1.0], 0xfff2dc, 1.9 * peek, 1.9); // 帽子里黑，给那只眼睛一点光
-      // 手：背朝外，食指中指从底下够上来，指肚搭在檐口上；檐口翻到哪儿，指头跟到哪儿
-      const up = at(t, HK - 0.16, HK + 0.10, 'out'); if (up > 0) {
-        const lip = w.toWorldV(w.skin([0, 0, 0], INDEX.head, [-0.088, 1.205 + 0.014 + 0.170 * peek - 0.10 * (1 - at(t, HK - 0.04, HK + 0.10, 'out')), 0.222 + 0.012 * peek])), W = lip.clone().add(V(-0.01, -0.13, 0.03)), o = { space: 'world', pole: [0.9, -1, 0.35], fingers: [0.10, 0.96, -0.25], palm: [0.05, -0.25, -1], hand: [10, 18, 22, 18, 78, 96, 40, 8] };
+      w.gaze([crown.x + 0.3, 1.45, 6], 1, { head: 0 }).gaze(b.point('eye'), at(t, LF + 0.07, LF + 0.17), { head: 0 }).expr({ wide: 0.9, brow: -0.25 * at(t, LF + 0.07, LF + 0.17), blink: blink(t, LF + 0.27, 0.13) });
+      // 手：拇指食指从底下够上来，搭在檐口上；檐口翻到哪儿，指头跟到哪儿。手在缝的外侧，不挡眼睛（上面那行眼神要写在前头：手是按头的朝向去够帽檐的）
+      const up = at(t, HK - 0.02, HK + 0.11, 'out'); if (up > 0) {
+        w.resolve(); const lip = w.toWorldV(w.skin([0, 0, 0], INDEX.head, [-0.128 - 0.026 * peek, 1.205 + 0.012 + 0.068 * peek - 0.08 * (1 - at(t, HK, HK + 0.12, 'out')), 0.216 + 0.006 * peek])), W = lip.clone().add(V(-0.09, -0.09, 0.05)), o = { space: 'world', pole: [1, -0.7, 0.3], fingers: [-0.62, 0.62, -0.42], palm: [-0.45, -0.15, -0.85], hand: [40, 12, 22, 34, 42, 82, 80, 3] };
         for (let i = 0; i < 5; i++) { w.arm('R', { ...o, p: W }, 1); W.add(lip).sub(padOf(w, 'index')); } w.arm('R', { ...o, p: W }, up);
       }
       if (t < POP) w.hide('lingL', 'lingR'); else for (const q of ['lingL', 'lingR']) w.strand(q).stiff(1.5);
-      w.gaze([crown.x + 0.3, 1.45, 6], 1, { head: 0 }).gaze(b.point('eye'), at(t, LF + 0.07, LF + 0.17), { head: 0 }).expr({ wide: 0.9, brow: -0.25 * at(t, LF + 0.07, LF + 0.17), blink: blink(t, LF + 0.27, 0.13) });
     }
     // 太白的手：两手一边一只，掌心朝上兜住帽檐
     const hands = (k, H, yaw, up) => { const rr = V(cos(yaw * DEG), 0, -sin(yaw * DEG)).lerp(V(0, 0, 1), up).normalize(); for (const [q, m] of [['L', 1], ['R', -1]]) b.arm(q, { p: H.clone().addScaledVector(rr, m * 0.185).add(V(0.12 * up, -0.035, 0)), space: 'world', pole: [0.8, -1, 0], fingers: [-0.35, lerp(0.10, 0.5, up), 1], palm: [-0.35, 1, 0], hand: 'palm' }, k); };

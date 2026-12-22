@@ -26,7 +26,7 @@ float cloudy(vec2 q, float px, float f){ return yunwen(q)*(1.-smoothstep(.1,.32,
   surf: `float R=uSz.x, cap=bk.z; vec3 pm=cap>.5?p*R:vec3(p.x*R,p.y*uSz.y,p.z*R); float px=length(fwidth(pm)); float a=atan(p.x,p.z+1e-6)/6.2831853; float C=6.2831853*R;
     float n1=5., f1=n1/C; vec2 q=vec2(a*n1,pm.y*f1*1.05); float big=smoothstep(.06,.14,R); /* 粗到成了柱子，就换成定海神针那一套铸纹（与 2-2 同一张浮雕） */
     vec3 cy=vec3(cos(a*6.2831853),pm.y/R,sin(a*6.2831853));
-    vec4 z=zhu(uZhu,vec3(p.x,0.,p.z),(pm.y+uRk.y)/R); float kz=(length(dFdx(pm))+length(dFdy(pm)))/(length(dFdx(p))+length(dFdy(p))+1e-12);
+    /* 棍身按高铺，箍身按箍上的位置铺；坐标先选好，只取一次图 */ float v0=(pm.y+uRk.y)/R, zw, zk; vec2 zd; capUv(uv.y,zw,zd,zk); if(cap<.5||cap>1.5){ zk=1.; zw=v0*${(12/6.283185307).toFixed(6)}; } vec2 vd=vec2(dFdx(v0),dFdy(v0))*${(12/6.283185307).toFixed(6)}; vec4 z=zhuK(uZhu,vec3(p.x,0.,p.z),zw,(cap<.5||cap>1.5)?vd:zd,zk); float kz=(length(dFdx(pm))+length(dFdy(pm)))/(length(dFdx(p))+length(dFdy(p))+1e-12);
     float c1=cloudy(q,px,f1)*(1.-big), c2=cloudy(q*4.+vec2(0.,.37),px,f1*4.)*(1.-big);
     float g=vnoise(vec3(cos(a*6.2831853)*3.,sin(a*6.2831853)*3.,pm.y*f1*1.7)), g2=vnoise(vec3(p.xz*17.,pm.y/R*5.)), gr=vnoise(vec3(p.xz*60.,pm.y/R*1.5));
     float hot=uRk.x; vec3 gold=vec3(.62,.4,.105);
@@ -45,10 +45,14 @@ float cloudy(vec2 q, float px, float f){ return yunwen(q)*(1.-smoothstep(.1,.32,
     } else {
       float y=uv.y, lot=0.; float zone=smoothstep(1.95,2.1,y)*(1.-smoothstep(4.35,4.5,y)); /* 箍身：上下两圈莲瓣夹一带云 */
       float k=a*12., pa=abs(fract(k)-.5)*2.; float e1=abs((y-2.1)-(.78*sqrt(max(0.,1.-pa*pa*.96)))), e2=abs((4.4-y)-(.78*sqrt(max(0.,1.-pa*pa*.96)))); float pw=px/R; float lk=1.-smoothstep(.05,.2,pw);
-      lot=max(1.-smoothstep(.02,.13,e1),1.-smoothstep(.02,.13,e2)); lot=max(lot,.55*max(1.-smoothstep(.02,.1,abs(e1-.24)),1.-smoothstep(.02,.1,abs(e2-.24)))*step(pa,.62)); float mid=smoothstep(2.85,2.95,y)*(1.-smoothstep(3.55,3.65,y)); float cl=yunwen(vec2(a*8.,(y-2.9)*1.35+.1))*mid; float ln=max(lot,cl)*zone*lk;
+      lot=max(1.-smoothstep(.02,.13,e1),1.-smoothstep(.02,.13,e2)); lot=max(lot,.55*max(1.-smoothstep(.02,.1,abs(e1-.24)),1.-smoothstep(.02,.1,abs(e2-.24)))*step(pa,.62)); float mid=smoothstep(2.85,2.95,y)*(1.-smoothstep(3.55,3.65,y)); float cl=yunwen(vec2(a*8.,(y-2.9)*1.35+.1))*mid; float ln=max(lot,cl)*zone*lk*(1.-big);
       float dirt=1.-smoothstep(.2,.52,bk.y); float wear=smoothstep(.55,.75,bk.y);
       s.col=vec3(.66,.43,.115)*(.8+.35*g)*(1.-.62*ln); s.col*=mix(1.,.4,dirt); s.col+=wear*vec3(.2,.15,.06); s.metal=1.; s.rough=.24+.16*ln+.12*gr+.16*dirt; s.h=-ln*.022*R;
-      s.emit+=vec3(1.,.76,.36)*hot*(1.3+ln*3.)+vec3(1.,.71,.27)*uSz.z*ln*.35; }`,
+      s.emit+=(vec3(1.,.76,.36)*hot*(1.3+ln*3.)+vec3(1.,.71,.27)*uSz.z*ln*.35)*(1.-big);
+      /* 粗到成了柱子：箍身换成与柱身同一张铸纹——正中一圈大行龙，上下各一圈小的，按半径等比铺。圈口的凸棱还是磨亮的光面，留白才显得出纹 */
+      if(big>0.){ float far=smoothstep(.02,.07,px/R); vec4 zc=mix(z,vec4(0.,0.,.75,.05),far); float in1=smoothstep(2.155,2.19,y)*(1.-smoothstep(4.31,4.345,y)); zc=mix(vec4(0.,0.,1.,.10+.7*(bk.y-.5)),zc,in1); vec3 mc; float mr; zhuCol(zc,uSz.w,mc,mr); mc*=(.80+.4*g)*(.90+.2*g2)*mix(1.,.45,dirt); float hi=smoothstep(.22,.95,zc.z);
+        s.col=mix(s.col,mc,big); s.rough=mix(s.rough,mr+.10*(gr-.5)+.14*dirt,big); s.ao=mix(1.,mix(.4,1.,smoothstep(-.35,.1,zc.w)),big*in1); s.h*=1.-big; s.g=zhuG(zc,p,R,R,kz)*big*in1;
+        s.emit+=vec3(1.,.76,.36)*hot*(.12+1.1*hi)*big; } }`,
 };
 let CAPG = null, BODYG = null;
 const CAP = [[0, 0], [0.62, 0], [0.9, 0.03], [1.04, 0.1], [1.12, 0.2], [1.15, 0.34], [1.15, 0.66], [1.12, 0.8], [1.05, 0.88], [1.01, 0.94], [1.01, 1.04], [1.06, 1.1], [1.18, 1.14], [1.26, 1.22], [1.29, 1.35], [1.26, 1.48], [1.18, 1.56], [1.08, 1.6], [1.03, 1.68], [1.03, 1.76], [1.08, 1.84], [1.09, 1.96], [1.075, 2.06], [1.075, 4.44], [1.09, 4.54], [1.09, 4.66], [1.04, 4.74], [1.04, 4.8], [1.12, 4.86], [1.26, 4.94], [1.31, 5.07], [1.26, 5.2], [1.12, 5.28], [1.05, 5.34], [1.05, 5.42], [1.12, 5.47], [1.15, 5.55], [1.12, 5.63], [1.03, 5.68], [0.99, 5.74]], CAPL = 5.7;
@@ -101,7 +105,7 @@ function hatLift(p, out) { // 以檐口方位角 a 为中心，掀起一个拱
   const span = top + 0.035, f = clamp(1 - y / span), ny = top + (y / span) * (span - top) * 1, r = Math.hypot(p[0], p[2]) || 1, bul = f * k * 0.034 + Math.sin(f * Math.PI) * k * 0.016; return y < span ? vset3(out, (p[0] / r) * bul, ny - y, (p[2] / r) * bul) : vset3(out, 0, 0, 0);
 }
 /** peek：像掀布帘一样，把檐口捏住往上翻起一道窄缝，刚够露一只眼。缝口上沿的布往外卷一道边，两侧起一条褶 */
-const PEEK = { a: 0.37, w: 0.27, h: 0.225 };
+const PEEK = { a: 0.37, w: 0.25, h: 0.24 };
 function hatPeek(p, out) {
   const an = Math.atan2(p[0], p[2]) + PEEK.a, q = an / PEEK.w, y = p[1] - HATY; if (Math.abs(q) > 1.5 || p[2] < 0 || y > PEEK.h + 0.085) return vset3(out, 0, 0, 0);
   const k = Math.max(0, 1 - q * q), top = PEEK.h * Math.pow(k, 0.72), span = PEEK.h + 0.085, s = clamp(y / span), r = Math.hypot(p[0], p[2]) || 1, e = Math.abs(q), pleat = Math.exp(-(((e - 1.08) / 0.2) ** 2)) * 0.013 * (1 - s), roll = k > 0 ? Math.sin(Math.min(1, s * 2.4) * Math.PI) * 0.030 * Math.sqrt(k) + (1 - s) * (1 - s) * 0.012 * k : 0;

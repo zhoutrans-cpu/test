@@ -2,7 +2,10 @@
 import * as THREE from 'three';
 import { defineFx } from '../engine/registry.js';
 import { decodeMesh } from '../lib/meshbin.js';
-import { Crowd, CROWD_CLIPS } from '../engine/crowd.js';
+import { Crowd, CROWD_CLIPS, VDECL, VERT } from '../engine/crowd.js';
+import { mat, mesh } from '../engine/mat.js';
+import { strandTex } from '../engine/fur.js';
+import { Q } from '../engine/globals.js';
 import { clamp, hash, lerp, smooth } from '../lib/util.js';
 import { HEART } from './kit.js';
 import './hou.js'; // 借用其中的 hou* 身段
@@ -12,7 +15,7 @@ const S = (u, k = 1, p = 0) => Math.sin((u * k + p) * Math.PI * 2), T2 = Math.PI
 const face = (w, e) => w.expr({ blink: false, ...e });
 const GAIT = { crouch: -0.17, lean: 13, spine: 13, head: -20, wide: 0.05, toe: 20, stride: 1.35, sway: 0.075, roll: 7, armF: [0.18, -0.7, 0.52], armB: [0.26, -0.88, 0.0] };
 // 每个动作的原点：除 hang（原点 = 抓着的树枝）外，都是脚底/屁股底下的地面
-const onTop = (w, u) => w.pose('houBase').hips([S(u) * 0.03, -0.32, -0.03]).pose({ legL: { p: [0.06, 0, 0.05], pole: [0.8, 0, 1], foot: [0, 30] }, legR: { p: [0.06, 0, -0.03], pole: [0.8, 0, 1], foot: [0, 34] } }).tail({ lift: -20, curl: 80, side: S(u) * 30 });
+const onTop = (w, u) => w.pose('houBase').hips([S(u) * 0.03, -0.32, -0.03]).pose({ legL: { p: [0.06, 0, 0.05], pole: [0.8, 0, 1], foot: [0, 30] }, legR: { p: [0.06, 0, -0.03], pole: [0.8, 0, 1], foot: [0, 34] } }).tail({ lift: 42, curl: 130, side: S(u) * 34 }); // 尾巴翘到背后去：垂着的话，从塔底往上看正好从两腿中间露出一截
 const CLIPS = {
   sit: { dur: 4, frames: 14, pose: (w, u) => face(w.pose('houSit').lean([6 + S(u), S(u, 1, 0.2) * 3, 0]).head({ yaw: S(u) * 16, roll: S(u, 1, 0.3) * 4 }).tail({ side: 60 + S(u) * 24 }), {}) },
   sit2: { dur: 3.4, frames: 12, pose: (w, u) => face(w.pose('houSit').pose({ legL: { p: [0.2, 0.02, 0.72], pole: [0.5, 0.9, 0.5], foot: [10, 20] }, armR: { p: [0.24, -0.62, -0.18], pole: [0.6, 0, -1], hand: 'relax' }, lean: [-10, -10, 4] }).head({ pitch: -8 + S(u) * 4, yaw: 12 * S(u, 1, 0.3) }), { smile: 0.4 }) },
@@ -30,7 +33,7 @@ const CLIPS = {
   hug: { dur: 0.42, frames: 8, pose: (w, u) => w.pose('houHug').pose({ head: [-8, 0, S(u) * 1.6], spine: [40, S(u, 1, 0.2) * 1.4, 0] }).expr({ lid: 0.4, brow: 0.5, browIn: 0.7, smile: -0.3, blink: false }) },
   cuddle: { dur: 3.8, frames: 12, pose: (w, u) => w.pose('houSit').hips([0, -0.82, 0.1]).lean([22 + S(u) * 1.2, 0, 0]).pose({ head: [6, 34, 16], armL: { p: [0.1, -0.1, 0.72], pole: [1, -0.3, 0], fingers: [-0.2, 0.7, 0.4], palm: [0, 0, 1], hand: 'palm' }, armR: { p: [0.1, 0.05, 0.7], pole: [1, -0.3, 0], fingers: [-0.2, 0.7, 0.4], palm: [0, 0, 1], hand: 'palm' } }).expr({ blink: 1 }) },
   base: { dur: 0.8, frames: 10, pose: (w, u) => face(w.pose('houBase').hips([S(u) * 0.03, -0.26 + S(u, 2) * 0.012, -0.04]).head({ pitch: 12, roll: S(u) * 5 }), { squint: 0.4, brow: -0.2, smile: -0.2 }) },
-  stack: { dur: 0.9, frames: 10, pose: (w, u) => face(w.pose('houBase').hips([S(u) * 0.03, -0.32, -0.03]).pose({ legL: { p: [0.06, 0, 0.05], pole: [0.8, 0, 1], foot: [0, 30] }, legR: { p: [0.06, 0, -0.03], pole: [0.8, 0, 1], foot: [0, 34] } }).head({ pitch: 18 + S(u, 1, 0.3) * 4, yaw: S(u) * 14 }).tail({ lift: -20, curl: 80, side: S(u) * 30 }), { brow: 0.4, wide: 0.3 }) },
+  stack: { dur: 0.9, frames: 10, pose: (w, u) => face(w.pose('houBase').hips([S(u) * 0.03, -0.32, -0.03]).pose({ legL: { p: [0.06, 0, 0.05], pole: [0.8, 0, 1], foot: [0, 30] }, legR: { p: [0.06, 0, -0.03], pole: [0.8, 0, 1], foot: [0, 34] } }).head({ pitch: 18 + S(u, 1, 0.3) * 4, yaw: S(u) * 14 }).tail({ lift: 42, curl: 130, side: S(u) * 34 }), { brow: 0.4, wide: 0.3 }) },
   // 叠在塔上还走神的几位：一只手撑着上面那位，另一只手忙自己的（1-3 用，tower 的 each 里点名）
   stackItch: { dur: 1.5, frames: 24, pose: (w, u) => face(onTop(w, u).arm('R', { p: [0.26, -0.40 + S(u, 4) * 0.07, 0.10], pole: [1, 0.25, -0.5], fingers: [-0.8, -0.35, 0.1], palm: [-0.9, 0.1, 0], hand: 'claw' }).head({ pitch: 8, yaw: -16, roll: 14 + S(u, 4) * 2 }), { squint: 0.8, smile: 0.5, brow: 0.3 }) },
   stackYawn: { dur: 3.4, frames: 24, pose: (w, u) => { const k = Math.pow(up1(u), 1.6); face(onTop(w, u).arm('R', { p: [0.10, lerp(-0.75, 0.10, k), lerp(0.25, 0.52, k)], pole: [1, -0.7, 0], fingers: [-0.4, 0.8, 0.2], palm: [0, 0, -1], hand: 'relax' }).head({ pitch: 4 - 24 * k, roll: 6 * k }), { open: 0.05 + 0.95 * k, squint: 0.9 * k, brow: 0.7 * k, lid: 0.45 }); } },
@@ -45,27 +48,48 @@ const CLIPS = {
 const rot = (x, z, a) => [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)], R2D = 180 / Math.PI, ez = (t) => t * t * (3 - 2 * t);
 
 defineFx('houqun', (stage) => {
-  const d = decodeMesh(bin), M = d.meta, H = M.H || 0.85, fr = { value: 0 }, grey = { value: 0 }, sun = { value: 1 }, f = (x) => x.toFixed(4);
-  const body = { color: 0xb27a40, roughness: 0.86, sss: 0x4a2008, rim: 1.15, uniforms: { uFrost: fr, uGrey: grey }, decl: `uniform float uFrost, uGrey;${HEART}`, surf: `
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), d = decodeMesh(bin), M = d.meta, H = M.H || 0.85, fr = { value: 0 }, grey = { value: 0 }, sun = { value: 1 }, f = (x) => x.toFixed(4);
+  const body = { color: 0xb48450, roughness: 0.86, sss: 0x4a2008, rim: 0.8, uniforms: { uFrost: fr, uGrey: grey }, decl: `uniform float uFrost, uGrey;${HEART}`, surf: `
     vec3 hp=(p-vec3(0.,${f(M.cy)},0.))/${f(M.u)}; float fk=smoothstep(.25,.75,min(bk.z,hp.y>-.55?heartMask(hp):1.)+(vnoise(p*vec3(300.,120.,300.))-.5)*.5);
     float st=vnoise(vec3(p.x*230.,p.y*42.,p.z*230.))*lod(150.)*.6+vnoise(vec3(p.x*90.,p.y*20.,p.z*90.))*.4; vec3 fc=mix(s.col,vec3(.8,.57,.3)*vCrowd,bk.w*.75); fc=mix(fc,vec3(dot(fc,vec3(.3,.5,.2)))*1.5+.1,uGrey); fc*=(.55+.95*st)*mix(.7,1.1,smoothstep(.3,.7,bk.y));
-    vec3 sk=mix(vec3(.93,.56,.39),vec3(.72,.24,.17),bk.w*.7*(1.-smoothstep(.84,.95,bk.w))); sk=mix(sk,vec3(.12,.03,.03),smoothstep(.85,.95,bk.w)); sk*=mix(vec3(.5,.3,.26),vec3(1.),smoothstep(.2,.95,bk.x));
-    s.col=mix(sk,fc,fk); s.rough=mix(.5,.92,fk); s.h=st*.0022*fk; s.sss=mix(vec3(.4,.14,.08),fc*vec3(.4,.24,.12),fk); s.rim=mix(.5,1.,fk);
+    vec3 sk=mix(vec3(.97,.62,.47),vec3(.8,.29,.2),bk.w*.7*(1.-smoothstep(.84,.95,bk.w))); sk=mix(sk,vec3(.12,.03,.03),smoothstep(.85,.95,bk.w)); sk*=mix(vec3(.5,.3,.26),vec3(1.),smoothstep(.2,.95,bk.x));
+    s.col=mix(sk,fc,fk); s.rough=mix(.68,.95,fk); s.h=st*.0022*fk; s.sss=mix(vec3(.4,.14,.08),fc*vec3(.4,.24,.12),fk); s.rim=mix(.3,1.,fk);
     if(uFrost>0.){ float q=smoothstep(.95-uFrost*.9,1.2-uFrost*.75,max(n.y,0.)*.75+vnoise(p*30.)*.35+vnoise(p*120.)*.2); s.col=mix(s.col,vec3(.72,.8,.9),q*.85); }` };
   const eye = { color: 0x0c0503, roughness: 0.12, rim: 0.3, surf: 'float r=length(uv); s.col=mix(vec3(.012,.007,.006),vec3(.16,.06,.02),smoothstep(.4,.56,r)*(1.-smoothstep(.62,.74,r))); s.col=mix(s.col,vec3(.55,.48,.4),smoothstep(.74,.8,r)); float g=1.-smoothstep(.1,.15,length(uv-vec2(-.26,.3))); s.emit+=vec3(.8)*g*(.25+uKeyCol*.12);' };
   const lid = { color: 0xe0967c, roughness: 0.6, sss: 0x5a1c10 };
-  const crowd = new Crowd(stage, { joints: d.joints, geos: d.geos, mats: { body, eyeL: eye, eyeR: eye, lidL: lid, lidR: lid }, height: H, headH: H / M.heads, max: 160, clips: CLIPS });
+  const { bodyN, peltN, ...geos } = d.geos, crowd = new Crowd(stage, { joints: d.joints, geos, mats: { body, eyeL: eye, eyeR: eye, lidL: lid, lidR: lid }, height: H, headH: H / M.heads, max: 160, clips: CLIPS });
   for (const k of ['eyeL', 'eyeR', 'lidL', 'lidR']) crowd.meshes[k].castShadow = false;
+  // —— 贴到镜头跟前的几只：换细身子，再套一层短毛壳。远处那副两千面的身子一占到画面三成高就像光滑的橡皮。
+  // 身体换掉、眼睛还用原来的：远身子单独一份实例矩阵，被挑中的缩成零（引擎会跳过零大小的）
+  const NN = 5, LAY_N = Math.max(8, Math.min(11, Math.round(Q.fur * 0.8))), far = crowd.meshes.body, farM = new THREE.InstancedBufferAttribute(new Float32Array(crowd.max * 16), 16); farM.setUsage(THREE.DynamicDrawUsage); far.instanceMatrix = farM;
+  const nearGeo = (g, n) => { const x = new THREE.BufferGeometry(); x.setIndex(g.index); for (const a of ['position', 'normal', 'uv', 'bake', 'skinIndex', 'skinWeight']) if (g.attributes[a]) x.setAttribute(a, g.attributes[a]); if (!x.attributes.uv) x.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); for (const [a, k] of [['iA', 4], ['iB', 4], ['iC', 3], ['iid', 1], ['iF', 1]]) { const b = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); b.setUsage(THREE.DynamicDrawUsage); x.setAttribute(a, b); } return x; };
+  const share = { uBones: { value: crowd.tex }, uClock: crowd.clock, ...body.uniforms }, nMat = far.material, nBody = mesh(nearGeo(bodyN, NN), nMat, { count: NN });
+  const nFur = mesh(nearGeo(peltN, NN * LAY_N), mat({ ...body, iid: true, bake: true, transparent: true, uniforms: { ...share, uFurT: { value: strandTex() }, uTip: { value: new THREE.Color(0xeccb94) }, uFq: { value: new THREE.Vector4(0.0195, 17, 0.72, 0) } },
+    vdecl: VDECL + 'attribute float iF; uniform vec4 uFq; varying vec3 vFn; varying float vFl;',
+    // 毛先在静止姿态里长出来，再跟着骨头走；毛流：四肢顺着往下，头上往后，尾巴往后
+    vert: `vFn=n; vFl=clamp(bk.z,0.,1.); float hh=vFl*iF*uFq.x; vec3 cb=p.y>${f(M.cy - 0.5 * M.u)}?vec3(p.x*2.,p.y-${f(M.cy)},-.12):(p.z<-.09?vec3(0.,.5,-1.):vec3(p.x*3.,-1.,-.2)); cb-=n*dot(cb,n); float cl=length(cb); cb=cl>1e-4?cb/cl:vec3(0.); p+=n*id*hh*(1.-.3*id)+cb*uFq.z*id*id*hh; n=normalize(n+cb*.3*id);` + VERT,
+    decl: 'uniform sampler2D uFurT; uniform vec3 uTip; uniform vec4 uFq; varying vec3 vFn; varying float vFl; varying vec3 vCrowd;' + body.decl,
+    surf: `float h=id; float zl=bk.z; bk.z=smoothstep(0.,.3,zl); s.col*=vCrowd; vec3 fw3=abs(normalize(vFn+1e-5)); fw3=pow(fw3,vec3(6.)); fw3/=fw3.x+fw3.y+fw3.z; vec3 fq=p*uFq.y; vec4 ft=texture2D(uFurT,fq.zy)*fw3.x+texture2D(uFurT,fq.xz+.37)*fw3.y+texture2D(uFurT,fq.xy+.71)*fw3.z; float FH=ft.r, fw=.06+fwidth(FH)*.6;
+      ${body.surf}
+      s.a=(h<.001?smoothstep(.0,.3,vFl):smoothstep(h*.9-fw,h*.9+fw,FH)*smoothstep(.02,.2,vFl)*fk); if(s.a<.06) discard;
+      s.col=mix(s.col,uTip*vCrowd,smoothstep(.3,1.,h)*.5*(1.-uGrey)); s.col*=(.8+.4*ft.g)*mix(.58,1.12,smoothstep(0.,.85,h)); s.ao=mix(.5,1.,smoothstep(0.,.7,h)); s.rim=.2+.7*h; s.sss*=h*1.4; s.h=0.;` }), { count: NN * LAY_N, cast: false, order: 1 });
+  for (const x of [nBody, nFur]) { x.frustumCulled = false; x.userData.cull = false; x.userData.lod = false; x.userData.mirror = false; x.visible = false; x.count = 0; crowd.root.add(x); }
+  /** 按离镜头远近挑出最近的几只，抄一份实例数据给细身子和毛壳 */
+  const pickNear = (st) => {
+    const M0 = crowd.M.array, n = crowd.count, l = []; if (st) { const T = Math.tan((st.fov * Math.PI) / 360), cp = st.camPos, fw = V(0, 0, 0).subVectors(st.camLook, cp).normalize(); for (let i = 0; i < n; i++) { const j = i * 16, s = Math.hypot(M0[j], M0[j + 1], M0[j + 2]), x = M0[j + 12] + M0[j + 4] * 0.42 - cp.x, y = M0[j + 13] + M0[j + 5] * 0.42 - cp.y, z = M0[j + 14] + M0[j + 6] * 0.42 - cp.z, D = Math.hypot(x, y, z), c = x * fw.x + y * fw.y + z * fw.z; if (c < -0.4 * s || D - c > 0.62 * D + 0.5 * s) continue; /* 在镜头背后或画外 */ const q = (H * s) / Math.max(0.15, D) / T / 2; if (q > 0.4) l.push([q, i]); } }
+    l.sort((a, b) => b[0] - a[0] || a[1] - b[1]); if (l.length > NN) l.length = NN; farM.array.set(M0.subarray(0, n * 16));
+    let nF = 0; l.forEach(([q, i], a) => { farM.array.fill(0, i * 16, i * 16 + 15); farM.array[i * 16 + 15] = 1; const grow = smooth((q - 0.4) / 0.12); const mF = q > 0.75 ? LAY_N : Math.ceil(LAY_N * 0.65), oF = nF; nF += mF; /* 不那么近的少铺几层，三角省在看不出的地方 */ for (const [x, m, o0] of [[nBody, 1, a], [nFur, mF, oF]]) for (let k = 0; k < m; k++) { const o = o0 + k; x.instanceMatrix.array.set(M0.subarray(i * 16, i * 16 + 16), o * 16); for (const [an, src] of [['iA', crowd.A], ['iB', crowd.B], ['iC', crowd.C]]) { const z = src.itemSize; x.geometry.attributes[an].array.set(src.array.subarray(i * z, i * z + z), o * z); } x.geometry.attributes.iid.array[o] = m > 1 ? k / (m - 1) : crowd.I.array[i]; x.geometry.attributes.iF.array[o] = grow; } });
+    farM.clearUpdateRanges(); farM.addUpdateRange(0, n * 16); farM.needsUpdate = true; for (const [x, m] of [[nBody, l.length], [nFur, nF]]) { x.count = m; x.visible = l.length > 0; if (!l.length) continue; x.instanceMatrix.needsUpdate = true; for (const an of ['iA', 'iB', 'iC', 'iid', 'iF']) x.geometry.attributes[an].needsUpdate = true; }
+  };
   const TINT = [0xffffff, 0xe8d8c0, 0xfff0d8, 0xc8a888, 0xf0c8a0, 0xd8c0a8, 0xb89878], r01 = (i, k) => hash(i * 1.37 + k * 71.3 + 0.21);
   const put = (i, o, seed = i) => crowd.place(i, { tint: TINT[Math.floor(r01(seed, 61) * TINT.length)], phase: r01(seed, 62), rate: 0.85 + 0.3 * r01(seed, 63), ...o, scale: (o.scale ?? 1) * (o.scale ? 1 : 0.88 + 0.26 * r01(seed, 64)) });
   // —— 叠塔：自下而上的层。每只踩在下层两三只的肩上，故意歪
   const LAY = [[4, 0.36], [3, 0.24], [3, 0.2], [2, 0.14], [2, 0.12], [1, 0]], STEP = 0.475, TOP = LAY.length * STEP, TW = [];
   LAY.forEach(([n, r], L) => { for (let j = 0; j < n; j++) { const i = TW.length, a = L === 0 ? [-2.35, -1.05, 1.05, 2.35][j] : (j / n) * T2 + L * 1.9 + (r01(i, 1) - 0.5) * 0.5, pa = r01(i, 2) * T2, pr = 0.16 + 0.62 * Math.sqrt(r01(i, 3)); TW.push({ L, x: Math.sin(a) * r, z: Math.cos(a) * r, y: L * STEP + (r01(i, 4) - 0.5) * 0.03, a, yaw: (L === 0 ? a * 0.35 : Math.atan2(Math.sin(a), Math.cos(a)) * 0.3 + (r01(i, 5) - 0.5) * 1.0) * R2D, px: Math.cos(pa) * pr, pz: Math.sin(pa) * pr, py: Math.max(0, 0.4 * (1 - pr / 0.62)) * (0.55 + 0.45 * r01(i, 6)), pose: r01(i, 7) > 0.5 ? 'sprawl' : 'flop', pyaw: r01(i, 8) * 360 }); } });
-  const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
   const e = {
     root: crowd.root, crowd, n: 0, top: V(0, 0, 0), topTilt: [0, 0], base: V(0, 0, 0), heap: V(0, 0, 0), seat: V(0, 0, 0), seatYaw: 0, TOP,
-    reset() { crowd.reset(); this.n = 0; fr.value = 0; grey.value = 0; }, commit() { crowd.commit(); },
+    reset() { crowd.reset(); this.n = 0; fr.value = 0; grey.value = 0; }, commit(t, c) { crowd.commit(); pickNear(c?.stage); },
     /** 整群落霜 */ frost(k) { fr.value = k; return this; },
     set(o) {
       if (o.frost !== undefined) fr.value = o.frost; if (o.grey !== undefined) grey.value = o.grey;

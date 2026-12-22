@@ -55,23 +55,28 @@ vec3 lampLit(vec3 wp, vec3 n, out vec3 tr){ tr=vec3(0.); if(uLampP.w<=0.) return
 const FRONT = 'float front(vec3 p){ return smoothstep(0.,.2,uRock*1.5-(p.y+.06)*1.06-(vnoise(p*9.)-.5)*.2); }';
 const surfN = 'vec3 bumpN(vec3 wp, vec3 n, float h){ vec3 px=dFdx(wp), py=dFdy(wp); vec3 r1=cross(py,n), r2=cross(n,px); float det=dot(px,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); vec3 o=abs(det)*n-g; float l=dot(o,o); return l>1e-24?o/sqrt(l):n; }';
 
-/* 化山的前沿（wuxingshan 的 hua）：T 从指尖 0、指根 .5 到掌根 .75，先到指尖，再一节节往下。皮先变成石色，慢 .35 以后山岩才鼓出来（huaF(T+.35)） */
-const HUA = 'uniform float uHua; float huaF(float T, vec3 p){ return smoothstep(0.,.42,uHua*2.1-.25-T-(vnoise(p*9.)-.5)*.16); }';
+/* 化山的前沿（wuxingshan 的 hua）：T 从指尖 0、指根 .5 到掌根 .56，先到指尖，再一节节往下，前沿是犬牙交错的。皮先失了铜色、起了石棱，慢 .12 以后底下的山岩才顶破它（huaF(T+.12)） */
+const HUA = `uniform float uHua; float huaF(float T, vec3 p){ return smoothstep(0.,.17,uHua-.09-T*.52-(vnoise(p*12.)-.5)*.20-(vnoise(p*33.+7.)-.5)*.07); }
+/* 石棱：手的表面自己拱起来的一道道岩脊。0 谷 .. 1 脊 */
+float huaR(vec3 p){ vec3 q=p+(vec3(vnoise(p*6.),vnoise(p*6.+9.),vnoise(p*6.+21.))-.5)*.10; float a=1.-abs(vnoise(q*vec3(8.,8.,11.)+3.)*2.-1.), b=1.-abs(vnoise(q*vec3(19.,19.,30.)+31.)*2.-1.), c=vnoise(q*vec3(5.,5.,3.)+50.); return a*a*.42+b*b*.22+smoothstep(.34,.62,c)*.36; }`;
 /** 皮肉与山岩同一个着色程序：uKind 0 皮肉（暗金佛掌） 1 山岩 */
 const handMat = (sh, kind, FR) => mat({
   color: 0x8a6232, roughness: 0.5, bake: true, sss: 0x3a1408, rim: 1, uniforms: { ...sh, uKind: { value: kind } }, decl: `uniform float uKind, uRock, uFade, uClay, uHeat, uFrost, uGold; varying float vUp;${FRONT}${HUA}${LAMP}${surfN}`,
   // 岩石先藏在皮下，前沿爬到哪里，哪里的石块就顶破皮肤长出来
-  vdecl: `uniform float uKind, uRock, uPeak; attribute vec3 aPk; varying float vUp; ${FRONT}${HUA}`, vert: `vUp=0.; if(uKind>.5){ p+=aPk*uPeak; float g=front(p); p-=n*.03*(1.-g); } else if(uHua>0.){ vUp=aPk.x; p-=n*.004*huaF(vUp+.35,position); if(p.y<-.02){ float yy=max(p.y,-.20), rr=sqrt(max(1.-pow((yy+.02)/.18,2.),0.)); p=vec3(p.x*rr,yy,-.012+(p.z+.012)*rr); } /* 前臂是一截敞口的筒，正对着看会看穿：收成圆的掌根，化进黑里 */ }`,
-  surf: `vec3 q=p; float fr=uRock>0.&&uRock<1.?front(p):uRock; float hf=uHua>0.&&uKind<.5?huaF(vUp,q):0.; if(uKind>.5?fr<.12:max(fr,uHua>0.?huaF(vUp+.35,q):0.)>.80) discard; /* 皮褪到哪里，石头就长到哪里 */
+  vdecl: `uniform float uKind, uRock, uPeak; attribute vec3 aPk; varying float vUp; ${FRONT}${HUA}`, vert: `vUp=0.; if(uKind>.5){ p+=aPk*uPeak; float g=front(p); p-=n*.03*(1.-g); } else if(uHua>0.){ vUp=aPk.x; float hv=huaF(vUp,position), pm=smoothstep(.40,.50,vUp), hr0=huaR(position), y0=mix(-.02,.15,smoothstep(.46,.80,uHua)), Lc=mix(.52,.11,smoothstep(.12,.62,uHua)); if(p.y<y0){ float yy=max(p.y,y0-Lc), rr=sqrt(max(1.-pow((y0-yy)/Lc,2.),0.)); rr=mix(rr,1.,smoothstep(.30,.50,Lc)*step(y0-Lc+1e-4,yy)); p=vec3(p.x*rr,yy,-.012+(p.z+.012)*rr); } /* 前臂越缩越短，掌根也往回收，收成圆的山脚 */
+  p+=n*(hr0-.42)*mix(.014,.115,pm)*hv*hv; /* 皮肉自己起棱：掌上大、指上小 */ float sk=smoothstep(.65,.77,uHua); p.z-=.24*sk; p.xy=mix(p.xy,vec2(0.,.27)+(p.xy-vec2(0.,.27))*.7,sk); /* 山立起来以后，旧的手沉进山肚子里 */ /* 化进黑里 */ }`,
+  surf: `vec3 q=p; float fr=uRock>0.&&uRock<1.?front(p):uRock; float hf=uHua>0.&&uKind<.5?huaF(vUp,q):0.; if(uKind>.5?fr<.12:max(fr,uHua>0.?huaF(vUp+.14,q)*step(vUp,.47):0.)>.90||uHua>.79) discard; /* 皮褪到哪里，石头就长到哪里 */
   if(uKind<.5){
     /* 冷青铜（uGold=1 是从前那套暗金朱底）：满屏的暖都让给他的眼睛，手只剩磨亮的凸处一点点旧金 */
-    float cv=smoothstep(.3,.68,bk.y), v=vnoise(q*13.)*.6+vnoise(q*41.)*.4; float leaf=smoothstep(.34,.66,v*.62+cv*.50); vec3 lac=mix(vec3(.050,.056,.050),vec3(.12,.030,.016),uGold), gd=mix(vec3(.300,.250,.165),vec3(.40,.235,.085),uGold);
+    float cv=smoothstep(.3,.68,bk.y), v=vnoise(q*13.)*.6+vnoise(q*41.)*.4; float leaf=smoothstep(.34,.66,v*.62+cv*.50); vec3 lac=mix(vec3(.026,.054,.050),vec3(.12,.030,.016),uGold), gd=mix(vec3(.310,.245,.128),vec3(.40,.235,.085),uGold); /* 两层色：凹处青绿，凸处暗铜 */
     vec3 c=mix(lac,gd,leaf); c=mix(c,mix(vec3(.200,.165,.115),vec3(.40,.17,.085),uGold),bk.z*.42*(1.-.5*cv)); c*=mix(.38,1.08,cv)*mix(.45,1.,smoothstep(.1,.95,bk.x)); c=mix(c,mix(vec3(.42,.37,.27),vec3(.62,.44,.24),uGold),bk.w*.7);
     if(uGold<.999) c=mix(c,vec3(.060,.105,.092),(1.-uGold)*.42*smoothstep(.44,.74,vnoise(q*6.+40.)*.7+v*.3)*(1.-.75*cv)); /* 凹处的铜绿 */
-    float ln=sin(dot(q,vec3(60.,420.,0.))+vnoise(q*30.)*7.)*.5+.5; float mic=lod(210.); s.col=c; s.metal=mix(.12,.62,leaf)*(1.-bk.z*.35)*(1.-bk.w*.4); s.rough=mix(.66,.44,leaf)+.1*(vnoise(q*160.)-.5)*lod(220.)-.14*bk.w; s.h=(vnoise(q*230.)*.0007*lod(330.)+ln*bk.z*(1.-bk.w)*.0005*mic+vnoise(q*52.)*.0007)*uSize; s.sss=mix(vec3(.105,.060,.038),vec3(.30,.09,.035),uGold)*mix(.5,1.,bk.z); s.rim=mix(.45,1.,uGold);
-    if(hf>0.){ /* 正在变成石头：先失了铜色，指节处一层层岩纹浮出来，皮纹里渗出一线水光（掌纹要变成山涧） */
-      float st=vnoise(vec3(q.x*9.,q.y*90.+vnoise(q*12.)*5.,q.z*9.)), kk=smoothstep(.02,.55,hf); vec3 rk=mix(vec3(.030,.040,.050),vec3(.135,.150,.150),st*.6+v*.4)*mix(.4,1.25,cv)*mix(.4,1.,bk.x); s.col=mix(s.col,rk,kk); s.metal*=1.-kk; s.rough=mix(s.rough,.92,kk); s.sss*=1.-kk; s.h+=st*.0035*kk*lod(45.)*uSize;
-      float wt=smoothstep(.44,.26,bk.y)*bk.z*kk*smoothstep(.40,.50,vUp); s.rough=mix(s.rough,.12,wt); s.emit+=vec3(.16,.26,.32)*wt*.35*(.35+.65*vnoise(vec3(q.xy*30.,q.y*20.-uTime*1.6))); }
+    float ln=sin(dot(q,vec3(60.,420.,0.))+vnoise(q*30.)*7.)*.5+.5; float mic=lod(210.); s.col=c; s.metal=mix(mix(.10,.78,uGold<.5?leaf:0.),mix(.12,.62,leaf),uGold)*(1.-bk.z*.35)*(1.-bk.w*.4); s.rough=mix(mix(.62,.33,leaf),mix(.66,.44,leaf),uGold)+.1*(vnoise(q*160.)-.5)*lod(220.)-.14*bk.w; s.h=ln*bk.z*(1.-bk.w)*.0005*mic*uSize; { /* 铸面的细砂眼：解析梯度，屏幕导数在大手上会碎成一块块斑 */ float l5=lod(150.), l6=lod(330.); vec3 k5=q*52., k6=q*230.; s.g+=.0007*52.*l5*(vec3(vnoise(k5+vec3(.3,0.,0.)),vnoise(k5+vec3(0.,.3,0.)),vnoise(k5+vec3(0.,0.,.3)))-vnoise(k5))/.3+.0006*230.*l6*(vec3(vnoise(k6+vec3(.3,0.,0.)),vnoise(k6+vec3(0.,.3,0.)),vnoise(k6+vec3(0.,0.,.3)))-vnoise(k6))/.3; } s.sss=mix(vec3(.022,.020,.016),vec3(.30,.09,.035),uGold)*mix(.5,1.,bk.z); s.rim=mix(.45,1.,uGold);
+    if(hf>0.){ /* 正在变成石头：先失了铜色，一层层岩纹浮出来，皮肉拱成石棱，棱上长苔；掌纹里渗出一线水光（要变成山涧） */
+      float st=vnoise(vec3(q.x*9.,q.y*70.+vnoise(q*12.)*5.,q.z*9.)), hr=huaR(q), kk=smoothstep(.10,.55,hf+(hr-.4)*.45*(1.-hf)); vec3 rk=mix(vec3(.018,.028,.036),mix(vec3(.050,.110,.150),vec3(.080,.110,.078),vnoise(q*5.+3.)),clamp(st*.45+v*.25+hr*.55-.10,0.,1.))*mix(.55,1.2,cv)*mix(.4,1.,bk.x); float f3=vnoise(q*vec3(52.,52.,22.)+hr*2.), f4=vnoise(q*117.); rk*=.52+.70*f3+.30*f4*lod(117.);
+      float ms=smoothstep(.42,.66,vnoise(q*11.+60.)*.6+v*.35+(hr-.5)*.25)*smoothstep(.45,.95,hf)*smoothstep(-.4,.35,n.y); rk=mix(rk,mix(vec3(.022,.052,.026),vec3(.080,.145,.050),v),ms*.75);
+      s.col=mix(s.col,rk,kk); s.metal*=1.-kk; s.rim*=1.-.85*kk; s.rough=mix(s.rough,.92,kk); s.sss*=1.-kk; s.g*=1.-kk; s.h+=(hr*mix(.010,.075,smoothstep(.40,.50,vUp))*hf*hf+st*.0030*kk*lod(35.)+(f3*.0075*lod(52.)+f4*.0022*lod(117.))*kk)*uSize;
+      float wt=smoothstep(.36,.22,bk.y)*bk.z*kk*smoothstep(.40,.50,vUp); s.rough=mix(s.rough,.12,wt); s.emit+=vec3(.16,.26,.32)*wt*.14*(.35+.65*vnoise(vec3(q.xy*30.,q.y*20.-uTime*1.6))); }
   } else {
     /* 山岩：青黛底、赭石断面、向天的一面积苔，石缝漆黑；uHeat 缝里透出家里那盏灯的橘红 */
     float cv=smoothstep(.3,.7,bk.y), v=fbm3(q*17.), v2=vnoise(q*vec3(90.,26.,90.)); vec3 st=mix(vec3(.050,.060,.075),vec3(.135,.125,.115),v*.7+v2*.3); st=mix(st,vec3(.20,.135,.085),smoothstep(.55,.8,vnoise(q*7.+4.))*.55);
@@ -84,8 +89,8 @@ const handMat = (sh, kind, FR) => mat({
   }
   s.emit+=vec3(1.,.195,.045)*.5*smoothstep(.0,.35,fr)*(1.-smoothstep(.35,.95,fr))*step(.001,uRock)*(1.-step(.999,uRock)); /* 交界处还烫着 */
   if(uClay>.5){ s.col=vec3(.42,.34,.29)*mix(.5,1.15,smoothstep(.25,.75,bk.y)); s.metal=0.; s.rough=.6; }
-  vec3 tr, nn=bumpN(wp,n,s.h*(1.+uKind*.5)), li=lampLit(wp,nn,tr); if(uKind<.5){ float cg=1.-uGold; tr*=mix(1.,.30,cg)*(1.-smoothstep(.02,.4,hf)); li*=mix(vec3(1.),vec3(.62,.60,.40),cg); } /* 青铜不透肉：灯照着是暖铜色，不发红 */ s.emit+=li*(s.col*1.7+.03*(1.-uKind))*(1.+uKind*.9)+tr*mix(vec3(.55,.2,.1),s.col*vec3(1.,.8,.6),uKind)*mix(1.,.16,uKind);
-  s.emit*=1.; if(uFade>0.){ float f=smoothstep(-.42,-.42+uFade*.6,p.y); if(uHua>0.) f*=smoothstep(-.12,.14,p.y); s.col*=f; s.emit*=f; s.rim*=f; s.sss*=f; s.metal*=f; }`,
+  vec3 tr, nn=bumpN(wp,n,s.h*(1.+uKind*.5)), li=lampLit(wp,nn,tr); if(uKind<.5){ float cg=1.-uGold; tr*=mix(1.,.30,cg)*(1.-smoothstep(.02,.4,hf)); li*=mix(vec3(1.),vec3(.55,.74,.46),cg); } /* 青铜不透肉：灯照着是暖铜色，不发红 */ s.emit+=li*(s.col*1.7+.03*(1.-uKind))*(1.+uKind*.9)+tr*mix(vec3(.55,.2,.1),s.col*vec3(1.,.8,.6),uKind)*mix(1.,.16,uKind);
+  s.emit*=1.; if(uFade>0.){ float f=smoothstep(-.42,-.42+uFade*.6,p.y); if(uHua>0.){ float Lc=mix(.52,.10,smoothstep(.12,.66,uHua)); f=mix(smoothstep(-Lc*.80,-Lc*.80+.42,p.y),1.,smoothstep(.42,.60,uHua)); } s.col*=f; s.emit*=f; s.rim*=f; s.sss*=f; s.metal*=f; }`,
 });
 
 // —————————————————————————————————————————— 演员
@@ -145,7 +150,7 @@ class Foshou {
     this.pick = pick; this.pines = [1, 2].map((sd) => { const g = instanced(farTreeGeo(sd), farTreeMat(), pick.filter((_, i) => i % 2 === sd - 1).map(() => new THREE.Matrix4())); g.frustumCulled = false; return g; }); this.restInv = this.bones.map((b) => b.matrixWorld.clone().invert());
   }
   growPines(k) { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), u = V(), n = V(), w = V(), R = new THREE.Matrix3(), palm = this.dirOf('palm'); this.pines.forEach((x, h) => { this.pick.filter((_, i) => i % 2 === h).forEach((o, i) => { m.multiplyMatrices(this.bones[o.b].matrixWorld, this.restInv[o.b]); w.copy(o.p).addScaledVector(o.k, this.sk.uPeak.value).applyMatrix4(m); n.copy(o.n).transformDirection(m); u.copy(palm).multiplyScalar(1.1).add(n).normalize(); q.setFromUnitVectors(V(0, 1, 0), u).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), o.y)); const s = o.s * this.sc * clamp((k * 1.5 - (o.p.y + 0.06) * 1.06 - 0.2) * 3); x.setMatrixAt(i, m.compose(w, q, u.setScalar(Math.max(s, 1e-5)))); }); x.instanceMatrix.needsUpdate = true; x.visible = k > 0; }); }
-  reset() { this.nk = 0; this.fd = null; this.pineK = 0; this.P.set(HAND_POSES.flat); this.pos.set(0, 0, 0); this.q.identity(); this.sc = 1; this.wp = null; this.mode_ = { nebula: 0, rock: 0 }; this.lp = { k: 0, lift: 0, r: 0.05, at: null, shake: 0, laugh: 0, two: null }; for (const k of ['uFade', 'uClay', 'uHeat', 'uFrost', 'uRock', 'uGold', 'uHua']) this.sk[k].value = 0; this.sk.uLampC.value.set(HOME); if (this.nu) { this.nu.uSolid.value = 0; this.nu.uDim.value = 1; this.nu.uVe.value = 0; this.nu.uVg.value = 1; this.nu.uVL.value.set(0.75, 0.38, 0.5).normalize(); } for (const k of ['skin']) this.mats[k].userData.u.uDissolve.value = 0; this.busy = true; }
+  reset() { this.nk = 0; this.fd = null; this.pineK = 0; this.P.set(HAND_POSES.flat); this.pos.set(0, 0, 0); this.q.identity(); this.sc = 1; this.wp = null; this.mode_ = { nebula: 0, rock: 0 }; this.lp = { k: 0, lift: 0, r: 0.05, at: null, shake: 0, laugh: 0, two: null, lit: 1 }; for (const k of ['uFade', 'uClay', 'uHeat', 'uFrost', 'uRock', 'uGold', 'uHua']) this.sk[k].value = 0; this.sk.uLampC.value.set(HOME); if (this.nu) { this.nu.uSolid.value = 0; this.nu.uDim.value = 1; this.nu.uVe.value = 0; this.nu.uVg.value = 1; this.nu.uVL.value.set(0.75, 0.38, 0.5).normalize(); } for (const k of ['skin']) this.mats[k].userData.u.uDissolve.value = 0; this.busy = true; }
   // —— 摆放
   /** 腕根放在哪（世界坐标） */
   at(x, y, z) { this.pos.copy(x.isVector3 ? x : Array.isArray(x) ? V(...x) : V(x, y, z)); this.wp = null; return this.touch(); }
@@ -169,7 +174,7 @@ class Foshou {
   /** 活着的感觉：五指极轻地起伏。k 幅度（度） */
   breathe(t, k = 1) { for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) this.P[i * 3 + j] += wob2(t * 0.35, i * 3 + j) * k * (j ? 1.4 : 1); return this.touch(); }
   // —— 质地与灯
-  /** 掌中灯：k 0..1；r 灯的大小（手长为 1）；lift 沿掌心方向再抬多少；at 直接给世界坐标；halo 光晕半径（灯半径的倍数，默认 16）；haze 蒙在手前面的暖雾 0..2；shake 0..1 细碎的颤；laugh 笑抖 -1..1，直接喂 common.js 的 giggle(t,t0)：位置、大小、亮度一起跟着它；two [世界点, 世界点] 灯先分成两粒（他的两只眼） */
+  /** 掌中灯：k 0..1；r 灯的大小（手长为 1）；lift 沿掌心方向再抬多少；at 直接给世界坐标；halo 光晕半径（灯半径的倍数，默认 16）；haze 蒙在手前面的暖雾 0..2；shake 0..1 细碎的颤；lit 照在手上的光是灯芯的几成（默认 1；人还小、眼光还弱时让灯芯亮着、手别一片橘）；laugh 笑抖 -1..1，直接喂 common.js 的 giggle(t,t0)：位置、大小、亮度一起跟着它；two [世界点, 世界点] 灯先分成两粒（他的两只眼） */
   lamp(k, o = {}) { Object.assign(this.lp, o); this.lp.k = k; return this.touch(); }
   /** 质地：'gold' 暗金佛掌（默认） | 'nebula' 女娲的星云手（k 0..1，中间是皮肤散成星） | 'rock' 五行山（同 rock(k)） */
   mode(name, k = 1, o) { if (name === 'nebula') this.nk = k; else if (name === 'rock') this.rock(k, o); else { this.nk = 0; this.sk.uRock.value = 0; } return this; }
@@ -206,7 +211,7 @@ class Foshou {
     const cap = (i, bone, u, v, ra, rb) => { p.set(...u).applyMatrix4(b[bone].matrixWorld); q.set(...v).applyMatrix4(b[bone].matrixWorld); A[i].set(p.x, p.y, p.z, ra * s); B[i].set(q.x, q.y, q.z, rb * s); };
     cap(15, 'palm', [0.05, 0.05, -0.012], [0.1, 0.48, -0.016], 0.062, 0.055); cap(16, 'palm', [0, 0.05, -0.012], [-0.01, 0.48, -0.018], 0.06, 0.055); cap(17, 'palm', [-0.05, 0.05, -0.002], [-0.145, 0.42, -0.004], 0.06, 0.046); cap(18, 'fore', [0, -0.45, 0], [0, 0.02, 0], 0.13, 0.08);
     const L = this.lp, lp = (this.lampPos ||= V()); if (L.at) lp.copy(vec(L.at)); else { const c = V(); for (let i = 0; i < 5; i++) c.add(this.raw('tip' + i)); c.multiplyScalar(0.2); lp.copy(this.raw('palm')).lerp(c, 0.55).addScaledVector(this.dirOf('palm'), L.lift * s); }
-    if (L.shake) lp.addScaledVector(this.dirOf('palm'), Math.sin(U.uTime.value * 31) * 0.004 * L.shake * s); if (L.laugh) lp.add(V(0.016 * L.laugh, 0.011 * Math.abs(L.laugh), 0).multiplyScalar(s)); this.sk.uLampP.value.set(lp.x, lp.y, lp.z, L.k * (1 + 0.45 * L.laugh) * (1 + (L.shake ? Math.sin(U.uTime.value * 37 + 1) * 0.16 * L.shake : 0)));
+    if (L.shake) lp.addScaledVector(this.dirOf('palm'), Math.sin(U.uTime.value * 31) * 0.004 * L.shake * s); if (L.laugh) lp.add(V(0.016 * L.laugh, 0.011 * Math.abs(L.laugh), 0).multiplyScalar(s)); this.sk.uLampP.value.set(lp.x, lp.y, lp.z, L.k * (L.lit ?? 1) * (1 + 0.45 * L.laugh) * (1 + (L.shake ? Math.sin(U.uTime.value * 37 + 1) * 0.16 * L.shake : 0)));
   }
   raw(name) { const m = /^tip(\d)$/.exec(name); if (m) return this.by[FIN[+m[1]] + 'Tip'].getWorldPosition(V()); if (name === 'palm') return V(0.0, 0.3, 0.05).applyMatrix4(this.by.palm.matrixWorld); if (name === 'wrist') return this.by.palm.getWorldPosition(V()); const o = this.by[name]; if (!o) throw new Error('巨掌没有这个点：' + name); return o.getWorldPosition(V()); }
   /** 世界坐标：palm 掌心，tip0..tip4 拇食中无小五个指尖，wrist 腕，lamp 灯，或骨名（index1 = 食指中节关节…） */
@@ -216,7 +221,7 @@ class Foshou {
   dir(name = 'palm') { this.solve(); return this.dirOf(name); }
   commit() {
     this.solve(); const nk = this.nk; this.neb.visible = nk > 0.001; if (this.neb.visible) { this.nu.uNk.value.set(nk, nk * (1 - 0.8 * this.nu.uVe.value), nk * (1 - 0.6 * this.nu.uVe.value), 4.2); this.dust.material.uniforms.uK.value = nk * this.nu.uDim.value * (1 - 0.75 * this.nu.uVe.value); } const du = this.mats.skin.userData.u; du.uDissolve.value = nk > 0 && nk < 1 ? nk : 0; du.uDissolveCol.value.setRGB(0.5, 1.2, 2.2);
-    const L = this.lp, lk = this.sk.uLampP.value.w; this.wroot.visible = lk > 0.001 && L.r > 0; if (this.wroot.visible) { const s = this.sc; this.lu.uK2.value = lk; this.hz.value = L.haze ?? 1; this.wroot.position.copy(this.lampPos); const r = L.r * s * 7 * (1 + 0.22 * L.laugh); this.core.scale.setScalar(r); this.core.position.set(0, 0, 0); this.core2.visible = !!L.two; if (L.two) { this.core2.scale.setScalar(r); this.core.position.copy(vec(L.two[0])).sub(this.lampPos); this.core2.position.copy(vec(L.two[1])).sub(this.lampPos); } this.halo.scale.setScalar(L.r * s * (L.halo ?? 16)); this.haze.scale.setScalar(L.r * s * (L.halo ?? 16) * 0.6); }
+    const L = this.lp, lk = this.sk.uLampP.value.w; this.wroot.visible = lk > 0.001 && L.r > 0; if (this.wroot.visible) { const s = this.sc; this.lu.uK2.value = lk / Math.max(L.lit ?? 1, 0.01); this.hz.value = L.haze ?? 1; this.wroot.position.copy(this.lampPos); const r = L.r * s * 7 * (1 + 0.22 * L.laugh); this.core.scale.setScalar(r); this.core.position.set(0, 0, 0); this.core2.visible = !!L.two; if (L.two) { this.core2.scale.setScalar(r); this.core.position.copy(vec(L.two[0])).sub(this.lampPos); this.core2.position.copy(vec(L.two[1])).sub(this.lampPos); } this.halo.scale.setScalar(L.r * s * (L.halo ?? 16)); this.haze.scale.setScalar(L.r * s * (L.halo ?? 16) * 0.6); }
     if (this.pines) this.growPines(this.pineK > 0.05 && this.sk.uRock.value > 0 ? this.pineK : 0);
     const r = this.sk.uRock.value, p = this.parts; if (p.rock) { p.rock.visible = r > 0.001; } p.skin.visible = r < 0.999 && nk < 0.999; if (r > 0) this.sk.uFade.value = Math.max(this.sk.uFade.value, r);
   }

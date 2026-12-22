@@ -6,7 +6,7 @@ import { Q } from './globals.js';
 
 let TEX = null;
 /** 毛丝贴图：R 该处毛丝高度（锥形）G 毛丝编号 B 成簇。一格 40×40 根 */
-function strandTex() {
+export function strandTex() {
   if (TEX) return TEX; const N = 256, C = 40, R = rng(77), d = new Uint8Array(N * N * 4), cell = N / C, H = new Float32Array(N * N), ID = new Float32Array(N * N);
   for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { const cx = (i + 0.5 + (R() - 0.5) * 0.9) * cell, cy = (j + 0.5 + (R() - 0.5) * 0.9) * cell, L = 0.55 + 0.45 * R(), id = R(), r = cell * (0.62 + 0.25 * R()), q = Math.ceil(r); for (let y = -q; y <= q; y++) for (let x = -q; x <= q; x++) { const px = Math.floor(cx) + x, py = Math.floor(cy) + y, dd = Math.hypot(px + 0.5 - cx, py + 0.5 - cy) / r; if (dd >= 1) continue; const h = L * (1 - dd * dd * 0.9 - dd * 0.1), k = ((py + N) % N) * N + ((px + N) % N); if (h > H[k]) { H[k] = h; ID[k] = id; } } }
   for (let k = 0; k < N * N; k++) { const x = (k % N) / N * Math.PI * 2, y = Math.floor(k / N) / N * Math.PI * 2, b = 0.5 + 0.2 * Math.sin(x * 3 + Math.sin(y * 2) * 1.6) + 0.2 * Math.sin(y * 4 + Math.sin(x * 3) * 1.4) + 0.1 * Math.sin(x * 7 + y * 5); d[k * 4] = H[k] * 255; d[k * 4 + 1] = ID[k] * 255; d[k * 4 + 2] = b * 255; d[k * 4 + 3] = 255; }

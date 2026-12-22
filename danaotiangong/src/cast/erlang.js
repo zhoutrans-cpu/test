@@ -40,10 +40,10 @@ export function makeErlang(stage) {
   // 鬓边长绺：一侧两缕，左长右短。只跟胸甲碰撞：跟头碰会被撑离脸侧。根在耳前；几乎不受重力、弹簧很硬，等于一直顺着脸侧：5-7 深弯腰时才不会垂下来横在脸颊上
   const lockS = K.hairMat({ ...st, color: 0x0c0d12, tip: 0x181b24, gloss: .6, sss: 0x0a0c12, rim: .35, rest: true }), side = (m, L, k, dz) => ({ bone: 'head', pts: [h(m * .29, .17, .075 + dz), h(m * .33, .03, .088 + dz), h(m * .326, -.14, .075 + dz), h(m * .3, -.34 * L, .088 + dz), h(m * .306, -.62 * L, .1 + dz)], n: 10, kind: 'tube', sides: 6, r: (u) => k * (.45 + 1.1 * Math.sin(Math.PI * Math.min(1, u * .75 + .1))) * Math.sqrt(Math.max(.006, 1 - Math.pow(u, 4))), stiff: [60, 34], gravity: .05, drag: .9, flutter: .25, pad: .02, skip: ['head', 'neck', 'armL', 'armR', 'foreL', 'foreR', 'spine', 'hips'], mat: lockS });
   const ribbon = (m) => ({ bone: 'head', pts: [h(m * .3, .36, -.2), h(m * .42, .3, -.5), h(m * .5, -.2, -.8), h(m * .62, -1.1, -.95), h(m * .7, -2.1, -.9)], n: 13, kind: 'ribbon', width: (u) => .03 + .012 * u, stiff: [12, 2.4], gravity: .5, drag: 3, flutter: .9, mat: rib });
-  const ink = K.hairMat({ color: 0x0b0b10, gloss: .3, rim: .25, sss: 0 });
+  const ink = K.hairMat({ color: 0x0b0b10, gloss: .3, rim: .1, sss: 0 }), browM = K.hairMat({ color: 0x2a1e1b, tip: 0x33251f, gloss: .15, rim: 0, sss: 0 }); // 眉不吃轮廓光：侧脸上一道带白边的黑弧会被看成一缕头发
   const w = new Actor(stage, {
     ...d, name: 'erlang', geos, height: H, headH: hd, seed: 21,
-    mats: { default: armor, head: skin, hands: skin, eyeL: eye, eyeR: eye, eye3, lash: ink, brows: ink, teethU: teeth, teethD: teeth, tongue: K.mouthMat(), hair, locks: lockM, crown: armor, mount: armor, wing: armor, gem, under: white, robe, cuirass: armor, belly: scale, belt: armor, tasset: lame, apron, pauldron: armor, bracer: armor, boots: boot },
+    mats: { default: armor, head: skin, hands: skin, eyeL: eye, eyeR: eye, eye3, lash: ink, brows: browM, teethU: teeth, teethD: teeth, tongue: K.mouthMat(), hair, locks: lockM, crown: armor, mount: armor, wing: armor, gem, under: white, robe, cuirass: armor, belly: scale, belt: armor, tasset: lame, apron, pauldron: armor, bracer: armor, boots: boot },
     parts: { lash: { cast: false }, brows: { cast: false }, locks: { cast: false }, eyeL: { cast: false }, eyeR: { cast: false }, eye3: { cast: false, order: 3 } },
     face: { lidClose: 37, lidCloseD: 5, brow: 11, jaw: 13 }, body: { chest: .088, spine: .072, hips: .082, arm: .036, fore: .03, leg: .037, shin: .041 },
     sockets: { eye3: { bone: 'head', pos: [e.c[0], e.c[1], e.c[2] + .004] } },
@@ -61,7 +61,7 @@ export function makeErlang(stage) {
     },
   });
   // 不笑的时候两边嘴角是平的（以前左高右低，仰拍里成了撇嘴）；笑起来才稍稍偏向他自己的左边。引擎的嘴角左右对称，这里在解算完五官以后再挪一点
-  const F0 = w.faceUp.bind(w), iH = INDEX.head, q3 = new THREE.Quaternion(), v3 = new THREE.Vector3(); w.faceUp = (...a) => { F0(...a); const sm = w.S[CH.expr + 5]; for (const [b, k] of [['mouthL', .003 + .02 * Math.max(0, sm)], ['mouthR', .001 - .004 * Math.max(0, sm)]]) { const P = w.pos[INDEX[b]], Q = w.rot[iH]; v3.set(b === 'mouthL' ? k * .35 : 0, k, -k * .2).multiplyScalar(hd).applyQuaternion(q3.set(Q[0], Q[1], Q[2], Q[3])); P[0] += v3.x; P[1] += v3.y; P[2] += v3.z; } };
+  const F0 = w.faceUp.bind(w), iH = INDEX.head, q3 = new THREE.Quaternion(), v3 = new THREE.Vector3(); w.faceUp = (...a) => { F0(...a); const sm = w.S[CH.expr + 5]; for (const [b, k] of [['mouthL', -.0025 + .02 * Math.max(0, sm)], ['mouthR', .001 - .004 * Math.max(0, sm)]]) { const P = w.pos[INDEX[b]], Q = w.rot[iH]; v3.set(b === 'mouthL' ? k * .35 : 0, k, -k * .2).multiplyScalar(hd).applyQuaternion(q3.set(Q[0], Q[1], Q[2], Q[3])); P[0] += v3.x; P[1] += v3.y; P[2] += v3.z; } };
   // —— 天眼：冷光从竖缝里透出来
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), fx({ side: THREE.DoubleSide, fs: 'vec2 q=vUv*2.-1.; float r=length(q*vec2(2.2,1.)); float e=1.-smoothstep(.6,1.,length(q)); col=vec3(.5,.74,1.)*(exp(-r*4.2)*.9+exp(-abs(q.x)*46.)*exp(-abs(q.y)*6.)*1.2+exp(-abs(q.y)*60.)*exp(-abs(q.x)*5.)*.5)*e; a=1.;' }));
   halo.scale.set(hd * .8, hd * 1.05, 1); halo.position.set(e.c[0], e.c[1], e.c[2] + .012); halo.renderOrder = 12; w.attach('head', halo);
@@ -70,6 +70,7 @@ export function makeErlang(stage) {
   w.eye3 = (k = 1, glow = 1) => { k = clamp(k); w.k3 = k; e3u.uO.value = k; e3u.uEye.value = smooth(k * 2) * glow; halo.visible = k * glow > .004; halo.material.uniforms.uK.value = smooth(k * 1.6) * glow * .6; return w; };
   // 开口的幅度：他嘴薄、下颌又窄，照通用的张法远看等于没张。只放大“说话”，不动神态表里的 open
   const L0 = w.lips.bind(w); w.lips = (open, round = 0, wide = 0) => L0(Math.min(.78, open * 1.55), Math.min(1, round * 1.15), Math.min(1.6, wide * 1.6));
+  for (const k of ['cuirass', 'pauldron', 'belt']) w.parts[k].userData.lod = false; // 硬甲不减面：平面与棱一减，明暗就碎成三角
   fixStrands(w); for (const k of ['lockL', 'lockL2', 'lockR', 'lockR2']) w.strands[k].mesh.castShadow = false; // 细发丝的影子落在脸上像划痕
   const all = [...Object.keys(w.parts), ...Object.keys(w.strands), ...Object.keys(w.cloths)]; w.def.looks = { 披挂: all, 卸披风: all.filter((k) => k !== 'cape') };
   const R0 = w.reset.bind(w); w.reset = () => { R0(); w.expr({ lid: .42, brow: .16 }); w.eye3(0); return w; }; w.eye3(0);

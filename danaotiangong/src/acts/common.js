@@ -19,7 +19,7 @@ export const mixCam = (a, b, k) => ({ p: xyz(a.p).lerp(xyz(b.p), k).toArray(), l
 /** 几份机位连起来走：camSeq(c, t, [[0, 甲], [2, 乙, 'io'], [5, 丙, 'out']])；缓动写在到达的那一格 */
 export const camSeq = (c, t, ks) => { let i = 0; while (i < ks.length - 2 && t >= ks[i + 1][0]) i++; const [a, A] = ks[i], [b, B, e] = ks[Math.min(i + 1, ks.length - 1)]; cv(c, mixCam(A, B, at(t, a, b, e || 'io'))); };
 /** 主观镜头：相机在“目标 → 两指之间”的延长线上（捏A）。先摆好人和手，再调用；会藏掉自己的脸 */
-export const FACE_PARTS = ['head', 'f_head', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'browL', 'browR', 'tuft', 'lockM', 'ear', 'teethU', 'teethD', 'tongue', 'guan', 'zhu', 'guanw', 'zhuw', 'lingL', 'lingR', 'lingLw', 'lingRw'];
+export const FACE_PARTS = ['head', 'f_head', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'browL', 'browR', 'tuft', 'lockM', 'ear', 'teethU', 'teethD', 'tongue', 'f_tuft', 'mao', 'maoD', 'maoL', 'guan', 'zhu', 'guanw', 'zhuw', 'lingL', 'lingR', 'lingLw', 'lingRw'];
 export const pov = (c, w, target, gap, near = 0.19) => { w.hide(...FACE_PARTS.filter((k) => w.parts?.[k] || w.strands?.[k])); w.coat?.('R').hide('fur'); /* 手腕就在镜头跟前：换成一根根的真毛 */ const r = V(target.x - gap.x, 0, target.z - gap.z).normalize(); cv(c, nieA(gap.clone().add(V(r.z, 0, -r.x).multiplyScalar(0.007)), target)); c.clip(near, 3000); };
 
 // ———————————————————————————————— 笑抖：灯（0-1、7-7）、星（5-6、8-8）、尾巴（1-2）用的是同一个抖法

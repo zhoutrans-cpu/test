@@ -25,6 +25,15 @@ defineFx('a6_xian', () => {
   const mp = fx({ fs: 'vec2 q=vPos.xz; float d=dot(q,q); if(d>1.) discard; float e=1.-d; col=vec3(1.,.90,.68)*(e*e*.40+exp(-d*7.)*.55); a=1.;' }), q = new THREE.Mesh(g, m), pool = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mp); q.frustumCulled = pool.frustumCulled = false; q.renderOrder = 6; pool.renderOrder = 4; root.add(q, pool);
   return { root, set({ p, len = 40, w = 0.12, k = 1, pool: r = 0 }) { m.uniforms.uA.value.set(p.x, p.y, p.z, len); m.uniforms.uW.value = w; m.uniforms.uK.value = k; pool.visible = r > 0; mp.uniforms.uK.value = k; pool.position.set(p.x, p.y - len, p.z); pool.scale.setScalar(r || 1); } };
 });
+/** 压在白玉里的那颗大桃灯：玉有多厚，光就糊多少。画在御座侧面的玉板上，桃身亮，断枝和两片叶子是透出来的影子。{ p 板心, yaw 朝外, w h 板的大小（米）, r 桃半径, k 亮度 } */
+defineFx('a6_yu', () => {
+  const uS = { value: new THREE.Vector3(1, 1, 0.1) }, m = fx({ uniforms: { uS }, decl: 'uniform vec3 uS; float seg(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); } float leaf(vec2 p,vec2 a,float g,float l){ p-=a; float c=cos(g),s=sin(g); p=vec2(c*p.x+s*p.y,-s*p.x+c*p.y); float x=clamp(p.x/l,0.,1.); return abs(p.y)-l*.24*sin(3.1416*pow(x,.8))+max(0.,abs(p.x-l*.5)-l*.5); }',
+    fs: `vec2 q=(vUv-.5)*uS.xy/uS.z; q.y+=.16; q+=(vec2(vnoise(vec3(q*2.6,1.)),vnoise(vec3(q*2.6,7.)))-.5)*.10; float t=clamp(-q.y,0.,1.4); float d=length(vec2(q.x*(1.+.34*t*t),q.y*(1.-.12*t)))-1.; float body=1.-smoothstep(-.20,.12,d); float cr=exp(-pow((q.x-.10-.22*cos(q.y*1.5))*7.,2.))*smoothstep(-.9,.2,q.y)*body;
+      float tw=min(seg(q,vec2(.02,.92),vec2(.10,1.24)),seg(q,vec2(.10,1.24),vec2(-.52,1.40))); float lf=min(leaf(q,vec2(.10,1.22),.12,.95),leaf(q,vec2(-.16,1.30),2.75,.80)); float sh=max(1.-smoothstep(.02,.12,tw),1.-smoothstep(-.03,.07,lf));
+      float v=.82+.36*fbm3(vec3(q*1.7,3.)); float edge=smoothstep(0.,.10,vUv.x)*smoothstep(0.,.10,1.-vUv.x)*smoothstep(0.,.10,vUv.y)*smoothstep(0.,.10,1.-vUv.y); float g=exp(-max(d,0.)*1.5);
+      col=(vec3(1.,.90,.70)*body*(1.05+.55*exp(-dot(q,q)*1.6))*(1.-.30*cr)+vec3(1.,.80,.50)*g*.42*(1.-body))*(1.-.82*sh*(1.-body*.6))*v*edge; a=1.;` }), q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); q.frustumCulled = false; q.renderOrder = 3;
+  return { root: q, set({ p, yaw = 0, w = 1, h = 0.3, r = 0.13, k = 1 }) { q.position.copy(p); q.rotation.y = yaw; q.scale.set(w, h, 1); uS.value.set(w, h, r); m.uniforms.uK.value = k; } };
+});
 /** 家那个方向的黑：一大团没有星的地方，盖住远处的星与灯，边上化开。{ p, s:[半宽,半高], k } */
 defineFx('a6_hei', () => {
   const m = fx({ add: false, fs: 'vec2 q=vPos.xy; float d=length(q); float n=fbm3(vec3(q*1.6,3.))-.5; a=smoothstep(1.,.35,d+n*.55); col=vec3(.006,.008,.018);' }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; q.renderOrder = 8;
@@ -91,6 +100,26 @@ function dongHai(x, c) {
   const b = Math.max(thick, x > 0.75 ? Math.exp(-(x - 0.75) * 3) : 0); c.key({ dir: [-0.55, 0.62, -0.38], int: lerp(2.6, 5.2, at(x, 0.7, 2.4)) }).rim({ col: 0xbfeef8, int: 1.2, p: 2.6 }).shadow([0, 8, 152], 4); c.light(1, [2.2, 9, 154.5], 0xa8d4e8, 14).light(0, [0, 40, 100], 0xffdf9a, 900 * b); if (x > 0.75) c.flash(0.05 * Math.exp(-(x - 0.75) * 11), [1, 0.93, 0.75]);
 }
 
+/** 6-6 掷棒。脸朝画面右，右手一侧朝镜头：棍在身体右后方抡，整张脸是空的。先咬牙抬眼，再蓄三次力，一次比一次低、棍一次比一次长、粗、亮；第三次停在最低点两格，蹬地拧腰，从身后过顶甩出去 */
+const PITCH = (cD, thr) => { const a = cD + 0.28, d = thr - 0.17 - a; return [[cD, 0], [a, 0], [a + 0.17 * d, 0.42, 'out'], [a + 0.30 * d, 0.14, 'io'], [a + 0.50 * d, 0.70, 'out'], [a + 0.64 * d, 0.30, 'io'], [a + 0.91 * d, 1, 'out'], [a + d, 1.0], [thr, 2, 'in']]; };
+function pitchUp(c, w, { t, F, cD, thr, hitT, A }) {
+  const b = kf(t, PITCH(cD, thr)), back = Math.min(1, b), fly = clamp(b - 1), fol = at(t, thr, thr + 0.22, 'out'), a = cD + 0.28, d = thr - 0.17 - a, n = (x) => at(t, a + (x - 0.10) * d, a + x * d), grow = 0.28 * n(0.17) + 0.34 * n(0.50) + 0.38 * n(0.91);
+  const YAW = 86, W0 = V(F.x + 0.35, F.y, F.z + 0.5), ju = t > thr - 0.05 ? (t - thr + 0.05) / 0.42 : 0, hop = ju > 0 && ju < 1 ? 0.09 * 4 * ju * (1 - ju) : 0, land = win(t, thr + 0.35, thr + 0.62, 0.12);
+  w.at(W0).turn(YAW).up(hop).floor(W0.y);
+  // 下盘：前后开立，越蓄越低，重心往后腿坐；甩出时前腿顶住、后脚蹬直踮起
+  w.pose({ base: 'stand', hips: [0, lerp(lerp(-0.10, -0.46, back), -0.02, fly) - 0.16 * land, lerp(lerp(0, -0.30, back), 0.20, fly)], lean: [lerp(lerp(2, 16, back), -8, fly) + 10 * fol, lerp(lerp(0, -30, back), 14, fly), 0], spine: [lerp(lerp(2, 12, back), -16, fly) + 14 * fol, lerp(lerp(0, -34, back), 16, fly), 0], head: [lerp(-4, -10, back), lerp(lerp(0, 56, back), -14, fly), 0], legL: { p: [0.10, 0, 0.42], foot: [0, 8] }, legR: { p: [0.18, 0, -0.42], foot: [lerp(4, 40, fly), 34] }, tail: { lift: lerp(20, 60, back), curl: 60, side: 20 } });
+  // 右臂在身体右侧的竖直面里走：α 从前方 0° 往下往后，再过顶到前上方；棍 β 拖在手后面
+  const al = lerp(lerp(-38, -176, back), -292, fly) - 60 * fol, r = Math.PI / 180, yw = YAW * r, fw = V(Math.sin(yw), 0, Math.cos(yw)), rt = V(-Math.cos(yw), 0, Math.sin(yw));
+  w.arm('R', { p: [lerp(0.20, 0.34, Math.sin(Math.PI * Math.min(1, back))), 0.86 * Math.sin(al * r), 0.86 * Math.cos(al * r)], space: 'root', pole: [1, 0.1, -0.5], hand: fol > 0 ? 'open' : 'grip' });
+  w.arm('L', { p: [lerp(0.30, 0.16, back), lerp(lerp(-0.45, 0.10, back), -0.42, fly), lerp(lerp(0.42, 0.82, back), -0.20, fly)], space: 'root', pole: [1, -0.5, 0], fingers: [0.1, 0.5, 0.8], hand: back > 0.3 && fly < 0.4 ? 'flat' : 'fist' });
+  // 脸：咬牙，抬眼看穹顶
+  const up = at(t, cD + 0.05, cD + 0.22, 'out'); w.gaze(V(F.x + 3, F.y + 1.3, F.z + 2), 1 - up).gaze(V(1.6, 14, -4.5), up, { head: 0.35 }); w.mood('用力', 0.55 + 0.45 * back).expr({ squint: 0.35, smile: -0.25, brow: -0.35, blink: 0 }); w.u('uChest', 0.35);
+  if (t < thr) { const be = lerp(lerp(84, 196, back), 88, at(b, 1.15, 2, 'in')) * r, dir = fw.clone().multiplyScalar(Math.cos(be)).add(V(0, Math.sin(be), 0)).addScaledVector(rt, 0.10 * back).normalize(), len = lerp(1.75, 3.4, grow); w.hold('staff', 'R', { aimW: dir, grip: lerp(0.42, 0.24, grow), two: false, len, thick: lerp(1.1, 2.7, grow), flow: 0.4 + 0.6 * grow, gold: grow }); }
+  // 脚下的玉砖：蓄一次裂一圈
+  c.fx('crackle', { pos: [W0.x, W0.y + 0.012, W0.z], dir: [0, 1, 0], r: 2.6, p: 0.34 * n(0.17) + 0.28 * n(0.50) + 0.38 * n(0.91), rays: 9, density: 4, int: 0.6 + 0.9 * grow + 2.4 * hit(t, thr, 6) });
+  const th = [0.17, 0.50, 0.91].map((x) => a + x * d); c.shake(0.05 * hit(t, th[0], 9) + 0.12 * hit(t, th[1], 8) + 0.24 * hit(t, th[2], 7));
+}
+
 export default {
   // 6-6　让让，你坐在人家灯上了。8.5 秒，四个画面（台词实长 3.0，说到 3.9 秒）
   //  0–3.9       近景：座下的光从下往上照着悟空的下巴。低头看了一眼灯，抬起头，客客气气；玉帝不动，只有珠子还在晃   他的眼睛
@@ -101,37 +130,48 @@ export default {
   //  6.77–7.2    急仰，追着棍子上去
   //  7.22（撞）–8.5  穹顶破开，裂纹像闪电爬满殿顶，碎块悬着，上千盏灯一齐晃
   '6-6': (t, u, c) => {
-    // 时间全挂在台词尾巴上；镜头若给得更长，多出来的先分给沉默和起身，再分给让步
-    const L = c.line(0), ex = clamp(c.dur - L.end - 4.59, 0, 2), rise0 = L.end + 0.05 + 0.35 * ex, riseD = 1.1 + 0.35 * ex, side0 = rise0 + riseD - 0.06, sideD = 0.72 + 0.15 * ex, cC = side0 + 0.02, cD = side0 + sideD - 0.05 + 0.08 * ex, T = t - cD + 5.35, thr = cD + 1.1, hitT = thr + 0.45, sh = t < rise0 - 0.06 ? 0 : t < cC ? 1 : t < cD ? 2 : t < thr + 0.06 ? 3 : 4;
-    const rise = at(t, rise0, rise0 + riseD, 'io'), aside = at(t, side0, side0 + sideD, 'io'), bare = at(t, side0 + 0.12, side0 + 0.6);
-    const s = c.set('lingxiao', { broken: at(t, hitT, hitT + 1.9, 'lin'), sway: 0.9 * hit(t, hitT, 0.35) * at(t, hitT, hitT + 0.2), cut: 1, seatLamp: 1.3 + 1.1 * bare }), A = s.anchors, q = s.cams['6-6']; c.look(DUSKY); c.mirror(0, 1);
-    const y = yudi(c, s).rise(rise); if (aside > 0) y.aside(aside); y.curtain({ calm: 1, sway: 0.10 + 0.22 * win(t, rise0, side0 + 1, 0.4) });
+    // 时间全挂在台词上：特写从“你坐在”的“在”开始，到“灯上了”的尾巴收；镜头若给得更长，先分给悬停
+    const L = c.line(0), l1 = L.end - L.at, se0 = L.at + 0.54 * l1, se1 = L.at + 0.905 * l1, rc = L.end + 0.70, rise0 = rc - 0.12, push = rise0 + 0.72, side0 = push + 0.66, sideD = 1.0, cC = side0 + 0.03, cD = side0 + sideD - 0.02, thr = cD + 1.72, hitT = thr + 0.38;
+    const sh = t < se0 ? 0 : t < se1 ? 1 : t < rc ? 0 : t < cC ? 2 : t < cD ? 3 : t < thr + 0.07 ? 4 : 5, near = sh < 2;
+    // 起身：手按住扶手、上身前倾，停住 0.3 秒，再撑起来
+    const rise = kf(t, [[rise0, 0], [rise0 + 0.40, 0.13, 'io'], [push, 0.15], [push + 0.72, 1, 'io']]), step = (a, d) => at(t, side0 + a, side0 + a + d, 'io');
+    // 让开：重心先往左脚一沉，右脚迈，身子跟过去，左脚收；两步。袍摆慢半拍
+    const bx = kf(t, [[side0 - 0.10, 0], [side0 + 0.06, -0.035, 'io'], [side0 + 0.42, 0.50, 'io'], [side0 + 0.56, 0.52], [side0 + 0.96, 1.015, 'io'], [side0 + 1.2, 1, 'io']]), fR = 0.54 * step(0.06, 0.30) + 0.46 * step(0.54, 0.32), fL = 0.50 * step(0.26, 0.30) + 0.50 * step(0.74, 0.30), lift = (a, d) => win(t, side0 + a, side0 + a + d, d * 0.5) * 0.05, bare = at(t, side0 + 0.10, side0 + 0.62);
+    // 座下那盏灯一明一暗；坐着的人一走开，就再不暗了
+    const beat = 0.5 - 0.5 * Math.cos((t - se0 + 0.18) * Math.PI * 2 / 1.05), lampK = lerp(0.62 + 0.55 * beat, 1.05, bare);
+    const s = c.set('lingxiao', { broken: at(t, hitT, hitT + 1.9, 'lin'), sway: 0.9 * hit(t, hitT, 0.35) * at(t, hitT, hitT + 0.2), cut: 1, seatLamp: 1.6 * lampK + 0.9 * bare }), A = s.anchors, q = s.cams['6-6']; c.look(DUSKY); c.mirror(0, 1);
+    // —— 玉帝
+    const y = yudi(c, s).rise(rise); if (sh === 2) { const fw = at(t, rise0, rise0 + 0.40, 'io') * (1 - at(t, push + 0.18, push + 0.7, 'io')), hd = at(t, rise0 - 0.3, rise0 + 0.05) * (1 - at(t, push + 0.25, push + 0.55, 'io')); if (fw > 0) y.lean([-3 + 24 * fw + 18 * Math.sin(Math.PI * rise) * (1 - fw), 0, 0]).head({ pitch: -9 * fw }); for (const m of [-1, 1]) y.arm(m > 0 ? 'L' : 'R', { p: A.throne.clone().add(V(0.86 * m, 1.20, 0.34)), space: 'world', pole: [1, -0.1, -0.7], fingers: [0.1, -0.35, 1], palm: [0, -1, -0.3], hand: 'flat' }, hd); }
+    if (t > side0 - 0.1) { const k0 = clamp(bx), LL = y.LL; y.aside(k0); y.hips([(-1.3 * bx) / LL, -0.02 - 0.035 * (win(t, side0, side0 + 0.36, 0.15) + win(t, side0 + 0.5, side0 + 0.9, 0.15)), 0.62 / LL - 0.12 * bx]); const z = 0.62 / LL - 0.12 * k0; y.leg('L', { p: [0.1 - (1.3 * fL) / LL, 0, z + 0.03], lift: 0 }).leg('R', { p: [0.1 + (1.3 * fR) / LL, 0, z - 0.03], lift: 0 }); y.lean([-1 + 3 * win(t, side0, side0 + 0.9, 0.3), 0, 3.5 * win(t, side0 - 0.05, side0 + 0.35, 0.18) - 2.5 * win(t, side0 + 0.7, side0 + 1.05, 0.15)]); y.aside_ = clamp(kf(t, [[side0 + 0.10, 0], [side0 + 0.52, 0.42, 'io'], [side0 + 0.70, 0.55], [side0 + 1.12, 1.0, 'io']])); }
+    else if (sh === 2) y.rise_ = clamp(kf(t, [[rise0 + 0.1, 0], [rise0 + 0.5, 0.10, 'io'], [push + 0.08, 0.13], [push + 0.82, 1, 'io']]));
+    y.curtain({ calm: sh === 2 || sh === 3 ? 0.35 : 1, sway: 0.10 + 0.45 * win(t, rise0, side0 + 1.2, 0.3) });
+    const seen = at(t, L.end - 0.05, L.end + 0.35); if (near) y.head({ pitch: 9 * seen }).expr({ lid: 0.22 }, seen); // 听完，眼睛往自己座下落了一落
     // —— 仙官：等陛下的脚落了地才反应过来
-    if (sh === 2 || sh === 4) c.fx('xianguan', { places: A.officials, look: at(t, side0 + 0.36, side0 + 0.8), stagger: 0.5 });
+    if (sh === 3 || sh === 5) c.fx('xianguan', { places: A.officials, look: at(t, side0 + 0.36, side0 + 0.8), stagger: 0.5 });
+    // 座下压着的灯：一颗大桃，柄上一截断枝（和 6-7 领头的是同一颗）
+    if (sh === 1) c.fx('a6_yu', { p: A.throne.clone().add(V(1.024, 0.255, -0.19)), yaw: Math.PI / 2, w: 1.06, h: 0.30, r: 0.105, k: 0.45 + 1.25 * beat });
     // —— 悟空
-    const F = A.front, w = wu(c), sw = at(T, 5.5, 6.32, 'in'), go = at(T, 6.28, 6.45, 'in'), P = clamp((t - thr) / (hitT - thr));
-    if (sh < 3) {
-      w.at(F.x, F.y, F.z).turn(258); idle(w, t, 0.4); w.gaze(A.seatLamp, 1 - at(t, 0.5, 0.95)).gaze(y.point('head'), at(t, 0.5, 0.95)); w.head({ roll: 7 * win(t, 0.7, L.end, 0.3), pitch: 0, yaw: 0 }); w.mood('平静').expr({ smile: 0.4 * win(t, 0.6, L.end, 0.25), brow: 0.25, squint: 0.3 * at(t, L.end, L.end + 0.4), blink: Math.max(blink(t, 0.55), blink(t, L.end + 0.1, 0.22)) }); c.say(w, '悟空');
-      if (sh === 2) w.face([A.seatLamp.x, 0, A.seatLamp.z]);
-    } else {
-      w.at(F.x + 0.35, F.y, F.z + 0.55).turn(lerp(38, 14, go)).pose('spin').pose('hurl', at(T, 6.0, 6.3)); w.u('uChest', 0.25).mood('用力', 0.8).expr({ squint: 0.5, smile: -0.2 });
-      const st = V(lerp(-0.35, 0.10, go), lerp(0.45, 1, go), lerp(-0.6, 0.15, go));
-      w.arm('R', { p: [0.10, 0.92, 0.18], space: 'chest', pole: [1, 0.2, -0.3], fingers: [0, 1, 0.1], hand: 'open' }, at(T, 6.30, 6.45)); w.arm('L', { p: [0.58, -0.30, -0.30], space: 'chest', pole: [0.6, 0.3, -1], fingers: [0.3, -1, -0.2], palm: [0, 0, -1], hand: 'fist' }, at(T, 6.34, 6.47)); w.lean([lerp(0, -13, go), 0, 0]).head({ pitch: -22 * go });
-      if (t < thr) { const sp = 1.35 * sw; w.hold('staff', 'R', T < 6.05 ? { spin: sp, axis: [0, 0.35, 1], len: 2.1, thick: 1.5, flow: 0.6 } : { mode: 'free', pos: w.point('handR').clone().addScaledVector(st.clone().normalize(), -1.05), dir: st.toArray(), len: 2.1, thick: 1.6, flow: 1 }); }
-      c.fx('crackle', { pos: [w.root?.position?.x ?? F.x + 0.35, F.y + 0.012, F.z + 0.55], dir: [0, 1, 0], r: 2.3, p: at(T, 5.45, 6.4, 'out'), rays: 9, density: 4, int: 0.7 + 2.6 * hit(t, thr, 6) });
-    }
-    if (t >= thr) { const a = V(F.x + 0.5, F.y + 2.4, F.z + 0.6), b = V(0, 27, -5.5), d = b.clone().sub(a).normalize(), len = lerp(2.1, 7, P), m = a.clone().lerp(b, P); if (t > hitT) m.addScaledVector(d, (t - hitT) * 70); if (t < hitT + 1.2) c.fx('ruyi', { from: m, to: m.clone().addScaledVector(d, len), thick: lerp(1.6, 5, P), flow: 1 }); }
+    const F = A.front, w = wu(c);
+    if (near || sh === 3) {
+      const bow = win(t, se0 - 0.45, se1 + 0.42, 0.5), look = at(t, 0.5, 0.95) * (1 - win(t, se0 - 0.5, se1 + 0.25, 0.3));
+      w.at(F.x, F.y, F.z).turn(258); idle(w, t, 0.4); if (sh === 1) { w.at(1.56, F.y, -7.16).face([1.22, 0, -8.3]).pose('squat').arm('R', { p: V(1.06, F.y + 0.44, -7.66), space: 'world', pole: [1, -0.6, 0], fingers: [-0.2, -0.5, 0.8], palm: [0, -1, -0.2], hand: 'point' }); } else w.lean([26 * bow, 0, 0]).hips([0, -0.10 * bow, -0.10 * bow]); w.gaze(A.seatLamp, 1 - at(t, 0.5, 0.95)).gaze(A.seatLamp, bow).gaze(y.point('head'), look); w.head({ roll: 7 * win(t, 0.7, L.end, 0.3) }); w.mood('平静').expr({ smile: 0.4 * win(t, 0.6, L.end, 0.25), brow: 0.25, squint: 0.3 * at(t, L.end, L.end + 0.4), blink: Math.max(blink(t, 0.55), blink(t, L.end + 0.1, 0.22)) }); c.say(w, '悟空');
+      if (sh === 3) w.face([A.seatLamp.x, 0, A.seatLamp.z]);
+    } else pitchUp(c, w, { t, F, cD, thr, hitT, A });
+    // —— 棍出手以后
+    if (t >= thr) { const P = clamp((t - thr) / (hitT - thr)), a = V(F.x + 0.42, F.y + 2.3, F.z + 0.55), b = V(0, 27, -5.5), d = b.clone().sub(a).normalize(), len = lerp(3.4, 8, P), m = a.clone().lerp(b, P); if (t > hitT) m.addScaledVector(d, (t - hitT) * 70); if (t < hitT + 1.2) c.fx('ruyi', { from: m, to: m.clone().addScaledVector(d, len), thick: lerp(2.6, 6, P), flow: 1, gold: 1 }); }
     // —— 镜头
-    if (sh === 0) { cv(c, mixCam({ p: [-1.15, 2.86, -5.55], l: [0.72, 3.42, -7.25], fov: 25 }, { p: [-1.02, 2.88, -5.64], l: [0.74, 3.46, -7.25], fov: 23.5 }, at(t, 0, L.end + 0.3, 'lin'))); c.focus(w.point('eye'), 0.4); }
-    else if (sh === 1) { cv(c, mixCam({ p: [-3.05, 2.62, -3.95], l: [0.30, 3.18, -7.6], fov: 30 }, { p: [-3.15, 2.50, -3.75], l: [0.22, 3.62, -7.6], fov: 31 }, at(t, rise0 - 0.2, side0, 'io'))); c.focus(y.point('head'), 0.25); }
-    else if (sh === 2) { cv(c, mixCam({ p: [1.5, 2.15, 12.6], l: [-0.35, 3.0, -8], fov: 21 }, { p: [1.4, 2.15, 12.2], l: [-0.35, 3.0, -8], fov: 21 }, at(t, cC, cD, 'lin'))); c.focus(y.point('head'), 0.35); }
-    else if (sh === 3) cv(c, mixCam({ p: [3.75, 2.25, -3.35], l: [1.25, 3.25, -6.7], fov: 42 }, { p: [3.45, 2.02, -3.65], l: [1.30, 3.62, -6.55], fov: 47 }, at(t, cD, thr, 'io')));
-    else if (t < hitT + 0.15) cv(c, mixCam({ p: [3.45, 2.02, -3.65], l: [1.30, 3.62, -6.55], fov: 47 }, q.d, at(t, thr + 0.04, hitT - 0.02, 'io')));
+    if (sh === 0) { cv(c, mixCam({ p: [-1.15, 2.86, -5.55], l: [0.72, 3.42, -7.25], fov: 25 }, { p: [-1.35, 2.92, -5.45], l: [0.42, 3.40, -7.55], fov: 24 }, at(t, 0, rc, 'lin'))); c.focus(w.point('eye'), 0.4); }
+    else if (sh === 1) { const K=[{p:[2.7,2.46,-8.9],l:[1.25,2.50,-7.58],fov:25},{p:[2.3,2.36,-9.2],l:[1.22,2.50,-7.6],fov:27},{p:[2.7,2.3,-8.7],l:[1.22,2.52,-7.55],fov:25},{p:[2.1,2.6,-9.3],l:[1.22,2.50,-7.6],fov:25}][Math.round((t-2.6)*10)]||{p:[0,0,0],l:[1,0,0],fov:30}; cv(c,K); c.focus(A.seatLamp,0.5); }
+    else if (sh === 2) { cv(c, mixCam({ p: [-3.05, 2.62, -3.95], l: [0.30, 3.18, -7.6], fov: 30 }, { p: [-3.15, 2.50, -3.75], l: [0.22, 3.62, -7.6], fov: 31 }, at(t, push, side0, 'io'))); c.focus(y.point('head'), 0.25); }
+    else if (sh === 3) { cv(c, mixCam({ p: [1.5, 2.15, 12.6], l: [-0.35, 3.0, -8], fov: 21 }, { p: [1.4, 2.15, 12.2], l: [-0.35, 3.0, -8], fov: 21 }, at(t, cC, cD, 'lin'))); c.focus(y.point('head'), 0.35); }
+    else if (sh === 4) { cv(c, mixCam({ p: [4.15, 2.75, -2.95], l: [1.10, 3.10, -6.75], fov: 34 }, { p: [3.80, 2.30, -3.35], l: [1.15, 3.35, -6.60], fov: 41 }, at(t, cD + 0.2, thr, 'io'))); c.focus(w.point('eye'), 0.5); }
+    else if (t < hitT + 0.15) cv(c, mixCam({ p: [3.80, 2.30, -3.35], l: [1.15, 3.35, -6.60], fov: 41 }, q.d, at(t, thr + 0.05, hitT - 0.02, 'io')));
     else c.view(q.d, q.e, at(t, hitT + 0.15, c.dur + 1.5, 'io'));
-    c.shake(0.12 * win(T, 5.5, 6.45, 0.1) + 0.5 * hit(t, hitT, 3.2)); c.bang(hitT, 0.12, 7); if (t > hitT) c.flash(0.16 * Math.exp(-(t - hitT) * 12), [1, 0.95, 0.82]); c.post({ radial: 0.09 * win(t, thr + 0.05, hitT + 0.05, 0.12) });
+    c.shake(0.5 * hit(t, hitT, 3.2)); c.bang(hitT, 0.12, 7); if (t > hitT) c.flash(0.16 * Math.exp(-(t - hitT) * 12), [1, 0.95, 0.82]); c.post({ radial: 0.09 * win(t, thr + 0.05, hitT + 0.05, 0.12) });
     // —— 光：座下那盏灯从下往上；掷棒时殿里先暗一口气，人只剩剪影
-    c.shadow([0.3, 3.2, sh === 2 ? -4 : -7], sh === 2 ? 9 : 4); c.light(0, [0.42, 2.25, -6.95], 0xfff0cf, sh === 0 ? 3.2 : 1.6 + 2.2 * bare, 5); c.light(1, [0, 3.0, -7.2], 0xfff0cf, sh === 2 ? 26 * bare : 0, 16);
-    if (sh === 3) { const d = at(T, 5.6, 6.35); c.post({ exposure: lerp(1.0, 0.86, d), con: lerp(1.16, 1.34, d) }); c.fill({ int: lerp(0.2, 0.0, d) }); c.hemi({ int: lerp(0.95, 0.05, d) }); c.key({ int: lerp(1.1, 0.0, d) }); c.look({ env: { k: lerp(0.4, 0.05, d) } }); c.rim({ col: 0xfff0d2, int: 1.6 * d, dir: [-0.5, 0.4, -1], p: 2.6 }); c.light(0, [0.42, 2.25, -6.95], 0xfff0cf, lerp(1.6, 0.0, d), 5); s.set({ seatLamp: lerp(2.4, 3.6, d) }, c); }
+    c.shadow([0.3, 3.2, sh === 3 ? -4 : -7], sh === 3 ? 9 : 4); c.light(0, [0.42, 2.25, -6.95], 0xfff0cf, near ? 3.2 * lampK : 1.6 + 2.2 * bare, 5); c.light(1, [0, 3.0, -7.2], 0xfff0cf, sh === 3 ? 26 * bare : 0, 16);
+    if (sh === 1) { c.key({ int: 0.25 }); c.hemi({ int: 0.30 }); c.fill({ int: 0.05 }); c.look({ env: { k: 0.12 } }); c.post({ exposure: 0.95, con: 1.2 }); c.rim({ col: 0xfff0d2, int: 0.8 }); c.shadow([1.4, 2.5, -7.4], 1.6); c.light(0, [1.42, 2.22, -7.86], 0xffeac2, 1.1 + 2.6 * beat, 3.2); s.set({ seatLamp: 0.5 + 0.7 * beat }, c); }
+    if (sh === 4) { const d = at(t, cD + 0.35, thr - 0.2); c.post({ exposure: lerp(1.0, 0.86, d), con: lerp(1.16, 1.34, d) }); c.fill({ int: lerp(0.35, 0.04, d) }); c.hemi({ int: lerp(0.95, 0.10, d) }); c.key({ int: lerp(1.1, 0.0, d) }); c.look({ env: { k: lerp(0.4, 0.06, d) } }); c.rim({ col: 0xfff0d2, int: 1.6 * d, dir: [-0.5, 0.4, -1], p: 2.6 }); c.light(0, [0.42, 2.25, -6.95], 0xfff0cf, lerp(1.8, 0.3, d), 5); s.set({ seatLamp: lerp(2.4, 3.6, d) }, c); }
   },
 
   // 6-7　都回家去。8.5 秒，一口气

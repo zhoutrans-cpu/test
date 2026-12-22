@@ -67,19 +67,19 @@ defineSet('jianzhen', function* (stage) {
       '5-1': { a: { p: [10, 66, -560], l: [10, 67, -620], fov: 40 }, b: { p: [0.4, 62.2, 91], l: [2.4, 64.4, 31], fov: 40 } },
       '5-2': { a: { p: [6.5, 62.6, 85], l: [0.2, 61.6, 76], fov: 38 }, top: { p: [0, 2450, 34.01], l: [0, 0, 34], up: [0, 0, -1], fov: 40 } },
       '5-3': { p: [DECK[0] + 0.3, DECK[1] + 1.15, DECK[2] + 6.4], l: [DECK[0] - 0.1, DECK[1] + 1.02, DECK[2]], fov: 25 },
-      // 退远一点仰拍，一眼看得见整颗龙头、断帆和人：hold 顶住的那一下，low 贴地，up 落幅（人在左下三分之一，龙头压满右上）
-      '5-4': { hold: { p: [PIER[0] + 2.6, PIER[1] + 0.25, PIER[2] + 5.6], l: [PIER[0] + 0.9, PIER[1] + 2.9, PIER[2] - 0.6], fov: 40 }, low: { p: [PIER[0] + 1.5, PIER[1] + 0.22, PIER[2] + 3.2], l: [PIER[0] + 0.2, PIER[1] + 0.62, PIER[2]], fov: 34 }, up: { p: [PIER[0] + 1.8, PIER[1] + 0.3, PIER[2] + 4.2], l: [PIER[0] + 0.5, PIER[1] + 2.5, PIER[2] - 0.4], fov: 30 }, side: { p: [PIER[0] + 4, PIER[1] + 0.4, PIER[2] + 3], l: [PIER[0] + 1, PIER[1] + 9, PIER[2] - 12], fov: 46 } },
+      // hold 贴地仰拍：整颗龙头、断帆、人、狗、石台都在；low 只看靴子；up 落幅：脸、指尖、铜锥、一排獠牙和一只龙眼
+      '5-4': { hold: { p: [PIER[0] + 2.6, PIER[1] + 0.12, PIER[2] + 5.6], l: [PIER[0] + 0.9, PIER[1] + 2.5, PIER[2] - 0.6], fov: 50 }, low: { p: [PIER[0] + 1.5, PIER[1] + 0.22, PIER[2] + 3.2], l: [PIER[0] + 0.2, PIER[1] + 0.62, PIER[2]], fov: 34 }, up: { p: [PIER[0] + 1.62, PIER[1] + 0.86, PIER[2] + 2.2], l: [PIER[0] + 0.62, PIER[1] + 2.42, PIER[2] - 0.12], fov: 41 }, side: { p: [PIER[0] + 4, PIER[1] + 0.4, PIER[2] + 3], l: [PIER[0] + 1, PIER[1] + 9, PIER[2] - 12], fov: 46 } },
     },
-    reset() { fleet.reset(); O = { hero: null, heroLean: 0, heroLamp: 0.42, swing: [0, 0], heroDir: [0, 1], deck: false, pier: false, heroScale: null, wreck: null, hook: null, haze: null, disc: null }; },
-    set(q, c) { const f = {}; for (const k in q) if (k in O) { if (q[k] !== undefined) O[k] = q[k]; } else f[k] = q[k]; fleet.set(f);
-      if (O.pier && c) c.light(3, [FINGER[0] - 4.6, FINGER[1] + 4.4, FINGER[2] - 2.2], 0xdce8ff, 38, 15); // 从船头左上后方打来的一盏冷白，把龙头从船帆里剪出来（占用 3 号灯，镜头里再叫 c.light(3) 就归镜头）
+    reset() { fleet.reset(); O = { hero: null, heroLean: 0, heroLamp: 0.42, swing: [0, 0], heroDir: [0, 1], deck: false, pier: false, heroScale: null, wreck: null, hook: null, haze: null, disc: null, heroFill: null, heroEye: null }; },
+    set(q, c) { const f = {}; for (const k in q) if (k in O) { if (q[k] !== undefined) O[k] = q[k]; } else f[k] = q[k]; if (O.deck) f.dull ??= 0.85, f.shy ??= [DECK[0], DECK[1] + 0.85, DECK[2] - 0.2, 0.42], f.lamp ??= 0.5, f.trail = Math.min(f.trail ?? 0, 5); /* 太白那一镜，后面的船是背景板：不反光、灯减半、拖痕缩短，灯落到他头边就熄 */ fleet.set(f);
+      if (O.pier && c) c.light(3, [FINGER[0] - 7.2, FINGER[1] + 6.4, FINGER[2] - 3.2], 0xdce8ff, 72, 20); // 从船头左上后方打来的一盏冷白，把龙头从船帆里剪出来（占用 3 号灯，镜头里再叫 c.light(3) 就归镜头）
     },
     commit() {
       g2.visible = !!O.hero; SM1.userData.u.uLampK.value = O.heroLamp; deck.visible = O.deck; pier.visible = O.pier;
       // 有石台的那一镜（5-4）是贴脸看的：船放大到 K 倍，绕着颔下那个尖放，所以受力点、机位、人都不用动；前帆换成倒了一半的，船身往后沉进天色里
       const K = O.heroScale ?? (O.pier ? 1.5 : 1), wr = O.wreck ?? O.pier; foreA.visible = !wr; foreB.visible = !!wr;
       if (O.hero) { const p = O.hero === true ? LEAD : O.hero, a = O.heroLean * DEG, d = O.heroDir, l = Math.hypot(...d) || 1; g2.quaternion.setFromAxisAngle(new THREE.Vector3(d[1] / l, 0, -d[0] / l), a); g2.position.set(...BEAK).multiplyScalar(1 - K).applyQuaternion(g2.quaternion).add(V(...p)); g2.scale.setScalar(K); }
-      { const z = O.haze ?? (O.pier ? 0.6 : 0), u = SM1.userData.u.uHaze.value; u.set(0.085, 0.128, 0.205, z); }
+      { const z = O.haze ?? (O.pier ? 0.6 : 0), u = SM1.userData.u.uHaze.value; u.set(0.085, 0.128, 0.205, z); SM1.userData.u.uNear.value.set(0, 0, O.heroFill ?? (O.pier ? 0.42 : O.deck ? 0 : 0.35), O.heroEye ?? (O.pier ? 0.42 : 0)); }
       hd.visible = !!O.hero; if (O.hero) { g2.updateMatrix(); hd.position.set(...(O.hook || (O.pier ? HOOK_NEAR : HOOK))).applyMatrix4(g2.matrix); hd.rotation.set(O.swing[0] * DEG, 0, O.swing[1] * DEG); hdM.userData.u.uLampK.value = O.heroLamp; }
       // 月亮的圆盘只在飞到船阵上空时才露：从阵前往里看，它会被船帆切成一块锯齿状的死白斑。月色（光晕、主光）照旧
       { const D = O.disc ?? smooth((stage.camPos.y - (fleet.o.layers[1] + 1) * 27 + 10) / 30); sky.u.uSunSize.value = 0.03 * Math.max(D, 0.0001); sky.u.uHalo.value = lerp(0.35, 0.9, D); }

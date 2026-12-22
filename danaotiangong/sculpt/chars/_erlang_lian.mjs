@@ -13,8 +13,8 @@ export function erlangHead({ J, H, heads, fast }) {
   // —— 尺寸
   const EY = [.146, 0, .213], ER = .1, LT = .0125, er = ER * u, t = LT * u, E = hp(EY);
   const A = { wi: .86, wo: .97, ci: -.14, co: .2, up: .455, lo: -.215, pk: .14 };                 // 眼口：内眦低、外眦高，最高点偏外 —— 丹凤眼
-  const M = { y: -.293, w: .1, z: .37, up: .0112, lo: .0155, curve: .007, gap: .003 };
-  const BR = [[.044, .083, .35], [.105, .105, .345], [.18, .131, .3], [.25, .143, .21], [.292, .132, .15]];        // 眉的走向：一剑斜飞
+  const M = { y: -.293, w: .1, z: .37, up: .0112, lo: .0155, curve: .003, gap: .003 };
+  const BR = [[.044, .083, .35], [.1, .105, .345], [.158, .127, .315], [.206, .135, .27], [.24, .126, .225]];        // 眉的走向：一剑斜飞，离发际两指收尖。再长就和鬓角连成一根线，侧脸像一缕头发横在额上
   for (const [s, m] of [['L', 1], ['R', -1]]) { J['eye' + s] = [m * E[0], E[1], E[2]]; J['lidU' + s] = [...J['eye' + s]]; J['lidD' + s] = [...J['eye' + s]]; J['brow' + s] = h(m * .12, .12, .34); J['mouth' + s] = h(m * M.w, M.y + M.curve, M.z - .035); }
   J.jaw = h(0, -.13, -.03);
 
@@ -41,7 +41,7 @@ export function erlangHead({ J, H, heads, fast }) {
   const lip = (pts, r) => S.tube(pts.map(hp), r.map((x) => x * u)).mirrorX(.005 * u);
   s = s.add(lip([[0, seam(0) + M.up * .8, zl(0, .001)], [W * .28, seam(W * .28) + M.up * 1.25, zl(W * .28, .003)], [W * .68, seam(W * .68) + M.up * .6, zl(W * .68, -.003)], [W, seam(W) + .002, zl(W, -.012)]], [M.up * .9, M.up, M.up * .7, M.up * .25]), .009 * u);
   s = s.add(lip([[0, seam(0) - M.lo * .9, zl(0, -.005)], [W * .35, seam(W * .35) - M.lo * .92, zl(W * .35, -.004)], [W * .7, seam(W * .7) - M.lo * .6, zl(W * .7, -.008)], [W * .98, seam(W) - .002, zl(W, -.013)]], [M.lo, M.lo, M.lo * .7, M.lo * .22]), .01 * u);
-  s = s.push(h(0, M.y - M.lo * 3.1, M.z - .012), r3(.06, .02, .04), -.01 * u).stroke([h(0, -.2, .4), h(0, M.y + M.up * 2.2, .4)], .012 * u, -.0032 * u, { taper: .5 }).push2(h(W * 1.16, M.y + M.curve, M.z - .05), r3(.026, .03, .05), -.0045 * u);
+  s = s.push(h(0, M.y - M.lo * 3.1, M.z - .012), r3(.06, .02, .04), -.01 * u).stroke([h(0, -.2, .4), h(0, M.y + M.up * 2.2, .4)], .012 * u, -.0032 * u, { taper: .5 }).push2(h(W * 1.16, M.y + M.curve, M.z - .05), r3(.026, .03, .05), -.002 * u);
   const g = (fast ? 1.7 : 1) * M.gap, gp = (x) => g * Math.sqrt(Math.max(.004, 1 - Math.abs(x / W) ** 2.6)), xs = Array.from({ length: 21 }, (_, i) => -W * .97 + (2 * W * .97 * i) / 20), cres = [...xs.map((x) => [x * u, (seam(x) + gp(x)) * u]), ...xs.reverse().map((x) => [x * u, (seam(x) - gp(x)) * u])];
   const cav = [W * .86, .05, .075], cavC = [0, M.y - .002, M.z - .092];
   s = s.sub(S.extrude(cres, .16 * u).at(0, cy, cz + (M.z - .01) * u), .003 * u).sub(S.ellipsoid(r3(cav), hp(cavC)), 0);
@@ -86,7 +86,7 @@ export function erlangHead({ J, H, heads, fast }) {
     return tubeMesh(pts, [.0014, .003, .0044, .0056, .0065, .0068, .006, .0042, .0006].map((x) => [x * u, .0036 * u]), { seg: 30, rad: 6, up: [0, .35, 1] }); };
   const lashSkin = (x, y, z) => { const X = clamp((Math.abs(x) - E[0]) / er, -A.wi, A.wo), k = clamp((up(X) - lo(X)) / gapMid); return { ['lidU' + (x > 0 ? 'L' : 'R')]: k, head: 1 - k }; };
   // 眉：三缕扁毛叠成一把剑，根部方、梢部尖
-  const blade = (dy, k0, k1, w) => { const c = S.spline(BR, 40), P = []; for (let i = 0; i <= 8; i++) { const q = c[Math.round(lerp(k0, k1, i / 8) * 39)]; P.push(onFace(q[0], q[1] + dy * (1 - i / 8), .001)); } return S.tube(P, [[w * .3 * u, .003 * u], [w * .85 * u, .0058 * u], [w * u, .0065 * u], [w * .95 * u, .0062 * u], [w * .8 * u, .0056 * u], [w * .55 * u, .0045 * u], [w * .1 * u, .0016 * u]], { up: [0, .2, 1], seg: 40 }); };
+  const blade = (dy, k0, k1, w) => { const c = S.spline(BR, 40), P = []; for (let i = 0; i <= 8; i++) { const q = c[Math.round(lerp(k0, k1, i / 8) * 39)]; P.push(onFace(q[0], q[1] + dy * (1 - i / 8), .001)); } return S.tube(P, [[w * .3 * u, .0026 * u], [w * .85 * u, .0044 * u], [w * u, .0048 * u], [w * .92 * u, .0045 * u], [w * .72 * u, .004 * u], [w * .42 * u, .003 * u], [w * .06 * u, .0012 * u]], { up: [0, .2, 1], seg: 40 }); };
   const brows = S.union(.004 * u, blade(0, 0, 1, .014), blade(.0065, .08, .6, .0085), blade(-.006, .03, .55, .008)).mirrorX().displace((x, y, z) => { const a = Math.abs(x) / u, b = (y - cy) / u - .36 * a; return .0009 * (S.noise(a * 13, b * 190, 3) + .5 * S.noise(a * 26, b * 330, 9)); }, .002);
   const browSkin = (x, y, z) => { const o = face(x, y, z); let q = 0; for (const b in o) q += o[b]; o.head = Math.max(0, 1 - q); return o; };
   const arch = (y, r, d) => S.tube([h(-W * .6, y, M.z - .1 + d), h(-W * .4, y, M.z - .062 + d), h(0, y, M.z - .042 + d), h(W * .4, y, M.z - .062 + d), h(W * .6, y, M.z - .1 + d)], [[r * u, r * 1.9 * u]], { up: [0, 1, 0] });

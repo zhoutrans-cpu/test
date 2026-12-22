@@ -36,7 +36,7 @@ defineSet('wuxing', function* (stage) {
   const gG = yield* weaveG(150, 100, (u, v) => { const x = lerp(-60, 60, u), z = lerp(52, 2, v); return [x, GY(x, z) - 0.2, z]; }, { curv: 1.5 }); far.add(mesh(gG, ground, {}));
   yield;
   // —— 近：石缝两侧加密，缝往里深两米多
-  const near = new THREE.Group(); root.add(near); const nearM = hotRock({ fq: 1.05, tone: 1.35, heat: 0.8, center: [-0.7, 1.1, -0.5], radius: 1.55, moss: 1, ash: 1, bump: 1, rim: 0.3 });
+  const near = new THREE.Group(); root.add(near); const nearM = hotRock({ fq: 1.05, tone: 1.35, heat: 0.8, center: [-0.7, 1.1, -0.5], radius: 1.55, fis: [{ at: [-1.30, 0.62], tilt: -9, len: 0.95, w: 0.075 }, { at: [1.66, 0.55], tilt: 13, len: 0.80, w: 0.060 }], bare: [1.08, 1.62, 0.62], moss: 1, ash: 1, bump: 1, rim: 0.3 });
   const su = (u) => { const k = 2 * u - 1; return 0.5 + 0.5 * Math.sign(k) * Math.abs(k) ** 1.9; };
   const nearZ = (x, y) => { const c = CL(y), d = Math.abs(x - c), w = CW(y); const wall = cragH(x / 1.5 + 3, y / 1.5, 8) * 0.62 + ridge3(x * 0.3, y * 0.1, 5, 3) * 0.7 - 0.5 + 0.35 * smooth(1 - y / 0.7), k = smooth((w * 1.35 - d) / (w * 0.75)); return lerp(wall, -2.3, k ** 0.8) + 0.10 * Math.exp(-(((d - w * 1.5) / 0.16) ** 2)); };
   yield;
@@ -54,7 +54,7 @@ defineSet('wuxing', function* (stage) {
   const hazeM = fx({ fog: 0, uniforms: { uB: { value: 1 } }, decl: 'uniform float uB;', fs: `vec2 q=(vUv-.5)*2.; float n=fbm2(vec2(q.x*1.4,q.y*2.4-uTime*.16)); float m=exp(-q.x*q.x*4.)*exp(-q.y*q.y*2.4); col=${HOMEC}*m*n*n*.028*uB; a=1.;` }), haze = mesh(new THREE.PlaneGeometry(1.5, 3.6), hazeM, { cast: false, receive: false, pos: [-0.62, 1.2, -1.2], order: 3 }); near.add(haze);
   yield;
   // —— 微距：石缝口。单位是米，整块不过一米
-  const mac = new THREE.Group(); root.add(mac); const macM = hotRock({ fq: 9, tone: 1.5, heat: 0.5, center: [-0.10, 0, -0.06], radius: 0.20, moss: 0.6, ash: 1, bump: 1, rim: 0.35 });
+  const mac = new THREE.Group(); root.add(mac); const macM = hotRock({ fq: 9, tone: 1.5, heat: 0.5, center: [-0.10, 0, -0.06], radius: 0.20, fis: [{ at: [0.186, 0.030], tilt: 14, len: 0.150, w: 0.0105 }], bare: [0.014, 0.060, 0.078], moss: 0.6, ash: 1, bump: 1, rim: 0.35 });
   const macG = yield* weaveG(190, 110, (u, v) => { const y = lerp(-0.26, 0.26, v), c = -0.150 + 0.02 * Math.sin(y * 9), x = c + (u - 0.5) * 1.25, d = Math.abs(x - c), w = 0.062 + 0.016 * Math.sin(y * 17); const wall = cragH(x * 5.2 + 9, y * 5.2, 5) * 0.075 - 0.075 + 0.05 * smooth(-y * 6 - 0.4) + 0.05 * Math.max(0, x - 0.1), k = smooth((w * 1.4 - d) / (w * 0.8)); return [x, y, lerp(wall, -0.36, k ** 0.8)]; }, { su, curv: 1.4 }); { const P = macG.attributes.position.array, B = macG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) B[i * 4] = 0.05 + 0.95 * smooth((P[i * 3 + 2] + 0.26) / 0.2); } mac.add(mesh(macG, macM, {}));
   const chip = mesh(pg, macM, { count: 26 }); { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); for (let i = 0; i < 26; i++) { const s = 0.003 + 0.010 * R() ** 2; m.compose(V(-0.26 + 0.6 * R(), -0.128 + 0.01 * R(), 0.02 + 0.10 * R()), q.setFromEuler(e.set(R() * 6, R() * 6, R() * 6)), V(s, s, s)); chip.setMatrixAt(i, m); } } mac.add(chip);
   yield;

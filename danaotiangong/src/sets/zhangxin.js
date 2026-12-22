@@ -21,26 +21,26 @@ vec3 eyeSpot(vec3 wp, vec3 n){ if(uEyK.x<=0.) return vec3(0.); float nl=max(dot(
 export function aimEyes({ from, to, k = 1, gap = 0.12, spread = 0.10, near = 0.05 }) { const f = from.isVector3 ? from : V(...from), d = (to.isVector3 ? to.clone() : V(...to)).sub(f).normalize(), s = V().crossVectors(d, V(0, 1, 0)).normalize().multiplyScalar(gap / 2); EYE_U.uEyA.value.copy(f).add(s); EYE_U.uEyB.value.copy(f).sub(s); EYE_U.uEyD.value.copy(d); EYE_U.uEyK.value.set(k, near, spread, 0); return d; }
 
 /**
- * 佛掌的皮：冷青铜。颜色压得很素、很暗，暖色一点不给——他的眼睛照到哪里，哪里才暖。uv.x=指纹的相位（几何里算好）。
- * 掌纹是柔和的暗沟：没有描边、没有轮廓光（s.rim=0），沟的坡走解析梯度，不会碎成锯齿亮线；指纹近处清楚，远了、高了就化开。
+ * 佛掌的皮：冷青铜，两层色——凹处青绿、凸处暗铜，凸棱上有一道窄高光；暖色只有铜本身那一点，他的眼睛照到哪里，哪里才真的暖。uv.x=指纹的相位（几何里算好）。
+ * 认得出是手掌，靠三样：两三道又长又深的大掌纹（几何里压下去的，bk.z）、近处一道道的皮棱（指纹）、皮棱之间横七竖八的细皮纹。小皱褶一多就成了布，所以只留很少几处。
  */
 const palmSkin = () => mat({
-  color: 0x6a6c64, roughness: 0.6, metalness: 0.2, bake: true, envMapIntensity: 0.4, rim: 0, uniforms: { ...EYE_U }, decl: EYE_GLSL + CREV,
+  color: 0x6a6c64, roughness: 0.5, metalness: 0.4, bake: true, envMapIntensity: 0.7, rim: 0, uniforms: { ...EYE_U }, decl: EYE_GLSL + CREV,
   surf: /* glsl */`float cv=smoothstep(.30,.70,bk.y), v=vnoise(p*.9)*.55+vnoise(p*3.1)*.45, g=vnoise(p*11.)*.6+vnoise(p*27.)*.4*lod(27.)+.2*(1.-lod(27.)); float dn=smoothstep(3.2,1.2,wp.y), far=length(cameraPosition-wp);
-    float ph=uv.x+(vnoise(p*.55)-.5)*.9, aw=fwidth(ph), keep=(1.-smoothstep(.16,.50,aw))*(1.-.80*smoothstep(7.,24.,far))*mix(1.-.75*smoothstep(4.,17.,wp.y),.34,dn); float rd=.5+.5*sin(ph*6.2831853)*keep;
-    vec3 wq=vec3(vnoise(wp*.5),vnoise(wp*.5+9.),vnoise(wp*.5+21.))-.5, n1, n2; const vec3 S1=vec3(.42,.30,.24), S2=vec3(.62,.5,1.35); vec4 k1=crev(wp*S1+wq*.9,n1), k2=crev(wp*S2+wq*1.3+5.,n2); vec3 G1=n1*S1, G2=n2*S2; float a1=max(length(G1-n*dot(G1,n)),.08), a2=max(length(G2-n*dot(G2,n)),.12), hz=dn*(1.-smoothstep(18.,46.,length(wp.xz)));
-    float w1=.13+.12*v, w2=.060+.05*g, x1=k1.x/a1/w1, x2=k2.x/a2/w2, c1=exp(-x1*x1)*smoothstep(.34,.50,k1.y)*k1.z*hz, c2=exp(-x2*x2)*smoothstep(.50,.66,k2.y)*k2.z*hz*.65, big=bk.z*.9;
-    float leaf=smoothstep(.25,.75,v*.5+rd*.22+cv*.40); vec3 c=mix(vec3(.050,.050,.044),vec3(.300,.262,.190),leaf); c=mix(c,vec3(.075,.125,.112),.55*smoothstep(.45,.75,vnoise(p*1.3+40.)*.7+g*.3)*(1.-.6*cv)); /* 凹处一点铜绿 */
-    c*=mix(.42,1.12,cv)*(.80+.34*rd)*(.88+.22*g); c*=(1.-.84*max(big,c1))*(1.-.74*c2); c*=mix(.35,1.,bk.x); s.col=c; s.metal=mix(.05,.38,leaf)*(1.-big); s.rough=mix(.74,.52,leaf)+.10*(g-.5); s.ao=1.-.55*max(max(c1,c2),big); s.rim=0.; s.sss=vec3(.030,.030,.028);
-    s.h=(rd*mix(.030,.010,dn)+v*.05)*(1.-bk.z*.8); s.g+=n1*S1/length(S1*n1)*c1*x1*.95+n2*S2/length(S2*n2)*c2*x2*.80;
-    float lum=dot(c,vec3(.33)); s.emit+=eyeSpot(wp,n)*(lum*3.0+.045)*(.72+.56*rd)*(1.-.5*max(c1,c2));`,
+    float ph=uv.x+(vnoise(p*.55)-.5)*.9, aw=fwidth(ph), keep=(1.-smoothstep(.16,.50,aw))*(1.-.80*smoothstep(7.,24.,far))*mix(1.-.75*smoothstep(4.,17.,wp.y),1.05*(.62+.38*smoothstep(.30,.60,vnoise(p*.16+4.))),dn); float sr=sin(ph*6.2831853), rd=.5+.5*sr*keep; { float gv=(fract(ph)-.75+floor(1.25-fract(ph)))/(.15+.10*g); rd=mix(rd,1.-exp(-gv*gv)*keep*.9,dn); } /* 皮棱：脚下的是宽棱、细沟（起伏匀了就成了沙滩上的水波） */
+    vec3 wq=vec3(vnoise(wp*1.7),vnoise(wp*1.7+9.),vnoise(wp*1.7+21.))-.5, n1; const vec3 S1=vec3(1.9,.9,1.25); vec4 k1=crev(wp*S1+wq*.7+3.,n1); vec3 G1=n1*S1; float a1=max(length(G1-n*dot(G1,n)),.3), hz=dn*(1.-smoothstep(6.,16.,far));
+    float w1=.030+.035*g, x1=k1.x/a1/w1, c1=exp(-x1*x1)*smoothstep(.30,.55,k1.y)*k1.z*hz, big=smoothstep(.04,.85,bk.z); /* 细皮纹：浅，只在近处看得见 */
+    float leaf=smoothstep(.22,.74,v*.46+rd*.24+cv*.44); vec3 c=mix(vec3(.018,.044,.042),mix(vec3(.300,.232,.132),vec3(.190,.170,.108),dn),leaf); c=mix(c,vec3(.036,.108,.094),mix(.60,.80,dn)*smoothstep(.42,.72,vnoise(p*1.3+40.)*.7+g*.3)*(1.-.75*cv)); /* 凹处的铜绿 */
+    c*=mix(.42,1.12,cv)*(mix(.72,.56,dn)+mix(.42,.50,dn)*rd)*(.88+.22*g); c=mix(c,vec3(.010,.022,.022),.90*big)*(1.-.45*c1); c*=mix(.35,1.,bk.x); s.col=c; s.metal=mix(.08,.72,leaf)*(1.-big); s.rough=mix(.68,mix(.40,.42,dn),leaf)+.12*(g-.5)+.25*big; s.ao=1.-.6*max(c1*.5,big); s.rim=0.; s.sss=vec3(.012,.014,.012);
+    s.h=(rd*mix(.030,.011,dn)*mix(1.,keep,dn)+v*.04)*(1.-bk.z*.8); s.g+=n1*S1/length(S1*n1)*c1*x1*.30;
+    float lum=dot(c,vec3(.33)); s.emit+=eyeSpot(wp,n)*(lum*mix(3.0,3.9,dn)+.045)*(.72+.56*rd)*(1.-.5*max(c1*.5,big));`,
 });
 /**
- * 人和佛掌的比例，7-4、7-5 共用这一份：手长 = 16 × 人的 scale。站着的他约是掌宽的四分之一，坐着时两膝之间约是掌宽的六分之一——大全里读得出人形，近了也仍是“坐在一只手里”。
+ * 人和佛掌的比例，7-4、7-5 共用这一份：手长 = 11.5 × 人的 scale。坐着时两膝之间约是掌宽的五分之一，站着的他将近指节那么高——大全里读得出人形，近了也仍是“坐在一只手里”。
  *   7-4：c.actor('foshou').scale(150)、wk(c).scale(PALM.manFor(150))；7-5：wk(c)（原大）、c.actor('foshou').scale(PALM.handFor(1))
- *   cam5 是 7-5 升起来以后的落幅（人原大、掌心在原点）：整只手和他手里的核都在画里。
+ *   cam5 是 7-5 升起来以后的落幅（人原大、掌心在原点、手照 7-5 的 aim）：斜俯，五根手指全在画里；light5 是他身后掌面上那块亮底，托出剪影：c.light(1, ...PALM.light5)
  */
-export const PALM = { hand: 16, handFor: (man = 1) => 16 * man, manFor: (hand) => hand / 16, cam5: { p: [-0.13, 8.6, 8.4], l: [0, 0.3, 0.8], fov: 33 } };
+export const PALM = { hand: 11.5, handFor: (man = 1) => 11.5 * man, manFor: (hand) => hand / 11.5, cam5: { p: [-0.6, 12.2, 11.4], l: [0.15, -0.1, 1.80], fov: 31.5 }, light5: [[0.2, 2.6, -2.2], 0xd8d2bc, 15, 7] };
 /** 掌纹：三道大纹 + 干裂般的细纹。返回 [凹深 0..1, 裂纹 0..1] */
 function creases(x, z) {
   const wx = x + 2.4 * (noise3(x * 0.09, z * 0.09, 1) - 0.5) + 0.7 * (noise3(x * 0.5, z * 0.5, 5) - 0.5), wz = z + 2.4 * (noise3(x * 0.09, z * 0.09, 8) - 0.5) + 0.7 * (noise3(x * 0.5, z * 0.5, 9) - 0.5);
@@ -54,10 +54,10 @@ export const PILLAR = { x: -13.6, z: -6.4, r: 9.4 };
 defineSet('zhangxin', function* (stage) {
   const T0 = performance.now(), root = new THREE.Group(), near = new THREE.Group(); root.add(near);
   const sky = makeSky(stage, { top: 0x010207, mid: 0x04060f, bot: 0x010104, midH: 0.35, gain: 0.8, stars: 0, seed: 55, nebK: 0.10, nebula: { c1: 0x1a2a68, c2: 0x20305c, c3: 0x6a7ab0, c4: 0x2a2a60, base: 0x000002, band: [0.1, 1, 0.15], width: 0.3, amount: 0.5, dust: 0.8, scale: 1.8, fill: 0.05, rim: 0.5, coreGlow: 0.05, cores: [[0.3, 0.02, -1, 0.7, 0.36]] } }); root.add(sky.root);
-  const M = palmSkin(), gy = (x, z) => { const [a, b] = creases(x, z), f = smooth((Math.hypot(x - PILLAR.x, z - PILLAR.z) - PILLAR.r) / 7); return 0.9 * (fbm3(x * 0.05 + 2, z * 0.05, 1, 3) - 0.5) + 0.22 * (fbm3(x * 0.4, z * 0.4, 6, 3) - 0.5) - 0.62 * a - 0.14 * b + 0.0009 * (x * x + z * z) * 0.6 + 1.5 * (1 - f) ** 2.6; }, y0 = gy(1.2, 0);
+  const M = palmSkin(), gy = (x, z) => { const [a, b] = creases(x, z), f = smooth((Math.hypot(x - PILLAR.x, z - PILLAR.z) - PILLAR.r) / 7); return 0.9 * (fbm3(x * 0.05 + 2, z * 0.05, 1, 3) - 0.5) + 0.10 * (fbm3(x * 0.4, z * 0.4, 6, 3) - 0.5) - 0.95 * a - 0.035 * b + 0.0009 * (x * x + z * z) * 0.6 + 1.5 * (1 - f) ** 2.6; }, y0 = gy(1.2, 0);
   const sq = (u) => { const k = 2 * u - 1; return 0.5 + 0.5 * Math.sign(k) * (0.35 * Math.abs(k) + 0.65 * Math.abs(k) ** 2.4); };
   yield;
-  const gG = yield* weaveG(176, 176, (u, v) => { const x = (u - 0.5) * 130, z = (0.5 - v) * 130; return [x, gy(x, z) - y0, z]; }, { su: sq, sv: sq, curv: 1.8 }); { const P = gG.attributes.position.array, T = gG.attributes.uv.array, B = gG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) { const x = P[i * 3], z = P[i * 3 + 2], [a, b] = creases(x, z); T[i * 2] = Math.hypot(x + 26, (z - 30) * 0.8) / 0.34; T[i * 2 + 1] = Math.atan2(z - 30, x + 26) * 60; B[i * 4 + 2] = clamp(Math.max(a * a * 0.95, b * 0.95)); } }
+  const gG = yield* weaveG(176, 176, (u, v) => { const x = (u - 0.5) * 130, z = (0.5 - v) * 130; return [x, gy(x, z) - y0, z]; }, { su: sq, sv: sq, curv: 1.8 }); { const P = gG.attributes.position.array, T = gG.attributes.uv.array, B = gG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) { const x = P[i * 3], z = P[i * 3 + 2], [a, b] = creases(x, z); T[i * 2] = Math.hypot(x + 26, (z - 30) * 0.8) / 0.34; T[i * 2 + 1] = Math.atan2(z - 30, x + 26) * 60; B[i * 4 + 2] = clamp(Math.max(a * a * 0.95, b * 0.22)); } }
   near.add(mesh(gG, M, { cast: false }));
   yield;
   // 柱：指腹朝着悟空。棱是一圈圈的箕纹；高处有一道指节横纹

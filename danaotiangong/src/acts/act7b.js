@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { V, at, kf, hit, win, lerp, clamp, smooth, wob } from '../lib/util.js';
 import { defineFx } from '../engine/registry.js';
 import { fx, mesh } from '../engine/mat.js';
-import '../sets/zhangxin.js';
+import { PALM } from '../sets/zhangxin.js';
 import '../fx/index.js';
 import '../cast/wukong.js';
 import '../cast/foshou.js';
 import '../cast/rulai.js';
 import { wk, kid, idle, blink, cv, mixCam, bareHands, giggle, ORANGE, ORANGE_LIT } from './common.js';
 import '../sets/huaguo.js';
-import '../sets/kit/wuxingshan.js';
+import { WX, huaCam } from '../sets/kit/wuxingshan.js';
 import '../cast/xiaohou.js';
 import '../cast/pangma.js';
 
@@ -30,6 +30,14 @@ defineFx('a7b_feng', () => {
     const E = [-size]; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * gap; E.push(x - w / 2, x + w / 2); } E.push(size); bars.forEach((b, i) => { const a = E[i * 2], z = E[i * 2 + 1]; b.visible = i <= n && z > a; if (b.visible) { b.position.x = (a + z) / 2; b.scale.set(z - a, size * 2, 1); } }); } };
 });
 const eyesOf = (w) => [w.point('eyeL').clone(), w.point('eyeR').clone()];
+
+/** 7-6 末段：五根手指当着观众的面化成五行山。k 0..1；他坐在掌心，两点眼光从指缝间一直看得见，最后并成一盏灯 */
+function huaShan(c, k) {
+  c.set('huaguo', { mode: 'frost', twig: 0, orb: false, key: false, near: false, air: 1.0 });
+  const h = c.actor('wuxingshan').stand(), pp = h.point('palm').clone(), w = wu(c).scale(PALM.manFor(WX.S)).at(pp.clone().add(V(0, -0.8, 0))).face(-2).pose('sit').gaze([-1, 0, 8]), y = clamp((k - 0.70) / 0.25);
+  h.hua(k, { eyes: eyesOf(w), moss: 0.5, pines: 0.6 }); if (k > 0.68) w.root.visible = false; c.fx('wuxing_yun', { k: 0.3 * y, fall: 0.45 * y, amb: 0.55 }); c.fx('motes', { pos: [pp.x, pp.y + 20, pp.z + 60], area: [260, 120, 150], n: 420, colors: [0x9fb4d0, 0x6f86a8, 0x3a4a66], int: 0.42, size: [0.35, 1.1] });
+  cv(c, huaCam(h, k)); c.clip(4, 3500); c.fog({ dens: 0.00045 }); c.shadow([30, 120, -215], 130); c.key({ dir: [-0.62, 0.62, 0.45], col: 0xa8c0e4, int: 2.1 }).fill({ dir: [0.6, 0.3, 0.7], col: 0x4f86b8, int: 0.75 }).hemi({ int: 0.5 }).rim({ col: 0x9cc0f0, int: 0.6, dir: [0.2, 0.9, -0.5], p: 2.6 }); c.post({ exposure: 1.25 });
+}
 
 export default {
   // 7-3　解谜，全片最重要的“啊”。11.5 秒，三个机位：正面 → 背后 → 正面。橘红只有一个来处：他的眼睛
@@ -193,9 +201,12 @@ export default {
   //  4.3–5.8    “灯，”咽了一下，“是我吃的。”说完眼睛就躲开了，光跟着晃开，小猴脸上一暗。过一会儿，又移回来       光
   //  7.0–8.4    小猴想了想（歪头，舌头抿了抿），“甜吗？”往前凑了半步，是真想知道                        小猴
   //  8.4–10     悟空愣住，眼睛一眨不眨。停。嘴角先动，“甜。”                                       悟空
-  //  10.7–13    五根手指轻轻合拢。机位随影子往下。暖色从额头滑到鼻子，滑到下巴。小猴往前探，没留住
+  //  10.8–11.1  五根手指开始合拢
+  //  11.1–13.65 切到远处看：整只手托着他，五指拢成一盏灯笼，从指尖往掌根化成山岩，长松长苔，两点眼光并成一盏灯（huaShan）
+  //  13.65–     切回小猴的脸。暖色从额头滑到鼻子，滑到下巴。他往前探，没留住
   '7-6': (t, u, c) => {
-    const [a0, a1, a2, a3, a4] = [0, 1, 2, 3, 4].map((i) => c.line(i)), cl = a4.end + 0.32, shut = at(t, cl, cl + 1.25, 'inOut'), dn = at(t, cl + 0.86, cl + 1.68, 'io');
+    const [a0, a1, a2, a3, a4] = [0, 1, 2, 3, 4].map((i) => c.line(i)), cl = a4.end + 0.32, H0 = cl + 0.44, H1 = c.dur - 1.15; if (t >= H0 && t < H1) return huaShan(c, (t - H0) / (H1 - H0)); const face = t >= H1; if (face) t += cl + 1.05 - H1; // 从山上切回来，直接落在他脸上：暖色从额头往下退
+    const shut = at(t, cl, cl + 1.25, 'inOut'), dn = face ? 1 : at(t, cl + 0.86, cl + 1.68, 'io');
     const s = c.set('huaguo', { mode: 'frost', moteAt: [0, 2, 2] }), KP = V(-0.34, s.height(-0.34, 0.45), 0.45), g = KP.y;
     // —— 小猴
     const step = at(t, a3.at - 0.32, a3.at + 0.10), lean = at(t, cl + 1.05, cl + 1.95, 'io'), x = kid(c).at(KP.x + 0.05 * step, g, KP.z).face([1.6, 0, 1.9]).pose('houLookup').alive({ blink: 0 }).mood('盼').mood('好奇', at(t, a2.end + 1.1, a3.at)); idle(x, t, 0.6);
@@ -223,7 +234,7 @@ export default {
     c.light(2, ek.clone().add(V(-0.50, 0.30, 0.95)), 0xdfe4f4, 3.6 * (1 - 0.85 * at(t, cl + 0.05, cl + 0.55)) * (1 - dn), 2.0).light(3, ex.clone().add(V(-0.75, 0.5, 0.75)), 0x9cbcf0, 0.55, 1.9);
     c.key({ dir: [0.45, 0.62, -0.62], col: 0x9cc0f0, int: 0.75 }).fill({ int: 0.16 }).hemi({ int: 0.13 }).rim({ int: 0.7, dir: [0.5, 0.6, -0.6] }); c.post({ exposure: 1.25 });
     const q = at(t, 0, cl, 'lin'), A = { p: [-0.10, g + 0.84, lerp(6.5, 6.15, q)], l: [-0.04, g + 1.005, 0.5], fov: 14.2 }, B = { p: [ex.x + 0.62, ex.y - 0.02, ex.z + 1.38], l: [ex.x + 0.10, ex.y - 0.01, ex.z], fov: 21 }; cv(c, mixCam(A, B, dn)); c.hand(0.004, 0.35); c.clip(lerp(lerp(4.9, 3.8, at(t, cl - 0.3, cl)), 0.08, smooth(dn * 4)), 900); c.shadow([0, g + 1.1, 0.4], lerp(2.4, 1.0, dn)); c.focus(ex, 0.05 + 0.15 * dn);
-    c.say(x, '小猴'); c.say(w, '悟空');
+    c.say(x, '小猴'); c.say(w, '悟空'); if (face) w.root.visible = h.root.visible = false;
   },
   // 7-7　全片最重要的一格。11.5 秒，三段：脸上一线 → 山上一道两道五道 → 全貌，就是第一个画面
   //  0–1.2      几乎全黑。马的光闪了两下，要灭                                          马

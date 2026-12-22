@@ -33,7 +33,7 @@ export class Fleet {
   constructor({ sp = [20, 27, 34], org = [0, 0, 0] } = {}) {
     const V3 = () => ({ value: new THREE.Vector3() }), V4 = (...a) => ({ value: new THREE.Vector4(...a) });
     this.root = new THREE.Group(); this.root.name = 'fleet'; this.sp = sp; this.org = org;
-    this.sh = { uSp: { value: new THREE.Vector3(...sp) }, uOrg: { value: new THREE.Vector3(...org) }, uLo: V3(), uHi: V3(), uWv: V4(-1e6, 60, 1.05, 0.1), uWc: V4(0, 0, 1, 0), uWk: V4(0, 0, 0, 1), uRp: V4(300, 0, 0, 0), uHole: V4(0, 0, -1, 0), uShiver: { value: 0 } };
+    this.sh = { uSp: { value: new THREE.Vector3(...sp) }, uOrg: { value: new THREE.Vector3(...org) }, uLo: V3(), uHi: V3(), uWv: V4(-1e6, 60, 1.05, 0.1), uWc: V4(0, 0, 1, 0), uWk: V4(0, 0, 0, 1), uRp: V4(300, 0, 0, 0), uHole: V4(0, 0, -1, 0), uShiver: { value: 0 }, uNear: V4(1, 0, 0, 0), uShy: V4(0, 0, 0, 0) };
     const lampC = { value: new THREE.Color(0.8, 0.9, 1) }, lampK = { value: 1 }; this.lampC = lampC; this.lampK = lampK;
     this.lods = [1, 0, -1].map((d) => {
       const g = new THREE.InstancedBufferGeometry().copy(shipGeo(d).build()); g.instanceCount = 0;
@@ -43,26 +43,26 @@ export class Fleet {
     // 船灯：细长的面片，从“刚才的位置”拉到“现在的位置”，就是灯光拖影；最小两三个像素，再远也是一粒
     const q = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry().copy(q), own = { uN: V3(), uC0: V3(), uInC: V3(), uInH: V3() }; g.instanceCount = 0;
     this.lu = { uLp: V4(1.1, 1.3, 0, 1), uLq: V4(0, 1, 0, 0), uMast: { value: 0 }, uC1: { value: new THREE.Color(0.75, 0.88, 1.0) }, uC2: { value: new THREE.Color(0.18, 0.36, 0.85) }, uC3: { value: new THREE.Color(1, 0.97, 0.88) } };
-    const m = fx({ fog: 0.75, uniforms: { ...this.sh, ...own, ...this.lu }, vdecl: `${GL} uniform vec4 uLp,uLq; uniform float uMast; varying vec4 vL;`, decl: 'varying vec4 vL; uniform vec3 uC1,uC2,uC3; uniform vec4 uLq;',
+    const m = fx({ fog: 0.75, uniforms: { ...this.sh, ...own, ...this.lu }, vdecl: `${GL} uniform vec4 uLp,uLq; uniform float uMast; uniform vec4 uShy; varying vec4 vL;`, decl: 'varying vec4 vL; uniform vec3 uC1,uC2,uC3; uniform vec4 uLq;',
       vs: /* glsl */`vL=vec4(0.); vec3 ix; vec2 qd=position.xy; int twin=int(uLp.w+.5); int id2=gl_InstanceID/twin; bool mast=gl_InstanceID-id2*twin==1; if(!cellOf(id2,ix)) p=vec3(0.,-1e6,0.); else {
         vec3 o=ix*uSp+uOrg; vec2 dir; float ph; float s=waveS(o.xz,dir,ph); float a=leanA(ix,s,ph,0.), b=leanA(ix,s,ph,uLp.z)*(1.-uLq.x); vec3 L=mast?vec3(0.,21.5,-1.7):vec3(${LAMP.map((x) => x.toFixed(3)).join(',')});
         vec3 A=topple(L,dir,a)+o-vec3(0.,a*1.2,0.), B=topple(L,dir,b)+o-vec3(0.,b*1.2,0.); vec3 mid=.5*(A+B), ax=A-B; float len=length(ax); vec3 vw=cameraPosition-mid; float dist=max(length(vw),.1); vw/=dist;
         float px=2.*dist/(projectionMatrix[1][1]*uRes.y); float R=max(uLp.x,px*uLp.y); float dim=min(1.,pow(uLp.x/R,.8)); 
         vec3 T=len>R*.05?ax/len:vec3(0.,1.,0.); vec3 S=cross(T,vw); float sl=length(S); if(sl<.05){ T=normalize(cross(vw,vec3(1.,0.,.01))); S=cross(T,vw); sl=length(S); } S/=max(sl,1e-3); T=normalize(cross(vw,S)); float hl=abs(dot(ax,T))*.5; if(dot(ax,T)<0.) T=-T;
         p=mid+S*qd.x*R+T*qd.y*(hl+R); float x=(uWv.x-s)/uWv.y; float mv=smoothstep(.15,.9,x)*(1.-smoothstep(1.,2.6,x)); float rp=.5+.5*cos(ph-uRp.w);
-        vL=vec4(hl/R, dim, mv, mix(1.,mix(uLq.z,uLq.w,pow(rp,1.6)),uLq.y*smoothstep(1.,2.,x))); vL.w*=.8+.4*h13(ix+11.); vL.w*=smoothstep(4.,14.,dist)*(mast?uMast:1.); }`,
+        vL=vec4(hl/R, dim, mv, mix(1.,mix(uLq.z,uLq.w,pow(rp,1.6)),uLq.y*smoothstep(1.,2.,x))); vL.w*=.8+.4*h13(ix+11.); vL.w*=smoothstep(4.,14.,dist)*(mast?uMast:1.); if(uShy.w>0.){ vec3 hr=uShy.xyz-cameraPosition; float hd=length(hr); hr/=hd; vec3 lr=normalize(mid-cameraPosition); float off=length(lr*(hd/max(dot(lr,hr),.05))-hr*hd); vL.w*=mix(.0,1.,smoothstep(uShy.w,uShy.w*2.2,off)); } /* 避让：灯落在某人脸旁边就熄掉 */ }`,
       fs: /* glsl */`float hl=vL.x; float y=vUv.y*2.-1., x=vUv.x*2.-1.; float yy=y*(hl+1.); float d=length(vec2(x,yy-clamp(yy,-hl,hl))); float tail=hl>.05?clamp((yy+hl)/(2.*hl),0.,1.):1.; float g=exp(-d*d*7.)*1.+.10*exp(-d*3.)*(1.-smoothstep(.7,1.,d)); g*=mix(.25,1.,tail*tail)/(1.+hl*.32);
         float w=vL.w; col=mix(uC2,uC1,smoothstep(.1,.9,w)); col=mix(col,uC3,clamp(vL.z*.9,0.,1.)); col*=g*vL.y*w*(1.+2.6*vL.z)*uK; a=1.; `.replace('*uK;', ';') });
     const k = mesh(g, m, { cast: false, receive: false, cull: false, order: 2 }); this.root.add(k); this.lamp = { k, g, u: own, m }; this.reset();
   }
-  reset() { this.o = { W: -1e6, width: 60, ang: 60, center: [0, 0], dir: [1, 0], kind: 'plane', swirl: 0, out: 0.55, lambda: 300, arms: 0, ripple: 0, rphase: 0, hole: 0, holeC: null, front: 0, back: -400, side: 400, layers: [0, 7], lamp: 1, lampR: 1.1, lampPx: 1.3, trail: 0, expo: 0, bright: [0.25, 2.2], pattern: 0, jitter: 0.1, hull: true, top: null, rowDelay: 0 }; }
+  reset() { this.o = { W: -1e6, width: 60, ang: 60, center: [0, 0], dir: [1, 0], kind: 'plane', swirl: 0, out: 0.55, lambda: 300, arms: 0, ripple: 0, rphase: 0, hole: 0, holeC: null, front: 0, back: -400, side: 400, layers: [0, 7], lamp: 1, lampR: 1.1, lampPx: 1.3, trail: 0, expo: 0, bright: [0.25, 2.2], pattern: 0, jitter: 0.1, hull: true, top: null, rowDelay: 0, dull: 0, shy: null }; }
   set(o) { Object.assign(this.o, o); return this; }
   /** 某点此刻倒了多少 0..1（平面波/径向波，不含花纹） */
   leanAt(x, z) { const o = this.o, dx = x - o.center[0], dz = z - o.center[1], s = o.kind === 'plane' ? dx * o.dir[0] + dz * o.dir[1] - dz * o.rowDelay : Math.hypot(dx, dz) - o.swirl * Math.atan2(dz, dx) / (Math.PI * 2); return fallA((o.W - s) / o.width); }
   commit(stage) {
     const o = this.o, s = this.sh, [sx, sy, sz] = this.sp, f = stage.camLook.clone().sub(stage.camPos).normalize(), c = stage.camPos, dl = Math.hypot(...o.dir) || 1, rad = o.kind === 'plane' ? 0 : 1;
     s.uWv.value.set(o.W, o.width, (o.ang * Math.PI) / 180, o.jitter); s.uWc.value.set(o.center[0], o.center[1], o.dir[0] / dl, o.dir[1] / dl); s.uWk.value.set(rad, o.swirl, o.rowDelay, o.out); s.uRp.value.set(o.lambda, o.arms, o.ripple, o.rphase); const h = o.holeC || o.center; s.uHole.value.set(h[0], h[1], o.hole > 0 ? o.hole : 0, 0);
-    s.uLo.value.set(-o.side, o.layers[0], o.back); s.uHi.value.set(o.side, o.layers[1], o.front); this.lampK.value = o.lamp;
+    s.uLo.value.set(-o.side, o.layers[0], o.back); s.uHi.value.set(o.side, o.layers[1], o.front); this.lampK.value = o.lamp; s.uNear.value.y = o.dull; if (o.shy) s.uShy.value.set(...o.shy); else s.uShy.value.w = 0;
     this.lu.uLp.value.set(o.lampR, o.lampPx, o.trail, o.pattern > 0.01 ? 2 : 1); this.lu.uMast.value = o.pattern; this.lu.uLq.value.set(o.expo, o.pattern, o.bright[0], o.bright[1]); this.lamp.m.uniforms.uK.value = o.lamp * 2.4;
     const top = o.top ?? (Math.abs(f.y) > 0.75 ? 1 : 0), ci = [(c.x - this.org[0]) / sx, (c.y - this.org[1]) / sy, (c.z - this.org[2]) / sz], ff = [f.x, f.y, f.z];
     const dims = top ? [[3, 1, 3], [9, 3, 7], [71, 2, 47], [231, 1, 105]] : [[5, 3, 3], [11, 5, 9], [37, 7, 27], [121, 8, 91]], CX = (i, d, k) => Math.round(ci[i] + (top ? 0 : ff[i] * (d - 1) * 0.5 * k));

@@ -6,7 +6,7 @@ import { mat, mesh } from './mat.js';
 import { Actor } from './actor.js';
 import { hash } from '../lib/util.js';
 
-const VDECL = /* glsl */`
+export const VDECL = /* glsl */`
 attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec4 iA; attribute vec4 iB; attribute vec3 iC;
 uniform highp sampler2D uBones; uniform float uClock; varying vec3 vCrowd;
 mat4 cBone(int b, int row){ int x=b*3; return transpose(mat4(texelFetch(uBones,ivec2(x,row),0),texelFetch(uBones,ivec2(x+1,row),0),texelFetch(uBones,ivec2(x+2,row),0),vec4(0.,0.,0.,1.))); }
@@ -14,7 +14,7 @@ mat4 cSkin(int row){ mat4 m=cBone(int(skinIndex.x),row)*skinWeight.x; if(skinWei
 /* 一段动作在相位 ph 的蒙皮矩阵：相邻两帧插值；n<0 表示不循环 */
 mat4 cClip(float row0, float n, float ph){ float N=abs(n); float f=n>0.?fract(ph)*N:clamp(ph,0.,1.)*(N-1.); float i=min(floor(f),N-1.); float j=n>0.?mod(i+1.,N):min(i+1.,N-1.); float k=f-i; mat4 a=cSkin(int(row0+i+.5)); if(k<.004||N<1.5) return a; return a*(1.-k)+cSkin(int(row0+j+.5))*k; }
 `;
-const VERT = /* glsl */`
+export const VERT = /* glsl */`
 float ph=iA.z+uClock*iA.w; mat4 M=cClip(iA.x,iA.y,ph); if(iB.z>.001) M=M*(1.-iB.z)+cClip(iB.x,iB.y,iB.w)*iB.z;
 p=(M*vec4(p,1.)).xyz; n=normalize(mat3(M)*n+vec3(0.,1e-5,0.)); vCrowd=iC;
 `;

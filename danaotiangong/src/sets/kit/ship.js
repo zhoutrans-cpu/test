@@ -3,12 +3,12 @@
 import * as THREE from 'three';
 import { mat } from '../../engine/mat.js';
 import { V, clamp, lerp, smooth, TAU } from '../../lib/util.js';
-import { DENG_SURF } from './gongdeng.js';
+import { DENG_SURF, gongdeng } from './gongdeng.js';
 import { longshou } from './longshou.js';
 import { Geo, box, lathe, sweep, grid, M4, M4e, memo } from './arch/prim.js';
 
 // 纹样编号（写进 bake.y）
-export const SM = { hull: 0, trim: 1, sail: 2, head: 3, lamp: 4, deck: 5, roof: 6, flag: 7, win: 8, rope: 9, silk: 10, tassel: 11, stump: 12, drum: 12, neck: 13, eye: 14, tooth: 15 };
+export const SM = { hull: 0, trim: 1, sail: 2, head: 3, lamp: 4, deck: 5, roof: 6, flag: 7, win: 8, rope: 9, silk: 10, tassel: 11, stump: 12, drum: 12, neck: 13, eye: 14, tooth: 15, mane: 16 };
 /** 颔下铜锥的尖（旧称喙尖）与船灯在船自身坐标里的位置：手指就抵在锥尖上 */
 export const BEAK = [0, 10.02, 16.95], LAMP = [0, 8.55, 15.3];
 
@@ -82,7 +82,7 @@ export function shipGeo(detail = 1, { deng = true, fore = true } = {}) {
     const nk = [V(0, 4.9, 10.2), V(0, 6.3, 11.35), V(0, 7.7, 12.35), V(0, 8.9, 13.15), V(0, 9.75, 13.85), V(0, 10.25, 14.35)], c = new THREE.CatmullRomCurve3(nk), m = [4, 9, 34][D], ra = [6, 10, 28][D];
     { const P = c.getSpacedPoints(m); let L = 0; const l = P.map((p, i) => (i ? (L += p.distanceTo(P[i - 1])) : 0)); G.add(grid(ra, m, (u, v, i, j) => { const T = P[Math.min(m, j + 1)].clone().sub(P[Math.max(0, j - 1)]).normalize(), F = V(0, -T.z, T.y), a = u * TAU, k = lerp(1.12, 0.80, v), fl = 0.5 + 0.5 * Math.cos(a), seg = D > 1 ? 0.045 * fl * fl * (1 - Math.abs(((l[j] / 0.42) % 1) * 2 - 1)) : 0; return { p: P[j].clone().add(V(Math.sin(a) * 0.56 * k, 0, 0)).addScaledVector(F, (Math.cos(a) * 0.80 - 0.10 * fl * fl) * k + seg), u: [u - (u > 0.5 ? 1 : 0), l[j]], ao: 0.8 }; }, { mode: SM.neck, flip: false }));
       if (D > 1) for (let i = 2; i < 13; i++) { const q = P[Math.round((i / 13) * m)], T = P[Math.min(m, Math.round((i / 13) * m) + 1)].clone().sub(q).normalize(), B = V(0, T.z, -T.y).negate(); const F = V(0, T.z, -T.y); const o = q.clone().addScaledVector(F, 0.62 * lerp(1.12, 0.8, i / 13)); G.add(sweep([[0.05, -0.30], [0.05, 0.24], [-0.05, 0.24], [-0.05, -0.30]], [o, o.clone().addScaledVector(F, 0.34).addScaledVector(T, -0.10), o.clone().addScaledVector(F, 0.62).addScaledVector(T, -0.34)], { mode: i % 2 ? SM.trim : SM.neck, up: T, scale: (k) => 1 - 0.9 * k * k })); void B; } }
-    G.add(longshou(D, { head: SM.head, trim: SM.trim, tooth: SM.tooth, eye: SM.eye, tongue: SM.tassel }), M4(HC[0], HC[1], HC[2], 0, HS));
+    G.add(longshou(D, { head: SM.head, trim: SM.trim, tooth: SM.tooth, eye: SM.eye, tongue: SM.tassel, mane: SM.mane }), M4(HC[0], HC[1], HC[2], 0, HS));
     // 桅、帆
     G.add(lathe([[0.26, 0], [0.2, 16.6], [0.1, 18]], [3, 6, 12][D], { mode: SM.rope }), M4(0, 2.4, 0)); if (D) G.add(lathe([[0.001, 0], [0.32, 0.25], [0.18, 0.6], [0.3, 0.95], [0.001, 1.6]], D > 1 ? 14 : 6, { mode: SM.trim }), M4(0, 20.2, 0));
     sail(G, 0.45, 6.4, 8.2, 12, D); if (D < 2) { G.add(lathe([[0.18, 0], [0.12, 11]], [3, 5][D], { mode: SM.rope }), M4(0, 3, 6)); sail(G, 6.4, 6.4, 5.2, 6.8, D); } else if (fore) G.add(foreRig(false));
@@ -96,7 +96,8 @@ export function shipGeo(detail = 1, { deng = true, fore = true } = {}) {
     if (!D) return G;
     // 灯：喙下一盏
     if (deng) G.add(sweep(ring(0.03, 4), [V(0, 9.75, 15.75), V(0, 9.3, 15.4), V(0, 9.02, 15.3)], { mode: SM.trim }));
-    if (deng) G.add(lathe([[0.001, -0.42], [0.2, -0.4], [0.34, -0.12], [0.34, 0.14], [0.2, 0.4], [0.001, 0.42]], D > 1 ? 20 : 8, { mode: SM.lamp }), M4(...LAMP));
+    if (deng && D > 1) G.add(lathe([[0.001, -0.42], [0.2, -0.4], [0.34, -0.12], [0.34, 0.14], [0.2, 0.4], [0.001, 0.42]], 20, { mode: SM.lamp }), M4(...LAMP));
+    if (deng && D < 2) G.add(gongdeng(0.38, { fine: 0 }), M4(...LAMP)); // 方阵近处也是圆灯：绢面分瓣、上下铜盖、一束流苏，四百来面
     if (D > 1 && deng) { for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; G.add(sweep(ring(0.022, 5), [-0.44, -0.2, 0, 0.2, 0.44].map((y) => V(Math.cos(a) * (0.37 - Math.pow(Math.abs(y), 2) * 0.75), y, Math.sin(a) * (0.37 - Math.pow(Math.abs(y), 2) * 0.75))), { mode: SM.trim }), M4(...LAMP)); } for (const y of [-0.46, 0.46]) G.add(lathe([[0.001, -0.05], [0.24, -0.04], [0.26, 0.03], [0.001, 0.07]], 16, { mode: SM.trim }), M4(LAMP[0], LAMP[1] + y, LAMP[2])); }
     // 舷侧：一排圆盾
     const n = D > 1 ? 11 : 6; for (const s of [1, -1]) for (let i = 0; i < n; i++) { const t = 0.2 + (0.46 * i) / (n - 1); G.add(lathe([[0.001, 0.13], [0.12, 0.1], [0.16, 0.03], [0.36, 0.05], [0.42, 0]], D > 1 ? 18 : 6, { mode: SM.trim }), M4e([s * beam(t) * 1.03, gun(t) - 0.42, Z(t)], [0, 0, -s * Math.PI / 2])); }
@@ -110,7 +111,7 @@ export function shipGeo(detail = 1, { deng = true, fore = true } = {}) {
 
 /** 船身材质。同一份着色源码：单艘与方阵只差 uniform，共用一个程序。 */
 const SURF = /* glsl */`
-  float m=bk.y; float n1=vnoise(p*vec3(1.3,1.3,.5)+3.); float up=clamp(n.y*.5+.5,0.,1.); s.ao=mix(1.,.55+.45*up,.5);
+  float m=bk.y; float lampK=uLampK*mix(1.,mix(.26,1.,smoothstep(18.,75.,length(cameraPosition-wp))),uNear.x); /* 方阵里贴着镜头的灯压到看得出灯罩 */ float n1=vnoise(p*vec3(1.3,1.3,.5)+3.); float up=clamp(n.y*.5+.5,0.,1.); s.ao=mix(1.,.55+.45*up,.5);
   vec3 iron=vec3(.105,.125,.150); vec3 sil=vec3(.50,.53,.56);
   if(m<.5){ // 船壳：一道道长船板，对接缝错开，板头板边钉着铁钉；水线下包铜皮；上沿一排透光的小窗——窗越小，船越大
     float row=floor(bk.z), fr=bk.z-row, k=lod(2.2), kd=lod(6.); float bx=uv.x*.30+h11(row+2.)*7.; float bi=floor(bx), bf=fract(bx); float id2=h21(vec2(bi,row)); 
@@ -127,28 +128,38 @@ const SURF = /* glsl */`
     float v=uv.y/max(bk.w,.1); float h=uv.x/max(bk.z,.1); float k=lod(3.); float st=abs(fract(uv.x*.9)-.5); s.col=mix(vec3(.17,.19,.215),vec3(.30,.325,.35),.5+.5*v)*(.74+.42*vnoise(vec3(uv*vec2(.8,.35),3.))); s.col*=1.-.18*smoothstep(.46,.5,st)*k;
     float cl=yunwen(vec2(h*1.3+.5,v*1.55+.42)*1.); s.col=mix(s.col,vec3(.10,.12,.15),cl*.30*lod(.9)); s.col=mix(s.col,sil*.5,smoothstep(.90,.93,max(abs(h),abs(v)))*.7); s.metal=0.; s.rough=.8; s.sss=vec3(.20,.25,.31); s.h=(vnoise(vec3(uv*vec2(.7,2.6),7.))-.5)*.10; s.col*=1.+1.1*uHaze.w; s.sss*=1.+1.2*uHaze.w; /* 贴脸看的那艘，帆要比龙头亮一截，龙头才剪得出来 */
   } else if(m<3.5){ // 龙头：深蓝漆木上刻鳞，颌下一节节横板，凹处黑、凸处露出底下的灰蓝
-    float w=vnoise(p*vec3(5.,5.,2.)), gn=vnoise(vec3(p.x*14.,p.y*14.,p.z*3.)); float k=lod(5.); float jaw=smoothstep(-.42,-.52,uv.y)*step(.05,uv.x), sc=smoothstep(.62,.20,uv.x)*(1.-jaw);
-    vec2 q=uv*5.2; vec3 l0=lin(q), lx=lin(q+vec2(.03,0.)), ly=lin(q+vec2(0.,.03)); vec2 lg=clamp(vec2(lx.x-l0.x,ly.x-l0.x)/.03,-1.6,1.6)*.035*5.2/1.1*sc*k; float pl=fract(uv.x*4.2), pg=(smoothstep(0.,.10,pl)-smoothstep(.80,1.,pl)); 
-    s.col=mix(vec3(.040,.066,.105),vec3(.115,.160,.215),.25+.55*w)*(1.-.3*smoothstep(.5,.8,gn)*k); s.col=mix(s.col,s.col*mix(.55,1.45,l0.x),sc*k); s.col=mix(s.col,mix(vec3(.05,.07,.10),vec3(.20,.225,.25),pg)*(.75+.4*w),jaw); s.col*=.18+.92*smoothstep(.25,.95,bk.x); s.metal=.25; s.rough=.36+.24*gn; s.g=vec3(0.,lg.y,lg.x+jaw*k*(smoothstep(.10,.0,pl)-smoothstep(.8,.95,pl))*.5); s.rim=1.3; }
-  else if(m<4.5){ s.col=vec3(.9); s.emit+=uLampC*uLampK*(5.+3.*n1); s.rough=.6; }
+    /* uv=(前后,上下)，龙头自己的单位。颌下：一片压一片的腹甲，弯成人字，唇口包一道铜边、边上一排小钉；两侧披鳞，越往鼻尖鳞越浅，吻侧刻一带卷云描金 */
+    float w=vnoise(p*vec3(5.,5.,2.)), gn=vnoise(vec3(p.x*14.,p.y*14.,p.z*3.)), wn=vnoise(p*vec3(34.,34.,5.)); float k=lod(5.), k2=lod(16.); float side=smoothstep(.25,.7,abs(n.x)); float jaw=smoothstep(-.38,-.50,uv.y)*step(-.35,uv.x)*(1.-smoothstep(.80,.95,abs(n.x))), nose=smoothstep(1.12,1.34,uv.x), sc=(1.-jaw)*(1.-nose)*mix(.55,1.,smoothstep(.75,.2,uv.x))*mix(.35,1.,side);
+    vec2 q=uv*5.2; vec3 l0=lin(q), lx=lin(q+vec2(.03,0.)), ly=lin(q+vec2(0.,.03)); vec2 lg=clamp(vec2(lx.x-l0.x,ly.x-l0.x)/.03,-1.6,1.6)*.035*5.2/1.1*sc*k;
+    vec3 cu0=vec3(.60,.46,.27); float jx=p.x/1.1, pu=uv.x*4.6-abs(jx)*1.7, pl=fract(pu), pi=floor(pu); float lip=(1.-smoothstep(.10,.125,pl)), gap=1.-smoothstep(.0,.05*(1.+2.*(1.-k)),1.-pl); vec2 rq=vec2(fract(jx*9.)-.5,(pl-.25)*1.96); float rr=length(rq), rv=(1.-smoothstep(.17,.23,rr))*k2; float ps=vnoise(vec3(jx*9.,pu*2.2,3.)), fs=lin(vec2(jx*11.,pu*2.4)).x;
+    s.col=mix(vec3(.036,.062,.102),vec3(.120,.168,.225),.22+.58*w)*(1.-.30*smoothstep(.5,.8,gn)*k)*(.86+.28*wn*k2); s.col=mix(s.col,s.col*mix(.34,1.9,l0.x)+cu0*smoothstep(.70,.95,l0.x)*.05,sc*k);
+    float cl=yunwen(vec2(uv.x*2.1+.15,uv.y*2.5+.02))*smoothstep(.62,.72,uv.x)*side*smoothstep(-.20,-.10,uv.y)*(1.-smoothstep(.34,.42,uv.y)); float bald=smoothstep(.62,.86,gn*.55+w*.45); vec3 cu=mix(vec3(.60,.44,.23),sil,.22); s.metal=.25; s.rough=.40+.22*gn; s.col=mix(s.col,cu*.62*(.7+.5*gn),cl*.75*lod(3.)*(1.-.7*bald)); s.metal=mix(s.metal,.85,cl*.75*lod(3.)); s.col=mix(s.col,vec3(.19,.215,.235),bald*.30*(1.-jaw));
+    vec3 jc=mix(vec3(.050,.076,.112),vec3(.190,.225,.262),smoothstep(1.,.15,pl)*.75+.25*ps)*(.80+.35*fs*k); jc=mix(jc,cu*(.55+.35*gn),lip*k); jc=mix(jc,cu*.85,rv); jc*=1.-.80*gap*k; s.col=mix(s.col,jc,jaw); s.metal=mix(s.metal,mix(.2,.9,max(lip*k,rv)),jaw); s.rough=mix(s.rough,mix(.50+.2*ps,.34,lip*k),jaw);
+    { float mo=smoothstep(.27,.20,abs(jx))*smoothstep(.20,.45,uv.x)*(1.-smoothstep(1.40,1.52,uv.x))*smoothstep(-.33,-.27,uv.y)*(1.-smoothstep(.0,.05,uv.y-(uv.x-.9)*.10)); s.col=mix(s.col,vec3(.085,.018,.016),mo); s.rough=mix(s.rough,.8,mo); s.metal*=1.-mo; s.ao=mix(s.ao,.35,mo); } /* 口腔：暗红，不反光 */
+    s.col*=.18+.92*smoothstep(.25,.95,bk.x); float pz=(smoothstep(.0,.03,pl)*(1.-smoothstep(.10,.15,pl))*.35-.20*smoothstep(.15,.3,pl)-smoothstep(.9,1.,pl)*.6); float rs=(1.-smoothstep(.18,.24,rr))*smoothstep(.02,.10,rr)*k2*jaw; s.g=vec3(-rq.x/max(rr,.02)*rs*1.1,lg.y,lg.x+jaw*k*pz-rq.y/max(rr,.02)*rs*1.1); s.rim=1.2; }
+  else if(m<4.5){ s.col=vec3(.9); s.emit+=uLampC*lampK*(5.+3.*n1); s.rough=.6; }
   else if(m<5.5){ float k=lod(2.4); float b=abs(fract(uv.x*2.4)-.5); s.col=vec3(.10,.105,.115)*(.6+.8*h11(floor(uv.x*2.4)+7.))*(.7+.6*n1); s.col*=1.-.6*smoothstep(.44,.5,b)*k; s.rough=.7; s.metal=.1; s.h=-smoothstep(.44,.5,b)*.02*k; }
   else if(m<6.5){ float k=lod(2.6); float x=abs(fract(uv.y*2.6)-.5)*2.; s.col=vec3(.09,.115,.15)*(.5+.8*(1.-x*k)); s.h=(1.-x*x)*.07*k; s.metal=.15; s.rough=.62; } // 哑光的瓦：太亮滑的话，月光一扫就是一块块死白的平行四边形
   else if(m<7.5){ float h=uv.x/max(bk.z,.1); s.col=vec3(.045,.085,.17)*(.7+.6*n1); s.col=mix(s.col,sil*.75,smoothstep(.72,.8,abs(h))*.8); s.col=mix(s.col,sil*.6,yunwen(vec2(uv.x*.9+.5,uv.y*.8))*.6*lod(1.4)); s.rough=.75; s.sss=vec3(.05,.10,.2); }
   else if(m<8.5){ float k=lod(1.8); vec2 g=abs(fract(uv*vec2(.95,.7)+vec2(0.,.12))-.5); float pane=(1.-smoothstep(.34,.38,g.x))*(1.-smoothstep(.36,.40,g.y)); float lat=step(.12,abs(fract(uv.x*5.7)-.5))*step(.12,abs(fract(uv.y*5.7)-.5)); s.col=iron*.8*(.7+.5*n1); s.emit+=uLampC*pane*mix(.5,lat,lod(5.7))*.42*uLampK*step(abs(n.y),.5); s.metal=.4; s.rough=.5; }
   else if(m<9.5){ float gr=vnoise(vec3(p.x*9.,p.y*2.,p.z*2.)*1.5); s.col=vec3(.070,.078,.092)*(.6+.8*n1)*(.75+.4*gr); s.rough=.6; s.metal=.1; }
-${DENG_SURF(10, 11)}  if(m>11.5&&m<12.5){ // 军鼓：深蓝漆的鼓腔，一圈描金的云；bk.z 0 是腔，1 是蒙皮
+${DENG_SURF(10, 11).replaceAll('uLampK', 'lampK')}  if(m>11.5&&m<12.5){ // 军鼓：深蓝漆的鼓腔，一圈描金的云；bk.z 0 是腔，1 是蒙皮
     if(bk.z>.5){ float r=length(uv); float ag=vnoise(vec3(uv*9.,2.))*.6+vnoise(vec3(uv*31.,5.))*.4; s.col=mix(vec3(.42,.385,.32),vec3(.27,.235,.185),smoothstep(.35,.75,ag)*.6+smoothstep(.22,.42,r)*.5); s.rough=.62; s.metal=0.; s.sss=vec3(.10,.08,.05); }
     else { float v=uv.y; float cl=yunwen(vec2(uv.x*9.,(v-.5)*1.9+.42))*smoothstep(.36,.30,abs(v-.5)); float gd=max(cl,smoothstep(.015,.008,abs(abs(v-.5)-.335))); s.col=mix(vec3(.026,.060,.115)*(.75+.5*n1),vec3(.60,.46,.24),gd*.85); s.metal=gd*.8; s.rough=.26+.12*gd; } }
   else if(m>12.5&&m<13.5){ // 龙颈：u 0 是正面（腹板），两侧是鳞
     float sd=abs(uv.x); float k=lod(3.2); float bel=1.-smoothstep(.105,.125,sd); vec2 q=vec2(uv.x*16.,uv.y*2.6); vec3 l0=lin(q), ly=lin(q+vec2(0.,.04)); float pl=fract(uv.y/.42), pg=smoothstep(0.,.12,pl)-smoothstep(.84,1.,pl); float w=vnoise(p*3.);
-    s.col=mix(mix(vec3(.026,.044,.074),vec3(.125,.172,.230),l0.x*1.1)*(.7+.6*w),mix(vec3(.030,.042,.060),vec3(.150,.172,.195),pg)*(.7+.5*w),bel); s.col=mix(s.col,sil*.55,(1.-smoothstep(.004,.010,abs(sd-.115)))*k*.8); s.metal=.15; s.rough=.54; s.rim=.55;
+    s.col=mix(mix(vec3(.026,.044,.074),vec3(.125,.172,.230),l0.x*1.1)*(.7+.6*w),mix(vec3(.030,.042,.060),vec3(.150,.172,.195),pg)*(.7+.5*w),bel); s.col=mix(s.col,sil*.55,(1.-smoothstep(.004,.010,abs(sd-.115)))*k*.8); s.metal=.15; s.rough=.54; s.rim=.8;
     float ly2=clamp((ly.x-l0.x)/.04,-1.5,1.5); s.g=vec3(0.,.62*(ly2*2.6*.035*(1.-bel)+(smoothstep(.12,.0,pl)-smoothstep(.84,.98,pl))*.35*bel),.5*(ly2*2.6*.035*(1.-bel)+(smoothstep(.12,.0,pl)-smoothstep(.84,.98,pl))*.35*bel))*k; }
   else if(m>13.5&&m<14.5){ // 眼：一颗琉璃珠，外圈深蓝，虹膜泛着冷光，当中一道竖瞳；灯亮它就亮
     float pr=(bk.w-uv.y)/bk.w*3.14159; float an=uv.x*6.2831853; vec2 e=vec2(cos(an),sin(an))*pr; float ir=1.-smoothstep(.98,1.06,pr), pu=1.-smoothstep(.0,.05,abs(e.x)-.22*sqrt(max(0.,1.-e.y*e.y*1.35))); float st=.75+.25*sin(an*26.); vec3 lc=mix(uLampC,vec3(1.,.95,.86),.35);
-    s.col=mix(vec3(.02,.03,.05),mix(vec3(.10,.17,.26),vec3(.52,.62,.70),smoothstep(1.,.25,pr))*st,ir)*(1.-pu); s.emit+=lc*ir*(1.-pu)*st*smoothstep(1.15,.2,pr)*(.10+.95*uLampK); s.rough=.07; s.metal=0.; }
+    s.col=mix(vec3(.02,.03,.05),mix(vec3(.10,.17,.26),vec3(.52,.62,.70),smoothstep(1.,.25,pr))*st,ir)*(1.-pu); s.emit+=lc*ir*(1.-pu)*st*smoothstep(1.15,.2,pr)*(.10+.95*max(uLampK,uNear.w)); s.rough=.07; s.metal=0.; }
+  else if(m>15.5){ // 鬃与须：木雕的一绺一绺，顺着长向刻细槽，蓝漆的梢头扫一层铜粉，铜的那几绺根上发黑
+    float k=bk.w, a=uv.x, gv=abs(fract(a*4.6+.35*sin(k*5.)+.5)-.5)*2., g=vnoise(vec3(a*9.,uv.y*3.,bk.z*7.)); float l=lod(9.); vec3 cu=mix(vec3(.60,.44,.23),sil,.22); vec3 bl=mix(vec3(.034,.060,.100),vec3(.120,.170,.230),.3+.5*g); float gd=mix(smoothstep(.45,.98,k)*.85,1.,bk.z); s.col=mix(bl,cu*(.62+.4*g),gd)*mix(1.,.40+.72*smoothstep(.0,.55,gv),l)*mix(.35,1.,smoothstep(.0,.30,k)); s.metal=mix(.2,.9,gd); s.rough=.40+.18*g; s.rim=1.1; }
   else if(m>14.5){ float y=vnoise(p*30.); s.col=mix(vec3(.50,.47,.40),vec3(.30,.26,.20),y*.6); s.metal=0.; s.rough=.38; s.rim=1.4; s.sss=vec3(.12,.11,.09); }
+  s.rough=mix(s.rough,.95,uNear.y); s.metal*=1.-uNear.y; s.rim*=1.-.8*uNear.y; s.col*=1.-.45*uNear.y; /* 当背景板的时候：不反光、压暗，别抢前面的人 */
+  s.emit+=s.col*vec3(.70,.84,1.)*uNear.z*(m>1.5&&m<2.5?.55:1.-.55*s.metal)*pow(clamp(dot(n,vec3(.62,-.10,.78))*.5+.5,0.,1.),3.)*s.ao*bk.x; /* 从镜头这边、下方托上来的一层冷光：贴脸仰看的那艘，朝下的肚皮和颈子才不会沉成死黑 */
   { float d=length(p-vec3(0.,10.02,16.95)); float hz=uHaze.w*(1.-exp(-max(d-3.5,0.)/13.)); s.col*=1.-hz; s.emit=s.emit*(1.-.6*hz)+uHaze.rgb*hz; s.rim*=1.-.7*hz; } // 越往船尾越沉进天色里：大，靠的是远
 `;
 export function shipMat({ vert = '', vdecl = '', uniforms = {} } = {}) {
-  return mat({ color: 0xffffff, bake: true, side: THREE.DoubleSide, rim: 0.9, vert, vdecl, decl: 'uniform vec3 uLampC; uniform float uLampK; uniform vec4 uHaze;', uniforms: { uHaze: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampC: { value: new THREE.Color(0.80, 0.90, 1.0) }, uLampK: { value: 1 }, ...uniforms }, surf: SURF });
+  return mat({ color: 0xffffff, bake: true, side: THREE.DoubleSide, rim: 0.9, vert, vdecl, decl: 'uniform vec3 uLampC; uniform float uLampK; uniform vec4 uHaze; uniform vec4 uNear;', uniforms: { uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uHaze: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampC: { value: new THREE.Color(0.80, 0.90, 1.0) }, uLampK: { value: 1 }, ...uniforms }, surf: SURF });
 }

@@ -52,13 +52,18 @@ export function faceHair(pelt, { cy, u, fur }) {
       }); });
 }
 
-/** 手腕到肘的一身真毛。E 肘、W 腕（静止姿态关节），k 身量，m +1 左 -1 右 */
-export function armHair(pelt, { E, W, k, m, fur, u }) {
-  return share(pelt, 'arm' + m, () => { const e = new THREE.Vector3(...E), ax = new THREE.Vector3(...W).sub(e), L = ax.length(), C = new THREE.Vector3(), T = new THREE.Vector3(), q = new THREE.Vector3(); ax.normalize(); const sa = (p) => q.copy(p).sub(e).dot(ax) / L;
-    return hairs(pelt, 20000, 4, 91, (p, n, b) => { if (p.x * m < 0.02 || Math.abs(p.x) < Math.min(Math.abs(E[0]), Math.abs(W[0])) - 0.03 * k) return 0; const a = sa(p); if (a < 0.02 || q.addScaledVector(ax, -a * L).length() > 0.075 * k) return 0; return 0.5 + 0.5 * ss(0.25, 0.6, a) + 1.3 * ss(0.75, 1, a) * (1 - 0.8 * ss(1, 1.15, a)); },
+/**
+ * 手腕到肘的一身真毛。E 肘、W 腕（静止姿态关节），k 身量，m +1 左 -1 右。
+ * 前臂上长一厘米半，近腕开始收短，过了腕一路短到两毫米的绒，盖住手背一多半、越往指根越稀。毛是伏着的，朝向乱一点：根根都指着手指，就成了一把刷子
+ */
+export function armHair(body, { E, W, k, m, fur, u }) {
+  return share(body, 'arm' + m, () => { const e = new THREE.Vector3(...E), ax = new THREE.Vector3(...W).sub(e), L = ax.length(), C = new THREE.Vector3(), T = new THREE.Vector3(), q = new THREE.Vector3(), kk = 0.051 * k; ax.normalize(); const sa = (p) => q.copy(p).sub(e).dot(ax); // 沿手臂的距离，米
+    const nz = (p, f) => noise3((p.x * f) / k, (p.y * f) / k, (p.z * f) / k) - 0.5;
+    return hairs(body /* 从身体那张细网格上长：毛皮网格粗，短绒会埋进皮里 */, 34000, 3, 91, (p, n, b) => { if (p.x * m < 0.02 || Math.abs(p.x) < Math.min(Math.abs(E[0]), Math.abs(W[0])) - 0.03 * k) return 0; const d = sa(p), h = (d - L) / kk; if (d < 0.02 * L || q.addScaledVector(ax, -d).length() > 0.075 * k) return 0; return (0.12 + 0.75 * ss(-2.4, -1.4, h) + 1.3 * ss(-1.2, -0.2, h) + 1.4 * ss(-0.8, -0.3, h) * ss(0.5, 0.1, h) /* 腕子一拧，这圈皮被扯开，毛会稀 */) * (1 + 1.6 * ss(-0.1, 0.3, h)) * ss(0.95, 0.7, h); },
       (p, n, b, R) => {
-        const f = b[2], up = ss(0.98, 1.18, sa(p) + (noise3(p.x * 120 / k, p.y * 120 / k, p.z * 120 / k) - 0.5) * 0.12); /* 过了腕往手背、掌缘去越来越稀越短，不留孤零零的一撮 */ if (ss(-0.02, 0.36, f + (noise3(p.x * 90 / k, p.y * 90 / k, p.z * 90 / k) - 0.5) * 0.08) * (1 - 0.93 * up) * 1.25 - 0.1 < R()) return null; const g = ss(0, 0.6, f) * (1 - 0.7 * up), k2 = 0.72 + 0.5 * R();
-        C.copy(ax).addScaledVector(n, -ax.dot(n)).normalize(); T.crossVectors(n, C); C.addScaledVector(T, (R() - 0.5) * 0.45 + (noise3(p.x * 40 / k, p.y * 40 / k, p.z * 40 / k) - 0.5) * 0.8).normalize();
-        return { len: k * lerp(0.004, 0.021, g) * k2, d0: new THREE.Vector3().copy(C).addScaledVector(n, 0.25 + 0.4 * R()), d1: new THREE.Vector3().copy(C).addScaledVector(n, -0.15 + 0.25 * R()), lift: fur * f * 0.3 * R(), w: k * (0.00014 + 0.0001 * R()) * lerp(0.5, 1, g), young: 0.85, old: 1, sag: 0.12, pale: b[3], skin: Math.max(1 - ss(0.05, 0.34, f), 0.8 * up), tone: (0.72 + 0.46 * R()) * lerp(0.6, 1, ss(0.1, 0.8, b[0])) };
+        const f = 0.62 * ss(0.03, 0.75, b[2]), h = (sa(p) - L) / kk + nz(p, 90) * 0.3; if (ss(-0.01, 0.2, f + nz(p, 60) * 0.06) * (1 - 0.75 * ss(0.3, 0.9, h)) < R()) return null;
+        const g = 1 - ss(-1.5, 0.15, h), g2 = 1 - ss(-0.1, 0.75, h), k2 = 0.6 + 0.6 * R(), th = lerp(0.45, 1, ss(0.02, 0.4, f)) * k2, ly = (lerp(0.0021, 0.0066, g2) + 0.0085 * g) * th, lo = (lerp(0.0055, 0.0135, 1 - ss(0.1, 1, h)) + 0.0085 * (1 - ss(-0.9, 0.5, h))) * th * (0.65 + 0.7 * R()) * (R() < 0.55 * ss(0.25, 0.8, h) ? 0 : 1), len = Math.max(ly, lo); // 老了毛长过腕：他的手翻得厉害，腕上那圈皮拧着，得有毛盖住
+        C.copy(ax).addScaledVector(n, -ax.dot(n)).normalize(); T.crossVectors(n, C); C.addScaledVector(T, (R() - 0.5) * 0.75 + nz(p, 34) * 0.9).normalize();
+        return { len: k * len, d0: new THREE.Vector3().copy(C).addScaledVector(n, 0.3 + 0.4 * R()), d1: new THREE.Vector3().copy(C).addScaledVector(n, -0.16 + 0.3 * R()).addScaledVector(T, (R() - 0.5) * 0.5), lift: 0.0004 * k + fur * f * 0.22 * R() * g, w: k * (0.00008 + 0.00007 * R()) * lerp(0.62, 1, g), young: (0.92 * ly) / len, old: lo / len, sag: 0.06, pale: lerp(b[3], 0.45, ss(-0.8, 0.2, h)), skin: 0.75 * (1 - g2 * ss(0.05, 0.4, f)), tone: (0.88 + 0.3 * R()) * lerp(0.7, 1, ss(0.1, 0.8, b[0])) };
       }); });
 }
