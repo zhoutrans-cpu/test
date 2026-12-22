@@ -8,7 +8,7 @@ import { decodeMesh } from '../lib/meshbin.js';
 import { INDEX } from '../lib/skeleton.js';
 import { CH } from '../engine/actor.js';
 import { clamp } from '../lib/util.js';
-import { v3 } from '../engine/ik.js';
+import { v3, D2R } from '../engine/ik.js';
 import * as K from './kit.js';
 import bytes from '../assets/mesh/wk_body.bin';
 
@@ -152,7 +152,7 @@ export function shenPose(w) {
   const arm0 = w.arm, solve0 = w.solveArm, keep = new Float64Array(8);
   w.arm = function (s, o, k = 1) { if (s !== 'LR' && s !== 'both' && (o.p || o.fingers || o.pole)) ovr(s, k); return arm0.call(w, s, o, k); };
   w.solveArm = function (s, ...x) {
-    const Sx = w.S, a = 'arm' + s, g = -(hL + hS) * over[s] * (1 - clamp(Sx[CH[a + 'root']])) * D2R; if (Math.abs(g) < 1e-3) return solve0.call(w, s, ...x); const at = [CH[a + 'p'], CH[a + 'pole'], CH[a + 'fing'], CH[a + 'palm']]; let n = 0;
+    const Sx = w.S, a = 'arm' + s, g = -(hL + hS) * over[s] * (1 - clamp(Sx[CH[a + 'root']])) * (Math.PI / 180); if (Math.abs(g) < 1e-3) return solve0.call(w, s, ...x); const at = [CH[a + 'p'], CH[a + 'pole'], CH[a + 'fing'], CH[a + 'palm']]; let n = 0;
     for (const i of at) { const y = Sx[i + 1], z = Sx[i + 2], gg = i === at[0] ? g * (1 - clamp(Sx[CH[a + 'hd']])) : g, c = Math.cos(gg), q = Math.sin(gg); keep[n++] = y; keep[n++] = z; Sx[i + 1] = y * c - z * q; Sx[i + 2] = y * q + z * c; }
     solve0.call(w, s, ...x); n = 0; for (const i of at) { Sx[i + 1] = keep[n++]; Sx[i + 2] = keep[n++]; }
   };

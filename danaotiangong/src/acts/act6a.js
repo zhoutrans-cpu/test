@@ -184,13 +184,13 @@ export default {
     const s = c.set('lingxiao', { cut: 1, near: sh === 1 ? 1 : 0, halo: sh === 1 ? 0.7 : 0.9, lampK: sh === 1 ? 1.45 : 1.2, seatLamp: 0.8 }), A = s.anchors; c.look(DUSKY); c.mirror(0, 1); if (sh !== 1) { c.key({ int: sh === 4 ? 0.42 : 0.72 }); c.hemi({ int: sh === 4 ? 0.5 : 0.7 }); }
     // —— 悟空：站在殿中央，头一回从底下往上看。手垂着，还松松捏着那一点空
     const W = A.wukongLow, w = wu(c); idle(w.pose('stand'), t, 0.4); w.at(W.x, W.y, W.z).turn(172).alive(1); w.arm('R', { p: [0.24, -0.84, 0.20], hand: 'pinchShut' }).arm('L', { p: [0.24, -0.86, 0.12], hand: 'relax' });
-    w.mood('平静').mood('心疼', 0.22).expr({ smile: -0.35, brow: 0.3, browIn: 0.7, wide: sh === 3 ? 0.3 : 0.2, blink: Math.max(blink(t, 0.34, 0.2), blink(t, cD + 0.12, 0.2)) }).tail({ lift: 0, curl: 60, side: -20 }); w.u('uEye', 0.18);
+    w.mood('平静').mood('心疼', 0.22).expr({ smile: -0.85, brow: 0.3, browIn: 0.7, wide: sh === 3 ? 0.3 : 0.2, blink: Math.max(blink(t, 0.34, 0.2), blink(t, cD + 0.12, 0.2)) }).tail({ lift: 0, curl: 60, side: -20 }); w.u('uEye', 0.18);
     const up = at(t, 0.28, 1.05, 'io') * (1 - at(t, cC - 0.3, cC + 0.3)), e0 = w.point('eye').clone();
     // —— 玉帝：前半场隔着珠子，一动不动；后半场风来，帘子开了，里头只是个很累的人，眼睛看着别处
     const y = c.actor('yudi').at(A.throne), open = kf(t, [[cE - 0.05, 0], [cE + 0.40, 0.86, 'out'], [L4.end + 0.32, 0.78, 'lin'], [L4.end + 0.78, 0, 'in']]), gust = win(t, cE - 0.05, cE + 0.5, 0.2, 0.3), settle = t > L4.end + 0.76 ? Math.exp(-(t - L4.end - 0.76) * 3.2) : 0, yn = y.point('eye').clone();
     y.mood('倦', sh === 4 ? 1 : 0.6).curtain(sh < 4 ? { calm: 1, sway: 0.03 } : { open, side: 1, sway: 0.10 + 0.30 * gust + 0.35 * settle, gust: 0.4 * gust });
     if (sh < 4) y.gaze(e0, 0.5); else y.gaze([yn.x + 2.6, yn.y - 1.5, yn.z + 3.0], 1, { head: 0.3 }).head({ pitch: 5 + 3 * at(t, L4.end, L4.end + 1), yaw: 0, roll: -2 }).expr({ wide: 0.45, blink: blink(t, cE + 0.52, 0.3) });
-    w.gaze([e0.x + lerp(-0.6, 1.0, at(t, 0.9, 1.75, 'io')), e0.y + 5, e0.z - 5.5], up).gaze(yn, 1 - up); c.say(w, '悟空', 0.6); c.say(y, '玉帝', 0.6); if (sh === 4 && t > L4.end - 0.06) y.expr({ open: 0.20 * (1 - 0.35 * at(t, L4.end + 0.8, c.dur)) }); // 嘴还张着，没有下文了
+    w.gaze([e0.x + lerp(-0.6, 1.0, at(t, 0.9, 1.75, 'io')), e0.y + 5, e0.z - 5.5], up).gaze(yn, 1 - up); c.say(w, '悟空', 0.4); c.say(y, '玉帝', 0.6); if (sh === 4 && t > L4.end - 0.06) y.expr({ open: 0.20 * (1 - 0.35 * at(t, L4.end + 0.8, c.dur)) }); // 嘴还张着，没有下文了
     if (sh === 0) { // 低机位仰着拍他：满殿的灯都在他头顶上，他的脸慢慢抬起来
       c.cam([e0.x + 0.92, e0.y - 0.34, e0.z - 1.75], [e0.x + 0.16, e0.y + 0.13, e0.z], lerp(29, 27, at(t, 0, cB, 'lin'))); c.focus(e0, 0.5); c.light(0, [e0.x + 0.6, e0.y + 1.3, e0.z - 1.1], 0xfff2de, 2.6, 4); c.shadow([W.x, 0.8, W.z], 1.8);
     } else if (sh === 1) { // 他看见的：一盏一盏过去，每根柄上都有一小截折断的枝

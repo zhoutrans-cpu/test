@@ -190,5 +190,5 @@ export default ({ fast } = {}) => {
   for (const k of ['head', 'ear', 'eyeL', 'eyeR', 'p_head', 'p_tuft']) parts[k].ao = { rays: k[1] === '_' ? 8 : 16, occluder: occH };
   const only = process.env.ONLY?.split(','); if (only) for (const k in parts) if (!only.some((o) => k.startsWith(o))) delete parts[k];
   const rimN = (Y, r) => cols.flatMap((a, i) => { const d = Lid.dir(a, Y(a)); return headBare.normal(v3.add(J.eyeL, d, r[i] * er), 0.006 * u).map((v) => +v.toFixed(3)); });
-  const n4 = (a) => Array.from(a, (v) => +v.toFixed(4)); return { H, joints: J, meta: { eyeR: er, heads: HEADS, HD, HC, ear: ec.map((v) => +v.toFixed(5)), cheek: h(0.2, -0.2, 0.3), rimU: n4(rim.u), rimD: n4(rim.d), rimNU: rimN(Lid.RIMU, rim.u), rimND: rimN(Lid.RIMD, rim.d), browZ: GZ }, parts };
+  const n4 = (a) => Array.from(a, (v) => +v.toFixed(4)); return { H, joints: J, meta: { eyeR: er, heads: HEADS, HD, HC, ear: ec.map((v) => +v.toFixed(5)), cheek: h(0.2, -0.2, 0.3), lip: lipTab.map((v) => +v.toFixed(4)), rimU: n4(rim.u), rimD: n4(rim.d), rimNU: rimN(Lid.RIMU, rim.u), rimND: rimN(Lid.RIMD, rim.d), browZ: GZ }, parts };
 };

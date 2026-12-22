@@ -37,13 +37,15 @@ vec3 wkSkin(vec3 p, vec3 f){
   return c; }
 /* 眼线的小尾巴：从外眼角往外往上挑出去的一小笔 */
 float wkWing(vec3 f){ vec3 e=vec3(abs(f.x)-.18,f.y+.052,f.z-.192); float r=length(e)+1e-5, az=atan(e.x,e.z+1e-5), y=e.y/r; float t=(az-1.1)/.5; float w=.05*(1.-clamp(t,0.,1.))*smoothstep(-.2,.15,t)+.003; return (1.-smoothstep(w*.7,w*1.15+.004,abs(y-(.315+.1*t+.13*t*t))))*step(-.12,t)*(1.-smoothstep(.85,1.,t))*step(-.05,e.z+.1); }
+/* 口腔：唇边到里头的交界逐像素算（顶点遮罩只管深处），张嘴时唇线才是干净的一道，不是锯齿 */
+uniform vec4 uLip; float wkMouth(vec3 f, float m){ float a=abs(f.x), q=a*a, k=uLip.x+q*(uLip.y+q*(uLip.z+q*uLip.w))-f.z, w=a/.168; float sy=-.294+.038*pow(min(w,1.2)+1e-4,2.3), dy=abs(f.y-sy-(.42-f.z)*.17); float s=smoothstep(.014,.026,k)*(1.-smoothstep(.02+.14*max(k,0.),.03+.15*max(k,0.),dy))*step(w,1.); return max(s,smoothstep(.4,.8,m)*smoothstep(.03,.05,k)); }
 /* 毛色：脸边桃金，往外浅金，再往外赤金。h 0 根 1 梢 */
 vec3 wkFur(vec3 p, vec3 f, float h){ float d=wkHeart(f.xy), g=smoothstep(-.02,.16,f.z); float near=(1.-smoothstep(.02,.46,d))*g; float v=vnoise(p*26.);
   vec3 c=mix(uFurM,uFurL,smoothstep(.15,1.,h)*.75+(v-.5)*.25); c=mix(uFurD,c,smoothstep(-.25,.5,h+(v-.5)*.3)); c=mix(c,mix(mix(uFurL,uTao,.35),uFurP,.3+.7*h),near*.85); c=mix(c,mix(uTao,uFurP,.5),(1.-smoothstep(-.1,.17,d))*g*.85); return mix(c,uInk,wkWing(f)*.9); }
 /* 橘红只归那盏灯：瞳心烧起来的那几场（uCore）灯就贴在脸前，皮色先往冷里收一档，脸才不会整片变橙 */
-vec3 wkCool(vec3 c){ float l=dot(c,vec3(.35,.5,.15)); return mix(c,mix(c,vec3(l),.42)*vec3(.74,.82,.82),uCore*.85); }
+vec3 wkCool(vec3 c){ float l=dot(c,vec3(.35,.5,.15)); return mix(c,mix(c,vec3(l),.55)*vec3(.68,.81,.86),uCore*.85); }
 `;
-const HEAD_SURF = `vec3 f=wkF(p); float d=wkHeart(f.xy), g=smoothstep(0.,.13,f.z), in0=smoothstep(.55,.9,bk.w);
+const HEAD_SURF = `vec3 f=wkF(p); float d=wkHeart(f.xy), g=smoothstep(0.,.13,f.z), in0=wkMouth(f,bk.w);
   float fz=vnoise(vec3(f.x*60.,f.y*60.,f.z*18.))-.5; float fk=max(1.-g,smoothstep(-.06,.24,d+fz*.18))*(1.-in0);
   { vec2 e=vec2(abs(f.x)-.18,f.y+.052); float b0=max(bk.x,.1), ur=smoothstep(.25,.2,length(e))*step(.05,f.z)*smoothstep(-.21,-.15,f.y+.5*max(0.,abs(f.x)-.06)); ur*=1.-smoothstep(.75,.2,length((vec2(abs(f.x),f.y)-vec2(.03,-.2))/vec2(.06,.05))); bk.x=mix(bk.x,1.,ur); bk.y=mix(bk.y,.5,ur); s.ao=mix(1.,1./b0,ur);
     float fl=smoothstep(.02,-.12,d)*g*(1.-in0)*(1.-smoothstep(1.,.6,length((vec2(abs(f.x),f.y)-vec2(.028,-.2))/vec2(.035,.03)))); float b1=max(bk.x,.1); bk.x=mix(bk.x,max(bk.x,.86),fl); bk.y=mix(bk.y,max(bk.y,.46),fl); s.ao=max(s.ao,mix(1.,max(1.,.86/b1),fl)); } /* 鼻翼两侧的沟别烘得太黑，再落点烟灰就成了一脸褶子，人显老 */ /* 眼眶边上不要烘出来的暗圈，那圈暗由眼皮自己画 */
@@ -89,6 +91,8 @@ const HAIR_SURF = `float q=fract(uv.x), id0=floor(uv.x), v=uv.y, ed=min(q,1.-q),
 function patch(def, { o, body }) {
   const N = def.joints.head, { HC, HD } = def.meta, k = HEAD_K, U0 = body.userData.u, st = {}; for (const a of Object.keys(stateU())) st[a] = U0[a]; // 状态量与身体共用一份
   const face = { uFc: { value: new THREE.Vector4(N[0] + (HC[0] - N[0]) * k, N[1] + (HC[1] - N[1]) * k, N[2] + (HC[2] - N[2]) * k, HD * k) }, uZhu: C(PAL.zhu), uTao: C(PAL.tao), uNai: C(PAL.nai), uInk: C(PAL.line), uBrowC: C(PAL.brow), uFurD: C(PAL.furD), uFurM: C(PAL.furM), uFurL: C(PAL.furL), uFurP: C(PAL.furP), uCore: F(0) };
+  // 唇面的深浅（雕刻时沿嘴缝量的 21 个点）拟成偶次多项式给着色器用
+  const LP = decodeMesh(head).meta.lip, A = [0, 1, 2, 3].map(() => [0, 0, 0, 0, 0]); LP.forEach((z, i) => { const x = (i * 0.168) / 20, b = [1, x ** 2, x ** 4, x ** 6].map((v, j) => v * [1, 40, 1600, 64000][j]); for (let r = 0; r < 4; r++) { for (let c = 0; c < 4; c++) A[r][c] += b[r] * b[c]; A[r][4] += b[r] * z; } }); for (let i = 0; i < 4; i++) for (let r = 0; r < 4; r++) if (r !== i) { const q = A[r][i] / A[i][i]; for (let c = i; c < 5; c++) A[r][c] -= q * A[i][c]; } const lipC = [0, 1, 2, 3].map((i) => (A[i][4] / A[i][i]) * [1, 40, 1600, 64000][i]); face.uLip = { value: new THREE.Vector4(...lipC) };
   const M = def.mats, decl = STATE + FACE_GLSL;
   M.head = mat({ color: o.color, roughness: 0.6, bake: true, sss: 0x5a1c10, uniforms: { ...st, ...face, uFace: U0.uFace }, decl, surf: HEAD_SURF });
   const lid = (up) => mat({ color: PAL.tao, roughness: 0.45, bake: true, sss: 0x501408, side: THREE.DoubleSide, uniforms: { ...st, ...face, uUp: F(up) }, decl: decl + 'uniform float uUp;', surf: LID_SURF }); M.lidUL = M.lidUR = lid(1); M.lidDL = M.lidDR = lid(0);

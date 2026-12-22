@@ -112,7 +112,7 @@ function s02(t, u, c) {
   c.set('butian', { mode: 'sky' }); const C = cells(), T0 = PRESS[0][0], far = at(t, 4.4, 8, 'lin'), D = 13 * Math.exp(0.509 * t), unit = UN * lerp(1, 2.5, at(t, 4.7, 7.9));
   const cell = (i) => V(S1.x + C[i].q[0] * unit, S1.y + C[i].q[1] * unit, S1.z), n = c.actor('nvwa').scale(100).at(-38, -52, 0), lit = at(t, T0 + 0.10, T0 + 0.8, 'io'), bow = at(t, 5.6, 7.8);
   // 头跟着手里那块走，慢半拍；最后整个人弓成一道弯
-  const up = at(t, 2.6, 3.5); n.face(80, 4 + 6 * bow, 0).torso(6 + 9 * bow, 6, 0).head(12 - 7 * up - 3 * hit(t, T0, 3) - 14 * bow, 8, 4);
+  const up = at(t, 2.6, 3.5); n.face(80, 4 + 6 * bow, 0).torso(6 + 9 * bow, 6, 0).head(12 - 7 * up - 3 * hit(t, T0, 3) * at(t, T0, T0 + 0.16) - 14 * bow, 8, 4);
   n.wind([-1, 0.12 + 0.10 * far, -0.25], { len: lerp(1.9, 11, at(t, 4.4, 7.8)), spread: lerp(1, 6.5, at(t, 4.6, 7.8)), gain: lerp(0.10, 1, at(t, 2.6, 4.2)) * lerp(1, 0.7, at(t, 5, 7)), river: 5 * at(t, 5, 7.6), sway: lerp(1, 3, at(t, 5, 8)) }).tail([lerp(-0.5, 0.62, bow), -1, -0.3], { len: lerp(3.4, 2.7, bow), curl: lerp(1.3, 0.75, bow) });
   // 两只手轮流：取石 → 送到 → 一按
   let star = S1, sk = 0;
@@ -233,7 +233,7 @@ defineFx('a0_dong', () => {
  */
 const CRACK = 0.40, FALL4 = 1.55, BOOM = 4.50, TITLE = 5.25;
 function s04(t, u, c) {
-  const S = sneeze(t, BOOM), s = c.set('huaguo', { crack: at(t, 0.05, 1.5), pop: t - CRACK, burst: t < FALL4 ? -1 : (t - FALL4) * 1.7, heart: 0.03 * (1 - at(t, 1.2, 2.2)), petals: 0.5 * (1 - S.hold), sunAt: t < BOOM ? SUN0 : [38, 22, -60] }), O = s.anchors.stone, F = V(0.80, 0, 0.60).normalize(), H = V(s.egg.hole.x, 0, s.egg.hole.z).normalize(), SIT = V(O.x + 0.80, 0, O.z + 0.42), SUN = V(...SUN0); SIT.y = s.height(SIT.x, SIT.z) + 0.05; // 壳一裂他就滚了出来，坐在碎石前头
+  const S = sneeze(t, BOOM), s = c.set('huaguo', { crack: at(t, 0.05, 1.5), pop: t - CRACK, burst: t < FALL4 ? -1 : (t - FALL4) * 1.7, heart: 0.03 * (1 - at(t, 1.2, 2.2)), petals: 0.5 * (1 - S.hold), sunAt: t < BOOM ? SUN0 : [38, 19, -60] }), O = s.anchors.stone, F = V(0.80, 0, 0.60).normalize(), H = V(s.egg.hole.x, 0, s.egg.hole.z).normalize(), SIT = V(O.x + 0.80, 0, O.z + 0.42), SUN = V(...SUN0); SIT.y = s.height(SIT.x, SIT.z) + 0.05; // 壳一裂他就滚了出来，坐在碎石前头
   const w = wk(c).scale(0.62), hole = V(O.x, O.y + 0.8, O.z).addScaledVector(s.egg.hole, 0.93);
   if (t < FALL4) {
     // 壳里：把一只眼凑到洞口上（位置跟着眼睛量，脸型换了也对得上）
