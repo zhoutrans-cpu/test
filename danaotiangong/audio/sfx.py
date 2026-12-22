@@ -408,9 +408,13 @@ def _(d, s): o = choir(['D4', 'F#4', 'A4', 'B4', 'E5'], d - 1.5, 'm', None, .4, 
 @sfx('石磕', '小石头轻轻一磕', .5, -26)
 def _(d, s): return reverb(st(stone(620, .06, s, d) + pad(sub(180, 110, .08, .06, .015), N(d)) * .4), 'cave', .08)[:N(d)]
 @sfx('石屑', '石屑落地，细得像沙漏', 3, -31)
-def _(d, s): return pad(grains(d - .3, 170, lambda r: (burst(N(.012), r.uniform(2500, 5000), 14000, r.uniform(.002, .006), int(r.integers(500))), r.exponential(.25)), s, lambda u: .3 + .7 * np.sin(np.pi * u), tail=.1), N(d))
+def _(d, s):
+    # 沙漏是“一片”，不是“一粒”：颗粒只有一两毫秒，按平均响度归好以后，个别大粒能冲到比平均高 30 dB，听着是一下下很响的“咔”，还正压在台词里。
+    # 所以颗粒的大小封顶，出口再把冒尖的压圆（比最密处的平均高 9 dB 起软软地收），峰均比落到 17 dB 上下
+    y = pad(grains(d - .3, 170, lambda r: (burst(N(.012), r.uniform(2500, 5000), 14000, r.uniform(.002, .006), int(r.integers(500))), min(r.exponential(.25), .5)), s, lambda u: .3 + .7 * np.sin(np.pi * u), tail=.1), N(d))
+    k = N(.25); c = db(9) * float(np.sqrt(signal.fftconvolve((y ** 2).mean(1), np.ones(k) / k, 'same').max())) + 1e-9; return (np.tanh(y / c) * c).astype(np.float32)
 @sfx('石噼啪', '石头被烤热的细微噼啪（0-1）', 6, -33)
-def _(d, s): return pad(grains(d - .3, 7, lambda r: (pad(stone(r.uniform(1500, 3600), .018, int(r.integers(60)), .05), N(.05)), r.exponential(.4)), s, tail=.2), N(d))
+def _(d, s): return pad(grains(d - .3, 7, lambda r: (pad(stone(r.uniform(1500, 3600), .018, int(r.integers(60)), .05), N(.05)), min(r.exponential(.4), .9)), s, tail=.2), N(d))
 @sfx('冰松', '冻住的瀑布“咔”地松开', 1.6, -20)
 def _(d, s): o = np.zeros((N(d), 2), np.float32); [place(o, st(bar(f, .09, i, 4, .8, dur=.14) + pad(burst(N(.03), 1500, 14000, .012, i), N(.14)) * 1.3, p), t, g) for i, (t, f, p, g) in enumerate(((0, 1700, 0, 1), (.05, 2600, -.4, .5), (.13, 2100, .5, .6), (.31, 3200, .2, .3)))]; place(o, get('瀑布', None, s)[:N(1.4)] * np.linspace(0, 1, N(1.4))[:, None] ** 1.5, .15, 2.); return fade(reverb(o, 'canyon', .2)[:N(d)], 0, .35)
 @sfx('远犬', '人间的狗，隔着很远叫两声', 2.2, -32)

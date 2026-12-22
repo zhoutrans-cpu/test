@@ -53,18 +53,18 @@ def M12(c):
     M.add('众声', sing(M.n, [(op - .28, f(4.5) - op + .3, ['A3', 'D4', 'F#4', 'A4'], 'u', 'o', .5, .34), (f(4.4), f(8) - f(4.4), ['G3', 'D4', 'F#4', 'B4'], 'o', 'u', .4, .8)], 3, 21), 0, -30, .45)
     M.add('满天', sing(M.n, [(out - .26, f(11) - out + .3, ['D3', 'A3', 'D4', 'F#4', 'A4', 'D5', 'F#5'], 'u', 'a', .85, .3), (f(11) - .1, E - f(11) + .7, ['G3', 'B3', 'D4', 'F#4', 'B4', 'D5'], 'a', 'o', .75, .35)], 4, 25), 0, -22, .5)
     S = onto(parse(STAR_A, 'D5', 60, vel=.7), f)[:10]; S[5]['d'] = min(S[5]['d'], f(7.6) - S[5]['t']); S[-1]['d'] = E + .9 - S[-1]['t']; k = next(i for i, n in enumerate(S) if n['t'] > f(7.9))      # 第二句停在「6」上：下一镜他正好从半空里落在枝头
-    M.add('箫', line('xiao', S, seed=2, expr=[(0, .8), (op - .1, .75), (op + .1, 1), (L[0].t, .8), (f(5.5), .5), (f(7.8), .6), (out, 1.05), (E, .9), (E + .8, .3)]), 0, -19, .36, pan=-.06)
-    D = [(0, 0), (op - .35, 0), (op + .12, .6), (op + .5, .5), (L[0].t + .25, .38), (f(6.5), .3), (out - .5, .34), (out + .06, 1.), (out + 1., .9), (E, .72), (E + .9, .1)]
+    M.add('箫', line('xiao', S, seed=2, expr=[(0, .8), (op - .1, .75), (op + .1, 1), (L[0].t, .8), (f(5.5), .5), (f(7.8), .6), (out, 1.05), (E, 1.05), (E + .8, .3)]), 0, -19, .36, pan=-.06)
+    D = [(0, 0), (op - .35, 0), (op + .12, .6), (op + .5, .5), (L[0].t + .25, .38), (f(6.5), .3), (out - .5, .34), (out + .06, 1.), (out + 1., .95), (E, 1.), (E + .9, .1)]      # 拉开以后只许往上长，不许回落：全片第一次美得让人不说话，就在这三秒
     ch = onto(chords("- D3,A3,D4,F#4:3 G2,D3,B3,F#4:2 E2,B2,G3,D4:2 A2,E3,A3,D4:1 D3,A3,D4,F#4:2 G2,D3,B3,F#4:1", 60), f); top = [x for x in ch if x['t'] > out - .1]; ch_ = [{**x, 'd': min(x['d'], E + .7 - x['t'])} for x in ch]
     M.add('高弦', orch('violins', [{**n, 'fl': ''} for n in S[1:k]] + [{**n, 'm': n['m'] + 12} for n in hi([x for x in ch if x['t'] < f(3.9)], 1)], dyn=D), 0, -27, .45, [('hp', 250)])
     M.add('高弦开', orch('violins', [{**n, 'fl': ''} for n in S[k:]] + mv([{**n, 'fl': ''} for n in S[k:]], 12), dyn=D), 0, -20.5, .42, [('hp', 250), ('hs', 5000, 2)])
-    M.add('弦乐', tutti(orch('violas', hi(ch_, 2), dyn=D), orch('celli', low(ch_, 2), dyn=D), orch('violins2', mv(hi(top, 2), 12), dyn=D)), 0, -22.5, .32); M.add('低弦', orch('basses', low(ch_, 1, -12), dyn=D), 0, -26, .1); M.add('圆号', orch('horns', [{**x, 'd': min(x['d'], E + .5 - x['t'])} for x in hi(top, 3)], dyn=[(0, .4), (out, .5), (out + .5, .75), (E, .5), (E + .6, .1)]), 0, -25, .35)
+    M.add('弦乐', tutti(orch('violas', hi(ch_, 2), dyn=D), orch('celli', low(ch_, 2), dyn=D), orch('violins2', mv(hi(top, 2), 12), dyn=D)), 0, -22.5, .32); M.add('低弦', orch('basses', low(ch_, 1, -12), dyn=D), 0, -26, .1); M.add('圆号', orch('horns', [{**x, 'd': min(x['d'], E + .5 - x['t'])} for x in hi(top, 3)], dyn=[(0, .4), (out, .5), (out + .5, .75), (E, .8), (E + .6, .1)]), 0, -25, .35)
     # 竖琴（古筝）：升回枝上只撩一下；一口气拉开才是一把琶音把整个画面掀起来，之后每拍两三颗，像光往下落
     M.add('撩', gliss('guzheng', penta('A3', 'A5'), .3, .45, (-.4, .4), 1.25, 3), op - .3, -28, .4); M.add('掀', gliss('guzheng', penta('D3', 'D7'), .56, .72, (-.7, .7), 1.35, 4), out - .52, -21, .4); M.add('落', plucked('guzheng', [nt(out + .02 + i * .012, 3, m, .8) for i, m in enumerate(('D3', 'A3', 'F#4', 'D5'))], spread=1.2), 0, -21.5, .4); M.add('地', lay(M.n, (st(bell('D3', .6, 'temple', 4.)), out + .02), (st(dagu(.55, 1)) * .6, out + .02)), 0, -26, .3)
     r = rng('m12'); q = [nt(f(b), 1., m, r.uniform(.3, .5)) for b, m in ((1.5, 'A5'), (2, 'F#5'), (2.5, 'E5'), (3, 'D5'), (3.5, 'A4'), (4.5, 'B4'), (5.25, 'D5'), (6, 'B4'), (6.5, 'G4'), (7.25, 'E4'))] + [nt(f(b), 1., m, r.uniform(.5, .7)) for b, m in ((9.25, 'A4'), (9.5, 'D5'), (9.75, 'F#5'), (10, 'A5'), (10.25, 'F#5'), (10.5, 'D5'), (10.75, 'A5'), (11, 'B4'), (11.25, 'D5'), (11.5, 'F#5'), (11.75, 'B5'))]
     M.add('筝', plucked('guzheng', q, 0., spread=1.4), 0, -26, .45)
     tw = np.zeros((M.n, 2), np.float32); [place(tw, st(bell(int(r.choice(penta('D6', 'A7'))), r.uniform(.2, .45), 'chime', seed=i), r.uniform(-.9, .9)), t0 + r.exponential(1.3)) for i in range(26) for t0 in (op if i < 6 else out,)]; M.add('星点', tw, 0, -33, .7)
-    return wu(c, M.out(-20, arc=[(0, -5), (v, -4), (op - .1, -2.5), (op + .15, -.5), (L[0].t - .1, -2), (L[0].t + .4, -5), (out - .6, -5), (out + .05, 2), (E, 1), (E + .8, -4), (E + 2.5, -12)]), '4-1')
+    return wu(c, M.out(-18, arc=[(0, -5), (v, -4), (op - .1, -2.5), (op + .15, -.5), (L[0].t - .1, -2), (L[0].t + .4, -5), (out - .6, -5), (out + .05, 2), (L[3].end + .1, 4.5), (E - .3, 6.5), (E + .1, 5), (E + .6, -5), (E + 2.5, -16)]), '4-1')      # 话一说完就推开，一直推到镜尾
 
 @cue('M13', '4-2', end='4-2')
 def M13(c):
@@ -103,8 +103,8 @@ def M14(c):
     M.add('跟', orch('celli_pizz', [nt(f(b), .3, m, v) for b, m, v in ((0, 'D3', .5), (2, 'A2', .4), (4, 'D3', .45), (6, 'F#2', .4), (7, 'G2', .4), (7.75, 'A2', .4))], length=E), 0, -28, .12)
     c.mark(lo, '够'); y = shut(M.out(-25), hd + .06, .16)      # 他屏住气，音乐也屏住；到“嗒”之前是空的
     n = N(pk); t = T(n); g = np.minimum(1, t / 1.6) * (1 + .06 * np.sin(2 * np.pi * .4 * t)); d = sum(np.sin(2 * np.pi * h * t + p) * k for h, p, k in ((36.71, 0, .5), (73.42, .4, 1.), (110.3, 1., .10), (146.83, 2., .16), (220.4, .3, .07))) * g; low_ = st(fade(d.astype(np.float32), .4, .045), 0, 0) * db(-32.5)   # 那个低音：D，全片的地
-    G = Mix(2.6 + 2, 'hall'); e = near(c, '4-3', '两个音', l1.end + .12, l1.end - .02, l1.end + .5) - .02; h = .56; G.add('五一', plucked('guzheng', [nt(0, h, 'A3', .36), nt(h, 1.4, 'D4', .32, 'v')], -.1, length=4.5), .02, -30, .4)
-    c.mark(e + .02, '「5,」'); c.mark(e + .02 + h, '「1」'); return shut(lay(N(max(E, e + h) + 3), (wu(c, y, '4-3'), 0), (low_, 0), (G.out(-31), e)), E + 1., 1.)      # 尾巴只许拖进下一镜一秒：4-4 屏住的时候，连上一条的余响都不能剩
+    G = Mix(2.6 + 2, 'hall'); e = near(c, '4-3', '两个音', l1.end + .12, l1.end - .02, l1.end + .5) - .02; h = .56; G.add('五一', plucked('guzheng', [nt(0, h, 'A3', .44), nt(h, 1.4, 'D4', .32, 'v')], -.1, length=4.5), .02, -30, .4)
+    c.mark(e + .02, '「5,」'); c.mark(e + .02 + h, '「1」'); return shut(lay(N(max(E, e + h) + 3), (wu(c, y, '4-3'), 0), (low_, 0), (G.out(-33), e)), E + 1., 1.)      # 尾巴只许拖进下一镜一秒：4-4 屏住的时候，连上一条的余响都不能剩
 
 @cue('M15', '4-4', end='4-4')
 def M15(c):
@@ -307,7 +307,7 @@ def M21(c):
     M.add('锣', lay(M.n, *[(st(daluo(1., i, dur=1.3)) * .7 + pad(st(naobo(.8, i, size=1.1)) * .6, N(1.3)), b) for i, b in enumerate(B)], (st(naobo(.6, 7, size=1.3))[::-1] * np.linspace(0, 1, N(1.7))[:, None] ** 2, S - 1.7)), 0, -23.5, .2)
     gap = [(L[i].t - .02, B[i + 1] - pre(i + 1) - .01) for i in range(3)]; bus(M, gap, .07, .004)
     pol = lay(M.n, *[(st(bell(m, .5, 'bianzhong', 1.4, seed=j), .3 * (-1) ** i), L[i].t + .10 + j * .15) for i in range(3) for j, m in enumerate((81, 74)) if L[i].t + .1 + j * .15 < gap[i][1] - .1]); M.add('请留步', pol, 0, -29, .4)   # 天庭的调，一点没变
-    return M.out(-12.6, arc=[(0, -3), (B[0], -1), (B[2], 0), (B[3], -1.5), (B[4] - .1, -1), (B[4], 1.5), (ti - .15, 1), (ti + .15, -4), (S - .5, 1.5), (S, 3)])
+    return M.out(-12.6, arc=[(0, -3), (B[0], -1), (B[1], 0), (B[2], .5), (B[3], 0), (B[4] - .1, -.5), (B[4], 1.5), (ti - .15, 1), (ti + .15, -4), (S - .5, 1.5), (S, 3)])
 
 @cue('M21b', ('5-11', 1.5), end='5-11')
 def M21b(c):

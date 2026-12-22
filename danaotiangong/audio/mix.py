@@ -7,7 +7,8 @@ timeline.json:
   "music":  [{"t":0, "src":"theme:wukong" | "cue:名字" | "/绝对路径.wav", "gain":-2, "in":0.5, "out":2, "from":0, "dur":20, "args":{…}, "env":[[0,0],[4,-6]]}],
   "sfx":    [{"t":3.2, "name":"雷", "gain":0, "pan":-.3, "pitch":0, "dur":6, "seed":1, "in":0, "out":0, "wet":.1, "duck":false, "bare":true}   ← duck 默认 true；false = 这一声不为台词让路；bare = 不进静默闸门，静默里唯一允许响的声音],
   "hush":   [{"t":281.2, "end":283.4, "in":0.04, "out":0.15}],   // 静默闸门：配乐、环境、音效连同它们的混响，从 t 起 in 秒内收到绝对的零，到 end 再用 out 秒打开。人声与 bare 不受影响
-  "voice":  [{"t":12.0, "id":"w1", "gain":0, "file":"…可省", "dig":3, "mid":-4}], "voiceDir": "…",   ← dig = 这一句底下配乐与音效再多让几分贝；mid = 只在 1–4 kHz 再让几分贝（先用 mid，再用 dig，最后才动 gain）
+  "voice":  [{"t":12.0, "id":"w1", "gain":0, "file":"…可省", "dig":3, "mid":-4, "duck":{"music":-4,"rel":0.15}}], "voiceDir": "…",   ← dig = 这一句底下配乐与音效再多让几分贝；mid = 只在 1–4 kHz 再让几分贝（先用 mid，再用 dig，最后才动 gain）；duck = 这一句有自己的让法（盖掉 DUCK 里的同名项），并且不跟前后句连成一片；until = 让到哪一秒（省略就到配音文件的尾巴）
+  "near":   [{"t":42.8, "end":53.3, "gain":-3, "in":1.0, "out":0.05}],   // 该让人往前凑的几镜：台词总线压完、配平之后，两条轨一起再低几分贝。放在压缩之前没用，压缩机会把它抬回来
   "lufs": -16, "over": 1.0 }                                     // 整体响度（两轨相加以后）；over = 人声比声轨高几 LU（各自的门限响度）
 theme:名字 调用 themes.py 的函数；cue:名字 调用 score.py（剧本定稿后写的正式配乐）的函数；env 为“段内秒→dB”。
 score.mp3 = 音乐+音效（配音处已闪避），voice.mp3 = 单声道人声，mix.json = 响度、峰值、每句起止时刻"""
@@ -29,13 +30,18 @@ def fit(x, e):
     if e.get('env'): q = np.array(e['env'], float); g = db(np.interp(T(len(x)), q[:, 0], q[:, 1])); x = x * (g if x.ndim == 1 else g[:, None])
     return fade(x, e.get('in', .003), e.get('out', .02)) * db(e.get('gain', 0))
 def ducker(n, spans, depth):
-    """配音前 pre 秒开始让位，说完 hold 秒后再慢慢回来；句间短于 0.8 秒不抬头（避免“抽气”）"""
-    g = np.zeros(n, np.float32); m = []
-    for a, b in sorted(spans): 
-        if m and a - m[-1][1] < .8: m[-1][1] = max(b, m[-1][1])
-        else: m.append([a, b])
-    for a, b in m: g[max(0, N(a - DUCK['pre'])):N(b + DUCK['hold'])] = 1
-    k = N(.05); s = gain_ar(1 - g, DUCK['pre'] / 3, DUCK['rel'] / 2.2); return db(depth * (1 - smooth(s, .05)))
+    """配音前 pre 秒开始让位，说完 hold 秒后再慢慢回来；句间短于 0.8 秒不抬头（避免“抽气”）。
+    自己带让法的句子（spans 第三项）单独算、不并句：三声“请留步”只隔半秒多，并在一起就会从第一声一直闷到最后一声，中间的冲刺全没了。depth 是 'music'/'sfx'（各句按自己的深度）或一个数"""
+    g = np.ones(n, np.float32); G = {}
+    for a, b, *o in sorted(spans, key=lambda x: x[:2]): G.setdefault(json.dumps(o[0] if o and o[0] else {}, sort_keys=True), []).append([a, b])
+    for k, m0 in G.items():
+        o = {**DUCK, **json.loads(k)}; m = []; w = np.zeros(n, np.float32)
+        for a, b in m0:
+            if k == '{}' and m and a - m[-1][1] < .8: m[-1][1] = max(b, m[-1][1])
+            else: m.append([a, b])
+        for a, b in m: w[max(0, N(a - o['pre'])):max(0, N(b + o['hold']))] = 1
+        s = gain_ar(1 - w, o['pre'] / 3, o['rel'] / 2.2); g = np.minimum(g, db((o[depth] if isinstance(depth, str) else depth) * (1 - smooth(s, .05))))
+    return g
 def gate(n, W):
     g = np.ones(n, np.float32)
     for w in W:
@@ -80,12 +86,12 @@ def stems(TL):
     for a, b in spans:
         s = where(a); i, j = N(a), min(n, N(b)); w = eq(conv(vo[i:j], room_ir(s['room']).mean(1)), ('hp', 250), ('lp', 6500)); place(vroom, w[:n - i], a, s.get('wet', .12) * .55)
     return dict(mu=mu, fx=fx, keep=keep, bare=bare, vo=vo + vroom)
-def spans_of(TL): return [(e['t'], e['t'] + sf.info(e.get('file') or f"{TL['voiceDir']}/{e['id']}.wav").duration) for e in TL.get('voice', [])]
+def spans_of(TL): return [(e['t'], e['until'] if e.get('until') else e['t'] + sf.info(e.get('file') or f"{TL['voiceDir']}/{e['id']}.wav").duration, e.get('duck')) for e in TL.get('voice', [])]      # 天庭的人自带殿里的回声，文件比话长出三四成；要卡着话音松开的句子用 until（话说完的时刻）
 def bus(TL, S):
     """闪避、让频段、静默闸门，合成声轨与人声轨（还没上母带）"""
     n = len(S['vo']); mu, fx, keep = S['mu'].copy(), S['fx'].copy(), S['keep'].copy(); spans = spans_of(TL)
     if spans:
-        mu *= ducker(n, spans, DUCK['music'])[:, None]; fx *= ducker(n, spans, DUCK['sfx'])[:, None]; mu = midcut(mu, n, spans)
+        mu *= ducker(n, spans, 'music')[:, None]; fx *= ducker(n, spans, 'sfx')[:, None]; mu = midcut(mu, n, spans)
         for k in ('dig', 'mid'):                       # 个别背景太满的台词，单独再让
             for v in sorted({e[k] for e in TL['voice'] if e.get(k)}):
                 sp = [s for s, e in zip(spans, TL['voice']) if e.get(k) == v]
@@ -104,11 +110,17 @@ def limgain(xs, ceil, look=.004, rel=.09):
             for c in range(x.shape[1]): u = np.abs(signal.resample_poly(x[i:j, c], 4, 1))[:(j - i) * 4].reshape(-1, 4).max(1); pk[a:min(n, a + H)] = np.maximum(pk[a:min(n, a + H)], u[a - i:a - i + min(H, n - a)])
     L = N(look); g = np.minimum(1, db(ceil) / np.maximum(maximum_filter1d(pk, 2 * L + 1), 1e-6)).astype(np.float32); g = np.minimum(gain_ar(g, 1e-6, rel), 1); w = np.hanning(L + 2)[1:-1]
     return signal.fftconvolve(np.pad(g, L, 'edge'), w / w.sum(), 'same')[L:-L].astype(np.float32)
-def master(o, vo, target, over, ceil):
+def nearby(n, W):
+    """往前凑的那几镜，整体低几分贝的曲线"""
+    d = np.zeros(n, np.float32); t = T(n)
+    for w in W: d = np.minimum(d, np.interp(t, [w['t'] - 1e-4, w['t'] + w.get('in', .3), w['end'] - w.get('out', .3), w['end'] + 1e-4], [0, w['gain'], w['gain'], 0]).astype(np.float32))
+    return db(d).astype(np.float32)
+def master(o, vo, target, over, ceil, near=None):
     """声轨与人声各自先收一收大峰，按 over 摆好高低，再一起推到整体响度，最后同一条限幅曲线压在两条轨上。
     压缩只碰 −12 dBFS 以上的大声（1.4:1），不设自动补偿；静处与响处的距离留着"""
     o = fade(o, .01, .02); o = comp(o * db(target - lufs(o)), -12, 1.4, .015, .25, 8); o = o * db(target - lufs(o)); has_ = np.abs(vo).max() > 0
     if has_: vo = comp(vo * db(target - lufs(vo)), -16, 2., .004, .12, 8); vo = vo * db(target + over - lufs(vo))
+    if near is not None: o, vo = o * near[:, None], vo * near      # 压完、配平之后才低下去，余量一分不变
     G = 0.
     for _ in range(4):
         a, b = o * db(G), vo * db(G); g = limgain([a + b[:, None], a], ceil); a *= g[:, None]; b *= g; d = target - lufs(a + b[:, None]); G += d
@@ -118,10 +130,10 @@ def mix(TL, dst, wav=False, rng_=None, again=False):
     os.makedirs(dst, exist_ok=True); os.makedirs(WORK + '/mix', exist_ok=True); p = lambda k: f'{WORK}/mix/stem_{k}.npy'
     if again: S = {k: np.load(p(k)) for k in STEMS}
     else: S = stems(TL); [np.save(p(k), v) for k, v in S.items()]
-    spans = spans_of(TL); cues = [dict(id=e['id'], t=e['t'], end=round(b, 3)) for e, (a, b) in zip(TL.get('voice', []), spans)]; o0, vo0 = bus(TL, S); del S
+    spans = spans_of(TL); cues = [dict(id=e['id'], t=e['t'], end=round(b, 3)) for e, (a, b) in zip(TL.get('voice', []), [s[:2] for s in spans])]; o0, vo0 = bus(TL, S); del S
     target, over, ceil = TL.get('lufs', -16.), TL.get('over', 1.), -1.4      # 先留 0.4 dB 给 mp3 编码过冲，不够下面再降
     while True:
-        o, vo, g = master(o0, vo0, target, over, ceil)
+        o, vo, g = master(o0, vo0, target, over, ceil, nearby(len(vo0), TL['near']) if TL.get('near') else None)
         if rng_: a, b = N(rng_[0]), N(rng_[1]); o, vo, g = o[a:b], vo[a:b], g[a:b]
         mp3(o, dst + '/score.mp3', TL.get('kbps', 160)); mp3(vo, dst + '/voice.mp3', TL.get('voiceKbps', 64), True); y, z = dec(dst + '/score.mp3'), dec(dst + '/voice.mp3'); m = min(len(y), len(z)); tp = max(truepeak(y[:m] + z[:m]), truepeak(y), truepeak(z))
         if tp <= -1.02 or ceil < -3: break
@@ -130,7 +142,7 @@ def mix(TL, dst, wav=False, rng_=None, again=False):
     if wav: sf.write(WORK + '/mix/score.wav', o, SR, subtype='FLOAT'); sf.write(WORK + '/mix/voice.wav', vo, SR, subtype='FLOAT')
     rep = dict(total=round(len(o) / SR, 3), 两轨相加=dict(lufs=round(lufs(y + z), 1), 真峰值=round(tp, 2), 限幅上限=round(ceil, 2), 限幅最深=round(float(todb(g.min())), 1), 限幅超过1dB的时间占比=round(float((g < db(-1)).mean()), 4)), score=dict(lufs=round(lufs(o), 1)), voice=dict(lufs=round(lufs(vo), 1) if np.abs(vo).max() else None), cues=cues)
     for k, v in (('score', y), ('voice', z)): rep[k].update(tp_mp3=round(truepeak(v), 2), lufs_mp3=round(lufs(v), 1), kB=os.path.getsize(f'{dst}/{k}.mp3') // 1024, sec=round(len(v) / SR, 3))
-    if spans: n = N(TL['total']); inv = np.zeros(n, bool); [inv.__setitem__(slice(N(a), N(b)), True) for a, b in spans]; inv = inv[N(rng_[0]):N(rng_[1])] if rng_ else inv; rep['人声高出配乐_LU'] = round(lufs(vo[inv]) - lufs(o[inv]), 1)
+    if spans: n = N(TL['total']); inv = np.zeros(n, bool); [inv.__setitem__(slice(N(a), N(b)), True) for a, b, _ in spans]; inv = inv[N(rng_[0]):N(rng_[1])] if rng_ else inv; rep['人声高出配乐_LU'] = round(lufs(vo[inv]) - lufs(o[inv]), 1)
     json.dump(rep, open(dst + '/mix.json', 'w'), ensure_ascii=False, indent=1); return o, vo, rep
 def midcut(mu, n, spans, cut=-3.5):
     """配音时再把配乐的 1–4k 让开几分贝，语音清晰度的要害频段"""

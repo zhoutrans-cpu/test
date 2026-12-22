@@ -3,6 +3,7 @@
 和 voice.py 的分工：voice.py 管变声、混响、听写校对；这里管“怎么念出来”。
 整句一次合成（语气连贯），按音素时长精确切段，停顿由 carry.json 的 |秒| 指定；短句前后有垫话陪着念，切掉以后不留鬼音。
 每句录若干条（换风格向量、语速、标点），按 读音 > 句尾走向 > 起伏 选一条。顺带写出逐帧口型 vis（字母见 kokoro.VIS）。
+carry.json 里还可以写 take:[风格偏移, 语速倍率, 句末标点]（指定用哪一条，不再挑）、fit:秒（这句的说话时长定死：画面已经照旧时长排好，重录也不许挪）。
 """
 import sys, os, json, re, time, hashlib, subprocess
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -67,7 +68,8 @@ TAKES = [(0, 1., None), (14, 1., None), (30, .97, None), (-6, 1., None), (0, .93
 def render(L, takes=6):
     who = L['who']; R = role(who); S = L.get('style') or {}; P = merge(R, S); sid = S.get('sid', R['sid']); before, after = L.get('carry') or ['', '']; raw = re.split(r'\|([\d.]+)\|', L.get('say') or L['text']); parts, gaps = raw[::2], [float(g) for g in raw[1::2]]
     up = S.get('emotion') in UP or L['text'].endswith('？') and '谁' not in L['text']; C = []
-    for i, (ds, q, end) in enumerate(TAKES[:max(takes, 1)] + TAKES[takes:]):
+    T_ = [tuple(L['take'])] if L.get('take') else TAKES; takes = min(takes, len(T_))
+    for i, (ds, q, end) in enumerate(T_):
         if i >= takes and min(c[1]['per'] for c in C) < .02: break
         if end and L['text'][-1] in '？…': continue
         try: Sg = record(parts, sid, P.get('speed', 1) * q, before, after, ds, end)
@@ -76,6 +78,10 @@ def render(L, takes=6):
     C.sort(key=lambda c: -c[0]); best = None
     for c in C[:3]:  # 变声之后再听一遍；听不清就换下一条
         z = finish(L, P, S, parts, gaps, c[1], c[2])
+        if L.get('fit'):      # 说话时长定死：量出差多少，整句匀着快一点或慢一点，再念一遍；剩下的零头不到半帧，直接按定的算
+            for _ in range(3):
+                S = {**S, 'segs': [{**(g := (S.get('segs') or [{}] * len(parts))[j]), 'speed': g.get('speed', 1) * z[2]['speech'] / L['fit']} for j in range(len(parts))]}; z = finish(L, P, S, parts, gaps, c[1], c[2])
+                if abs(z[2]['speech'] - L['fit']) < .012: z[2]['speech'] = L['fit']; break
         if best is None or z[1]['per'] < best[1]['per'] - .05: best = z
         if best[1]['per'] <= c[1]['per'] + .05: break
     y, rep, cue = best; rep.update(sid=sid, others=[[c[1]['take'], c[0], c[1]['hyp']] for c in C[:4]]); return y, rep, cue
@@ -96,6 +102,7 @@ def finish(L, P, S, parts, gaps, r, Sg):
         last = base + off; spans.append([base + on, last]); ph += [(base + a / tp, base + b / tp, q) for a, b, q in me]
     y = loud(y, -20.); d0 = max(0., ph[0][0] - .05)   # d0：表上的起点之前，声音多出来的一截（字头）。留在文件里，记进 cues.json 的 head，混音时提前这么多放，口型与台词时刻都不动
     ph = [(a - d0, b - d0, q) for a, b, q in ph]; spans = [[round(a - d0, 3), round(b - d0, 3)] for a, b in spans]; dry = min(ph[-1][1] + .06, len(y) / SR - d0)
+    if not P.get('wet') and len(y) > N(d0 + dry + .3): y = fade(y[:N(d0 + dry + .3)], 0, .1)      # 句末拖着的半秒底噪不要：混音按文件长度让位，拖多久配乐就多压多久
     if P.get('room') and P.get('wet'):
         w = eq(reverb(y, P['room'], 1., 0.).mean(1), ('hp', 220), ('lp', 7000)); d = pad(y, len(w)); w *= gain_ar(1 - .55 * np.minimum(1, env_ar(d, .01, .25) * 6), .02, .3); y = d + w * P['wet'] * 2.2; e = np.nonzero(env_ar(y, .001, .05) > 10 ** -2.6)[0]; y = fade(y[:min(len(y), e[-1] + 1)], 0, .25)
     y = loud(y, -20 + P.get('gain', 0)); y = limiter(y, -2.5); y = pad(y, max(len(y), N(d0 + dry + P.get('tail', 0)))); fin = asr(signal.resample_poly(y, 160, 441), 16000); f, m = f0c(y); v = f[f > 0]
