@@ -40,6 +40,8 @@ class Soft {
     const cx = dx * (1 - m), cy = dy * (1 - my), cz = dz * (1 - m), x = this.x, g0 = this.g0; for (let i = 0; i < x.length; i += 3) { x[i] += cx; x[i + 1] += cy; x[i + 2] += cz; g0[i] += cx; g0[i + 1] += cy; g0[i + 2] += cz; } q[0] = r[0]; q[1] = r[1]; q[2] = r[2];
   }
   capScale() { const s = this.a.w.sc; for (const c of this.caps) c.k = s; }
+  /** 万一混进一个坏数（NaN）：从目标形状重新来过。不管它的话，这根飘带到镜头换人之前都不会再出现 */
+  heal() { const { x, g, g0, root0: r } = this, e = x.length - 1, bad = (n) => n - n !== 0; if (!bad(x[1]) && !bad(x[e]) && !bad(g0[e]) && !bad(r[1])) return; x.set(g); g0.set(g); this.v.fill(0); this.root0 = this.root.slice(); this.tilt = this.loose = this.drop = 0; this.ax = null; }
 }
 
 export class Strand extends Soft {
@@ -121,7 +123,7 @@ export class Strand extends Soft {
   put(i, x, y, z, M) { const a = this.a, p = a.pos[this.bone]; vset(D, x, y, z); qrot(D, a.rot[this.bone], D); _p.set(D[0] + p[0], D[1] + p[1], D[2] + p[2]).applyMatrix4(M); const g = this.g; g[i * 3] = _p.x; g[i * 3 + 1] = _p.y; g[i * 3 + 2] = _p.z; }
   simReset() { this.follow(); if (this.kind === 'feather') { this.tilt = 0; this.ax = null; const e = this.others(); if (e) { this.dodge(e, 0); this.sunk = true; } } this.x.set(this.g); this.g0.set(this.g); this.v.fill(0); this.root0 = this.root.slice(); this.has = true; for (let i = 0; i < 4; i++) this.simStep(1 / 30); }
   simStep(dt) {
-    if (!this.on) { this.g0.set(this.g); return; } const { x, v, xp, n, d, seg } = this, m = steps(dt), h = dt / m, t0 = U.uTime.value, z = d.zeta ?? (this.isTail ? 0.5 : 0.4), gr = (d.gravity ?? (this.isTail ? 0.25 : 1)) * G, drag = d.drag ?? (this.isTail ? 0.6 : 2.2), sc = this.sc, k = this.k * (this.ks ?? 1);
+    if (!this.on) { this.g0.set(this.g); return; } this.heal(); const { x, v, xp, n, d, seg } = this, m = steps(dt), h = dt / m, t0 = U.uTime.value, z = d.zeta ?? (this.isTail ? 0.5 : 0.4), gr = (d.gravity ?? (this.isTail ? 0.25 : 1)) * G, drag = d.drag ?? (this.isTail ? 0.6 : 2.2), sc = this.sc, k = this.k * (this.ks ?? 1);
     this.capScale(); this.carry(dt); const W = windAt(E, x[0], x[2], t0), fl = this.a.floorY + 0.01, { lb, ld } = this, ext = this.others(), { lc, dh, m1, pinned } = this, m2 = m1 * 2, fr = 1 - (this.drop || 0), gv = gr * (0.1 + 0.9 * fr), cr = (d.crest ?? 0) * gr * fr, yN = d.crest ? this.neckY() : 0, ax = this.axis, an = d.crest ? smoothstep(-0.65, -0.15, ax[1]) : 0;
     if (this.kind === 'feather') { if (this.sunk) this.sunk = false; else if (ext || this.tilt > 0.01 || this.loose > 0) this.dodge(ext, dt); }
     for (let s = 1; s <= m; s++) {
@@ -223,7 +225,7 @@ export class Cloth extends Soft {
     for (let i = 0; i < 6; i++) this.simStep(1 / 30);
   }
   simStep(dt) {
-    if (!this.on) { this.g0.set(this.g); return; } const { x, v, xp, n, d, ci, cl, ck, pin } = this, m = steps(dt), h = dt / m, t0 = U.uTime.value, gr = (d.gravity ?? 1) * G, drag = d.drag ?? 2.5, sc = this.sc, it = d.iter ?? 4, fl = this.a.floorY + 0.012, nu = this.nu;
+    if (!this.on) { this.g0.set(this.g); return; } this.heal(); const { x, v, xp, n, d, ci, cl, ck, pin } = this, m = steps(dt), h = dt / m, t0 = U.uTime.value, gr = (d.gravity ?? 1) * G, drag = d.drag ?? 2.5, sc = this.sc, it = d.iter ?? 4, fl = this.a.floorY + 0.012, nu = this.nu;
     this.capScale(); this.carry(dt); const nrm = this.wn ??= new Float32Array(n); 
     // 迎风面才受风：用上一帧的面法线估一次
     { const w = U.uWind.value, N0 = this.cn; if (N0) for (let k = 0; k < n; k++) nrm[k] = 0.35 + 0.65 * Math.abs(N0[k * 3] * w.x + N0[k * 3 + 1] * w.y + N0[k * 3 + 2] * w.z); else nrm.fill(1); }

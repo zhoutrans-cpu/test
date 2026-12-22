@@ -153,8 +153,8 @@ export function runTitle(t, u, c) {
   s.set({ load, A, sunAt: sunP, sunR: SR, laugh: 0, t, cam: m, mistK: 1 - smooth(go * 2.4) });
   // —— 两个背影
   const hy = (x, z) => { const y = s.height(x, z); return Number.isFinite(y) ? y : 0; }, WP = (s._w ??= V(0.36, hy(0.36, 0.15), 0.15)), KP = (s._k ??= V(-0.42, hy(-0.42, 0.10), 0.10));
-  const w = c.actor('wukong').look('dasheng').at(WP).face(180 - 7).pose('sit').pose({ hips: [0, -0.86, -0.1], lean: [-4, 0, 0], spine: [8, 0, 0] });
-  const lookK = win(q, 7.0, 10.4, 0.6, 0.8); w.head({ pitch: -10 + 1.5 * wob(t * 0.4, 3), yaw: 26 * lookK + 5 * wob(t * 0.23, 9), roll: 5 * lookK + 3 * wob(t * 0.31, 4) }).mood('平静');
+  const w = c.actor('wukong').look('dasheng').at(WP).face(180 - 7).pose('sit').pose({ hips: [0, -0.86, -0.1], lean: [-4, 0, 0], spine: [8, 0, 0] }); // 头别再仰：一仰，后脑的金箍露成一道横线，像一张闭着的嘴
+  const lookK = win(q, 7.0, 10.4, 0.6, 0.8); w.head({ pitch: 2 + 1.5 * wob(t * 0.4, 3), yaw: 26 * lookK + 5 * wob(t * 0.23, 9), roll: 5 * lookK + 3 * wob(t * 0.31, 4) }).mood('平静');
   // 棍子拄在身边，不转：剪影里它就是一根笔直的线，一眼认得出是谁；转起来有半圈是横着的，竖屏上还会戳进片名里
   w.arm('R', { p: [0.60, -0.02, 0.34], pole: [1, -0.7, -0.2], hand: 'grip' }).hold('staff', 'R', { len: 1.62, thick: 1.25, plant: 1, aim: [0.13 + 0.012 * wob(t * 0.25, 12), 1, 0.04] });
   w.tail({ lift: -8 + 6 * wob(t * 0.35, 6), curl: 95 + 14 * Math.sin(t * 0.55), side: 26 + 10 * Math.sin(t * 0.8) });
