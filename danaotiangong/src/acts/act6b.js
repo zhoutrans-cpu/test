@@ -116,24 +116,25 @@ function dongHai(x, c, D) {
   const b = Math.max(thick, x > hitS ? Math.exp(-(x - hitS) * 3) : 0); c.key({ dir: [-0.55, 0.62, -0.38], int: lerp(2.6, 5.2, at(x, 0.6, 1.6)) }).rim({ col: 0xbfeef8, int: 1.2, p: 2.6 }).shadow([0, 8, 152], 4); c.light(1, [2.2, 9, 154.5], 0xa8d4e8, 14).light(0, [0, 40, 100], 0xffdf9a, 900 * b); if (x > hitS) c.flash(0.05 * Math.exp(-(x - hitS) * 11), [1, 0.93, 0.75]);
 }
 
-/** 6-6 掷棒。脸朝画面右，右手一侧朝镜头：棍在身体右后方抡，整张脸是空的。先咬牙抬眼，再蓄三次力，一次比一次低、棍一次比一次长、粗、亮；第三次停在最低点两格，蹬地拧腰，从身后过顶甩出去 */
-const PITCH = (cD, thr) => { const a = cD + 0.28, d = thr - 0.17 - a; const k = (v, i) => [[cD, v[0]], [a, v[0]], [a + 0.17 * d, v[1], 'out'], [a + 0.30 * d, v[2], 'io'], [a + 0.50 * d, v[3], 'out'], [a + 0.64 * d, v[4], 'io'], [a + 0.91 * d, v[5], 'out'], [a + d, v[5]], [thr, v[6], 'in']]; return { body: k([0.06, 0.34, 0.10, 0.66, 0.24, 1, 2]), be: k([124, 156, 126, 181, 130, 206, 88]) }; };
-function pitchUp(c, w, { t, F, cD, thr, hitT, A }) {
-  const K = PITCH(cD, thr), b = kf(t, K.body), back = Math.min(1, b), fly = clamp(b - 1), fol = at(t, thr, thr + 0.22, 'out'), a = cD + 0.28, d = thr - 0.17 - a, n = (x) => at(t, a + (x - 0.10) * d, a + x * d), grow = 0.28 * n(0.17) + 0.34 * n(0.50) + 0.38 * n(0.91);
-  const YAW = 86, W0 = V(F.x + 0.35, F.y, F.z + 0.5), ju = t > thr - 0.05 ? (t - thr + 0.05) / 0.42 : 0, hop = ju > 0 && ju < 1 ? 0.09 * 4 * ju * (1 - ju) : 0, land = win(t, thr + 0.35, thr + 0.62, 0.12);
+/** 6-6 掷棒。脸朝画面右，右手一侧朝镜头：握棍的手始终在胯边、胯后，棍拖在身后，从没到过镜头与脸之间。先咬牙抬眼，再蓄三次力，一次比一次低、棍一次比一次长、粗、亮；第三次停在最低点两格，蹬地拧腰，手从背后外侧翻到头顶，棍跟着立起来，脱手，两脚离地 */
+const SWING = 0.27; // 从最低点到脱手：八格，看得清力是怎么从脚底上来的
+const PITCH = (cD, thr) => { const a = cD + 0.28, d = thr - SWING - a; const k = (v) => [[cD, v[0]], [a, v[0]], [a + 0.17 * d, v[1], 'out'], [a + 0.30 * d, v[2], 'io'], [a + 0.50 * d, v[3], 'out'], [a + 0.64 * d, v[4], 'io'], [a + 0.91 * d, v[5], 'out'], [a + d, v[5]], [thr, v[6], 'in']]; return { body: k([0.04, 0.34, 0.08, 0.66, 0.20, 1, 2]), be: k([140, 163, 143, 180, 146, 191, 92]) }; };
+function pitchUp(c, w, { t, F, cD, thr }) {
+  const K = PITCH(cD, thr), b = kf(t, K.body), back = Math.min(1, b), fly = clamp(b - 1), fol = at(t, thr, thr + 0.22, 'out'), a = cD + 0.28, d = thr - SWING - a, n = (x) => at(t, a + (x - 0.10) * d, a + x * d), grow = 0.28 * n(0.17) + 0.34 * n(0.50) + 0.38 * n(0.91);
+  const YAW = 86, W0 = V(F.x + 0.35, F.y, F.z + 0.5), ju = (t - thr + 0.04) / 0.44, hop = ju > 0 && ju < 1 ? 0.17 * 4 * ju * (1 - ju) : 0, land = win(t, thr + 0.38, thr + 0.65, 0.12);
   w.at(W0).turn(YAW).up(hop).floor(W0.y);
   // 下盘：前后开立，越蓄越低，重心往后腿坐；甩出时前腿顶住、后脚蹬直踮起
-  w.pose({ base: 'stand', hips: [0, lerp(lerp(-0.10, -0.46, back), -0.02, fly) - 0.16 * land, lerp(lerp(0, -0.30, back), 0.20, fly)], lean: [lerp(lerp(2, 16, back), -8, fly) + 10 * fol, lerp(lerp(0, -30, back), 14, fly), 0], spine: [lerp(lerp(2, 12, back), -16, fly) + 14 * fol, lerp(lerp(0, -34, back), 16, fly), 0], head: [lerp(-4, -10, back), lerp(lerp(0, 56, back), -14, fly), 0], legL: { p: [0.10, 0, 0.42], foot: [0, 8] }, legR: { p: [0.18, 0, -0.42], foot: [lerp(4, 40, fly), 34] }, tail: { lift: lerp(20, 60, back), curl: 60, side: 20 } });
-  // 右臂在身体右侧的竖直面里走：α 从前方 0° 往下往后，再过顶到前上方；棍 β 拖在手后面
-  const al = lerp(lerp(-38, -176, back), -292, fly) - 60 * fol, r = Math.PI / 180, yw = YAW * r, fw = V(Math.sin(yw), 0, Math.cos(yw)), rt = V(-Math.cos(yw), 0, Math.sin(yw));
-  w.arm('R', { p: [lerp(0.20, 0.34, Math.sin(Math.PI * Math.min(1, back))), 0.86 * Math.sin(al * r), 0.86 * Math.cos(al * r)], space: 'root', pole: [1, 0.1, -0.5], hand: fol > 0 ? 'open' : 'grip' });
+  w.pose({ base: 'stand', hips: [0, lerp(lerp(-0.10, -0.46, back), -0.02, fly) - 0.16 * land, lerp(lerp(0, -0.30, back), 0.16, fly)], lean: [lerp(lerp(2, 18, back), -8, fly) + 8 * fol, lerp(lerp(0, -30, back), 10, fly), 0], spine: [lerp(lerp(2, 12, back), -14, fly) + 10 * fol, lerp(lerp(0, -32, back), 8, fly), 0], head: [lerp(-4, -12, back), lerp(lerp(0, 52, back), -8, fly), 0], legL: { p: [0.10, 0, 0.42], foot: [16 * hop / 0.17, 8] }, legR: { p: [0.18, 0, -0.42], foot: [lerp(4, 40, fly), 34] }, tail: { lift: lerp(20, 60, back), curl: 60, side: 20 } });
+  // 右臂在身体右侧的竖直面里走：α 从胯边垂着往后送到胯后；甩的时候从背后外侧翻上去，到头顶。棍 β 拖在手后面，手到头顶时正好立直
+  const al = lerp(lerp(-96, -140, back), -262, fly) - 34 * fol, r = Math.PI / 180, yw = YAW * r, fw = V(Math.sin(yw), 0, Math.cos(yw)), rt = V(-Math.cos(yw), 0, Math.sin(yw));
+  w.arm('R', { p: [lerp(0.26, 0.34, back) + 0.16 * Math.sin(Math.PI * fly), 0.88 * Math.sin(al * r), 0.88 * Math.cos(al * r)], space: 'root', pole: [1, 0.1, -0.5], hand: fol > 0 ? 'open' : 'grip' });
   w.arm('L', { p: [lerp(0.30, 0.16, back), lerp(lerp(-0.45, 0.10, back), -0.42, fly), lerp(lerp(0.42, 0.82, back), -0.20, fly)], space: 'root', pole: [1, -0.5, 0], fingers: [0.1, 0.5, 0.8], hand: back > 0.3 && fly < 0.4 ? 'flat' : 'fist' });
   // 脸：咬牙，抬眼看穹顶
   const up = at(t, cD + 0.05, cD + 0.22, 'out'); w.gaze(V(F.x + 3, F.y + 1.3, F.z + 2), 1 - up).gaze(V(1.6, 14, -4.5), up, { head: 0.35 }); w.mood('用力', 0.55 + 0.45 * back).expr({ squint: 0.35, smile: -0.55, brow: -0.4, blink: 0 }); w.u('uChest', 0.35);
-  if (t < thr) { const be = kf(t, K.be) * r, dir = fw.clone().multiplyScalar(Math.cos(be)).add(V(0, Math.sin(be), 0)).addScaledVector(rt, 0.10 * back).normalize(), len = lerp(1.7, 3.3, grow); w.hold('staff', 'R', { aimW: dir, grip: lerp(0.30, 0.22, grow), two: false, len, thick: lerp(1.1, 3.1, grow), flow: 0.4 + 0.6 * grow, gold: grow }); }
+  if (t < thr) { const be = kf(t, K.be) * r, dir = fw.clone().multiplyScalar(Math.cos(be)).add(V(0, Math.sin(be), 0)).addScaledVector(rt, 0.10 * back * (1 - fly)).normalize(), len = lerp(1.7, 3.3, grow); w.hold('staff', 'R', { aimW: dir, grip: lerp(lerp(0.30, 0.24, grow), 0.09, at(fly, 0.1, 0.9)), two: false, len, thick: lerp(1.1, 3.1, grow), flow: 0.4 + 0.6 * grow, gold: grow }); }
   // 脚下的玉砖：蓄一次裂一圈
   c.fx('crackle', { pos: [W0.x, W0.y + 0.012, W0.z], dir: [0, 1, 0], r: 2.6, p: 0.34 * n(0.17) + 0.28 * n(0.50) + 0.38 * n(0.91), rays: 9, density: 4, int: 0.6 + 0.9 * grow + 2.4 * hit(t, thr, 6) });
-  const th = [0.17, 0.50, 0.91].map((x) => a + x * d); c.shake(0.05 * hit(t, th[0], 9) + 0.12 * hit(t, th[1], 8) + 0.24 * hit(t, th[2], 7));
+  const th = [0.17, 0.50, 0.91].map((x) => a + x * d); c.shake(0.05 * hit(t, th[0], 9) + 0.12 * hit(t, th[1], 8) + 0.24 * hit(t, th[2], 7) + 0.10 * hit(t, thr, 10));
 }
 
 export default {
@@ -147,8 +148,8 @@ export default {
   //  8.6–9.0    急仰，追着棍子上去；9.0 撞破穹顶，碎块悬着，上千盏灯一齐晃，悬停到底
   '6-6': (t, u, c) => {
     // 时间全挂在台词上：特写从“你坐在”的“在”开始，到“灯上了”的尾巴收；镜头若给得更长，先分给悬停
-    const L = c.line(0), l1 = L.end - L.at, se0 = L.at + 0.54 * l1, se1 = L.at + 0.905 * l1, rc = L.end + 0.70, rise0 = rc - 0.12, push = rise0 + 0.72, side0 = push + 0.66, sideD = 1.0, cC = side0 + 0.03, cD = side0 + sideD - 0.02, thr = cD + 1.72, hitT = thr + 0.45;
-    const sh = t < se0 ? 0 : t < se1 ? 1 : t < rc ? 0 : t < cC ? 2 : t < cD ? 3 : t < thr + 0.07 ? 4 : 5, near = sh < 2;
+    const L = c.line(0), l1 = L.end - L.at, se0 = L.at + 0.54 * l1, se1 = L.at + 0.905 * l1, rc = L.end + 0.70, rise0 = rc - 0.12, push = rise0 + 0.72, side0 = push + 0.66, sideD = 1.0, cC = side0 + 0.03, cD = side0 + sideD - 0.02, thr = cD + 1.82, cE = thr + 0.17, hitT = thr + 0.56; // cE：棍脱手、两脚离地都看见了，镜头才甩上去
+    const sh = t < se0 ? 0 : t < se1 ? 1 : t < rc ? 0 : t < cC ? 2 : t < cD ? 3 : t < cE ? 4 : 5, near = sh < 2;
     // 起身：手按住扶手、上身前倾，停住 0.3 秒，再撑起来
     const rise = kf(t, [[rise0, 0], [rise0 + 0.40, 0.13, 'io'], [push, 0.15], [push + 0.72, 1, 'io']]), step = (a, d) => at(t, side0 + a, side0 + a + d, 'io');
     // 让开：重心先往左脚一沉，右脚迈，身子跟过去，左脚收；两步。袍摆慢半拍
@@ -172,22 +173,22 @@ export default {
       const bow = win(t, se0 - 0.45, se1 + 0.42, 0.5), look = at(t, 0.5, 0.95) * (1 - win(t, se0 - 0.5, se1 + 0.25, 0.3));
       w.at(F.x, F.y, F.z).turn(258); idle(w, t, 0.4); if (sh === 1) { w.at(1.56, F.y, -7.16).face([1.22, 0, -8.3]).pose('squat').arm('R', { p: V(1.06, F.y + 0.44, -7.66), space: 'world', pole: [1, -0.6, 0], fingers: [-0.2, -0.5, 0.8], palm: [0, -1, -0.2], hand: 'point' }); } else w.lean([26 * bow, 0, 0]).hips([0, -0.10 * bow, -0.10 * bow]); w.gaze(A.seatLamp, 1 - at(t, 0.5, 0.95)).gaze(A.seatLamp, bow).gaze(y.point('head'), look); w.head({ roll: 7 * win(t, 0.7, L.end, 0.3) }); w.mood('平静').expr({ smile: 0.4 * win(t, 0.6, L.end, 0.25), brow: 0.25, squint: 0.3 * at(t, L.end, L.end + 0.4), blink: Math.max(blink(t, 0.55), blink(t, L.end + 0.1, 0.22)) }); c.say(w, '悟空');
       if (sh === 3) w.face([A.seatLamp.x, 0, A.seatLamp.z]);
-    } else pitchUp(c, w, { t, F, cD, thr, hitT, A });
+    } else pitchUp(c, w, { t, F, cD, thr });
     // —— 棍出手以后
-    if (t >= thr) { const P = clamp((t - thr) / (hitT - thr)), a = V(F.x + 0.42, F.y + 2.3, F.z + 0.55), b = V(0, 27, -5.5), d = b.clone().sub(a).normalize(), len = lerp(3.4, 8, P), m = a.clone().lerp(b, P); if (t > hitT) m.addScaledVector(d, (t - hitT) * 70); if (t < hitT + 1.2) c.fx('ruyi', { from: m, to: m.clone().addScaledVector(d, len), thick: lerp(2.6, 6, P), flow: 1, gold: 1 }); }
+    if (t >= thr) { const P = clamp((t - thr) / (hitT - thr)), a = V(F.x + 0.30, F.y + 1.75, F.z + 0.72), b = V(0, 27, -5.5), d = b.clone().sub(a).normalize(), len = lerp(3.3, 8, P), m = a.clone().lerp(b, P ** 1.25); if (t > hitT) m.addScaledVector(d, (t - hitT) * 70); if (t < hitT + 1.2) c.fx('ruyi', { from: m, to: m.clone().addScaledVector(d, len), thick: lerp(3.1, 6, P), flow: 1, gold: 1 }); }
     // —— 镜头
     if (sh === 0) { cv(c, mixCam({ p: [-1.20, 2.86, -5.52], l: [0.58, 3.42, -7.33], fov: 25 }, { p: [-1.35, 2.92, -5.45], l: [0.42, 3.40, -7.55], fov: 24 }, at(t, 0, rc, 'lin'))); c.focus(w.point('eye'), 0.4); }
     else if (sh === 1) { cv(c, mixCam({ p: [2.72, 2.44, -8.95], l: [1.22, 2.465, -7.62], fov: 26 }, { p: [2.62, 2.42, -9.02], l: [1.20, 2.445, -7.66], fov: 23.5 }, at(t, se0, se1, 'lin'))); c.focus(w.point('eye'), 0.35); }
     else if (sh === 2) { cv(c, mixCam({ p: [-2.55, 2.72, -4.05], l: [0.20, 3.10, -7.7], fov: 27 }, { p: [-2.65, 2.55, -3.85], l: [0.10, 3.55, -7.6], fov: 30 }, at(t, push, side0, 'io'))); c.focus(y.point('head'), 0.25); }
     else if (sh === 3) { cv(c, mixCam({ p: [1.5, 2.15, 12.6], l: [-0.35, 3.0, -8], fov: 21 }, { p: [1.4, 2.15, 12.2], l: [-0.35, 3.0, -8], fov: 21 }, at(t, cC, cD, 'lin'))); c.focus(y.point('head'), 0.35); }
     else if (sh === 4) { const K0 = { p: [3.45, 3.02, -4.05], l: [1.28, 3.16, -6.62], fov: 21 }; cv(c, mixCam(K0, { p: [3.62, 2.28, -3.52], l: [0.92, 2.96, -6.60], fov: 32.5 }, at(t, cD + 0.26, thr - 0.25, 'io'))); c.focus(w.point('eye'), 0.5); }
-    else if (t < hitT + 0.15) cv(c, mixCam({ p: [3.62, 2.28, -3.52], l: [0.92, 2.96, -6.60], fov: 32.5 }, q.d, at(t, thr + 0.05, hitT - 0.02, 'io')));
+    else if (t < hitT + 0.15) cv(c, mixCam({ p: [3.62, 2.28, -3.52], l: [0.92, 2.96, -6.60], fov: 32.5 }, q.d, at(t, cE - 0.02, hitT - 0.02, 'io')));
     else c.view(q.d, q.e, at(t, hitT + 0.15, c.dur + 1.5, 'io'));
-    c.shake(0.5 * hit(t, hitT, 3.2)); c.bang(hitT, 0.12, 7); if (t > hitT) c.flash(0.16 * Math.exp(-(t - hitT) * 12), [1, 0.95, 0.82]); c.post({ radial: 0.09 * win(t, thr + 0.05, hitT + 0.05, 0.12) });
+    c.shake(0.5 * hit(t, hitT, 3.2)); c.bang(hitT, 0.12, 7); if (t > hitT) c.flash(0.16 * Math.exp(-(t - hitT) * 12), [1, 0.95, 0.82]); c.post({ radial: 0.09 * win(t, cE + 0.03, hitT + 0.05, 0.12) });
     // —— 光：座下那盏灯从下往上；掷棒时殿里先暗一口气，人只剩剪影
     c.shadow([0.3, 3.2, sh === 3 ? -4 : -7], sh === 3 ? 9 : 4); c.light(0, [0.42, 2.25, -6.95], 0xfff0cf, near ? 3.2 * lampK : 1.6 + 2.2 * bare, 5); c.light(1, [0, 3.0, -7.2], 0xfff0cf, sh === 3 ? 26 * bare : 0, 16);
     if (sh === 1) { c.key({ dir: [-0.30, -0.42, -0.85], col: 0xffe6b8, int: 0.9 + 2.6 * beat, shadow: 0 }); c.hemi({ int: 0.16 }); c.fill({ int: 0.05 }); c.look({ env: { k: 0.10 } }); c.post({ exposure: 0.9, con: 1.2 }); /* 主光就是那盏灯：从座里往外往上，玉板自己吃不到，桃影才透得出来 */ c.rim({ col: 0xfff0d2, int: 0.8 }); c.shadow([1.4, 2.5, -7.4], 1.6); s.set({ seatLamp: 0.10 + 0.12 * beat }, c); c.light(0, [1.42, 2.22, -7.86], 0xffeac2, 0.12, 3.2); c.light(3, [0, 0, 0], 0, 0, 1); }
-    if (sh === 4) { const d = at(t, cD + 0.35, thr - 0.2); c.post({ exposure: lerp(1.0, 0.86, d), con: lerp(1.16, 1.34, d) }); c.fill({ int: lerp(0.35, 0.04, d) }); c.hemi({ int: lerp(0.95, 0.10, d) }); c.key({ int: lerp(1.1, 0.0, d) }); c.look({ env: { k: lerp(0.4, 0.06, d) } }); c.rim({ col: 0xfff0d2, int: 1.6 * d, dir: [-0.5, 0.4, -1], p: 2.6 }); c.light(0, [0.42, 2.25, -6.95], 0xfff0cf, lerp(1.8, 0.3, d), 5); s.set({ seatLamp: lerp(2.4, 3.6, d) }, c); }
+    if (sh === 4) { const d = at(t, cD + 0.35, thr - 0.2); c.post({ exposure: lerp(1.0, 0.86, d), con: lerp(1.16, 1.34, d) }); c.fill({ int: lerp(0.35, 0.04, d) }); c.hemi({ int: lerp(0.95, 0.10, d) }); c.key({ int: lerp(1.1, 0.0, d) }); c.look({ env: { k: lerp(0.4, 0.06, d) } }); c.rim({ col: 0xfff0d2, int: 1.6 * d, dir: [-0.5, 0.4, -1], p: 2.6 }); c.light(0, [0.42, 2.25, -6.95], 0xfff0cf, lerp(1.8, 0.3, d), 5); s.set({ seatLamp: lerp(2.4, 3.6, d) }, c); const e = w.point('eye'); c.light(1, [e.x + 0.95, e.y + 0.05, e.z + 0.75], 0xffe6bd, 1.5 * d, 2.2); /* 身子留给剪影，脸前给一口暖光：咬着的牙、抬着的眼要看得见 */ }
   },
 
   // 6-7　都回家去。9.8 秒，一口气

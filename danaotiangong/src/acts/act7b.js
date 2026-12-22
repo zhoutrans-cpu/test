@@ -253,7 +253,7 @@ export default {
     // 取核：手从膝上摸到耳后（不用看），捏下来，拿到面前，摊开
     const T1 = half + 0.02, T2 = T1 + 0.42, T3 = T2 + 0.62, hold = at(t, T2 + 0.06, T3, 'io'); w.arm('R', { space: 'head', p: [1.0, 0.02, -0.34], pole: [1, -0.3, -0.2], fingers: [-0.5, 0.7, -0.4], palm: [-0.9, 0, 0.2], hand: 'pinch2' }, at(t, T1, T2, 'io') * (1 - hold));
     const HP = V(-0.12, 0.62, 0.50); if (hold > 0) { w.arm('R', { p: HP.clone(), space: 'world', pole: [1, -1, -0.1], fingers: [0.10, 0.06, 1], palm: [0.05, 1, -0.06], hand: 'palm' }, hold); w.hand('R', 'relax', hold * 0.35); }
-    const off = t > T2 + 0.02; w.he(off ? 'palmR' : 'ear', off ? 1.5 : 1); if (hold > 0) w.gaze(w.point('palmR').clone(), at(t, T2 + 0.25, T3 + 0.05), { head: 0.8, chest: 0.2 });
+    const off = t > T2 + 0.02; w.he(off ? 'palmR' : 'ear'); if (hold > 0) w.gaze(w.point('palmR').clone(), at(t, T2 + 0.25, T3 + 0.05), { head: 0.8, chest: 0.2 });
     c.say(w, '悟空');
     const e = w.point('eye').clone(), pl = w.point('palmR').clone(); s.set({ eyes: { from: e, to: e.clone().addScaledVector(w.dir('head'), 3), k: 0 } }); c.fx('a7b_yan', { e: eyesOf(w), r: 0.09, k: 0.4 * (1 - 0.5 * hold) });
     c.key({ dir: [-0.35, 0.8, 0.55], col: 0xf0dcb8, int: 2.0 }).fill({ dir: [0.7, 0.2, 0.6], col: 0x5468a8, int: 0.12 }).hemi({ int: 0.10 }).rim({ col: 0x8fb4ff, int: 0.35, dir: [0.8, 0.1, -0.7], p: 3 }).light(3, w.point('head').clone().add(V(-0.45, 0.35, 0.85)), 0xece8f2, 1.7, 1.7);

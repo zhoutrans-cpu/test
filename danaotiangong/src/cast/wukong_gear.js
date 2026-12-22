@@ -13,6 +13,7 @@ import { INDEX } from '../lib/skeleton.js';
 import * as K from './kit.js';
 import bin from '../assets/mesh/wukong_gear.bin';
 import { ZHU_GLSL, YUNLEI, zhuTex } from '../sets/kit/dinghai.js';
+import { pitWhole, pitMat } from '../sets/kit/peachsprout.js';
 
 const D = Math.PI / 180, F = (x) => ({ value: x }), V2 = (a) => new THREE.Vector2(a[0], a[1]);
 const ss = (a, b, x) => smooth(clamp((x - a) / (b - a)));
@@ -282,13 +283,15 @@ export function gear(stage, base = {}) {
     // 围巾的飘带不许钻进头发、翻上冠去：头本来有一个球，再给冠补一截
     { const b = new THREE.Box3().setFromBufferAttribute(geos.guan.attributes.position), cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, r = (b.max.x - b.min.x) * 0.30, cap = { i: w.caps.find((c) => c.a === w.hc).i, a: [cx, b.min.y + r * 0.8, cz], b: [cx, b.max.y - r * 0.5, cz], ra: r, rb: r * 0.7, A: [0, 0, 0], B: [0, 0, 0] }; w.caps.push(cap); for (const k of ['jinL', 'jinR', 'jinLb', 'jinRb']) w.strands[k]?.caps.push(cap); }
     const hat = makeHat(); w.attach('head', hat.root); let hatOn = false, hatO = {};
-    const heG = strip(G.he), heM = K.jadeMat({ color: 0x7a4424, rough: 0.55, bake: false, sss: 0x3a1408, freq: 260 }), pits = {};
-    const pit = (k, bone, pos, rot, sc = 1.15) => { const m = mesh(heG, heM); m.scale.setScalar(sc); m.rotation.set(...rot); const h = new THREE.Group(); h.add(m); w.attach(bone, h, { pos }); pits[k] = h; };
-    const es = def.sockets?.earR?.pos || [-0.148, 1.352, -0.03]; pit('ear', 'head', [es[0] - 0.034, es[1] + 0.006, es[2] - 0.034], [0.3, 0, 0.5], 1.3);
-    const g = w.R.armR.grip; pit('palmR', 'handR', def.sockets?.palmR?.pos || [J.handR[0] + g[0] * 0.86, J.handR[1] + g[1] * 0.86, J.handR[2] + g[2]], [0.4, 0, 0.75]);
+    // 桃核：和 4-3 咬出来的、7-5 掌心里的、8-3 冒芽的是同一颗（同形同料，半长 HE 米）。耳边那颗的位置、躺法照 4-4 他别上去的那一下：右耳前上沿，露半颗在外头，正面看得见
+    const HE = 0.0364, heG = pitWhole(56, 40), heM = pitMat(), pits = {}; heM.userData.u.uSz.value = HE; heM.userData.u.uWet.value = 0.3; heM.userData.u.uEm.value = 0.5;
+    const pit = (k, bone, pos, rot, sc = 1) => { const m = mesh(heG, heM); m.userData.lod = false; m.scale.setScalar(HE * sc); m.rotation.copy(rot); const h = new THREE.Group(); h.add(m); w.attach(bone, h, { pos }); pits[k] = h; };
+    const es = def.sockets?.earR?.pos || [-0.148, 1.352, -0.03], eX = new THREE.Vector3(-0.5, 0, 1).normalize(), eY = new THREE.Vector3(-0.55, 0.8, 0).addScaledVector(eX, -0.55 * 0.5 / Math.hypot(0.5, 1)).normalize();
+    pit('ear', 'head', [es[0] - 0.034, es[1] + 0.050, es[2] + 0.030], new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(eX, eY, new THREE.Vector3().crossVectors(eX, eY))));
+    const g = w.R.armR.grip; pit('palmR', 'handR', def.sockets?.palmR?.pos || [J.handR[0] + g[0] * 0.86, J.handR[1] + g[1] * 0.86, J.handR[2] + g[2]], new THREE.Euler(0.4, 0, 0.75), 0.69); // 掌心里那颗和 7-5 近景一样大
     /** 官帽。on 戴上；turn 左右转角度；lift 0..1 右眼前的帽檐被扒开；flap 帽翅扇动角度；drop 离落到肩还差几米；lift 时右手两指自动搭到檐口，hand:false 不搭。写在 pose() 之后 */
     w.hat = (o = {}) => { hatO = o; hatOn = o.on !== false && o.on !== 0; hat.root.visible = hatOn; if (hatOn) { hat.set(o); if (!(o.drop > 0.12)) w.hide('guan', 'zhu', 'guanw', 'zhuw', 'lockM', 'kmao'); const k = ss(0, 0.6, o.lift || 0); if (k > 0 && o.hand !== false) w.arm('R', { p: w.point('maoyan'), space: 'world', pole: [1, -0.8, 0.3], fingers: [0.05, 0.98, 0.05], palm: [-0.75, 0, -0.65], hand: [10, 12, 16, 34, 52, 84, 96, 3] }, k); } return w; };
-    /** 桃核放哪：'ear' 右耳后 / 'palmR' 右掌心 / false 收起；k 大小 */
+    /** 桃核放哪：'ear' 别在右耳上沿 / 'palmR' 右掌心 / false 收起；k 大小（1 = 全片同一颗的真实大小，不用再放大） */
     w.he = (where = 'ear', k = 1) => { for (const q in pits) { pits[q].visible = q === where; pits[q].scale.setScalar(Math.max(k, 1e-3)); } return w; };
     const r0 = w.reset.bind(w); w.reset = () => { r0(); w.hat({ on: false }); w.he(false); props.staff.userData.reset(); return w; }; w.reset();
   }
