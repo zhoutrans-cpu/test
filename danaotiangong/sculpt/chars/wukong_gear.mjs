@@ -16,7 +16,7 @@ export default ({ fast }) => {
   // ═══════════════════════ 凤翅紫金冠
   const skull = S.ellipsoid([HD * 0.4, HD * 0.43, HD * 0.42], [0, 1.3702, -0.0065]);
   const ringAt = (yf, yb, r, n = 40) => range(n, (i) => { const a = (i / n) * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), y = yb + (yf - yb) * (0.5 + 0.5 * c), k = Math.sqrt(Math.max(0, 1 - ((y - 1.3702) / (HD * 0.43)) ** 2)); return [s * (HD * 0.4 * k + r), y, -0.0065 + c * (HD * 0.42 * k + r)]; });
-  const band = S.union(0.002, S.tube(ringAt(1.438, 1.412, 0.015), [[0.0035, 0.0115]], { closed: true, seg: 120, up: [0, 1, 0] }), S.tube(ringAt(1.4485, 1.4225, 0.0155), 0.0034, { closed: true, seg: 120 }), S.tube(ringAt(1.4275, 1.4015, 0.017), 0.0034, { closed: true, seg: 120 }));
+  const band = S.union(0.002, S.tube(ringAt(1.451, 1.414, 0.015), [[0.0035, 0.0115]], { closed: true, seg: 120, up: [0, 1, 0] }), S.tube(ringAt(1.4615, 1.4245, 0.0155), 0.0034, { closed: true, seg: 120 }), S.tube(ringAt(1.4405, 1.4035, 0.017), 0.0034, { closed: true, seg: 120 }));
   // 如意云头：三朵云瓣，里低外高，两边各卷一道涡
   const disc = (x, y, r) => S.cylinder(r, 0.06, 0, [x, y, 0], [90, 0, 0]);
   const cloud2 = (s) => S.union(0.006 * s, disc(0, 0.026 * s, 0.021 * s), disc(0.029 * s, 0.001 * s, 0.0185 * s).mirrorX(), disc(0, -0.006 * s, 0.021 * s), S.extrude([[0, 0.074 * s], [0.012 * s, 0.05 * s], [0.017 * s, 0.03 * s], [-0.017 * s, 0.03 * s], [-0.012 * s, 0.05 * s]], 0.06, { smooth: false }));
@@ -29,9 +29,9 @@ export default ({ fast }) => {
     S.torus(0.0142, 0.0022, [0, 0.012, 0.0095], [90, 0, 0]), S.cylinder(0.0135, 0.008, 0.001, [0, 0.012, 0.007], [90, 0, 0]),
     ...range(8, (i) => { const a = (i / 8) * Math.PI * 2; return S.sphere(0.0019, [Math.cos(a) * 0.0176, 0.012 + Math.sin(a) * 0.0176, 0.0093]); }),
     S.tube([[0, 0.034, 0.008], [0, 0.05, 0.0085], [0, 0.07, 0.006], [0, 0.086, 0.002]], [0.0016, 0.003, 0.0022, 0.0008]),
-  ).rot(0, 180, 0).rot(0, 0, 90).bend(0.119).rot(0, 0, -90).rot(0, 180, 0).rot(-13, 0, 0).at(0, 1.444, 0.124);
+  ).rot(0, 180, 0).rot(0, 0, 90).bend(0.119).rot(0, 0, -90).rot(0, 180, 0).scale(0.85).rot(-17, 0, 0).at(0, 1.4605, 0.1205); // 云头缩一成半、抬到箍上沿：下面要让出眉毛的地方
   // 凤翅：七根长羽扇开，羽尖往上卷；外面再压一层短羽，根部收成一个涡
-  const wa = v3.norm([0.3, 0.95, -0.05]), wb0 = v3.norm([0.78, 0.02, -0.62]), wn = v3.norm(v3.cross(wb0, wa)), wb = v3.cross(wa, wn), sgn = v3.dot(wb, wb0) < 0 ? -1 : 1, root = [0.128, 1.44, 0.034], wp = (a, b, n = 0) => root.map((v, i) => v + wa[i] * a + wb[i] * b * sgn + wn[i] * n);
+  const wa = v3.norm([0.3, 0.95, -0.05]), wb0 = v3.norm([0.78, 0.02, -0.62]), wn = v3.norm(v3.cross(wb0, wa)), wb = v3.cross(wa, wn), sgn = v3.dot(wb, wb0) < 0 ? -1 : 1, root = [0.127, 1.446, 0.034], wp = (a, b, n = 0) => root.map((v, i) => v + wa[i] * a + wb[i] * b * sgn + wn[i] * n);
   // 每根羽：起势朝外，弯上去，羽尖再往外一挑
   const arc = (t0, t1, t2, L, off, n, m = 9, u0 = 0, u1 = 1) => { const P = []; let a = off[0], b = off[1]; const N = 48; for (let i = 0; i <= N; i++) { const u = i / N; P.push(wp(a, b, n + 0.05 * L * u * u)); const th = (u < 0.62 ? S.lerp(t0, t1, sstep(0, 0.62, u)) : S.lerp(t1, t2, sstep(0.62, 1, u))) * Math.PI / 180; a += Math.sin(th) * L / N; b += Math.cos(th) * L / N; } return range(m, (i, u) => P[Math.round(N * (u0 + (u1 - u0) * u))]); };
   const NF = 6, spec = (u) => [4 + 62 * u, 52 + 44 * u, 14 + 48 * u, 0.098 + 0.104 * Math.pow(u, 0.9), [0.004 + 0.008 * u, 0.012 * (1 - u) + 0.002]], spec2 = (u) => [10 + 52 * u, 50 + 40 * u, 24 + 40 * u, 0.056 + 0.05 * u, [0.006, 0.004]];
@@ -48,9 +48,11 @@ export default ({ fast }) => {
   const pipeB = [0.027, 1.524, -0.036], pipeD = v3.norm([0.26, 0.93, -0.26]);
   const topc = S.union(0.001, dome, ribs, ...petals, S.torus(0.0575, 0.0036, [0, -0.005, 0])).rot(-4, 0, 0).at(cc);
   const pipes = S.union(0.001, S.capsule(pipeB, v3.add(pipeB, pipeD, 0.03), 0.0062), S.torus(0.0066, 0.0021, [0, 0, 0]).rot(S.basis ? [0, 0, 0] : [0, 0, 0]).rot(-15.6, 0, -15.6).at(v3.add(pipeB, pipeD, 0.032)), S.sphere(0.0105, v3.add(pipeB, pipeD, 0.004))).mirrorX();
-  const strut = (az, y0, y1) => { const s = Math.sin(az), c = Math.cos(az); return S.tube(range(5, (i, u) => { const y = y0 + (y1 - y0) * u, k = Math.sqrt(Math.max(0, 1 - ((y - 1.3702) / (HD * 0.43)) ** 2)); return [s * (HD * 0.4 * k + 0.014), y, -0.0065 + c * (HD * 0.42 * k + 0.014)]; }), [[0.0075, 0.0022], [0.0055, 0.0022], [0.0075, 0.0022]], { up: [s, 0.6, c] }); };
-  const guan = S.union(0.0015, band, plaque, wing, topc, pipes, strut(0, 1.446, 1.482), strut(0.95, 1.44, 1.482), strut(-0.95, 1.44, 1.482), strut(Math.PI * 0.8, 1.42, 1.48), strut(-Math.PI * 0.8, 1.42, 1.48));
-  const pearl = v3.add([0, 1.444, 0.124], [0, 0.012 * Math.cos(-0.227) + 0.013 * Math.sin(0.227), 0.013 * Math.cos(0.227) - 0.012 * Math.sin(0.227)]);
+  const strut = (az, y0, y1, off = 0.026) => { // 金梁架空一指：毛从底下穿过去，梁才不会半截埋在毛里
+    const s = Math.sin(az), c = Math.cos(az); return S.tube(range(5, (i, u) => { const y = y0 + (y1 - y0) * u, k = Math.sqrt(Math.max(0, 1 - ((y - 1.3702) / (HD * 0.43)) ** 2)); return [s * (HD * 0.4 * k + off), y, -0.0065 + c * (HD * 0.42 * k + off)]; }), [[0.008, 0.0026], [0.006, 0.0026], [0.008, 0.0026]], { up: [s, 0.6, c] }); };
+  const crownSeat = S.torus(0.083, 0.0052, [0, 0, 0]).add(S.torus(0.0755, 0.0036, [0, 0.0065, 0]), 0.002).rot(-5, 0, 0).at(0, 1.4685, -0.014); // 冠座：小冠底下大一圈的金环，把小冠和箍连成一顶
+  const guan = S.union(0.0015, band, plaque, wing, topc, pipes, crownSeat, strut(0, 1.456, 1.47), strut(0.95, 1.446, 1.47), strut(-0.95, 1.446, 1.47), strut(Math.PI * 0.8, 1.424, 1.468), strut(-Math.PI * 0.8, 1.424, 1.468));
+  const pearl = v3.add([0, 1.4605, 0.1205], [0, 0.0102 * Math.cos(0.297) + 0.011 * Math.sin(0.297), 0.011 * Math.cos(0.297) - 0.0102 * Math.sin(0.297)]);
 
   // ═══════════════════════ 桃核
   const he = S.ellipsoid([0.0098, 0.0135, 0.0072]).add(S.cone(0.004, 0.0006, 0.008, 0.0004, [0, 0.0145, 0]), 0.004).displace((x, y, z) => { const n = S.noise(x * 420, y * 260, z * 420), m = S.noise(x * 900 + 7, y * 500, z * 900); return -0.0016 * Math.pow(1 - Math.abs(n), 5) - 0.0008 * Math.pow(1 - Math.abs(m), 4); }, 0.002).stroke([[0, 0.013, 0.004], [0.0005, 0, 0.0085], [0, -0.012, 0.004]], 0.0015, -0.001, { sharp: true });
@@ -111,11 +113,11 @@ export default ({ fast }) => {
   const lameM2 = (x, y, z) => { const [a, b, c] = toP(x, y, z), r = Math.hypot(a, c); for (const [r0, r1, h, y0] of pbL) { const t = (y0 + h / 2 - b) / h; if (t > 0.02 && t < 0.86) { const rr = r0 + (r1 - r0) * t; if (Math.abs(r - rr) < 0.0016 && c > -0.017) return 1; } } return 0; };
   // 护腕：前臂上的一节，两头金箍，面上卷云
   const fY = v3.mul(foreD, -1), f0 = v3.norm([-foreD[1], foreD[0], 0.15]), fZ = v3.norm(v3.add(f0, fY, -v3.dot(f0, fY))), fX = v3.cross(fY, fZ), MF = cols(fX, fY, fZ), foreL = v3.len(v3.sub(J.handL, J.foreL));
-  const wb2 = S.lathe([[0.0502, -0.03], [0.0545, -0.03], [0.0515, -0.075], [0.0445, -0.13], [0.0385, -0.185], [0.0338, -0.236], [0.0298, -0.236], [0.0335, -0.185], [0.0405, -0.13], [0.0475, -0.075]], { round: 0.0006 });
-  const wristV = (y, a0, r, turns) => S.tube(range(20, (i, u) => { const a = (a0 + turns * 360 * u) * Math.PI / 180, q = r * Math.pow(1 - u, 0.8) + 0.0015, th = Math.cos(a) * q / 0.047, yy = y + Math.sin(a) * q, R0 = S.lerp(0.0545, 0.0372, sstep(-0.03, -0.236, yy)); return [Math.sin(th) * (R0 + 0.0008), yy, Math.cos(th) * (R0 + 0.0008)]; }), [0.0018, 0.0015, 0.0022]);
-  const wrist = S.union(0.0008, wb2, S.torus(0.0538, 0.0042, [0, -0.032, 0]), S.torus(0.0341, 0.0038, [0, -0.234, 0]), S.torus(0.0425, 0.0024, [0, -0.155, 0]), S.torus(0.0415, 0.0024, [0, -0.163, 0]), wristV(-0.098, 40, 0.021, 1.5), wristV(-0.072, 220, 0.015, 1.3), wristV(-0.2, 40, 0.014, 1.3), S.extrude([[0, 0.034], [0.017, 0.008], [0.02, -0.012], [-0.02, -0.012], [-0.017, 0.008]], 0.006, { smooth: true, round: 0.0016, curve: 0.05 }).rot(10, 0, 0).at(0, -0.02, 0.0545)).rot(MF).at(J.foreL);
+  const wb2 = S.lathe([[0.0452, -0.078], [0.0492, -0.078], [0.0475, -0.1], [0.0445, -0.13], [0.0385, -0.185], [0.0338, -0.236], [0.0298, -0.236], [0.0335, -0.185], [0.0405, -0.13], [0.0435, -0.1]], { round: 0.0006 });
+  const wristV = (y, a0, r, turns) => S.tube(range(20, (i, u) => { const a = (a0 + turns * 360 * u) * Math.PI / 180, q = r * Math.pow(1 - u, 0.8) + 0.0015, th = Math.cos(a) * q / 0.047, yy = y + Math.sin(a) * q, R0 = S.lerp(0.0545, 0.0372, sstep(-0.05, -0.236, yy)); return [Math.sin(th) * (R0 + 0.0008), yy, Math.cos(th) * (R0 + 0.0008)]; }), [0.0018, 0.0015, 0.0022]);
+  const wrist = S.union(0.0008, wb2, S.torus(0.0486, 0.004, [0, -0.08, 0]), S.torus(0.0341, 0.0038, [0, -0.234, 0]), S.torus(0.0425, 0.0024, [0, -0.155, 0]), S.torus(0.0415, 0.0024, [0, -0.163, 0]), wristV(-0.122, 40, 0.018, 1.5), wristV(-0.2, 40, 0.014, 1.3), S.extrude([[0, 0.034], [0.017, 0.008], [0.02, -0.012], [-0.02, -0.012], [-0.017, 0.008]], 0.006, { smooth: true, round: 0.0016, curve: 0.05 }).scale(0.85).rot(10, 0, 0).at(0, -0.072, 0.0492)).rot(MF).at(J.foreL);
   const toF = (x, y, z) => { const p = v3.sub([Math.abs(x), y, z], J.foreL); return [v3.dot(p, fX), v3.dot(p, fY), v3.dot(p, fZ)]; };
-  const wristM2 = (x, y, z) => { const [a, b, c] = toF(x, y, z), r = Math.hypot(a, c); if (b > -0.04 || b < -0.228 || Math.abs(b + 0.159) < 0.0075) return 0; const pf = [[-0.03, 0.0545], [-0.075, 0.0515], [-0.13, 0.0445], [-0.185, 0.0385], [-0.236, 0.0338]]; let k = 0; while (k < 3 && b < pf[k + 1][0]) k++; const t = (b - pf[k][0]) / (pf[k + 1][0] - pf[k][0]), rr = pf[k][1] + (pf[k + 1][1] - pf[k][1]) * t; return r < rr + 0.0011 ? 1 : 0; };
+  const wristM2 = (x, y, z) => { const [a, b, c] = toF(x, y, z), r = Math.hypot(a, c); if (b > -0.086 || b < -0.228 || Math.abs(b + 0.159) < 0.0075) return 0; const pf = [[-0.078, 0.0492], [-0.1, 0.0475], [-0.13, 0.0445], [-0.185, 0.0385], [-0.236, 0.0338]]; let k = 0; while (k < 3 && b < pf[k + 1][0]) k++; const t = (b - pf[k][0]) / (pf[k + 1][0] - pf[k][0]), rr = pf[k][1] + (pf[k + 1][1] - pf[k][1]) * t; return r < rr + 0.0011 ? 1 : 0; };
   const BK = [0, 0.776, 0.1205], buckle = S.union(0.001, S.cylinder(0.033, 0.008, 0.002, [0, 0, 0], [90, 0, 0]).scale([1.2, 1, 1]), beast(0.029, [1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0.002, 0.005]), S.torus(0.033, 0.0032, [0, 0, 0.002], [90, 0, 0]).scale([1.2, 1, 1])).rot(-4, 0, 0).at(BK);
   const jinS = S.union(0, front, backP, straps, wrist.mirrorX(), buckle);
   const torR = R.torso.compile(); torR.all(); const dT = (x, y, z) => torR.f(x, y, z);

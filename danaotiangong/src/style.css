@@ -1,7 +1,7 @@
 /* 颜料：墨、泥金、蛤白、石青。橘红是家里那盏灯专用，界面里一处都不用 */
 :root { --ink: #08070c; --gold: #dfb566; --gold-hi: #f8e6b8; --shell: #efe6d2; --dim: #a79d8c; --line: rgba(223, 181, 102, .28); --got: rgba(239, 230, 210, .2);
   --brush: "DNbrush", "Xingkai SC", "STXingkai", "KaiTi", "Kaiti SC", serif; --head: "DNhead", "Songti SC", "STSong", "SimSun", serif; --text: "DNtext", "Songti SC", "STSong", "SimSun", serif;
-  --ease: cubic-bezier(.22, .8, .24, 1); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --st: env(safe-area-inset-top, 0px); }
+  --t: clamp(13.5px, 1.9vh, 21px); --ease: cubic-bezier(.22, .8, .24, 1); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --st: env(safe-area-inset-top, 0px); }
 * { box-sizing: border-box; margin: 0; }
 /* 底色用纯黑：片子黑场时，上下黑边和画面才连成一片 */
 html, body { height: 100%; background: #000; color: var(--shell); overflow: hidden; -webkit-tap-highlight-color: transparent; }
@@ -14,13 +14,21 @@ svg { display: block; width: 100%; height: 100%; fill: currentColor; }
 [hidden] { display: none !important; }
 
 /* 画面 */
-#film { position: absolute; left: 0; top: 0; overflow: hidden; background: #000; }
+#film { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+body.is-slide #film { transition: left .5s var(--ease), top .5s var(--ease), width .5s var(--ease), height .5s var(--ease); }
 #view { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.6s var(--ease); }
 body.has-view #view { opacity: 1; }
 body.is-ready:not(.is-title) #view { transition-duration: .3s; }
 body.is-paused #view { cursor: grab; }
 body.is-paused #view:active { cursor: grabbing; }
 body.is-quiet, body.is-quiet #view { cursor: none; }
+
+/* 三维画面出来之前的头几秒：先有夜色、几颗星，和家里那盏灯——它就亮在画面里太阳将要出现的地方，等画面浮上来，正好叠住 */
+#film::before, #film::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 1.8s var(--ease); pointer-events: none; }
+#film::before { background: radial-gradient(circle at 61.8% 71.7%, rgba(214,226,255,0.75) 0, transparent 1.7px), radial-gradient(circle at 73.0% 88.7%, rgba(214,226,255,0.36) 0, transparent 1.3px), radial-gradient(circle at 92.6% 63.0%, rgba(214,226,255,0.80) 0, transparent 1.0px), radial-gradient(circle at 47.0% 25.2%, rgba(214,226,255,0.62) 0, transparent 1.4px), radial-gradient(circle at 3.3% 22.4%, rgba(214,226,255,0.49) 0, transparent 1.6px), radial-gradient(circle at 75.5% 17.0%, rgba(214,226,255,0.75) 0, transparent 1.0px), radial-gradient(circle at 61.3% 13.9%, rgba(214,226,255,0.35) 0, transparent 1.6px), radial-gradient(circle at 22.1% 22.3%, rgba(214,226,255,0.84) 0, transparent 1.6px), radial-gradient(circle at 29.8% 92.4%, rgba(214,226,255,0.62) 0, transparent 1.4px), radial-gradient(circle at 21.7% 90.5%, rgba(214,226,255,0.70) 0, transparent 1.7px), radial-gradient(circle at 87.8% 30.1%, rgba(214,226,255,0.53) 0, transparent 1.0px), radial-gradient(circle at 16.0% 8.1%, rgba(214,226,255,0.50) 0, transparent 1.4px), radial-gradient(circle at 2.3% 65.7%, rgba(214,226,255,0.52) 0, transparent 1.1px), radial-gradient(circle at 80.6% 47.2%, rgba(214,226,255,0.51) 0, transparent 1.3px), radial-gradient(circle at 69.6% 7.4%, rgba(214,226,255,0.84) 0, transparent 0.9px), radial-gradient(circle at 74.0% 81.4%, rgba(214,226,255,0.36) 0, transparent 1.5px), radial-gradient(circle at 37.2% 56.4%, rgba(214,226,255,0.35) 0, transparent 0.9px), radial-gradient(circle at 19.4% 91.8%, rgba(214,226,255,0.45) 0, transparent 1.5px), radial-gradient(circle at 91.2% 90.6%, rgba(214,226,255,0.52) 0, transparent 1.2px), radial-gradient(circle at 52.4% 74.9%, rgba(214,226,255,0.40) 0, transparent 1.5px), radial-gradient(circle at 78.5% 82.8%, rgba(214,226,255,0.37) 0, transparent 1.7px), radial-gradient(circle at 10.8% 34.0%, rgba(214,226,255,0.66) 0, transparent 1.6px), radial-gradient(circle at 34.6% 88.9%, rgba(214,226,255,0.62) 0, transparent 1.1px), radial-gradient(circle at 32.4% 18.7%, rgba(214,226,255,0.39) 0, transparent 1.0px), radial-gradient(circle at 68.2% 95.7%, rgba(214,226,255,0.43) 0, transparent 0.9px), radial-gradient(circle at 96.7% 52.2%, rgba(214,226,255,0.55) 0, transparent 1.1px), radial-gradient(ellipse 46% 62% at 38% 46%, rgba(24, 52, 118, .6), transparent), radial-gradient(ellipse 30% 46% at 8% 62%, rgba(18, 78, 72, .5), transparent), #03040c; }
+#film::after { --x: 37%; --y: 22.4%; background: radial-gradient(circle at var(--x) var(--y), #ffb070 0, #ff8a48 1.3vh, rgba(255, 122, 60, .42) 2.1vh, rgba(255, 122, 60, .24) 3.6vh, rgba(255, 122, 60, .11) 6.5vh, rgba(255, 122, 60, .035) 11vh, transparent 18vh); }
+body.is-title:not(.has-view) #film::before { opacity: 1; } body.is-title:not(.has-view) #film::after { opacity: 1; animation: lamp 3.6s ease-in-out infinite; }
+@keyframes lamp { 50% { opacity: .72; } }
 
 /* 跳到还没备好的镜头：先收成黑场，稍久才亮出五块小石头，石青石绿朱砂泥金蛤白，备好一成亮一块 */
 body.is-hold #view { opacity: 0; transition-duration: .12s; }
@@ -32,13 +40,28 @@ body.is-hold #wait { opacity: 1; visibility: visible; transition: opacity .8s .7
 #wait i.on + i:not(.on), #wait i:first-child:not(.on) { animation: breath 1.8s ease-in-out infinite; }
 @keyframes breath { 50% { opacity: .8; } }
 
+/* 停住了要看得出是停住的。鼠标在时只闪一下就让开画面；手指点的、切走再回来的，一直淡淡留着，转着看画面时才隐去 */
+#still { position: absolute; left: 50%; top: 50%; width: clamp(62px, calc(var(--fh, 100vh) * .15), 112px); aspect-ratio: 1; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; color: var(--gold-hi); transition: opacity .3s; filter: drop-shadow(0 0 10px rgba(6, 5, 12, .55)); }
+#still circle { fill: rgba(8, 7, 12, .38); stroke: currentColor; stroke-width: 1.6; opacity: .8; }
+body.is-paused #still { animation: still 1.3s ease-out both; } body.is-paused.is-away #still, body.is-paused.has-drawer.is-tight #still { animation: none; opacity: .82; } @media (hover: none) { body.is-paused #still { animation: none; opacity: .72; } } body.is-look #still, body.is-hold #still, body.is-scrub #still { opacity: 0 !important; animation: none !important; }
+@keyframes still { 0%, 45% { opacity: .8; } 100% { opacity: 0; } }
+
+/* 开演的接缝：一整屏家里那盏灯的暖光，往回收成石缝里的一点。颜色照片头推光最后一帧量的——界面里只有这里是橘红，因为它就是那盏灯 */
+#veil { position: absolute; left: -200vmax; top: -200vmax; width: 400vmax; height: 400vmax; border-radius: 50%; background: radial-gradient(circle closest-side, #ffa864 0, #ffa864 38%, #ff8a48 46%, rgba(214, 70, 22, .72) 60%, rgba(120, 26, 8, .3) 78%, transparent 100%); opacity: 0; visibility: hidden; pointer-events: none; will-change: transform, opacity; }
+
 /* 幕名：左侧竖排，自上而下写出来。毛边滤镜贵，所以 .ink 单独成一层、只画一次；每帧只动 .pen 上的遮罩 */
-#card { --s: clamp(34px, calc(var(--fh, 100vh) * .122), 128px); position: absolute; left: clamp(22px, calc(var(--fw, 100vw) * .062), 130px); top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; display: flex; align-items: center; white-space: nowrap; pointer-events: none; opacity: 0; }
+#card { --s: clamp(34px, calc(var(--fh, 100vh) * .122), 128px); --l: clamp(22px, calc(var(--fw, 100vw) * .062), 130px); position: absolute; left: var(--l); top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; display: flex; align-items: center; white-space: nowrap; pointer-events: none; opacity: 0; }
 body.is-title #card, body.is-end #card { visibility: hidden; }
+/* 背后垫一条从左边漫出来的暗影：第三幕的白金大殿上，浅字才站得住；本来就暗的镜头里看不出它 */
+#card::before { content: ""; position: absolute; z-index: -1; left: calc(var(--l) * -1); top: -100vh; bottom: -100vh; width: calc(var(--l) + var(--s) * 4.6); background: linear-gradient(90deg, rgba(8, 7, 12, .86), rgba(8, 7, 12, .74) 34%, rgba(8, 7, 12, .3) 68%, transparent); }
 #card .pen { -webkit-mask-image: linear-gradient(180deg, #000 calc(var(--w, 0%) - 18%), transparent var(--w, 0%)); mask-image: linear-gradient(180deg, #000 calc(var(--w, 0%) - 18%), transparent var(--w, 0%)); }
 #card .ink { will-change: transform; padding: 0 calc(var(--s) * .3) calc(var(--s) * .2); margin: 0 calc(var(--s) * -.3); }
 #card b { display: block; font-family: var(--brush); font-weight: 400; font-size: var(--s); line-height: 1.06; letter-spacing: .02em; color: #fbf0d8; padding: .08em 0 .1em; filter: url(#rough) drop-shadow(0 0 calc(var(--s) * .16) rgba(6, 5, 10, .85)) drop-shadow(0 2px 4px rgba(6, 5, 10, .7)); }
-#card span { order: -1; font-family: var(--head); font-size: max(13px, calc(var(--s) * .2)); line-height: 1; letter-spacing: .5em; color: var(--gold-hi); margin: 0 0 .7em; text-shadow: 0 0 6px var(--ink), 0 0 14px var(--ink), 0 1px 3px var(--ink); opacity: var(--n, 0); }
+#card span { order: -1; font-family: var(--head); font-size: max(17px, calc(var(--s) * .28)); line-height: 1; letter-spacing: .42em; color: var(--gold-hi); margin: 0 0 .7em; text-shadow: 0 0 6px var(--ink), 0 0 14px var(--ink), 0 1px 3px var(--ink); opacity: var(--n, 0); }
+/* 尾声只出两个小字，搁在右上角：画面中间那只老猴在变老，别挡着他 */
+#card.small { left: auto; right: clamp(22px, calc(var(--fw, 100vw) * .062), 130px); top: clamp(20px, calc(var(--fh, 100vh) * .1), 110px); transform: none; }
+#card.small b, #card.small::before { display: none; }
+#card.small span { font-size: max(18px, calc(var(--s) * .34)); margin: 0; }
 
 /* 字幕 */
 #sub { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; pointer-events: none; padding: 0 max(5vw, var(--sl)); text-align: center; line-height: 1.42; letter-spacing: .045em; color: #f6efdf; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .8); }
@@ -51,27 +74,29 @@ body:not(.is-quiet) #sub.over { transform: translateY(calc(var(--up, 0px) * -1))
 
 /* 片头页 */
 #title { position: absolute; inset: 0; padding: 0 calc(clamp(26px, 6.4vw, 124px) + var(--sr)) 0 calc(clamp(24px, 5.4vw, 104px) + var(--sl)); transition: opacity .45s ease, visibility 0s .5s; will-change: opacity; }
-#title::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 34% 74% at 84% 48%, rgba(8, 7, 14, .62), transparent), radial-gradient(ellipse 46% 40% at 8% 100%, rgba(8, 7, 14, .78), transparent); }
+#title::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 34% 74% at 84% 48%, rgba(8, 7, 14, .66), transparent), radial-gradient(ellipse 46% 40% at 8% 100%, rgba(8, 7, 14, .78), transparent); }
 body.is-go #title, body:not(.is-title) #title { opacity: 0; visibility: hidden; pointer-events: none; }
-#title h1 { position: absolute; right: calc(clamp(26px, 7.4vw, 142px) + var(--sr)); top: 50%; transform: translateY(-51%); height: min(80vh, 62vw); font-weight: 400; display: flex; flex-direction: row-reverse; align-items: flex-start; }
+/* 副题与“大闹”两个字齐头齐尾，用泥金，和蛤白的大字分出主次 */
+#title h1 { --h: min(80vh, 62vw); position: absolute; right: calc(clamp(26px, 7.4vw, 142px) + var(--sr)); top: 50%; transform: translateY(-51%); height: var(--h); font-weight: 400; display: flex; flex-direction: row-reverse; align-items: flex-start; }
 #title .big { height: 100%; width: auto; aspect-ratio: 830 / 3170; overflow: visible; filter: drop-shadow(0 0 2.2vh rgba(6, 5, 12, .9)) drop-shadow(0 .3vh .5vh rgba(6, 5, 12, .7)); }
 #title .big .dry { filter: url(#ink); }
-#title .pre { writing-mode: vertical-rl; font-family: var(--head); font-size: min(3.05vh, 2.3vw); line-height: 1; letter-spacing: .58em; color: var(--shell); margin: 1.5em 0 0 .55em; text-shadow: 0 0 8px var(--ink), 0 0 18px var(--ink); }
+#title .pre { writing-mode: vertical-rl; font-family: var(--head); font-size: calc(var(--h) * .0625); line-height: 1; letter-spacing: .15em; color: #ecc67c; margin: calc(var(--h) * .028) 0 0 .34em; text-shadow: 0 0 6px var(--ink), 0 0 16px var(--ink), 0 0 30px var(--ink); }
 #title .go { position: absolute; left: calc(clamp(24px, 5.4vw, 104px) + var(--sl)); bottom: calc(clamp(22px, 7.4vh, 78px) + var(--sb)); display: flex; align-items: center; gap: clamp(16px, 1.9vw, 30px); }
-#start { flex: none; width: clamp(78px, 12.4vh, 112px); aspect-ratio: 1; position: relative; border-radius: 50%; color: var(--gold-hi); transition: transform .5s var(--ease); }
+#start { flex: none; width: clamp(78px, 12.4vh, 142px); aspect-ratio: 1; position: relative; border-radius: 50%; color: var(--gold-hi); transition: transform .5s var(--ease); }
 #start:focus-visible { border-radius: 50%; outline-offset: 6px; }
-#start:disabled { cursor: default; }
 #start circle { fill: none; } #start .track { stroke: rgba(239, 230, 210, .26); stroke-width: 1; fill: rgba(8, 7, 12, .34); transition: fill .4s; }
 #start .arc { stroke: var(--gold-hi); stroke-width: 1.9; stroke-linecap: round; stroke-dasharray: 0 100; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dasharray .4s linear; }
-#start .tri { opacity: .3; transition: opacity .8s; } body.is-ready #start .tri { opacity: 1; }
-@media (hover: hover) { #start:not(:disabled):hover { transform: scale(1.05); } #start:not(:disabled):hover .track { fill: rgba(223, 181, 102, .16); } }
+#start .tri { opacity: .62; transition: opacity .8s; } body.is-wish:not(.is-ready) #start .tri { animation: wish 1.6s ease-in-out infinite; } @keyframes wish { 50% { opacity: .25; } } body.is-ready #start .tri { opacity: 1; }
+@media (hover: hover) { #start:hover { transform: scale(1.05); } #start:hover .track { fill: rgba(223, 181, 102, .16); } }
 #start:active { transform: scale(.97); }
 body.is-ready #start::after { content: ""; position: absolute; inset: 3%; border-radius: 50%; border: 1px solid var(--gold-hi); opacity: 0; animation: ring 3.4s ease-out infinite; }
 @keyframes ring { 0% { transform: none; opacity: .55; } 70%, 100% { transform: scale(1.34); opacity: 0; } }
 .say { text-shadow: 0 0 6px var(--ink), 0 0 16px var(--ink), 0 1px 3px var(--ink); }
-#load { font-family: var(--head); font-size: 23px; line-height: 1.3; letter-spacing: .3em; color: var(--gold-hi); white-space: nowrap; } #load b { font-weight: 400; } #load span { margin-left: .5em; font-family: var(--text); font-size: 13px; letter-spacing: .06em; color: var(--shell); opacity: .86; font-variant-numeric: tabular-nums; }
-.hint { font-size: 13.5px; letter-spacing: .05em; margin-top: 3px; color: var(--shell); opacity: .9; }
-.voice { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; letter-spacing: .1em; cursor: pointer; min-height: 36px; padding-right: 12px; }
+#load { font-family: var(--head); font-size: calc(var(--t) * 1.6); line-height: 1.3; letter-spacing: .3em; color: var(--gold-hi); white-space: nowrap; } #load b { font-weight: 400; } #load span { margin-left: .5em; font-family: var(--text); font-size: calc(var(--t) * .96); letter-spacing: .06em; color: var(--shell); opacity: .86; font-variant-numeric: tabular-nums; }
+.hint, .early { font-size: var(--t); letter-spacing: .05em; margin-top: 3px; color: var(--shell); opacity: .92; white-space: nowrap; }
+/* 备片时这一行说“可以先点”，备好了换成片长与提示；只有竖着拿才劝人横过来，没有声音的版本不提耳机 */
+body.is-ready .early, body.is-wish .early, body:not(.is-ready):not(.is-wish) .hint { display: none; } .hint span + span { margin-left: 1.1em; } .turn, .no-sound .ear, .no-voice .voice, .no-voice #vo, .no-sound #mute, .no-voice .k-voice, .no-sound .k-sound { display: none !important; }
+.voice { display: inline-flex; align-items: center; gap: 10px; font-size: var(--t); letter-spacing: .1em; cursor: pointer; min-height: 36px; padding-right: 12px; }
 .voice input { position: absolute; opacity: 0; width: 1px; height: 1px; } .voice i { width: 32px; height: 16px; border-radius: 8px; border: 1px solid rgba(239, 230, 210, .55); position: relative; transition: background .25s, border-color .25s; } .voice i::after { content: ""; position: absolute; width: 10px; height: 10px; border-radius: 50%; top: 2px; left: 3px; background: var(--shell); transition: transform .3s var(--ease), background .25s; }
 .voice input:checked + i { background: rgba(223, 181, 102, .3); border-color: var(--gold); } .voice input:checked + i::after { transform: translateX(14px); background: var(--gold-hi); } .voice input:focus-visible + i { outline: 2px solid var(--gold-hi); outline-offset: 3px; } .voice input:not(:checked) ~ span { opacity: .62; }
 
@@ -93,7 +118,7 @@ body.is-title #bar, body.is-end #bar { visibility: hidden; }
 #track output { position: absolute; bottom: 35px; transform: translateX(-50%); white-space: nowrap; font-size: 13px; letter-spacing: .06em; line-height: 1; padding: 8px 12px; border-radius: 2px; background: rgba(8, 7, 12, .9); opacity: 0; transition: opacity .15s; pointer-events: none; } #track output b { font-weight: inherit; color: var(--gold-hi); margin-right: .9em; font-variant-numeric: tabular-nums; } #track.drag output { opacity: 1; } @media (hover: hover) { #track:hover output { opacity: 1; } }
 
 /* 剧本抽屉 */
-#drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 100%); padding: var(--st) var(--sr) var(--sb) 0; background: rgba(13, 11, 18, .955); box-shadow: -30px 0 60px rgba(0, 0, 0, .4); transform: translateX(104%); transition: transform .5s var(--ease), visibility 0s .5s; visibility: hidden; display: flex; flex-direction: column; }
+#drawer { position: absolute; top: 0; right: 0; bottom: 0; width: var(--dw, 420px); padding: var(--st) var(--sr) var(--sb) 0; background: #0d0b12; box-shadow: -30px 0 60px rgba(0, 0, 0, .4); transform: translateX(104%); transition: transform .5s var(--ease), visibility 0s .5s; visibility: hidden; display: flex; flex-direction: column; }
 #drawer.open { transform: none; visibility: visible; transition: transform .5s var(--ease), visibility 0s; }
 #drawer header { display: flex; align-items: baseline; gap: 14px; padding: 20px 12px 14px 28px; } #drawer h2 { font-family: var(--head); font-weight: 400; font-size: 22px; letter-spacing: .3em; color: var(--gold-hi); } #drawer header p { font-size: 13px; color: var(--dim); margin-right: auto; } #close { align-self: center; width: 44px; height: 44px; padding: 11px; color: var(--shell); } #close:hover { color: var(--gold-hi); }
 #script { overflow: auto; padding: 0 18px 80px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(223, 181, 102, .35) transparent; -webkit-mask-image: linear-gradient(180deg, transparent, #000 18px); mask-image: linear-gradient(180deg, transparent, #000 18px); }
@@ -101,18 +126,20 @@ body.is-title #bar, body.is-end #bar { visibility: hidden; }
 #script button { display: flex; gap: .9em; width: 100%; text-align: left; padding: 6px 10px; border-radius: 2px; line-height: 1.6; font-size: 15.5px; } #script button i { flex: none; width: 4.6em; white-space: nowrap; font-style: normal; font-family: var(--head); color: var(--gold); font-size: 13px; line-height: 1.95; letter-spacing: .06em; } #script button.act { color: #8f8778; font-size: 13.5px; padding-top: 10px; }
 #script button:hover { background: rgba(223, 181, 102, .09); } #script button.act:hover { color: var(--shell); } #script button.on { background: rgba(223, 181, 102, .15); color: #fff8e6; } #script button:focus-visible { outline-offset: -2px; }
 
-@media (min-width: 900px) { #bar { transition: opacity .4s, transform .4s var(--ease), visibility 0s, right .5s var(--ease); } body.has-drawer #bar, body.has-drawer #sub { right: 420px; } }
+/* 抽屉开着：画面由 ui.js 的 layout() 缩小让位，控制条跟着让；窄到放不下的（横着的手机、竖屏）把控制条收起来，点画面就能停 */
+#bar { transition: opacity .4s, transform .4s var(--ease), visibility 0s, right .5s var(--ease); } body.has-drawer #bar { right: var(--dw); } body.has-drawer.is-tight #bar { opacity: 0; visibility: hidden; pointer-events: none; }
 
 /* 片尾：职员表靠左，右边让给走路的人 */
 #end { position: absolute; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s, visibility 0s .6s; }
 body.is-end #end { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 2.4s 1s, visibility 0s; }
-#end::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 7, 12, .8), rgba(8, 7, 12, .66) 20%, rgba(8, 7, 12, .3) 34%, transparent 48%); }
-#roll { --pad: 42vh; position: absolute; left: calc(clamp(20px, 5vw, 96px) + var(--sl)); top: 0; bottom: calc(clamp(20px, 5vh, 54px) + 62px + var(--sb)); width: min(420px, 40vw); overflow: auto; scrollbar-width: none; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(180deg, transparent 4%, #000 26%, #000 78%, transparent 99%); mask-image: linear-gradient(180deg, transparent 4%, #000 26%, #000 78%, transparent 99%); } #roll::-webkit-scrollbar { display: none; }
-#roll:focus-visible { outline-offset: -4px; } #roll .in { padding: var(--pad) 0 34vh; text-align: center; text-shadow: 0 0 8px var(--ink), 0 1px 3px var(--ink); }
+#end::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 7, 12, .88), rgba(8, 7, 12, .78) 22%, rgba(8, 7, 12, .42) 35%, transparent 50%); }
+/* 字只在路面以上滚：路在画面高的七成处，字滚到那里已经淡没了 */
+#roll { --pad: 30vh; --w: clamp(300px, calc(var(--t) * 27), 40vw); position: absolute; left: calc(clamp(20px, 5vw, 96px) + var(--sl)); top: 0; bottom: 29vh; width: var(--w); overflow: auto; scrollbar-width: none; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(180deg, transparent 4%, #000 26%, #000 78%, transparent 99%); mask-image: linear-gradient(180deg, transparent 4%, #000 26%, #000 78%, transparent 99%); } #roll::-webkit-scrollbar { display: none; }
+#roll:focus-visible { outline-offset: -4px; } #roll .in { padding: var(--pad) 0 27vh; text-align: center; text-shadow: 0 0 8px var(--ink), 0 1px 3px var(--ink); }
 #roll .fin { font-family: var(--brush); font-size: clamp(58px, 12.6vh, 118px); line-height: 1; letter-spacing: .1em; text-indent: .1em; color: #fbf0d8; filter: url(#rough); margin-bottom: 30vh; }
-#roll h2 { font-family: var(--head); font-weight: 400; font-size: 17px; letter-spacing: .6em; text-indent: .6em; color: var(--gold); margin: 0 0 22px; } #roll dl { display: grid; grid-template-columns: 5.4em 1fr; gap: 13px 1.5em; margin-bottom: 88px; line-height: 1.55; } #roll dt { text-align: right; font-family: var(--head); font-size: 15px; line-height: 1.6; letter-spacing: .1em; color: var(--gold-hi); } #roll dd { text-align: left; font-size: 14.5px; color: var(--shell); text-wrap: balance; }
-#roll .last { font-size: 19px; letter-spacing: .12em; display: grid; gap: 14px; padding-top: 10vh; } #roll .last span + span { color: var(--gold-hi); }
-#again { position: absolute; left: calc(clamp(20px, 5vw, 96px) + var(--sl) + min(420px, 40vw) / 2); transform: translateX(-50%); bottom: calc(clamp(20px, 5vh, 54px) + var(--sb)); font-family: var(--head); font-size: 17px; letter-spacing: .34em; text-indent: .34em; padding: 0 26px; min-height: 46px; border: 1px solid rgba(223, 181, 102, .5); border-radius: 2px; color: var(--gold-hi); background: rgba(8, 7, 12, .3); transition: background .3s, border-color .3s; white-space: nowrap; } #again:hover { background: rgba(223, 181, 102, .16); border-color: var(--gold); }
+#roll h2 { font-family: var(--head); font-weight: 400; font-size: calc(var(--t) * 1.16); letter-spacing: .6em; text-indent: .6em; color: var(--gold); margin: 0 0 22px; } #roll dl { display: grid; grid-template-columns: 5.4em 1fr; gap: 13px 1.5em; margin-bottom: 88px; line-height: 1.55; } #roll dt { text-align: right; font-family: var(--head); font-size: calc(var(--t) * 1.03); line-height: 1.6; letter-spacing: .1em; color: var(--gold-hi); } #roll dd { text-align: left; font-size: var(--t); color: var(--shell); text-wrap: balance; }
+#roll .last { font-size: calc(var(--t) * 1.34); letter-spacing: .12em; display: grid; gap: 14px; padding-top: 10vh; } #roll .last span + span { color: var(--gold-hi); }
+#again { position: absolute; left: calc(clamp(20px, 5vw, 96px) + var(--sl) + clamp(300px, calc(var(--t) * 27), 40vw) / 2); transform: translateX(-50%); bottom: calc(clamp(20px, 6vh, 64px) + var(--sb)); font-family: var(--head); font-size: calc(var(--t) * 1.16); letter-spacing: .34em; text-indent: .34em; padding: 0 1.6em; min-height: max(44px, 2.7em); border: 1px solid rgba(223, 181, 102, .5); border-radius: 2px; color: var(--gold-hi); background: rgba(8, 7, 12, .3); transition: background .3s, border-color .3s; white-space: nowrap; } #again:hover { background: rgba(223, 181, 102, .16); border-color: var(--gold); }
 
 #toast { position: absolute; left: 50%; top: calc(20px + var(--st)); transform: translate(-50%, -10px); opacity: 0; visibility: hidden; transition: opacity .35s, transform .35s var(--ease), visibility 0s .35s; background: rgba(13, 11, 18, .86); padding: 8px 20px; border-radius: 2px; font-size: 14.5px; letter-spacing: .06em; pointer-events: none; white-space: nowrap; } #toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
 #fail { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; padding: 30px; gap: 12px; background: var(--ink); } #fail b { font-family: var(--head); font-weight: 400; font-size: 26px; letter-spacing: .1em; color: var(--gold-hi); } #fail p { max-width: 30em; } #fail button { font-family: var(--head); letter-spacing: .2em; margin-top: 14px; padding: 0 26px; min-height: 46px; border: 1px solid var(--line); border-radius: 2px; color: var(--gold-hi); }
@@ -120,23 +147,24 @@ noscript { position: absolute; inset: auto 0 12px; text-align: center; font-size
 
 /* 竖屏：片名靠右上，按钮在左下；控制条分两行，进度条独占一行，手指好拖 */
 @media (max-aspect-ratio: 1/1) {
+  :root { --t: 14px; } #film::after { --x: 34.5%; --y: 41.5%; } .turn { display: inline !important; }
   #title::before { background: linear-gradient(0deg, rgba(8, 7, 12, .84) 0, rgba(8, 7, 12, 0) 30%), radial-gradient(ellipse 60% 44% at 92% 26%, rgba(8, 7, 14, .5), transparent); }
-  #title h1 { top: calc(max(6.5vh, 34px) + var(--st)); right: calc(clamp(20px, 6vw, 60px) + var(--sr)); transform: none; height: min(50vh, 104vw); } #title .pre { font-size: min(2vh, 4.2vw); }
+  #title h1 { --h: min(47vh, 100vw); top: calc(max(4.6vh, 30px) + var(--st)); right: calc(clamp(16px, 5vw, 60px) + var(--sr)); transform: none; }
   #title .go { left: calc(clamp(22px, 6vw, 60px) + var(--sl)); bottom: calc(clamp(26px, 5vh, 60px) + var(--sb)); } #start { width: 84px; }
   #sub { padding: 0 22px; } #sub i { display: block; margin: 0 0 3px; }
   #bar { height: calc(96px + var(--sb)); flex-wrap: wrap; align-content: center; gap: 0 4px; padding-left: calc(14px + var(--sl)); padding-right: calc(14px + var(--sr)); } #track { order: 0; flex: 1 0 calc(100% - 12px); margin: 0 6px; } #clock { margin-right: auto; } #bar button { width: 46px; height: 46px; padding: 11px; }
   #card { top: 42%; --s: clamp(40px, 13vw, 96px); }
-  #drawer { width: min(480px, 100%); background: #0d0b12; }
-  #end::before { background: linear-gradient(180deg, rgba(8, 7, 12, .6), rgba(8, 7, 12, .3) 52%, transparent 70%); } #roll { --pad: 22vh; left: 20px; right: 20px; width: auto; max-width: 440px; margin: 0 auto; bottom: 42%; } #roll .in { padding-bottom: 22vh; } #roll .fin { margin-bottom: 22vh; } #again { left: 50%; }
+  /* 剧本从底下上来，占四成高，画面在上头接着演 */
+  #drawer { top: auto; left: 0; width: auto; height: var(--dh, 42%); padding-top: 0; box-shadow: 0 -24px 50px rgba(0, 0, 0, .5); transform: translateY(104%); } #drawer header { padding: 10px 12px 6px 22px; } #script { padding: 0 12px 60px; } body.has-drawer #bar { right: 0; }
+  #end::before { background: linear-gradient(180deg, rgba(8, 7, 12, .8), rgba(8, 7, 12, .72) 40%, rgba(8, 7, 12, .3) 54%, transparent 64%); } #roll { --pad: 22vh; left: 20px; right: 20px; width: auto; max-width: 440px; margin: 0 auto; bottom: 42%; } #roll .in { padding-bottom: 29vh; } #roll .fin { margin-bottom: 22vh; } #again { left: 50%; }
 }
-/* 横着的手机 */
 /* 竖着的平板：离眼睛远些，字要跟着大 */
 @media (max-aspect-ratio: 1/1) and (min-width: 700px) {
-  #start { width: 112px; } #load { font-size: 29px; } #load span { font-size: 16px; } .hint, .voice { font-size: 17px; }
-  #roll { max-width: 560px; } #roll h2 { font-size: 21px; } #roll dt { font-size: 19px; } #roll dd { font-size: 18.5px; } #roll .last { font-size: 23px; } #again { font-size: 20px; min-height: 54px; padding: 0 38px; }
+  :root { --t: 18px; } #start { width: 112px; } #roll { max-width: 560px; }
 }
+/* 横着的手机 */
 @media (max-height: 519px) and (min-aspect-ratio: 1/1) {
-  #title h1 { height: 86vh; } #title .pre { font-size: max(12px, 3.4vh); } #start { width: 72px; } #load { font-size: 19px; } .hint, .voice { font-size: 12.5px; } .voice { min-height: 32px; }
-  #roll { bottom: 66px; } #again { bottom: 14px; min-height: 40px; font-size: 15px; } #roll dt { font-size: 14px; } #roll dd { font-size: 13px; }
+  :root { --t: 13px; } #title h1 { --h: 86vh; } #start { width: 72px; } .voice { min-height: 32px; }
+  #again { bottom: 14px; min-height: 40px; } #card span { font-size: 15px; } #drawer header { padding: 8px 10px 6px 22px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }

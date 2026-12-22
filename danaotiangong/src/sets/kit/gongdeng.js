@@ -8,9 +8,9 @@ export const HANG = 1.72;
 const NB = 12, ring = (r, n, ry = r) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * TAU) * r, Math.sin((i / n) * TAU) * ry]);
 /** 灯腹的母线：v -1..1 → [半径, 高]（扁圆，肩宽腰圆） */
 const prof = (v) => [0.42 + 0.58 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(v), 2.3)), 0.52), v * 0.86];
-/** r 灯腹半径；fine 细模；modes {silk, trim, tassel}；len 流苏长（以 r 计） */
+/** r 灯腹半径；fine true 细模 / 0.5 中模（几米外看，约四千面） / false 粗模；modes {silk, trim, tassel}；len 流苏长（以 r 计） */
 export function gongdeng(r = 0.3, { silk = 10, trim = 1, tassel = 11, len = 1.5, fine = true } = {}) {
-  const G = new Geo(), nu = fine ? NB * 6 : NB * 2, nv = fine ? 26 : 10;
+  const mid = fine === 0.5; if (mid) fine = false; const G = new Geo(), nu = fine ? NB * 6 : mid ? NB * 4 : NB * 2, nv = fine ? 26 : mid ? 14 : 10;
   // 绢面：每两根竹骨之间微微鼓出一瓣
   G.add(grid(nu, nv, (u, v) => { const a = u * TAU, w = v * 2 - 1, [R, y] = prof(w * 0.985), f = Math.abs(((u * NB) % 1) - 0.5) * 2, q = R * (1 - 0.055 * f * f * f); return { p: V(Math.sin(a) * q * r, y * r, Math.cos(a) * q * r), u: [u * NB, w], ao: 1 }; }, { mode: silk }));
   for (let j = 0; j < G.count; j++) { const u = G.u[j * 2]; G.b[j * 4 + 2] = Math.abs((u % 1) - 0.5) * 2; G.b[j * 4 + 3] = G.u[j * 2 + 1]; }

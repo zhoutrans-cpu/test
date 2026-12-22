@@ -21,12 +21,12 @@ function strandTex() {
  *      wind 1, clump .5 成簇, rim 1.6 逆光绒边, dark .3 根部明暗, roughness .8, rest:true 几何是 Cloth/Strand 时（花纹跟着静止坐标走） }
  */
 export function fur(geo, o = {}) {
-  const { layers = Q.fur, length = 0.02, density = 380, color = 0xb06a2c, tip = 0xf0c078, colorGLSL = '', mask = 'bk.z', comb = 'vec3(0.,-1.,-.3)', lean = 0.7, wind = 1, clump = 0.5, rim = 1.6, dark = 0.3, roughness = 0.8, sss = 0x3a1c08, spec = 1, decl = '', frag = '', stateGLSL = '', strandGLSL = '', uniforms = {}, order = 1, rest = false } = o;
+  const { layers = Q.fur, length = 0.02, density = 380, color = 0xb06a2c, tip = 0xf0c078, colorGLSL = '', mask = 'bk.z', comb = 'vec3(0.,-1.,-.3)', lean = 0.7, wind = 1, clump = 0.5, rim = 1.6, dark = 0.3, roughness = 0.8, sss = 0x3a1c08, spec = 1, decl = '', frag = '', stateGLSL = '', strandGLSL = '', uniforms = {}, order = 1, rest = false, fin = '' } = o;
   const g = new THREE.InstancedBufferGeometry(); g.setIndex(geo.index); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   g.instanceCount = layers; g.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: layers }, (_, i) => i / (layers - 1))), 1)); g.boundingSphere = geo.boundingSphere;
   const skinned = !!geo.attributes.skinIndex, u = { uFurT: { value: strandTex() }, uFur: { value: new THREE.Vector4(length, density / 40, lean, wind) }, uTip: { value: new THREE.Color(tip) }, uFk: { value: new THREE.Vector4(clump, dark, rim, spec) }, ...uniforms };
   const m = mat({
-    color, roughness, sss, rim: 1, iid: true, rest, bake: !!geo.attributes.bake, transparent: true, uniforms: u,
+    color, roughness, sss, rim: 1, iid: true, rest, bake: !!geo.attributes.bake, transparent: true, uniforms: u, fin,
     vdecl: `uniform vec4 uFur; varying vec3 vFn; varying vec3 vFt; varying float vFl;
 #ifdef USE_SKINNING
 mat4 getBoneMatrix( const in float i );

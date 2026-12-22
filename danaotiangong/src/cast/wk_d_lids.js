@@ -15,12 +15,12 @@ export const colX = (i) => { const t = i / NU; return mix(X0, X1, mix(t, 0.5 - 0
 /** 方向余弦 → 单位方向（头坐标，左眼） */
 export const dir = (x, y) => { const z = Math.sqrt(Math.max(0.015, 1 - x * x - y * y)); return [CY * x + SY * z, y, -SY * x + CY * z]; };
 const COL = Array.from({ length: NU + 1 }, (_, i) => { const x = colX(i), u = (x - X0) / (X1 - X0), c0 = -0.25, c1 = 0.32, ch = mix(c0, c1, u); return { x, u, ch, au: YU(x) - ch, ad: YD(x) - ch, b: 4 * u * (1 - u), ax: colA(i), ru: RIMU(colA(i)), rd: RIMD(colA(i)) }; });
-export const LID0 = () => ({ close: 0, crescent: 0, squint: 0, wide: 0, slant: 0, pitch: 0, smile: 0 });
+export const LID0 = () => ({ close: 0, crescent: 0, squint: 0, wide: 0, slant: 0, pitch: 0, smile: 0, low: 0 });
 /**
- * 两道睑缘。close 0..1 合眼；crescent 0..1 下睑往上拱成“∩”；squint 0..1 眯；wide 0..1 睁圆；slant 度（正=内眼角抬、外眼角耷，伤心；负=内低外高，发狠）；pitch 眼珠上下看的角度（正朝下）；smile 0..1 笑意，决定合上时是“∩”还是“∪”
+ * 两道睑缘。close 0..1 合眼；crescent 0..1 下睑往上拱成“∩”；squint 0..1 眯；wide 0..1 睁圆；slant 度（正=内眼角抬、外眼角耷，伤心；负=内低外高，发狠）；pitch 眼珠上下看的角度（正朝下）；smile 0..1 笑意，决定合上时是“∩”还是“∪”；low 0..1 低头补偿：头埋下去时上睑少跟着眼珠往下掉
  */
 export function margins(s, up, dn) {
-  const cr = clamp(s.crescent), c = clamp(s.close), sq = clamp(s.squint), arc = clamp(Math.max(cr * 1.3, s.smile)), w = s.wide, tan = Math.tan((s.slant * Math.PI) / 180), dU = clamp(Math.max(c, cr * 0.2)), dD = clamp(Math.max(c * mix(0.75, 1, arc), cr * 0.9, sq * 0.42)), pu = -0.0085 * s.pitch, pd = -0.0045 * s.pitch;
+  const cr = clamp(s.crescent), c = clamp(s.close), sq = clamp(s.squint), arc = clamp(Math.max(cr * 1.3, s.smile)), w = s.wide, tan = Math.tan((s.slant * Math.PI) / 180), dU = clamp(Math.max(c, cr * 0.2)), dD = clamp(Math.max(c * mix(0.75, 1, arc), cr * 0.9, sq * 0.42)), pu = -(0.0062 - 0.0025 * (s.low || 0)) * s.pitch, pd = -0.0045 * s.pitch;
   for (let i = 0; i <= NU; i++) {
     const { x, u, ch, au, ad, b } = COL[i], sleep = ad * 0.8 - 0.03 * b, laugh = 0.385 * Math.pow(b, 0.6) + 0.3 * b * (0.5 - u), m = ch + mix(sleep, laugh, arc), e = Math.min(1, b * 2.2);
     const U0 = ch + au * (1 + 0.3 * w) + e * (pu - tan * (x - 0.05) * 0.95 - 0.07 * sq), D0 = ch + ad * (1 + 0.12 * w) + e * pd; let a = mix(U0, m, dU), d = mix(D0, m, dD); const g = 0.003; if (a - d < g) { const q = mix((a + d) / 2, m, c); a = q + g / 2; d = q - g / 2; } up[i] = a; dn[i] = d;
@@ -30,7 +30,7 @@ const UPM = new Float32Array(NU + 1), DNM = new Float32Array(NU + 1), Q = new Fl
 /** 每行的画法：ink 睫毛线的浓度，ao 折痕与缝里的暗 */
 export const ROWU = { ink: [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ao: [0.4, 0.8, 1, 1, 1, 1, 0.95, 0.72, 0.4, 0.8, 1, 1, 1, 1, 1, 1, 1] }, ROWD = { ink: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ao: [0.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] };
 /** 睫毛线多粗（眼球半径为 1）：内眼角细，往外渐粗，到外眼角收住，再由皮上画的那一小笔接出去 */
-export const inkW = (u) => 0.018 + 0.085 * ss(0.05, 0.72, u) * (1 - 0.35 * ss(0.86, 1, u));
+export const inkW = (u) => 0.01 + 0.058 * ss(0.22, 0.8, u) * (1 - 0.35 * ss(0.88, 1, u));
 /** 眼珠合眼时往里退多少（er 为 1），眼皮才压得平 */
 export const sink = (close) => 0.11 * ss(0.35, 1, close);
 /**
@@ -59,7 +59,7 @@ export function sheet(up, rim, s, put, M) {
 
 // ————————————————————————————————————————————— 眉
 /** 眉的骨线（头单位，x 到中线的距离）与半宽：内端细、中段厚、眉梢扬起收尖，像毛笔一撇 */
-export const browC = (t) => [0.045 + 0.292 * t, 0.102 + 0.056 * t + 0.07 * t * t * t], browW = (t) => 0.0235 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(t), 0.86)), 1.05) + 0.0055 * (1 - t) ** 4;
+export const browC = (t) => [0.045 + 0.292 * t, 0.104 + 0.054 * t + 0.056 * t * t * t], browW = (t) => 0.0235 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(t), 0.86)), 1.05) + 0.0055 * (1 - t) ** 4;
 export const BROW0 = () => ({ y: 0, sad: 0, knit: 0, arch: 0, top: 0.27 });
 /** 眉的骨线随神态走到哪：y 整条抬(正)压(负)；sad 0..1 眉头往上提、眉梢往下；knit 0..1 往眉心聚；arch 0..1 中段拱起；返回 [x,y] */
 export function browAt(t, s) {

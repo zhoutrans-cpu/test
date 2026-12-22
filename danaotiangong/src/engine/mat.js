@@ -116,7 +116,7 @@ ${/\bs\.g\s*[+=]/.test(o.surf || '') ? '	{ vec3 px = dFdx(-vViewPosition), py = 
 	  float nl = dot(Nw, uKeyDir); float wrap = smoothstep(-.7, .15, nl) * (1. - smoothstep(-.05, .75, nl));
 	  float back = pow(saturate(dot(-inverseTransformDirection(vv, viewMatrix), uKeyDir) * .5 + .5), 5.) * (1. - bAo * .6);
 	  float ksh = mix(1., mix(.3, 1., gKeySh), smoothstep(.06, .34, abs(nl + .06))); // 明暗交界那一带照常透，别处在影子里就收住
-	  outgoingLight += S.sss * uKeyCol * (wrap * .32 + back * .28) * (.35 + .65 * bAo) * ksh; }
+	  outgoingLight += S.sss * uKeyCol * (wrap * .32 + back * .28) * (.35 + .65 * bAo) * ksh; }${o.fin ? '\n	{ ' + o.fin + ' }' : ''}
 	#include <opaque_fragment>`)
     .replace('#include <fog_fragment>', o.fog === false ? '' : 'gl_FragColor.rgb = applyFog(gl_FragColor.rgb, vWPos);');
   Object.assign(s.uniforms, U, useMir ? MIR : {}, o.u);
@@ -127,10 +127,11 @@ ${/\bs\.g\s*[+=]/.test(o.surf || '') ? '	{ vec3 px = dFdx(-vViewPosition), py = 
  *   mat({ color, roughness, metalness, side, ... three 的 MeshPhysical/Standard 参数,
  *         surf: 'GLSL 语句：改 s.col / s.rough / s.metal / s.emit / s.h(凹凸,米；屏幕导数算的，大全景里会碎成方格) / s.g(凹凸的解析梯度 dh/dp，局部坐标，远山大面积凹凸用它) / s.a / s.ao / s.sss / s.rim；可用 p(静止姿态局部坐标) wp(世界) n(世界法线) uv id bk(烘焙 ao,曲率,遮罩1,遮罩2)',
  *         decl: 'GLSL 函数或 uniform 声明', uniforms: {uX:{value}}, vert: 'GLSL：改 p, n；可用 uv wp0 id bk uTime uWind', vdecl,
+ *         fin: 'GLSL 语句：受光全部算完之后再改 outgoingLight（可用 S、totalEmissiveRadiance）。主角守住自己的颜色用，见 kit.js 的 KEEP',
  *         rim: 1, sss: 0xRRGGBB 或 0, ao: 1, bump: true, bake: 几何有 bake 属性时 true, iid: 几何有实例随机数 iid 时 true, rest: 有 rest 属性时 true, fog: true })
  */
 export function mat(o = {}) {
-  const { surf = '', decl = '', vert = '', vdecl = '', uniforms = {}, rim = 1, sss = 0, ao = 1, bump, bake = false, iid = false, rest = false, fog = true, ...p } = o;
+  const { surf = '', decl = '', vert = '', vdecl = '', uniforms = {}, rim = 1, sss = 0, ao = 1, bump, bake = false, iid = false, rest = false, fog = true, fin = '', ...p } = o;
   const phys = ['clearcoat', 'sheen', 'transmission', 'iridescence', 'anisotropy', 'ior', 'specularIntensity', 'specularColor'].some((k) => k in p);
   const m = new (phys ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({ roughness: 0.6, metalness: 0, ...p });
   const u = {
@@ -138,8 +139,8 @@ export function mat(o = {}) {
     uTint: { value: new THREE.Vector4(0, 0, 0, 0) }, ...uniforms,
   };
   const useBump = bump ?? /s\.h\b/.test(surf);
-  m.onBeforeCompile = (s) => patch(s, { surf, decl, vert, vdecl, bump: useBump, hasBake: bake, instId: iid, rest, fog, u });
-  const key = [surf, decl, vert, vdecl, useBump, bake, iid, rest, fog].join('|');
+  m.onBeforeCompile = (s) => patch(s, { surf, decl, vert, vdecl, bump: useBump, hasBake: bake, instId: iid, rest, fog, fin, u });
+  const key = [surf, decl, vert, vdecl, useBump, bake, iid, rest, fog, ...(fin ? [fin] : [])].join('|');
   m.customProgramCacheKey = () => key;
   m.userData.u = u;
   if (vert) m.userData.depth = depthMat({ vert, vdecl, bake, iid, uniforms: u, alpha: null });

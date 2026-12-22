@@ -1,7 +1,7 @@
 """音效库。S = {名字: 说明}；get(名字, dur=None, seed=0, **参数) → 立体声 (n,2)，已按“离镜头一米”的合理响度归好。
 人声、猴群、呐喊取自语音合成的真人声底再加工；掌声、部分铜器取自采样；其余为模态/颗粒/湍流合成。
 命令行: python -I sfx.py [名字…]  → WORK/wav/sfx_*.wav 与 WORK/png/sfx_*.png"""
-import sys, os
+import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from inst import *
 from inst import _fmt
@@ -14,10 +14,19 @@ def mom(x):
     """最响的 400ms 的响度：短音效用整体响度会失真"""
     y = pad(x, max(len(x), N(.9))); y = eq(y, ('hs', 1500, 4), ('hp', 45)); k = N(.2); e = signal.fftconvolve((y ** 2).sum(1) if y.ndim == 2 else y ** 2, np.ones(k) / k, 'same').max(); return float(10 * np.log10(e + 1e-12) - .7)
 def get(name, dur=None, seed=0, **k):
-    key = (name, dur, seed, tuple(sorted(k.items())))
+    """取一个音效。名字带下划线尾巴的参数是“摆法”，任何声音都能用，sound.py 用它让一条床跟着镜头走：
+    lp_ hp_ = Hz，或 [[秒, Hz]…]（远近、闷、被盖住）；pan_ = [[秒, -1..1]…]；rv_ = [房间, 干湿, 秒]：混响就地做好，并在这么多秒后一刀切断（不许有尾巴的地方）"""
+    cam = {q: k.pop(q) for q in ('hp_', 'lp_', 'pan_', 'rv_') if q in k}; key = json.dumps([name, dur, seed, k], sort_keys=True, ensure_ascii=False)
     if key not in _c:
-        f, d = F[name]; y = f(dur or d, seed, **k); y = st(y) if y.ndim == 1 else y; y = eq(y, ('hp', 24)); _c[key] = np.clip(limiter(y * db(LU[name] - mom(y)), -1.), -1, 1)
-    return _c[key]
+        f, d = F[name]; y = f(dur or d, seed, **k); y = st(y) if y.ndim == 1 else y; y = eq(y, ('hp', 24)); _c[key] = np.clip(limiter(y * db(LU[name] - mom(y)), -1.), -1, 1).astype(np.float32)
+    return stage(_c[key], **cam) if cam else _c[key]
+def stage(y, hp_=None, lp_=None, pan_=None, rv_=None):
+    t = T(len(y)); cv = lambda v: v if not isinstance(v, (list, tuple)) else np.interp(t, *np.array(v, float).T).astype(np.float32)
+    if hp_: y = svf(y, cv(hp_), .6, 'hp')
+    if lp_: y = svf(y, cv(lp_), .6, 'lp')
+    if pan_: g = (full(cv(pan_), len(y)) + 1) / 2; y = y * np.stack([np.minimum(1, 2 * (1 - g)), np.minimum(1, 2 * g)], 1)
+    if rv_: r, w, c = rv_; q = conv(eq(y, ('hp', 160)), room_ir(r)) * w if w else np.zeros_like(y); q[:len(y)] += y; y = fade(q[:N(c)], 0, min(.03, c / 2))
+    return y.astype(np.float32)
 # ——— 小工具
 def exp_(n, t60_): return np.exp(-6.9 * T(n) / t60_).astype(np.float32)
 def burst(n, lo, hi, t60_, seed, att=.0005): return band(white(n, seed), lo, hi) * exp_(n, t60_) * np.minimum(1, T(n) / att)
@@ -70,8 +79,17 @@ def _(d, s):
     while t < d:
         L = r.uniform(6, 8.5); m = N(L); u = np.linspace(0, 1, m); e = np.where(u < .38, (u / .38) ** 2.4, np.exp(-(u - .38) * 4.2)); fc = 380 + 3600 * np.where(u < .40, (u / .4) ** 3, np.exp(-(u - .4) * 3.)); x = np.stack([svf(pink(m, (s, t, c), -2.), fc, .6, 'lp') for c in range(2)], 1) * e[:, None]; foam = band(white(m, (s, t, 9), 2), 2500, 12000) * (np.exp(-((u - .55) / .2) ** 2) * .24 * (1 + .6 * wobble(m, 22, (s, t))))[:, None]; q = (x + foam) * fade(np.ones(m, np.float32), .5, 1.)[:, None]; place(o, q * np.array([r.uniform(.6, 1), r.uniform(.6, 1)], np.float32), t, r.uniform(.7, 1.1)); t += L * r.uniform(.55, .8)
     return fade(o, 1, 1.5)
-@sfx('瀑布', '瀑布：厚重的水幕 + 细碎水珠', 10, -23)
-def _(d, s): n = N(d); b = turb(n, s, 700, .5, -2.5, .12, 1.) + turb(n, (s, 1), 2600, .6, -1.5, .15, 2.) * .5 + eq(pink(n, (s, 2), -5, 2), ('lp', 200)) * .7; g = grains(d, 130, lambda r: (bubble(r.uniform(500, 2600), r), r.uniform(.03, .14)), s, tail=0); return fade(b + pad(g, n), .8, .9)
+def tile(x, n, xf=1.5):
+    """把一段录音首尾叠化着铺到 n 个样本长"""
+    k = N(xf); L = len(x) - k; o = np.zeros((n + len(x), 2), np.float32); w = np.linspace(0, 1, k)[:, None]; y = x.copy(); y[:k] *= np.sqrt(w); y[-k:] *= np.sqrt(1 - w); i = 0
+    while i < n: o[i:i + len(x)] += y if i else np.concatenate([x[:k], y[k:]]); i += L
+    return o[:n]
+_wf = {}
+def _falls(s):
+    if s not in _wf: n = N(22); b = turb(n, s, 700, .5, -2.5, .12, 1.) + turb(n, (s, 1), 2600, .6, -1.5, .15, 2.) * .5 + eq(pink(n, (s, 2), -5, 2), ('lp', 200)) * .7; g = grains(22, 130, lambda r: (bubble(r.uniform(500, 2600), r), r.uniform(.03, .14)), s, tail=0); _wf[s] = b + pad(g, n)
+    return _wf[s]
+@sfx('瀑布', '瀑布：厚重的水幕 + 细碎水珠。家的声音：全片都从同一段 22 秒的录音里取，要多长铺多长', 10, -23)
+def _(d, s): return fade(tile(_falls(s), N(d)), min(.05, d * .1), min(.08, d * .2))
 @sfx('溪水', '小溪潺潺（水帘洞内外）', 10, -27)
 def _(d, s): n = N(d); g = grains(d, 210, lambda r: (bubble(np.exp(r.uniform(np.log(350), np.log(2800))), r), r.uniform(.05, .35) ** 1.5), s, tail=0); return fade(pad(g, n) + turb(n, s, 1800, .7, -2, .25, 1.5) * .07, .6, .8)
 @sfx('滴水', '洞中一滴水，带回声（山下五百年）', 3, -26)
@@ -166,8 +184,8 @@ sfx('重击1', '拳脚闷击', .8, -16)(_impact(62, .35, .5, 0)); sfx('重击2',
 @sfx('爆炸', '爆炸：闷响、火球、碎屑、滚远', 5, -11)
 def _(d, s):
     n = N(d); x = pad(sub(140, 27, 1.8, 1.6, .09), n) * 1.5; b = np.stack([svf(pink(n, (s, c), -2), 150 + 5500 * np.exp(-T(n) / .22), .7) for c in range(2)], 1) * (exp_(n, 1.8) * np.minimum(1, T(n) / .003))[:, None] * 2.4; o = sat(b + st(x), 2.6); place(o, get('雷', d, s + 2)[:n] * .5, .25); place(o, grains(1.8, 55, lambda r: (stone(r.uniform(300, 1800), .07, int(r.integers(60)), .2), r.uniform(.05, .5)), s, lambda u: np.exp(-3 * u)), .25, .8); return fade(reverb(o, 'canyon', .3)[:n], 0, 1.2)
-@sfx('冲击波', '冲击波：吸气般的静 → 环形扩散', 3.2, -14)
-def _(d, s): n = N(d); a = N(.35); e = np.zeros(n); e[:a] = np.linspace(0, 1, a) ** 3 * .35; e[a:] = np.exp(-T(n - a) / .5); fc = np.r_[np.linspace(300, 5000, a), 200 + 5200 * np.exp(-T(n - a) / .35)]; o = np.stack([svf(pink(n, (s, c), -2), fc, .8) for c in range(2)], 1) * e[:, None] * 2; place(o, st(sub(120, 30, 1.8, 1.7, .12)), .35, 1.4); return reverb(sat(o, 1.7), 'canyon', .3)[:n]
+@sfx('冲击波', '冲击波：吸气般的静 → 环形扩散。pre = 前面那口气多长（炸开在 pre 秒处）', 3.2, -14)
+def _(d, s, pre=.35): n = N(d); a = N(pre); e = np.zeros(n); e[:a] = np.linspace(0, 1, a) ** 3 * .35; e[a:] = np.exp(-T(n - a) / .5); fc = np.r_[np.linspace(300, 5000, a), 200 + 5200 * np.exp(-T(n - a) / .35)]; o = np.stack([svf(pink(n, (s, c), -2), fc, .8) for c in range(2)], 1) * e[:, None] * 2; place(o, st(sub(120, 30, 1.8, 1.7, .12)), pre, 1.4); return reverb(sat(o, 1.7), 'canyon', .3)[:n]
 @sfx('石裂', '石头开裂：一连串干脆的爆裂与碎落', 2.6, -16)
 def _(d, s):
     o = np.zeros((N(d + .5), 2), np.float32); r = rng(('sl', s)); t = 0.
@@ -201,12 +219,12 @@ def _(d, s):
 @sfx('猴群', '群猴欢呼：满山的猴子一起喊“大王”', 4.5, -17)
 def _(d, s):
     o = crowd(['大王！', '大王万岁！', '好！', '哦！'], KID, 60, d - .5, s, (1, 6), (2, 4), shout=.6, spread=.5, wet=.25); o = pad(o, N(d + .5)); r = rng(('mq', s))
-    for i in range(34): place(o, st(get('猴叫', None, 20 + i % 12).mean(1), r.uniform(-.95, .95)), r.uniform(0, d - 1.4), r.uniform(.12, .5))
+    for i in range(34): place(o, st(get('猴叫', None, 20 + i % 12).mean(1), r.uniform(-.95, .95)), r.uniform(0, max(.05, d - 1.4)), r.uniform(.12, .5))
     return fade(o, .01, .8)
 @sfx('猴戏', '猴群嬉闹：远远近近的叫声、树叶响', 8, -27)
 def _(d, s):
     n = N(d + 1); o = np.zeros((n, 2), np.float32); r = rng(('my', s))
-    for i in range(int(d * 2.2)): x = get('猴叫', None, 40 + i % 14).mean(1); k = r.random(); place(o, st(eq(x, ('lp', 9000 - 6500 * k)), r.uniform(-.95, .95)), r.uniform(0, d - 1.5), .7 - .55 * k)
+    for i in range(int(d * 2.2)): x = get('猴叫', None, 40 + i % 14).mean(1); k = r.random(); place(o, st(eq(x, ('lp', 9000 - 6500 * k)), r.uniform(-.95, .95)), r.uniform(0, max(.05, d - 1.5)), .7 - .55 * k)
     lv = band(white(n, (s, 'lv'), 2), 2500, 9000) * np.maximum(0, wobble(n, 1.6, s))[:, None] * .05; return fade(reverb(o + lv, 'canyon', .2)[:n], .3, 1)
 @sfx('掌声', '鼓掌（小猴们的）', 5, -21)
 def _(d, s): x = orch((0, 126), [dict(t=0, d=d, m=64, v=.9, fl='')], length=d + 1, human=0); r = rng(('cl', s)); c = grains(d - .6, 150, lambda q: (burst(N(.05), q.uniform(500, 1100), q.uniform(3000, 7000), q.uniform(.012, .03), int(q.integers(200))), q.uniform(.1, .9)), s, lambda u: np.sin(np.pi * u ** .6) ** .5); return fade(pad(c, N(d)) * .5 + pad(np.stack([norm(x, .5)[:, 0], np.roll(norm(x, .5)[:, 0], N(.83))], 1), N(d)) * .7, .05, 1.2)
@@ -255,8 +273,8 @@ def _(d, s):
     L = d - 1.4 if d > 1.9 else d * .7; n = N(max(d, L + 1.6)); m = N(L); u = np.linspace(0, 1, m); f = 2400 * (62 / 2400) ** (u ** .8); o = np.zeros((n, 2), np.float32); B = np.array([1, 2.756, 5.404, 8.933]); 
     for j, q in enumerate(B): x = np.sin(2 * np.pi * np.cumsum(f * q * (1 + .002 * wobble(m, 8, (s, j)))) / SR) * (f * q < 15000) * (.3 + .7 * u) / (j + 1) ** .8; place(o, st((x * (1 + .4 * np.sin(2 * np.pi * np.cumsum(6 + 18 * u) / SR))).astype(np.float32), (-.3, .4, -.5, .6)[j]), 0, .35)
     place(o, turb(m, s, 60 + 160 * u, 1.2, -5, .2, 3) * (u ** 2)[:, None] * 2., 0); place(o, grains(L, 30, lambda r: (stone(r.uniform(300, 2000), .06, int(r.integers(60)), .2), r.uniform(.1, .5)), s, lambda v: v ** 2), 0, .7); place(o, get('重击3', None, s) * 1.1, L); place(o, st(bar(92, 3.5, s, 7, .7, dur=1.4)), L, .5); return fade(reverb(sat(o, 1.3), 'cave', .2)[:n], .1, .5)
-@sfx('变小', '巨柱缩回绣花针：一路尖上去，叮', 1.6, -20)
-def _(d, s): n = N(d); m = N(.7); u = np.linspace(0, 1, m); f = 110 * 34 ** (u ** 1.3); x = (np.sin(2 * np.pi * np.cumsum(f) / SR) + .4 * np.sin(2 * np.pi * np.cumsum(f * 2.756) / SR)) * (1 - .5 * u) * np.minimum(1, u * 12); o = np.zeros((n, 2), np.float32); place(o, st(x.astype(np.float32)), 0, .5); place(o, turb(m, s, 300 + 3500 * u, 1.4, -2, .2, 4), 0, .6); place(o, st(bell(103, .7, 'chime', seed=s)), .7, .7); return reverb(o, 'plate', .25)[:n]
+@sfx('变小', '巨柱缩回绣花针：一路尖上去，叮（ding=0 不带那声叮，up = 滑多久）', 1.6, -20)
+def _(d, s, ding=1, up=.7): n = N(d); m = N(up); u = np.linspace(0, 1, m); f = 110 * 34 ** (u ** 1.3); x = (np.sin(2 * np.pi * np.cumsum(f) / SR) + .4 * np.sin(2 * np.pi * np.cumsum(f * 2.756) / SR)) * (1 - .5 * u) * np.minimum(1, u * 12); o = np.zeros((n, 2), np.float32); place(o, st(x.astype(np.float32)), 0, .5); place(o, turb(m, s, 300 + 3500 * u, 1.4, -2, .2, 4), 0, .6); ding and place(o, st(bell(103, .7, 'chime', seed=s)), up, .7); return reverb(o, 'plate', .25)[:n]
 @sfx('分身', '拔毫毛一吹，“噗”地变出一个', .9, -20)
 def _(d, s): n = N(d); r = rng(('pf', s)); x = svf(pink(n, s, -2), 260 + 2600 * np.exp(-T(n) / .05), .8) * exp_(n, .32) * np.minimum(1, T(n) / .006) * 2 + pad(sub(210 * r.uniform(.9, 1.2), 90, .12, .1, .02), n) * .9; o = st(x, 0, .7, s); [place(o, st(bell(int(r.choice(penta('A6', 'E7'))), .3, 'chime', seed=i), r.uniform(-.7, .7)), .04 + .035 * i, .10) for i in range(4)]; return reverb(o, 'plate', .16)[:n]
 @sfx('百变分身', '漫山分身接连“噗噗噗”冒出来', 2.6, -17)
@@ -361,8 +379,8 @@ def _(d, s):
     o = np.zeros(N(d + .1), np.float32); r = rng(('ft', s)); t = 0.
     while t < d - .1: place(o, burst(N(.05), 300, 3200, .03, int(r.integers(99))) + pad(stone(520, .03, 3, .1), N(.1))[:N(.05)] * .5, t, r.uniform(.6, 1)); t += r.normal(.118, .008)
     return st(o)
-@sfx('珠帘', '冕旒珠串细碎相碰，慢慢停下', 3, -27)
-def _(d, s): return reverb(grains(d - .6, 34, lambda r: (bar(r.uniform(3300, 6200), .05, int(r.integers(40)), 3, .5, dur=.09), r.uniform(.05, .8)), s, lambda u: np.exp(-3.4 * u), .4), 'palace', .1)[:N(d)]
+@sfx('珠帘', '冕旒珠串细碎相碰，慢慢停下；rise=1 倒过来：被风一把掀开', 3, -27)
+def _(d, s, rise=0): return reverb(grains(d - .6, 34, lambda r: (bar(r.uniform(3300, 6200), .05, int(r.integers(40)), 3, .5, dur=.09), r.uniform(.05, .8)), s, lambda u: np.exp(-3.4 * (1 - u if rise else u)), .4), 'palace', .1)[:N(d)]
 @sfx('珠子', '一颗珠子碰珠子', .8, -28)
 def _(d, s): o = np.zeros(N(d), np.float32); place(o, bar(4300, .07, 7 + s, 3, .5, dur=.12), 0, 1); place(o, bar(4650, .06, 9 + s, 3, .5, dur=.12), .045, .4); return reverb(st(o), 'palace', .16)[:N(d)]
 @sfx('水泡叮咚', '水球轻碰，叮叮咚咚', 5, -27)
@@ -400,6 +418,164 @@ def _(d, s): n = N(d); return fade(turb(n, s, 3200, .9, -2, .5, 1.2) * np.maximu
 def _(d, s): n = N(d); return st(burst(n, 120, 900, .13, s, .004) * 1.8 + pad(sub(140, 85, .14, .11, .02), n) * .6 + _air(n, s, [(700, 1)], 1) * exp_(n, .22) * .9, 0, .2)
 @sfx('令旗', '一片整齐的收势：衣甲齐响一下', .8, -20)
 def _(d, s): o = np.zeros((N(d), 2), np.float32); r = rng(('lq', s)); [place(o, st(get('甲胄脚步', None, i % 8).mean(1), r.uniform(-.95, .95)), abs(r.normal(0, .012)), r.uniform(.2, .6)) for i in range(26)]; return reverb(o, 'canyon', .3)[:N(d)]
+# ——— 声音设计师补的（按 docs/总谱.md 逐镜列的清单）：三条规矩——一个动作一声；起音准准地落在 0 秒（有前摇的在 sound.py 的 ALIAS 里写 lead）；手机小喇叭也听得见，所以“闷”的声音也留一点 250–900Hz
+def _creak(d, f, seed, modes=(420, 780, 1250, 2100, 3100), t6=.035, rough=.35):
+    """粘住、滑开、再粘住：吱呀声都从这里来。f = 每秒滑几下（可为曲线），modes = 木头或石头自己的共振"""
+    n = N(d); r = rng(('ck', seed)); f = full(f, n) * (1 + rough * wobble(n, 9, (seed, 'w'))); ph = np.cumsum(np.maximum(f, 3.)) / SR; i = np.nonzero(np.diff(np.floor(ph)) > 0)[0]; x = np.zeros(n, np.float32); x[i] = r.uniform(.35, 1, len(i)); y = modal(x, np.array(modes, float) * r.uniform(.97, 1.03, len(modes)), np.linspace(t6 * 1.3, t6 * .5, len(modes)), np.linspace(1, .4, len(modes))); return y / (np.abs(y).max() + 1e-9)
+def _cyc(d, period, seed=0):
+    """一口一口的气：返回每口气的 (起点, 周期)。period 可为 [[秒, 周期]…]"""
+    t, o, r = 0., [], rng(('cy', seed))
+    while t < d: p = float(np.interp(t, *np.array(period, float).T)) if isinstance(period, (list, tuple)) else period; p *= r.uniform(.94, 1.07); o.append((t, p)); t += p
+    return o
+def _val(v, n): return full(v, n) if not isinstance(v, (list, tuple)) else np.interp(T(n), *np.array(v, float).T).astype(np.float32)
+# 床
+@sfx('暖', '石头里那点几乎听不见的暖：低低的一团，三秒半一口气（0-1、8-3）', 8, -34)
+def _(d, s): n = N(d); b = .6 + .4 * np.sin(2 * np.pi * T(n) / 3.5 - 1.2); y = sum(np.sin(2 * np.pi * f * T(n) + i) * g for i, (f, g) in enumerate(((73.4, 1.), (110.3, .5), (146.6, .22), (220.6, .1)))).astype(np.float32); return fade(st(y * b * .5) + turb(n, s, 210, 1.2, -4, .2, .6) * .5 * b[:, None], .4, .3)
+@sfx('灯鸣', '殿顶千盏灯的嗡鸣：几十个声部。man 从 0（像空调）到 1（听得出是很多人在哼）；音高和桃鸣同一组，因为它们本来就是桃', 10, -32)
+def _(d, s, man=0.):
+    n = N(d); r = rng(('lamp', s)); t = T(n); m = np.clip(_val(man, n), 0, 1); o = np.zeros((n, 2), np.float32); buzz = .75 + .25 * np.sign(np.sin(2 * np.pi * 100 * t)) * .6
+    for i in range(30): f = float(mtof(midi(('D4', 'F#4', 'A4', 'B4', 'E5', 'D5')[i % 6]))) * r.uniform(.9965, 1.0035); a = .7 + .3 * wobble(n, .3, (s, i)); w = 2 * np.pi * f * t + r.uniform(0, 6.28); o += st(((np.sin(w) + .35 * np.sin(2 * w) + .2 * np.sin(3 * w)) * a).astype(np.float32), r.uniform(-.95, .95))
+    o = o * (buzz * (1 - m) ** .7)[:, None] / 12
+    if m.max() > .02: c = pad(choir(['D4', 'F#4', 'A4', 'B4', 'E5'], d + .4, 'm', None, .5, 4, .3, .3, s + 7), n); c = c / (np.abs(c).max() + 1e-9) * .75; o = o + c * (np.sqrt(m) * (1 + .12 * np.sin(2 * np.pi * .31 * t)))[:, None]
+    return fade(eq(o, ('lp', 3600)), .05, .05)
+@sfx('怀里铃', '怀里那颗桃的铃音：没有敲击，只有一明一暗的余音（A5 D6 E6 A6，与 score_c.py 的 glow 同一组音）', 12, -36)
+def _(d, s):
+    n = N(d); t = T(n); o = np.zeros((n, 2), np.float32)
+    for i, (m, g, p) in enumerate((('D6', 1., -.2), ('A5', .6, .25), ('E6', .35, -.45), ('A6', .22, .5))): f = float(mtof(midi(m))); w = .55 + .45 * np.sin(2 * np.pi * t / (2.1 + .37 * i) + i * 1.7); o += st(((np.sin(2 * np.pi * f * t + .4 * np.sin(2 * np.pi * .8 * t + i)) * w + .18 * np.sin(2 * np.pi * f * 2.004 * t) * w ** 2)).astype(np.float32), p) * g
+    return o * .3
+@sfx('战场', '云海战场：高空的风、旗、船的木头在响', 12, -27)
+def _(d, s):
+    n = N(d); r = rng(('bf', s)); o = turb(n, s, 430, .9, -3.2, .6, .35) + turb(n, (s, 1), 1500, 1.8, -2.5, .5, .6) * .35; t = r.uniform(.2, .8)
+    while t < d - .7:   # 旗：一面一面地抖，抖三五下
+        p, g, q = r.uniform(-.95, .95), r.uniform(.12, .4), r.uniform(.055, .09)
+        for k in range(int(r.integers(3, 7))): place(o, st(burst(N(.09), 260, 2600, .045, int(r.integers(999)), .004), p), t + k * q, g * (.6 + .4 * r.random()))
+        t += r.exponential(.5) + .25
+    t = r.uniform(.3, 1.2)
+    while t < d - 1.1: L = r.uniform(.5, .95); y = _creak(L, np.linspace(r.uniform(18, 30), r.uniform(28, 48), 32), int(r.integers(999)), (230, 410, 690, 1100, 1900), .06) * swell(N(L), .7, .5); place(o, st(y, r.uniform(-.9, .9)), t, r.uniform(.12, .32)); t += r.exponential(1.1) + .5
+    return fade(o, .05, .05)
+@sfx('呼吸', '他自己的呼吸，掌心里唯一的声音。rate = 几秒一口气，可写成 [[秒, 周期]…]（7-3 从喘到平）', 12, -33)
+def _(d, s, rate=3.1):
+    n = N(d); o = np.zeros(n, np.float32)
+    for i, (t, p) in enumerate(_cyc(d, rate, s)):
+        k = 1.25 - .35 * min(1, p / 3.1); m = N(p * .36); u = np.linspace(0, 1, m); place(o, _air(m, (s, i), [(1000 + 500 * u, 1), (2500 + 500 * u, .7), (4300, .3)], 2.2) * np.sin(np.pi * u ** .85) ** 1.7, t, .62 * k); m = N(p * .46); u = np.linspace(0, 1, m); place(o, _air(m, (s, i, 1), [(620 - 160 * u, 1.3), (1500 - 300 * u, .8), (3200, .25)], 1.8) * np.sin(np.pi * u ** .55) ** 1.5, t + p * .42, .9 * k)
+    return st(o, 0, .12)
+@sfx('马呼吸', '小胖马睡着似的呼吸，一口接一口（6-4、7-6 的床）', 12, -34)
+def _(d, s, rate=3.3):
+    n = N(d); o = np.zeros(n, np.float32)
+    for i, (t, p) in enumerate(_cyc(d, rate, s)):
+        m = N(p * .34); u = np.linspace(0, 1, m); place(o, _air(m, (s, i), [(420, 1), (1100, .55)], 1.6) * np.sin(np.pi * u) ** 2, t, .7); m = N(p * .42); u = np.linspace(0, 1, m); place(o, _air(m, (s, i, 1), [(300, 1.3), (850, .7)], 1.4) * np.sin(np.pi * u ** .6) ** 2, t + p * .44, 1)
+    return st(o, 0, .1)
+@sfx('目风', '目光飞出去：风越来越尖、越来越窄，到 dur 秒一刀断（6-2）', 3.2, -17)
+def _(d, s): n = N(d); u = np.linspace(0, 1, n); o = np.stack([svf(pink(n, (s, c), -1.6) * .7 + pink(n, (s, 'm'), -1.6) * .7, 340 * 11 ** (u ** 1.25), 1.6 + 7 * u ** 2, 'bp') for c in range(2)], 1) * (.10 + .9 * u ** 1.2)[:, None] + turb(n, s, 420, .9, -3, .4, 2.) * (.09 * (1 - u) + .03)[:, None]; w = np.sin(2 * np.pi * np.cumsum(620 * 5.2 ** (u ** 1.25) * (1 + .006 * wobble(n, 6, s))) / SR) * u ** 2 * .05; return fade(o + st(w.astype(np.float32)), .12, .012)
+# 小动作
+@sfx('推窗', '旧木窗推开：吱呀一声带一下轻磕（4-1 远远的一扇，6-7 两扇）', 1.1, -25)
+def _(d, s): o = np.zeros(N(d), np.float32); L = .40; place(o, _creak(L, np.linspace(26, 62, 32) * (1 + .15 * (s % 3)), s, (480, 860, 1370, 2300, 3400)) * swell(N(L), .6, .6, .8), 0, .9); place(o, stone(330, .07, s, .3) * .5 + pad(sub(170, 110, .1, .08, .015), N(.3)) * .35, L + .01, .8); place(o, stone(350, .05, s + 1, .25), L + .16, .2); return reverb(st(o, 0, .1), 'studio', .15)[:N(d)]
+@sfx('哦', '黑里有人小声“哦”了一下（6-8）：真人声，气多声少，隔着半座殿', 1.2, -28)
+def _(d, s):
+    from voice import raw, whisperize
+    x = resamp(raw('哦。', (62, 77, 81)[s % 3], .95), 24000); e = np.nonzero(np.abs(x) > .04 * np.abs(x).max())[0]; x = fade(x[e[0]:e[-1]], .01, .06); x = whisperize(x / (np.abs(x).max() + 1e-6) * .7, .35)[:N(.6)]; return reverb(st(eq(pad(fade(x, 0, .05), N(d)), ('lp', 4200), ('hp', 160))), 'palace', .22)[:N(d)]
+@sfx('咽口水', '咕咚：舌头一离上膛，喉头一沉一提（4-2、4-4、7-6）', .55, -25)
+def _(d, s): r = rng(('gu', s)); n = N(d); o = np.zeros(n, np.float32); place(o, burst(N(.02), 1100, 5200, .006, s), 0, .5); m = N(.19); u = np.linspace(0, 1, m); f = np.interp(u, [0, .35, .7, 1], [330, 150, 210, 430]) * r.uniform(.94, 1.06); w = np.sin(2 * np.pi * np.cumsum(f) / SR); place(o, ((w + .5 * np.sin(4 * np.pi * np.cumsum(f) / SR) + .25 * np.sin(6 * np.pi * np.cumsum(f) / SR)) * np.sin(np.pi * u ** .6) ** 1.3).astype(np.float32), .055, 1.); place(o, bubble(620 * r.uniform(.9, 1.1), r), .19, .45); place(o, burst(N(.02), 700, 3600, .008, (s, 1)), .27, .4); return st(o)
+@sfx('吹气', '轻轻一口气（0-3 吹灰、5-3 吹墨、8-2 吹手心）', .7, -29)
+def _(d, s): n = N(d); u = np.linspace(0, 1, n); return st(_air(n, s, [(760 - 160 * u, 1.2), (1900, .7), (4400, .5)], 1.4) * (np.minimum(1, u / .12) * (1 - u) ** 1.2) * (1 + .25 * wobble(n, 18, s)), 0, .15)
+@sfx('捏', '两根手指肚轻轻一碰：很小、很软、空的（1-1、4-3、8-6）', .25, -31)
+def _(d, s): n = N(d); return st(burst(n, 280, 2200, .022, s, .0015) * 1.2 + pad(sub(260, 170, .05, .045, .01), n) * .8 + burst(n, 2500, 8000, .006, (s, 1)) * .25)
+@sfx('竹断', '竹竿断：脆、干，没有余音（1-3）', .5, -15)
+def _(d, s):
+    n = N(d); o = np.zeros(n, np.float32); x = np.zeros(n, np.float32); x[0] = 1; x[1:N(.004)] += white(N(.004) - 1, s) * .8; y = modal(x, [430, 1010, 1760, 2950, 4400], [.055, .05, .035, .025, .02], [1, .9, .7, .5, .35]); o += y / np.abs(y).max() * .7 + burst(n, 1200, 15000, .008, s) * 1.6; r = rng(('zd', s))
+    for i in range(7): place(o, burst(N(.012), r.uniform(1500, 3500), 13000, .004, int(r.integers(999))), .012 + r.exponential(.028), r.uniform(.2, .6))
+    return st(o)
+@sfx('竹吱', '竹竿越弯越紧，吱呀吱呀，到 dur 秒绷到头（1-3）', 2., -29)
+def _(d, s): n = N(d); u = np.linspace(0, 1, n); return fade(st(_creak(d, 9 + 46 * u ** 1.6, s, (880, 1490, 2260, 3580), .03, .25) * (.25 + .75 * u ** 1.2) * np.clip(.5 + 1.1 * wobble(n, 2.6, s) + .5 * u, .12, 1)), .05, .012)
+@sfx('竹扣', '竹节滑进绳扣，很实在的一声“咯”（8-5）；0.14 秒处扣上', .6, -21)
+def _(d, s): n = N(d); o = np.zeros(n, np.float32); m = N(.14); u = np.linspace(0, 1, m); place(o, band(white(m, s), 900, 5200) * u ** 1.5 * .8, 0, .5); x = np.zeros(N(.4), np.float32); x[0] = 1; y = modal(x, [360, 810, 1480, 2380], [.075, .06, .035, .025], [1, .8, .5, .3]); place(o, y / np.abs(y).max() + burst(N(.4), 500, 6000, .008, s) * .8, .14); place(o, y / np.abs(y).max(), .235, .28); return st(o)
+@sfx('拍腿', '啪，巴掌拍在腿上（6-1 笑得直拍、7-5 按住自己）', .35, -20)
+def _(d, s): n = N(d); r = rng(('pt', s)); return st(burst(n, 380 * r.uniform(.9, 1.1), 3600, .028, s) * 1.8 + burst(n, 900, 9500, .010, (s, 1)) * .9 + pad(sub(185, 95, .09, .07, .015), n) * .9)
+@sfx('落窗沿', '两只靴子落在白玉窗沿上，甲叶一响（6-1）', .8, -20)
+def _(d, s):
+    n = N(d); o = np.zeros((n, 2), np.float32)
+    for t, g, k in ((0, 1., 0), (.055, .7, 1)): x = np.zeros(N(.5), np.float32); x[0] = 1; y = modal(x, [1120, 1890, 2930, 4300], [.13, .10, .07, .05], [.5, .4, .3, .2]); place(o, st(burst(N(.5), 220, 2600, .04, (s, k)) * 1.7 + y / np.abs(y).max() * .28 + pad(sub(130, 72, .15, .11, .02), N(.5)) * .8, .1 * (-1) ** k), t, g)
+    for i in range(5): place(o, st(bar(2300 + 380 * i, .1, i + s, 4, .6, dur=.14), (-.3, .3, 0, .4, -.4)[i]), .04 + .035 * i, .07)
+    return o
+@sfx('靴落', '一只官靴从天而降，立正（3-4；不许用桃离枝的那声“嗒”）', .5, -19)
+def _(d, s): n = N(d); x = np.zeros(n, np.float32); x[0] = 1; y = modal(x, [540, 1190, 2050, 3300], [.05, .04, .03, .02], [1, .7, .5, .3]); return reverb(st(burst(n, 260, 2400, .03, s) * 1.5 + y / np.abs(y).max() * .7 + pad(sub(150, 84, .12, .09, .015), n) * .8), 'palace', .08)[:n]
+@sfx('握', '沉甸甸的东西落回手心（2-2 掂棍子）', .4, -24)
+def _(d, s): n = N(d); return st(burst(n, 180, 1300, .035, s, .001) * 1.6 + pad(sub(165, 95, .12, .09, .018), n) * .9 + pad(bar(610, .35, s, 5, .4), n) * .10)
+@sfx('抿', '几十张嘴一齐抿上，体面极了（4-5）', .4, -29)
+def _(d, s):
+    o = np.zeros((N(d), 2), np.float32); r = rng(('mi', s))
+    for i in range(26): place(o, st(burst(N(.06), r.uniform(320, 600), r.uniform(1500, 3000), .016, int(r.integers(999)), .003) + pad(sub(r.uniform(240, 330), 170, .04, .035, .01), N(.06)) * .5, r.uniform(-.9, .9)), abs(r.normal(0, .014)), r.uniform(.2, .8))
+    return o
+@sfx('扇耳', '两只耳朵扑扇（7-5）', .6, -25)
+def _(d, s):
+    o = np.zeros((N(d + .1), 2), np.float32); t = 0.; i = 0
+    while t < d - .05: place(o, st(burst(N(.07), 240, 1900, .032, (s, i), .006), .4 * (-1) ** i), t, .7 + .3 * (i % 2)); t += .082; i += 1
+    return o
+@sfx('挥手', '高高举起的手从空气里大大地摆过去（8-6、8-7）；0.28 秒处最快', .6, -27)
+def _(d, s): return _whoosh(190, 820, 95, .9)(d, s) + st(burst(N(d), 500, 3000, .2, s, .2)) * .03
+@sfx('石生长', '低沉的石头生长声，像老树拔节：慢慢拧紧，一节一节地顶出去。不是塌方（7-6 五指化成山岩；8-4 五座峰让开是它倒过来）', 1.8, -18)
+def _(d, s):
+    n = N(d); u = np.linspace(0, 1, n); r = rng(('grow', s)); o = np.zeros((n, 2), np.float32); o += st(_creak(d, 10 + 13 * u, s, (98, 164, 251, 392, 640), .11, .3) * (.35 + .65 * np.sin(np.pi * u ** .8)), -.25) * .55 + st(_creak(d, 8 + 10 * u, s + 31, (131, 218, 329, 523, 870), .09, .3) * (.3 + .7 * np.sin(np.pi * u)), .3) * .42; o += turb(n, s, 150, 1.4, -4.5, .2, 2.) * (np.sin(np.pi * u) ** 1.2)[:, None] * .5
+    K = max(2, int(round(d * 3.3)))
+    for i in range(K): t = d * (.06 + .86 * (i / K) ** .85) + r.normal(0, .02); f = 150 * 1.09 ** i; place(o, st(stone(f, .15, s * 7 + i, .5) + pad(sub(f * .8, f * .5, .14, .12, .02), N(.5)) * .9, (-.45, .4, -.1, .5, -.3)[i % 5]), max(0, t), r.uniform(.5, .85))
+    return reverb(o, 'cave', .16)[:n] * fade(np.ones(n, np.float32), .08, .12)[:, None]
+@sfx('柱吟', '柱子抽走以后，大殿底下一声很低的、不安的呻吟（2-2）', 2.2, -24)
+def _(d, s): n = N(d); u = np.linspace(0, 1, n); f = np.interp(u, [0, .3, 1], [84, 92, 61]) * (1 + .012 * wobble(n, 5, s)); w = np.cumsum(f) / SR; y = sum(np.sin(2 * np.pi * k * w + k) / k ** 1.1 for k in range(1, 9)).astype(np.float32); y = y / np.abs(y).max() * (1 + .25 * wobble(n, 14, s)); return reverb(st(sat(eq(y, ('peak', 330, 5, 1.), ('lp', 900)) * swell(n, .8, .35, 1.3), 1.4)), 'cave', .3)[:n]
+@sfx('缩柱', '定海神针缩一圈：一声轰，跟着一条往上滑的金属音。hi 越大越轻越高（2-2）', 1.2, -15)
+def _(d, s, hi=0.): n = N(d); m = N(.62); u = np.linspace(0, 1, m); f = 74 * 2 ** (.5 * hi) * 2.5 ** (u ** .8); w = np.cumsum(f) / SR; o = np.zeros((n, 2), np.float32); place(o, st(((np.sin(2 * np.pi * w) + .6 * np.sin(2 * np.pi * 2.756 * w) + .35 * np.sin(2 * np.pi * 5.404 * w)) * np.minimum(1, u * 14) * (1 - u) ** .7).astype(np.float32)), .02, .55); place(o, turb(m, s, 190 + 500 * u, 1.2, -3.5, .3, 5) * ((1 - u) ** .6 * np.minimum(1, u * 20))[:, None], 0, 1.1); x = get('重击2', None, s) * db(-LU['重击2'] - 15 - 4 * hi); place(o, x, 0, 1.); return reverb(o, 'cave', .16)[:n]
+@sfx('窜天', '一根棍子越长越快往上窜，一口气顶到头，到 dur 秒收（2-4、5-10、5-11）', 2.4, -15)
+def _(d, s): n = N(d); u = np.linspace(0, 1, n); g = u ** 1.5; f = 120 * 11 ** g; w = np.cumsum(f * (1 + .004 * wobble(n, 7, s))) / SR; y = (np.sin(2 * np.pi * w) + .5 * np.sin(2 * np.pi * 2.756 * w) * (f * 2.756 < 14000) + .25 * np.sin(2 * np.pi * 5.404 * w) * (f * 5.404 < 14000)) * (.35 + .65 * u); o = st((y * .3).astype(np.float32)) + np.stack([svf(pink(n, (s, c), -2), 280 * 15 ** g, 1.3, 'bp') for c in range(2)], 1) * (.3 + .9 * u ** 1.4)[:, None] * 1.4; return fade(o, .02, .03)
+@sfx('枝弹', '枝条断开后弹回去，抖三下（4-3），或人落在枝上一沉一颤', .9, -29)
+def _(d, s):
+    o = np.zeros((N(d), 2), np.float32)
+    for i, t in enumerate((.03, .20, .39)): place(o, st(burst(N(.16), 380, 2600, .06, (s, i), .02) + band(white(N(.16), (s, i, 1)), 3000, 9000) * swell(N(.16), 1, .3) * .35, .25 * (-1) ** i), t, .62 ** i)
+    return o
+@sfx('嚼', '嚼桃子：湿润、闷在嘴里，every 秒一下；stop 之前越嚼越慢（4-4）', 2., -29)
+def _(d, s, every=.34, slow=0.):
+    o = np.zeros(N(d + .2), np.float32); r = rng(('chew', s)); t = 0.; i = 0
+    while t < d - .12:
+        for k in range(int(r.integers(4, 8))): place(o, burst(N(.04), r.uniform(380, 900), r.uniform(1800, 4200), r.uniform(.008, .02), int(r.integers(999)), .002), t + abs(r.normal(0, .028)), r.uniform(.2, .8))
+        place(o, bubble(r.uniform(380, 700), r), t + .06, .02); place(o, burst(N(.07), 160, 700, .03, (s, i), .006), t, .8); t += every * (1 + slow * t / d) * r.uniform(.93, 1.08); i += 1
+    return st(eq(o, ('lp', 3200)))
+@sfx('舔', '舔手指，啧（4-4）', .3, -28)
+def _(d, s): n = N(d); o = np.zeros(n, np.float32); m = N(.07); u = np.linspace(0, 1, m); place(o, band(white(m, s), 1800, 6500) * u ** 2 * .35, 0); place(o, burst(N(.05), 900, 5200, .011, s) * 2 + bubble(900, rng(s))[:N(.05)] * .04, .07); return st(o)
+@sfx('砸帆', '人砸进帆里：帆面“嘭”地凹下去，缆绳一绷（5-2）', 1.3, -14)
+def _(d, s):
+    n = N(d); o = st(burst(n, 90, 900, .16, s, .002) * 2.6 + pad(sub(150, 58, .4, .3, .04), n) * .9 + burst(n, 700, 6000, .03, (s, 1)) * .8)
+    for i in range(6): place(o, st(burst(N(.12), 220, 1800, .05, (s, 2, i), .008), .3 * (-1) ** i), .16 + .09 * i, .5 * .72 ** i)
+    place(o, st(_creak(.5, np.linspace(70, 30, 16), s, (240, 420, 700, 1150, 1900), .06) * swell(N(.5), .4, .2)), .14, .28); return o
+@sfx('桅断', '桅杆折断：先吱一声，0.30 秒处咔嚓，木茬乱迸（5-2）', 1.5, -13)
+def _(d, s):
+    n = N(d); o = np.zeros((n, 2), np.float32); r = rng(('mast', s)); place(o, st(_creak(.3, np.linspace(24, 120, 16), s, (260, 470, 820, 1400, 2300), .05) * np.linspace(.1, 1, N(.3)) ** 1.5), 0, .45)
+    for i in range(14): t = .30 + (0 if i < 3 else r.exponential(.09)); f = r.uniform(170, 620); place(o, st(stone(f, .07, (s, i), .3) + pad(burst(N(.03), 700, 11000, .010, (s, i)), N(.3)) * 1.4, r.uniform(-.5, .5)), t + .004 * i, 1. if i < 3 else r.uniform(.15, .6))
+    place(o, st(sub(120, 56, .3, .22)), .30, .8); return o
+@sfx('炉门', '炉外圆门“当”地合上：厚铜，闷，一声到底（5-8 开头）', 1.5, -15)
+def _(d, s): n = N(d); o = pad(bar(158, 1.3, s, 6, .5), n) * .7 + pad(bar(211, .9, s + 9, 6, .5), n) * .4 + burst(n, 140, 2600, .05, s) * 1.8 + pad(sub(104, 52, .3, .22), n) * .9; place(o, burst(N(.05), 500, 5000, .015, (s, 1)), .075, .5); return reverb(st(sat(o, 1.5)), 'cave', .18)[:n]
+@sfx('运笔', '毛笔在纸上，一笔一笔，极稳（5-3）', 2., -33)
+def _(d, s):
+    n = N(d); o = np.zeros(n, np.float32); r = rng(('brush', s)); t = .02
+    while t < d - .15: L = min(d - t, r.uniform(.14, .38)); m = N(L); place(o, band(pink(m, (s, t), -1), 1300, 6500) * swell(m, .5, .3, .8) * (1 + .4 * wobble(m, 60, s)), t, r.uniform(.5, 1)); t += L + r.uniform(.07, .2)
+    return st(o)
+@sfx('灯碰', '许多盏灯互相轻轻碰着：小玉铃，D 宫五声。rate 每秒几声，env=[[秒, 倍率]…]', 3., -24)
+def _(d, s, rate=14, env=None):
+    P = penta('A5', 'E7'); o = grains(d, rate, lambda r: (pad(eq(bell(int(r.choice(P)), r.uniform(.2, .5), 'chime', .9, int(r.integers(6))), ('lp', 8000)), N(.9)), r.uniform(.08, .7) ** 1.4), s, (lambda u: float(np.interp(u * d, *np.array(env, float).T))) if env else None, .95, .9); return reverb(o, 'palace', .14)[:N(d + .9)]
+@sfx('嵌石', '一块块石头往天上嵌，咔嗒咔嗒连成一片（0-2）', 1.6, -29)
+def _(d, s): return grains(d, 34, lambda r: (stone(float(mtof(int(r.choice(penta('D5', 'D7'))))), .045, int(r.integers(40)), .14), r.uniform(.1, .7)), s, lambda u: .35 + .65 * np.sin(np.pi * u), .9, .2)
+@sfx('指铃', '灯落进两指之间的那一下：极轻的一声玻璃铃（1-1、4-3，6-3 闪回里再各响一次，永远同一个）', 1.6, -31)
+def _(d, s): return pad(fade(eq(st(bell(88, .3, 'chime', 1.6, 0)) + st(bell(95, .16, 'chime', 1.6, 1), .2) * .4, ('lp', 6500)), .001, .3), N(d))
+@sfx('憋气', '吸进去半口，屏住（5-6）', .8, -31)
+def _(d, s): n = N(d); m = N(.34); u = np.linspace(0, 1, m); o = np.zeros(n, np.float32); place(o, _air(m, s, [(900 + 900 * u, 1), (2600 + 700 * u, .7)], 2.6) * u ** .8 * np.minimum(1, (1 - u) * 16), 0); m = N(.16); u = np.linspace(0, 1, m); f = 420 + 160 * u; place(o, _air(m, (s, 1), [(f, 1.5), (1500, .3)], 5.) * np.sin(np.pi * u) ** 2, .42, .3); return st(o)
+@sfx('窗灭', '一户人家的窗一扇扇黑下去：四声极轻的“噗”（4-2 第二颗桃离枝）', .7, -30)
+def _(d, s):
+    o = np.zeros((N(d), 2), np.float32)
+    for i in range(4): m = N(.2); place(o, st(_air(m, (s, i), [(420 - 60 * i, 1.6), (1300, .6)], 1.2) * exp_(m, .11) * np.minimum(1, T(m) / .005) + pad(sub(150 - 14 * i, 80, .1, .08, .02), m) * .35, (-.5, -.2, -.6, -.35)[i]), .11 * i, .82 ** i)
+    return o
+@sfx('石笑', '石头里的灯在笑：噼啪碎成四下，一下比一下急（节拍同 common.js 的 giggle；0-1、7-7）', 1.6, -29)
+def _(d, s):
+    o = np.zeros((N(d), 2), np.float32); r = rng(('gig', s))
+    for a, L, k, f in ((0, .30, .45, 9), (.40, .28, .65, 11), (.76, .26, .85, 13), (1.08, .42, 1, 15)):
+        for i in range(int(L * f)): x = (i + .5) / (L * f); place(o, st(pad(stone(r.uniform(1300, 2900), .022, int(r.integers(60)), .06), N(.06)) + pad(sub(r.uniform(300, 420), 210, .03, .028, .008), N(.06)) * .5, r.uniform(-.25, .25)), a + x * L, k * np.sin(np.pi * x) ** .6 * r.uniform(.7, 1))
+    return o
 if __name__ == '__main__':
     import time
     A_ = sys.argv[1:] or list(S); it = []

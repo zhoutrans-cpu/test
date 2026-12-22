@@ -30,8 +30,9 @@ export default ({ fast } = {}) => {
   // 鼻：几乎没有鼻梁，短、扁、鼻尖朝天
   const nose = S.union(0.026 * u, S.tube([h(0, 0.05, 0.325), h(0, -0.045, 0.335), h(0, -0.115, 0.372), h(0, -0.148, 0.41)], [0.024 * u, 0.02 * u, 0.025 * u, 0.033 * u]), S.ellipsoid(r3(0.03, 0.025, 0.03), h(0.039, -0.16, 0.395)).mirrorX(0.01 * u));
   head = head.sub(S.ellipsoid(r3(0.03, 0.055, 0.045), h(0.082, -0.05, 0.385), [0, 20, 0]).mirrorX(), 0.04 * u); // 内眼角两侧削下去，鼻梁才窄
-  head = head.add(nose, 0.045 * u).sub(S.ellipsoid(r3(0.0155, 0.0115, 0.034), h(0.0255, -0.168, 0.438), [-14, 14, 26]).mirrorX(), 0.007 * u);
+  head = head.add(nose, 0.072 * u).sub(S.ellipsoid(r3(0.0155, 0.0115, 0.034), h(0.0255, -0.168, 0.438), [-14, 14, 26]).mirrorX(), 0.007 * u);
   head = head.push2(h(0.2, -0.155, 0.33), r3(0.11, 0.06, 0.1), 0.014 * u); // 苹果肌
+  head = head.push2(h(0.1, -0.2, 0.345), r3(0.05, 0.05, 0.08), 0.007 * u); // 鼻翼旁那道沟垫起来一半：侧光一扫就是一条黑线，人显老
   head = head.push(h(0, -0.35, 0.36), r3(0.08, 0.02, 0.06), -0.007 * u); // 颏唇沟
   // 嘴缝与口腔。缝口细、往里渐宽：外面看只是一道墨线，里头上下唇彻底断开，张嘴才不会拉出一层膜
   const TILT = 0.17, LZ = 0.42, lipT = fast ? 0.0062 : 0.0043, thick = (x) => lipT * Math.sqrt(Math.max(0, 1 - Math.abs(x / W) ** 14)) /* 嘴角处也要够宽：窄过体素就会连着丝，一笑拉成一根根白线 */, cav = [0.128, 0.078, 0.142], CV = [0, -0.286, 0.238]; // TILT：每往里 1，缝往上 0.17
@@ -44,6 +45,7 @@ export default ({ fast } = {}) => {
   // 眼窝：眼这么大，内眼角朝鼻梁与嘴吻那一侧会埋进肉里。绕着眼裂削一圈漏斗，眼皮才接得上皮，鼻梁两侧也有了该有的坡
   const CYw = Math.cos((Lid.YAW * Math.PI) / 180), SYw = Math.sin((Lid.YAW * Math.PI) / 180), fun = S.custom((x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, X = (CYw * x - SYw * z) / r, Y = y / r, Z = SYw * x + CYw * z; const o = Math.min(0.3, Math.max(0, Y - Lid.RIMU(X), Lid.RIMD(X) - Y, Lid.A0 - X, X - Lid.A1)); const nz = (0.03 + 0.016 * sstep(-0.04, -0.1, y / u) - (x / u + EY[0])) * u; /* 鼻梁与鼻翼留着，漏斗只到它的侧壁 */ return smax(smax(smax(((1.1 + 4 * o + 45 * o * o) * er - r) / (2.5 + 60 * o) /* 坡很陡，除以坡度才像个距离，不然网格那边会漏掉几块 */, nz * 0.6, 0.022 * u), (r - 1.62 * er) * 0.6, 0.045 * u), -Z * 0.6, 0.01 * u); }, [[-2.2 * er, -2.2 * er, 0], [2.2 * er, 2.2 * er, 2.2 * er]]);
   head = head.sub(fun.at(J.eyeL).mirrorX(), 0.012 * u);
+  head = head.add(S.tube([h(0.066, -0.112, 0.322), h(0.082, -0.146, 0.346), h(0.106, -0.178, 0.360), h(0.14, -0.198, 0.336), h(0.18, -0.195, 0.300)], [0.018 * u, 0.028 * u, 0.031 * u, 0.027 * u, 0.018 * u]).mirrorX(), 0.042 * u).sub(slit, 0.008 * u); // 漏斗在鼻翼旁切出一道陡坎（一厘米宽里掉下去两厘米），低头侧光时是一条黑线，人显老。沿坎脚垫一条软肉，坎变成坡
   const headBare = head; // 毛根、眉、眼眶都从这一层上量
 
   // ————————————————————————————————— 眼眶。先在没开口的皮上量出眼皮要接到哪儿，再开口
@@ -117,6 +119,12 @@ export default ({ fast } = {}) => {
         blade(B, pts, (i) => O[i], w * u * (0.75 + 0.5 * rnd()), { ao, dp: 0.3 * core2 ** 1.5 });
       }
     } };
+  // 冠底下的鬃：箍与小冠之间不能是光头。从箍里侧长出来往上往后翻，从金梁之间、小冠后面冒出去；两鬓各三撮压在箍外面
+  const Bk = bag(), skR = (y) => Math.sqrt(Math.max(0, 1 - ((y - 0.05) / 0.43) ** 2)), RING = (az, y, r) => [Math.sin(az) * (0.4 * skR(y) + r), y, -0.04 + Math.cos(az) * (0.42 * skR(y) + r)], KT = [];
+  for (const az of [0.42, 0.72, 1.15, 1.5, 1.85, 2.2, 2.85]) for (const m of [1, -1]) { const s = Math.sin(az) * m, c = Math.cos(az), y0 = 0.27 + 0.02 * jit(1), p = RING(az * m, y0, -0.02), bk = 1 - 0.4 * Math.max(0, c), k = 1 + 0.18 * jit(1); const a = [p[0] + s * 0.05, y0 + 0.085 * k, p[2] + c * 0.05 - 0.01], b = [a[0] + s * 0.05 + 0.015, a[1] + 0.1 * k, a[2] + c * 0.03 - 0.07 * bk], e = [b[0] + s * 0.03 + 0.03, b[1] + 0.05 * k, b[2] - 0.13 * bk * k]; if (c > 0.3) { a[1] = y0 + 0.05; a[2] -= 0.04; b[0] = a[0] * 0.95; b[1] = a[1] + 0.055 * k; b[2] = a[2] - 0.11; e[0] = b[0] * 0.9; e[1] = b[1] + 0.03; e[2] = b[2] - 0.15; } /* 额前那几撮贴着颅顶往后倒，竖起来会像从箍里伸出来的爪子 */ KT.push([[p, a, b, e], c > 0.3 ? 0.06 : 0.05, 5]); }
+  KT.push([[RING(Math.PI, 0.27, -0.02), [0, 0.35, -0.42], [0.02, 0.42, -0.53], [0.04, 0.41, -0.68]], 0.055, 5]);
+  for (const az of [1.72, 1.95, 2.25]) for (const m of [1, -1]) { const s = Math.sin(az) * m, c = Math.cos(az), p = RING(az * m, 0.25, -0.01), a = RING(az * m, 0.275, 0.075), b = [a[0] + s * 0.07, 0.2 + 0.03 * jit(1), a[2] + c * 0.03 - 0.08], e = [b[0] + s * 0.035, 0.12, b[2] - 0.13]; KT.push([[p, a, b, e], 0.045, 5]); }
+  for (const f of KT) flame(Bk, f, { nR: 6, seg: 5, w: 0.009, wild: 1.3, ao: 0.5 });
   const Bm = bag(), Bt = bag(), Bb = { L: bag(), R: bag() };
   for (const f of FL) for (const m of [1, -1]) flame(Bm, f, { m, nR: f[3] === 2 ? 5 : 6, w: f[3] === 2 ? 0.0115 : 0.009 });
   for (const f of TF) flame(Bt, f, { nR: f[1] < 0.03 ? 5 : 8, w: f[1] < 0.03 ? 0.0055 : 0.0085, wild: 1.1 });
@@ -124,8 +132,8 @@ export default ({ fast } = {}) => {
   const bz = (X, Y) => { const p = headBare.hit(h(X, Y, 0.8), [0, 0, -1]); return p ? [p, headBare.normal(p)] : [h(X, Y, 0.1), [0, 0, 1]]; }, GZ = { x0: 0, x1: 0.42, y0: 0.0, y1: 0.32, nx: 21, ny: 16, z: [] }; for (let j = 0; j <= GZ.ny; j++) for (let i = 0; i <= GZ.nx; i++) { const p = bz(GZ.x0 + ((GZ.x1 - GZ.x0) * i) / GZ.nx, GZ.y0 + ((GZ.y1 - GZ.y0) * j) / GZ.ny)[0]; GZ.z.push(+((p[2] - HC[2]) / u).toFixed(4)); }
   const M = (p, m) => [p[0] * m, p[1], p[2]];
   for (const [k, m] of [['L', 1], ['R', -1]]) {
-    const B = Bb[k], NS = 22, NW = 6, b0 = B.pos.length / 3; for (let i = 0; i <= NS; i++) { const t = i / NS, [cx, cy] = Lid.browC(t), [ax, ay] = Lid.browC(Math.max(0, t - 0.02)), [bx, by] = Lid.browC(Math.min(1, t + 0.02)), l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l, ny = (bx - ax) / l, w = Lid.browW(t); for (let j = 0; j <= NW; j++) { const s = (j / NW) * 2 - 1, [p, n] = bz(cx + nx * w * s, cy + ny * w * s), T = v3.norm([(bx - ax) * m, by - ay, 0]), q = oct(T); B.pos.push(...M(v3.add(p, n, (0.0012 + 0.0085 * Math.sqrt(Math.max(0, 1 - s * s)) * Math.min(1, w / 0.014)) * u), m)); B.nrm.push(...v3.norm(v3.add(M(n, m), [nx * m, ny, 0], s * 0.8))); B.uv.push(0.5, 0.25 + 0.2 * t); B.m1.push(q[0]); B.m2.push(q[1]); B.aoK.push(0.9); B.foldK.push(0.5); if (i && j) { const a = b0 + i * (NW + 1) + j, d = a - NW - 1; m > 0 ? B.idx.push(d - 1, a - 1, d, d, a - 1, a) : B.idx.push(d - 1, d, a - 1, d, a, a - 1); } } }
-    for (let i = 0; i < 110; i++) { const t0 = (i / 110) ** 1.1 * 0.8, off = jit(1), L = 0.3 - 0.08 * t0 + jit(0.06), pts = [], O = []; for (let j = 0; j <= 4; j++) { const q = j / 4, t = Math.min(1.1, t0 + L * q), c = Lid.browC(Math.min(1, t)), ex = Math.max(0, t - 1), wd = Lid.browW(Math.min(0.97, t)), y = c[1] + ex * 0.3 + off * wd * (1 - 0.35 * q) + 0.012 * q * q * (off > 0 ? 1 : 0.2) + 0.024 * q * (1 - 0.6 * q) * Math.max(0, 1 - t0 / 0.2), [p, n] = bz(c[0] + ex * 0.29, y); pts.push(M(v3.add(p, n, (0.004 + 0.0105 * Math.sin(Math.min(1, q * 1.3) * 1.9) * (1 - Math.abs(off) * 0.5)) * u), m)); O.push(M(n, m)); } blade(B, pts, (j) => O[j], 0.0044 * u * (0.7 + 0.6 * rnd()), { ao: 0.85 }); }
+    const B = Bb[k], NS = 22, NW = 4, b0 = B.pos.length / 3; for (let i = 0; i <= NS; i++) { const t = i / NS, [cx, cy] = Lid.browC(t), [ax, ay] = Lid.browC(Math.max(0, t - 0.02)), [bx, by] = Lid.browC(Math.min(1, t + 0.02)), l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l, ny = (bx - ax) / l, w = Lid.browW(t) * 0.5 * (0.35 + 0.65 * sstep(0.02, 0.3, t)); /* 底下只垫细细一笔，外形交给毛去长 */ for (let j = 0; j <= NW; j++) { const s = (j / NW) * 2 - 1, [p, n] = bz(cx + nx * w * s, cy + ny * w * s), T = v3.norm([(bx - ax) * m, by - ay, 0]), q = oct(T); B.pos.push(...M(v3.add(p, n, (0.0012 + 0.005 * Math.sqrt(Math.max(0, 1 - s * s)) * Math.min(1, w / 0.014)) * u), m)); B.nrm.push(...v3.norm(v3.add(M(n, m), [nx * m, ny, 0], s * 0.8))); B.uv.push(0.5, 0.25 + 0.2 * t); B.m1.push(q[0]); B.m2.push(q[1]); B.aoK.push(0.9); B.foldK.push(0.5); if (i && j) { const a = b0 + i * (NW + 1) + j, d = a - NW - 1; m > 0 ? B.idx.push(d - 1, a - 1, d, d, a - 1, a) : B.idx.push(d - 1, d, a - 1, d, a, a - 1); } } }
+    for (let i = 0; i < 150; i++) { const t0 = (i / 150) ** 0.92 * 0.86, off = jit(1.08), L = 0.2 - 0.05 * t0 + jit(0.05), pts = [], O = []; for (let j = 0; j <= 4; j++) { const q = j / 4, t = Math.min(1.1, t0 + L * q), c = Lid.browC(Math.min(1, t)), ex = Math.max(0, t - 1), wd = Lid.browW(Math.min(0.97, t)), y = c[1] + ex * 0.3 + off * wd * (1 - 0.35 * q) + 0.012 * q * q * (off > 0 ? 1 : 0.2) + 0.024 * q * (1 - 0.6 * q) * Math.max(0, 1 - t0 / 0.2), [p, n] = bz(c[0] + ex * 0.29, y); pts.push(M(v3.add(p, n, (0.004 + 0.0105 * Math.sin(Math.min(1, q * 1.3) * 1.9) * (1 - Math.abs(off) * 0.5)) * u), m)); O.push(M(n, m)); } blade(B, pts, (j) => O[j], 0.0036 * u * (0.65 + 0.7 * rnd()), { ao: 0.85 }); }
   }
 
   // ————————————————————————————————— 耳：外撇、上缘略尖的猴耳，后缀骨可转（wukong.js 里接）
@@ -171,6 +179,7 @@ export default ({ fast } = {}) => {
   parts.ear = { sdf: ear.mirrorX(), voxel: 0.0011, tris: 1800, m1: (x, y, z, n) => { const X = Math.abs(x) / u; return n[2] > 0.1 ? 0.0 : 0.55 * (1 - sstep(0.46, 0.52, X)); }, m2: (x, y, z) => 0.25 + 0.4 * (1 - sstep(0.03, 0.1, Math.hypot(Math.abs(x) / u - 0.45, (y - HC[1]) / u - 0.06))), skin: 'head' };
   parts.tuft = { mesh: seal(Bt), skin: 'head' };
   parts.p_tuft = { sdf: S.union(0.05 * u, ...TF.slice(0, 11).map((f) => core(f, 0, 1.05)), S.ellipsoid(r3(0.34, 0.36, 0.35), h(0, 0.05, -0.04))).inter(S.plane([0, -1, 0], -(HC[1] + 0.2 * u))), voxel: 0.004, tris: 2200, m1: (x, y, z) => sstep(0.24, 0.36, (y - HC[1]) / u - 0.35 * (z / u) + 0.06) * 0.7, m2: 0, skin: 'head' };
+  parts.kmao = { mesh: seal(Bk), skin: 'head' }; // 只在戴冠时出来，见 cast/wk_d.js
   parts.lockM = { mesh: seal(Bm), skin: (x, y, z) => { const w = neckW(x, y, z), k = Math.max(w.head, 0.75); return { head: k, neck: 1 - k }; } };
   for (const k of 'LR') parts['brow' + k] = { mesh: seal(Bb[k]), skin: 'head' };
   const eye = S.union(0.003, S.sphere(er), S.ellipsoid([er * 0.62, er * 0.62, er * 0.47], [0, 0, er * 0.548]));
@@ -187,7 +196,7 @@ export default ({ fast } = {}) => {
   parts.teethU = { sdf: teethU, voxel: 0.0007, tris: 1700, skin: 'head', ao: false }; parts.teethD = { sdf: teethD, voxel: 0.0008, tris: 700, skin: 'jaw', ao: false }; parts.tongue = { sdf: tongue, voxel: 0.0014, tris: 600, skin: 'jaw', ao: false };
   parts.p_head = { sdf: whole, voxel: 0.0042, tris: 4800, m1: headM1, m2: headM2, skin: headSkin };
   const occH = S.union(0, neckHead, ear.mirrorX(), R.torso);
-  for (const k of ['head', 'ear', 'eyeL', 'eyeR', 'p_head', 'p_tuft']) parts[k].ao = { rays: k[1] === '_' ? 8 : 16, occluder: occH };
+  for (const k of ['head', 'ear', 'eyeL', 'eyeR', 'p_head', 'p_tuft']) parts[k].ao = { rays: k[1] === '_' ? 8 : 16, occluder: occH }; parts.head.ao.occluder = occH.sub(S.sphere(er * 1.4, J.eyeL).mirrorX(), 0.01 * u); // 算脸皮的遮蔽时把眼窝那一球挖空：眼皮底下的皮会烘成纯黑，内眼角露出一丁点就是个黑疙瘩（眼眶的暗由眼皮自己画）
   const only = process.env.ONLY?.split(','); if (only) for (const k in parts) if (!only.some((o) => k.startsWith(o))) delete parts[k];
   const rimN = (Y, r) => cols.flatMap((a, i) => { const d = Lid.dir(a, Y(a)); return headBare.normal(v3.add(J.eyeL, d, r[i] * er), 0.006 * u).map((v) => +v.toFixed(3)); });
   const n4 = (a) => Array.from(a, (v) => +v.toFixed(4)); return { H, joints: J, meta: { eyeR: er, heads: HEADS, HD, HC, ear: ec.map((v) => +v.toFixed(5)), cheek: h(0.2, -0.2, 0.3), lip: lipTab.map((v) => +v.toFixed(4)), rimU: n4(rim.u), rimD: n4(rim.d), rimNU: rimN(Lid.RIMU, rim.u), rimND: rimN(Lid.RIMD, rim.d), browZ: GZ }, parts };

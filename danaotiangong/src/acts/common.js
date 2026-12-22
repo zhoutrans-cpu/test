@@ -18,7 +18,7 @@ export const mixCam = (a, b, k) => ({ p: xyz(a.p).lerp(xyz(b.p), k).toArray(), l
 export const camSeq = (c, t, ks) => { let i = 0; while (i < ks.length - 2 && t >= ks[i + 1][0]) i++; const [a, A] = ks[i], [b, B, e] = ks[Math.min(i + 1, ks.length - 1)]; cv(c, mixCam(A, B, at(t, a, b, e || 'io'))); };
 /** 主观镜头：相机在“目标 → 两指之间”的延长线上（捏A）。先摆好人和手，再调用；会藏掉自己的脸 */
 export const FACE_PARTS = ['head', 'f_head', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'browL', 'browR', 'tuft', 'lockM', 'ear', 'teethU', 'teethD', 'tongue', 'guan', 'zhu', 'guanw', 'zhuw', 'lingL', 'lingR', 'lingLw', 'lingRw'];
-export const pov = (c, w, target, gap, near = 0.19) => { w.hide(...FACE_PARTS.filter((k) => w.parts?.[k] || w.strands?.[k])); const r = V(target.x - gap.x, 0, target.z - gap.z).normalize(); cv(c, nieA(gap.clone().add(V(r.z, 0, -r.x).multiplyScalar(0.007)), target)); c.clip(near, 3000); };
+export const pov = (c, w, target, gap, near = 0.19) => { w.hide(...FACE_PARTS.filter((k) => w.parts?.[k] || w.strands?.[k])); w.coat?.('R').hide('fur'); /* 手腕就在镜头跟前：换成一根根的真毛 */ const r = V(target.x - gap.x, 0, target.z - gap.z).normalize(); cv(c, nieA(gap.clone().add(V(r.z, 0, -r.x).multiplyScalar(0.007)), target)); c.clip(near, 3000); };
 
 // ———————————————————————————————— 笑抖：灯（0-1、7-7）、星（5-6、8-8）、尾巴（1-2）用的是同一个抖法
 const G = [[0, 0.30, 0.45, 9], [0.40, 0.28, 0.65, 11], [0.76, 0.26, 0.85, 13], [1.08, 0.42, 1, 15]]; // [起, 长, 幅, 频率]：一下比一下急，最后一下最大，然后收住

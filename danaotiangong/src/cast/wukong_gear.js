@@ -12,6 +12,7 @@ import { clamp, lerp, smooth } from '../lib/util.js';
 import { INDEX } from '../lib/skeleton.js';
 import * as K from './kit.js';
 import bin from '../assets/mesh/wukong_gear.bin';
+import { ZHU_GLSL, zhuTex } from '../sets/kit/dinghai.js';
 
 const D = Math.PI / 180, F = (x) => ({ value: x }), V2 = (a) => new THREE.Vector2(a[0], a[1]);
 const ss = (a, b, x) => smooth(clamp((x - a) / (b - a)));
@@ -20,32 +21,29 @@ const ss = (a, b, x) => smooth(clamp((x - a) / (b - a)));
 // 三个网格同一个材质：棍身是单位圆柱，两头金箍以半径为单位建模，所以怎么拉长加粗，箍都不变形。
 // 云纹按“绕一圈几朵”铺，粗到十米时再叠上更细的几层，每层离远了自己淡掉。
 const RUYI = {
-  decl: `uniform vec4 uSz; uniform vec4 uRk; /* uSz: 半径, 长, 流光, 金 0..1   uRk: 热, 0, 0, 0 */
-float cloudy(vec2 q, float px, float f){ return yunwen(q)*(1.-smoothstep(.1,.32,px*f)); }
-/* 祥云：几个卷涡叠成一朵，底下拖两道流云。w 线宽 e 抗锯齿；o.x 线 o.y 云身 */
-void juan(vec2 p, vec3 c, float dir, float w, float e, inout vec2 o){ vec2 d=p-c.xy; float r=length(d), k=2.35, x=r/c.z*k-dir*atan(d.y,d.x+1e-6)/6.2831853; float l=abs(fract(x)-.5)*c.z/k; float in1=1.-smoothstep(-e,e,r-c.z); float sp=(1.-smoothstep(w*.8,w*.8+e,l))*smoothstep(.12,.3,r/c.z); o=mix(o,vec2(sp,1.),in1); o.x=max(o.x,1.-smoothstep(w*1.25,w*1.25+e,abs(r-c.z))); }
-vec2 xiangyun(vec2 q, float n, float t){ q=vec2(q.x*n,q.y*n*1.7-t); float e=fwidth(q.y)*.6+1e-4; float vis=1.-smoothstep(.02,.06,e); if(vis<=0.) return vec2(0.); float row=floor(q.y); q.x+=.5*mod(row,2.); vec2 id=vec2(mod(floor(q.x),n),row); vec2 h=h22(id+3.7); vec2 p=vec2(fract(q.x)-.5,(fract(q.y)-.5)/1.7); float m=h.x>.5?1.:-1.; p.x*=m;
-  float w=.0062; vec2 o=vec2(0.); float yy=p.y+.15+.014*sin(p.x*6.2831853*m); float tl=max(1.-smoothstep(w,w+e,abs(yy)),(1.-smoothstep(w*.7,w*.7+e,abs(yy+.036)))*smoothstep(-.42,-.1,p.x)*(1.-smoothstep(.36,.46,p.x))); o.x=tl;
-  if(h.y>.2){ p.x-=.05; juan(p,vec3(.24,-.085,.062),1.,w,e,o); juan(p,vec3(-.235,-.08,.07),-1.,w,e,o); juan(p,vec3(.02,.075,.118),-1.,w,e,o); juan(p,vec3(-.12,-.035,.106),-1.,w,e,o); juan(p,vec3(.115,-.045,.1),1.,w,e,o); }
-  return o*vis; }`,
+  decl: ZHU_GLSL + `uniform sampler2D uZhu; uniform vec4 uSz; uniform vec4 uRk; /* uSz: 半径, 长, 流光, 金 0..1   uRk: 热, 花纹沿轴平移（米）, 0, 0 */
+float cloudy(vec2 q, float px, float f){ return yunwen(q)*(1.-smoothstep(.1,.32,px*f)); }`,
   surf: `float R=uSz.x, cap=bk.z; vec3 pm=cap>.5?p*R:vec3(p.x*R,p.y*uSz.y,p.z*R); float px=length(fwidth(pm)); float a=atan(p.x,p.z+1e-6)/6.2831853; float C=6.2831853*R;
-    float n1=5., f1=n1/C; vec2 q=vec2(a*n1,pm.y*f1*1.05); float big=smoothstep(.12,1.6,R);
-    vec3 cy=vec3(cos(a*6.2831853),pm.y/R,sin(a*6.2831853)); float tt=uTime*.05; vec2 l1=vec2(0.),l2=l1,l3=l1; if(big>0.){ vec2 qa=vec2(a,pm.y/C); l1=xiangyun(qa,6.,tt); l2=xiangyun(qa+vec2(.013,.3),19.,tt*1.6)*(1.-l1.y); l3=xiangyun(qa+vec2(.031,.7),59.,tt*2.2)*(1.-l1.y)*(1.-l2.y); }
-    float c1=cloudy(q,px,f1)*(1.-big), c2=max(cloudy(q*4.+vec2(0.,.37),px,f1*4.)*(1.-big),l1.x*big), c3=max(l2.x*.8,l3.x*.5)*big;
+    float n1=5., f1=n1/C; vec2 q=vec2(a*n1,pm.y*f1*1.05); float big=smoothstep(.06,.14,R); /* 粗到成了柱子，就换成定海神针那一套铸纹（与 2-2 同一张浮雕） */
+    vec3 cy=vec3(cos(a*6.2831853),pm.y/R,sin(a*6.2831853));
+    vec4 z=zhu(uZhu,vec3(p.x,0.,p.z),(pm.y+uRk.y)/R); float kz=(length(dFdx(pm))+length(dFdy(pm)))/(length(dFdx(p))+length(dFdy(p))+1e-12);
+    float c1=cloudy(q,px,f1)*(1.-big), c2=cloudy(q*4.+vec2(0.,.37),px,f1*4.)*(1.-big);
     float g=vnoise(vec3(cos(a*6.2831853)*3.,sin(a*6.2831853)*3.,pm.y*f1*1.7)), g2=vnoise(vec3(p.xz*17.,pm.y/R*5.)), gr=vnoise(vec3(p.xz*60.,pm.y/R*1.5));
     float hot=uRk.x; vec3 gold=vec3(.62,.4,.105);
-    if(cap<.5){
-      float rz=smoothstep(.0,.06,.5-abs(p.y)); float ln=max(c1,max(c2*(.32+.6*big),c3*.5));
+    if(cap<.5||cap>1.5){
+      float ln=max(c1,c2*.32);
       vec3 iron=vec3(.024,.026,.033)*(.7+.7*g); float wear=smoothstep(.55,.85,g2)*.5; iron+=wear*vec3(.03,.028,.026);
-      iron+=gold*big*(.07*l1.y+.035*l2.y); vec3 inl=gold*(.55+.5*g2); s.col=mix(iron,inl,ln*mix(.62,.9,big)); s.col=mix(s.col,gold*(.75+.5*g)*(1.-.45*ln),uSz.w); s.metal=1.; s.rough=mix(.36+.16*gr+.14*big,.3,ln); s.h=-(c1*.012+c2*.004+c3*.0012)*R*mix(1.,.6,big);
-      float fl=uSz.z; if(fl>0.){ float t=uTime*.16; float w=vnoise(vec3(cy.x*1.6,cy.y*.42-t*2.2,cy.z*1.6)); float band=smoothstep(.42,.75,w); s.emit+=vec3(1.,.71,.27)*fl*((c2*(.12+1.5*band)+c3*(.03+.5*band*band))*(.35+.9*g)+.03*band*l1.y); }
-      s.emit+=vec3(1.,.76,.36)*hot*(ln*4.2+.35+.7*pow(max(g,0.),2.));
+      vec3 inl=gold*(.55+.5*g2); s.col=mix(iron,inl,ln*.62); s.col=mix(s.col,gold*(.75+.5*g)*(1.-.45*ln),uSz.w); s.metal=1.; s.rough=mix(.36+.16*gr,.3,ln); s.h=-(c1*.012+c2*.004)*R*(1.-big);
+      if(cap>1.5) z=vec4(0.,0.,1.,.12+.5*smoothstep(0.,.03,length(p.xz)-1.)); /* 立体箍环 */
+      float far=smoothstep(.012,.05,px/R); z=mix(z,vec4(0.,0.,.75,.05),far); /* 小到看不清刻纹时收成一根干净的金柱，不发灰不闪 */ vec3 mc; float mr; zhuCol(z,uSz.w,mc,mr); mc*=(.78+.4*g)*(.88+.24*g2); s.col=mix(s.col,mc,big); s.rough=mix(s.rough,mr+.10*(gr-.5),big); s.ao=mix(1.,mix(.4,1.,smoothstep(-.35,.1,z.w)),big); if(cap<.5) s.g=zhuG(z,p,R,uSz.y,kz)*big;
+      float hi=smoothstep(.22,.95,z.z)*big, fl=uSz.z; { float t=uTime*.16; float w=vnoise(vec3(cy.x*1.6,cy.y*.42-t*2.2,cy.z*1.6)); float band=smoothstep(.42,.75,w); s.emit+=vec3(1.,.71,.27)*max(fl,0.)*((c2*(.12+1.5*band))*(.35+.9*g)+hi*s.ao*(.015+.22*band*band)); }
+      s.emit+=vec3(1.,.76,.36)*hot*mix(ln*4.2+.35+.7*pow(max(g,0.),2.),.12+1.1*hi,big);
     } else {
       float y=uv.y, lot=0.; float zone=smoothstep(1.95,2.1,y)*(1.-smoothstep(4.35,4.5,y)); /* 箍身：上下两圈莲瓣夹一带云 */
       float k=a*12., pa=abs(fract(k)-.5)*2.; float e1=abs((y-2.1)-(.78*sqrt(max(0.,1.-pa*pa*.96)))), e2=abs((4.4-y)-(.78*sqrt(max(0.,1.-pa*pa*.96)))); float pw=px/R; float lk=1.-smoothstep(.05,.2,pw);
       lot=max(1.-smoothstep(.02,.13,e1),1.-smoothstep(.02,.13,e2)); lot=max(lot,.55*max(1.-smoothstep(.02,.1,abs(e1-.24)),1.-smoothstep(.02,.1,abs(e2-.24)))*step(pa,.62)); float mid=smoothstep(2.85,2.95,y)*(1.-smoothstep(3.55,3.65,y)); float cl=yunwen(vec2(a*8.,(y-2.9)*1.35+.1))*mid; float ln=max(lot,cl)*zone*lk;
-      float fine=c3*big*.4; float dirt=1.-smoothstep(.2,.52,bk.y); float wear=smoothstep(.55,.75,bk.y);
-      s.col=vec3(.66,.43,.115)*(.8+.35*g)*(1.-.62*ln)*(1.-.4*fine); s.col*=mix(1.,.4,dirt); s.col+=wear*vec3(.2,.15,.06); s.metal=1.; s.rough=.24+.16*ln+.12*gr+.16*dirt; s.h=-(ln*.022+fine*.003)*R;
+      float dirt=1.-smoothstep(.2,.52,bk.y); float wear=smoothstep(.55,.75,bk.y);
+      s.col=vec3(.66,.43,.115)*(.8+.35*g)*(1.-.62*ln); s.col*=mix(1.,.4,dirt); s.col+=wear*vec3(.2,.15,.06); s.metal=1.; s.rough=.24+.16*ln+.12*gr+.16*dirt; s.h=-ln*.022*R;
       s.emit+=vec3(1.,.76,.36)*hot*(1.3+ln*3.)+vec3(1.,.71,.27)*uSz.z*ln*.35; }`,
 };
 let CAPG = null, BODYG = null;
@@ -59,15 +57,15 @@ function ruyiGeo() {
 }
 /**
  * 如意金箍棒。返回 THREE.Group（长轴 +Y，原点在正中），可直接交给 w.hold，也可放进布景。
- * userData.setSize(len 米, thick 粗细倍率=直径/4.5厘米)；userData.set({ hot 0..1 发热发光, flow 0..1 流动的暗金云纹(默认随粗细自动), gold 0..1 通体变金 })；userData.reset()
+ * userData.setSize(len 米, thick 粗细倍率=直径/4.5厘米)；userData.set({ hot 0..1 发热发光, flow 0..1 流动的暗金云纹(默认随粗细自动), gold 0..1 通体变金, slide 粗柱的铸纹沿轴平移几米 })；userData.mat 可拿去画套在柱上的箍环（hoopGeo）；userData.reset()
  */
 export function makeRuyi(stage, { len = 1.9, r = 0.0225 } = {}) {
-  ruyiGeo(); const g = new THREE.Group(), u = { uSz: F(new THREE.Vector4(r, len, 0, 0)), uRk: F(new THREE.Vector4()) }, m = mat({ color: 0xffffff, metalness: 1, roughness: 0.35, bake: true, rim: 0.8, uniforms: u, ...RUYI });
+  ruyiGeo(); const g = new THREE.Group(), u = { uZhu: F(zhuTex(stage.r)), uSz: F(new THREE.Vector4(r, len, 0, 0)), uRk: F(new THREE.Vector4()) }, m = mat({ color: 0xffffff, metalness: 1, roughness: 0.35, bake: true, rim: 0.8, uniforms: u, ...RUYI });
   const b = mesh(BODYG, m), c = [mesh(CAPG, m), mesh(CAPG, m)]; g.add(b, ...c); c[1].rotation.x = Math.PI; g.name = 'ruyi'; let flow = null;
-  const ud = g.userData; ud.len = len; ud.r = r;
+  const ud = g.userData; ud.mat = m; ud.len = len; ud.r = r;
   ud.setSize = (L, k = 1) => { const R = r * k, e = Math.min(R, L / (CAPL * 2.6)); b.scale.set(R, Math.max(L - e * CAPL * 1.9, 1e-4), R); c[0].position.y = -L / 2; c[1].position.y = L / 2; for (const x of c) x.scale.set(R, e, R); u.uSz.value.x = R; u.uSz.value.y = b.scale.y; u.uSz.value.z = flow ?? ss(0.15, 1.5, R); ud.size = [L, k]; };
-  ud.set = (o = {}) => { if (o.hot !== undefined) u.uRk.value.x = o.hot; if (o.gold !== undefined) u.uSz.value.w = o.gold; if (o.flow !== undefined) { flow = o.flow; u.uSz.value.z = flow; } return g; };
-  ud.reset = () => { flow = null; u.uRk.value.x = 0; u.uSz.value.w = 0; ud.setSize(len, 1); }; ud.reset(); return g;
+  ud.set = (o = {}) => { if (o.hot !== undefined) u.uRk.value.x = o.hot; if (o.gold !== undefined) u.uSz.value.w = o.gold; if (o.slide !== undefined) u.uRk.value.y = o.slide; if (o.flow !== undefined) { flow = o.flow; u.uSz.value.z = flow; } return g; };
+  ud.reset = () => { flow = null; u.uRk.value.x = u.uRk.value.y = 0; u.uSz.value.w = 0; ud.setSize(len, 1); }; ud.reset(); return g;
 }
 /** 单独一根棍子（不在人手里时用）：c.fx('ruyi', { from:[x,y,z] 棍底, to:[…] 棍梢 } 或 { pos 中心, dir, len }, thick, spin 绕自身圈数, hot, flow, gold }) */
 defineFx('ruyi', (stage) => {
@@ -207,7 +205,7 @@ export function gear(stage, base = {}) {
   const suo = K.metalMat({ color: 0x9a7229, trim: 0xe0b656, inlay: 0x1a1210, etch: 'suozi', freq: 96, rough: 0.4, wear: 0.4, ...st });
   const hong = K.clothMat({ color: 0xa81d12, trim: 0x7c120c, lining: 0x7a130c, gold: 0xcf9f45, pat: K.PAT.yun, freq: 16, gilt: 0, silk: 0.85, hemGold: 0.9, hemFreq: 40, sss: 0x3a0804, ...st }), hei = K.clothMat({ color: 0x17161b, trim: 0x8a1a10, lining: 0x2a272c, gold: 0xb98d32, pat: K.PAT.gui, freq: 34, gilt: 0, silk: 0.35, hemGold: 0.5, rim: 0.6, ...st });
   const lv = K.clothMat({ color: 0xb0958a, trim: 0xa9823a, lining: 0xe6ddcb, gold: 0xc79c3e, pat: K.PAT.yun, freq: 26, gilt: 0.25, silk: 0.8, hemGold: 0.95, hemFreq: 60, ...st }), pearl = K.jadeMat({ color: 0xa30b18, rough: 0.08, bake: false, sss: 0x500408, freq: 60 });
-  put('guan', guanM); put('zhu', pearl); put('jia', suo); put('jin', jin); put('jian', jin); put('dai', hong); put('jinzi', hong); put('ku', hei); put('lv', lv);
+  put('guan', guanM); put('zhu', pearl); put('jia', suo); put('jin', jin); put('jian', jin); if (base.jian) { const g = (geos.jian = G.jian.clone()), si = (g.attributes.skinIndex = G.jian.attributes.skinIndex.clone()).array, P = g.attributes.position.array; g.userData = {}; for (let i = 0; i < si.length; i += 4) { si[i] = base.jian[P[(i / 4) * 3] > 0 ? 0 : 1]; si[i + 1] = si[i + 2] = si[i + 3] = 0; } } /* 护肩挂到真身自己的两根骨头上 */ put('dai', hong); put('jinzi', hong); put('ku', hei); put('lv', lv);
   // 冠歪：第五幕末以后换成转过一点的同一顶
   const tilt = new THREE.Matrix4().makeTranslation(0, 1.44, 0).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-5 * D, 6 * D, -9 * D))).multiply(new THREE.Matrix4().makeTranslation(0.006, -1.438, 0)), tv = (p) => new THREE.Vector3(...p).applyMatrix4(tilt).toArray();
   if (G.guan) { geos.guanw = turned(G.guan, tilt); mats.guanw = guanM; geos.zhuw = turned(G.zhu, tilt); mats.zhuw = pearl; }
@@ -239,7 +237,7 @@ export function gear(stage, base = {}) {
   const buD = chouMat({ color: 0x94866f, hem: 0, fray: 0.1, sheen: 0x5a5048, sss: 0x120e0a }); strands.buA = { ...strands.taoA, width: (u) => 0.012 + 0.003 * u, mat: buD }; strands.buB = { ...strands.taoB, width: (u) => 0.012 + 0.003 * u, mat: buD };
   // 甲下、护腕下的皮毛一律剪掉：只留肘弯那一段，免得毛从金甲里扎出来
   const along = (a, b) => (x, y) => ((Math.abs(x) - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), tA = along(J.armL, J.foreL), tF = along(J.foreL, J.handL), elbow = [];
-  for (const [k, from, keep] of [['zhou', 'uarm', (x, y) => tA(x, y) > 0.2], ['wan', 'farm', (x, y) => tF(x, y) < 0.45 || tF(x, y) > 0.55], ['f_zhou', 'f_uarm', (x, y) => tA(x, y) > 0.3], ['f_wan', 'f_farm', (x, y) => tF(x, y) < 0.14 || tF(x, y) > 0.76]]) {
+  for (const [k, from, keep] of [['zhou', 'uarm', (x, y) => tA(x, y) > 0.2], ['wan', 'farm', (x, y) => tF(x, y) < 0.45 || tF(x, y) > 0.55], ['f_zhou', 'f_uarm', (x, y) => tA(x, y) > 0.3], ['f_wan', 'f_farm', (x, y) => tF(x, y) < 0.32 || tF(x, y) > 0.76]]) {
     const src = BG[from]; if (!src) continue; const g = trim(src.isMesh ? src.geometry : src, keep); elbow.push(k); mats[k] = src.isMesh ? src.material : def.mats[from];
     if (src.isMesh) { const m = new THREE.SkinnedMesh(g, src.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos[k] = m; } else geos[k] = g;
   }
@@ -256,7 +254,7 @@ export function gear(stage, base = {}) {
     const es = def.sockets?.earR?.pos || [-0.148, 1.352, -0.03]; pit('ear', 'head', [es[0] - 0.034, es[1] + 0.006, es[2] - 0.034], [0.3, 0, 0.5], 1.3);
     const g = w.R.armR.grip; pit('palmR', 'handR', def.sockets?.palmR?.pos || [J.handR[0] + g[0] * 0.86, J.handR[1] + g[1] * 0.86, J.handR[2] + g[2]], [0.4, 0, 0.75]);
     /** 官帽。on 戴上；turn 左右转角度；lift 0..1 右眼前的帽檐被扒开；flap 帽翅扇动角度；drop 离落到肩还差几米；lift 时右手两指自动搭到檐口，hand:false 不搭。写在 pose() 之后 */
-    w.hat = (o = {}) => { hatO = o; hatOn = o.on !== false && o.on !== 0; hat.root.visible = hatOn; if (hatOn) { hat.set(o); if (!(o.drop > 0.12)) w.hide('guan', 'zhu', 'guanw', 'zhuw', 'lockM'); const k = ss(0, 0.6, o.lift || 0); if (k > 0 && o.hand !== false) w.arm('R', { p: w.point('maoyan'), space: 'world', pole: [1, -0.8, 0.3], fingers: [0.05, 0.98, 0.05], palm: [-0.75, 0, -0.65], hand: [10, 12, 16, 34, 52, 84, 96, 3] }, k); } return w; };
+    w.hat = (o = {}) => { hatO = o; hatOn = o.on !== false && o.on !== 0; hat.root.visible = hatOn; if (hatOn) { hat.set(o); if (!(o.drop > 0.12)) w.hide('guan', 'zhu', 'guanw', 'zhuw', 'lockM', 'kmao'); const k = ss(0, 0.6, o.lift || 0); if (k > 0 && o.hand !== false) w.arm('R', { p: w.point('maoyan'), space: 'world', pole: [1, -0.8, 0.3], fingers: [0.05, 0.98, 0.05], palm: [-0.75, 0, -0.65], hand: [10, 12, 16, 34, 52, 84, 96, 3] }, k); } return w; };
     /** 桃核放哪：'ear' 右耳后 / 'palmR' 右掌心 / false 收起；k 大小 */
     w.he = (where = 'ear', k = 1) => { for (const q in pits) { pits[q].visible = q === where; pits[q].scale.setScalar(Math.max(k, 1e-3)); } return w; };
     const r0 = w.reset.bind(w); w.reset = () => { r0(); w.hat({ on: false }); w.he(false); props.staff.userData.reset(); return w; }; w.reset();

@@ -6,6 +6,8 @@ import { mat, fx, mesh } from '../engine/mat.js';
 import { makeRuyi } from '../cast/wukong_gear.js';
 import { V, clamp, lerp, smooth, rng, TAU } from '../lib/util.js';
 import { Geo, box, lathe, sweep, prism, M4, memo } from './kit/arch/prim.js';
+import { gongdeng, DENG_SURF, HANG } from './kit/gongdeng.js';
+import { hoopGeo, CELL } from './kit/dinghai.js';
 
 export const DUR = 9.5, ROD = 1.55;
 /** 悟空的高度（米）随镜头秒数；开头还有劲儿没使完，越到后面越快 */
@@ -27,7 +29,7 @@ export const camAt = (t) => { const y = yOf(t), a = phiOf(t), ca = camPhi(t), r 
 /** 三位仙官：第 i 位的廊台（p 台心，stand 台口站人处）方位 a 与高度，让他在台词开口后不久从镜头边上掠过 */
 export const GUAN = [1.1, 2.5, 3.9].map((ta, i) => { const t = ta + 0.8, a = camPhi(t) + (i === 1 ? -0.46 : 0.46), at = (r, dy) => [Math.sin(a) * r, yOf(t) + dy, Math.cos(a) * r]; return { t, a, p: at(6.7, -0.2), stand: at(5.75, -0.05) }; });
 
-const M = { col: 0, wall: 1, rail: 2, slab: 3, ceil: 4, lamp: 5, eave: 6, gold: 7, edge: 8 };
+const M = { col: 0, wall: 1, rail: 2, slab: 3, ceil: 4, lamp: 5, eave: 6, gold: 7, edge: 8, silk: 10, tassel: 11 };
 const N = 8, A8 = (k) => ((k + 0.5) / N) * TAU, HS = 20; // 一个楼层模块高 20 米（实例里再按层拉伸）
 const box8 = (G, r, y0, y1, rr, mode, inward = true) => { for (let k = 0; k < N; k++) { const a0 = A8(k), a1 = A8(k + 1), p = (a, q, y) => V(Math.sin(a) * q, y, Math.cos(a) * q), am = (a0 + a1) / 2, n = V(-Math.sin(am), (r - rr) / Math.max(y1 - y0, 0.01) * 0, -Math.cos(am)); const w = 2 * r * Math.sin(Math.PI / N), q = [[a0, r, y0, -1, -1], [a1, r, y0, 1, -1], [a1, rr, y1, 1, 1], [a0, rr, y1, -1, 1]].map(([a, rq, y, u, v]) => { const P = p(a, rq, y); return G.v(P.x, P.y, P.z, n.x, n.y, n.z, (u * w) / 2, (v * (y1 - y0)) / 2, 0.8, mode, w / 2, (y1 - y0) / 2); }); G.q(q[0], q[3], q[2], q[1]); } };
 /** 八角环形平板：内径 r0 外径 r1（半径按角点算），上下两面 */
@@ -45,9 +47,10 @@ const storey = () => memo('ct-storey', () => {
     // 垂檐：回廊下一圈向内探的琉璃小檐
     box8(G, R0 + 0.4, y - 3.0, y - 0.8, R0 - 2.6, M.eave); { const g = new Geo(); box8(g, R0 - 2.6, y - 3.4, y - 3.0, R0 - 2.6, M.gold); G.add(g, M4(0, 0, 0)); }
   }
-  for (let k = 0; k < N; k++) for (const s of [-0.5, 0.5]) { const a = A8(k) + (s * TAU) / N * 0.9 + TAU / N * 0.5 * 0, x = Math.sin(a) * (R0 - 1.7) * 0.96, z = Math.cos(a) * (R0 - 1.7) * 0.96; G.add(lathe([[0.001, -0.75], [0.36, -0.7], [0.6, -0.25], [0.6, 0.25], [0.36, 0.7], [0.001, 0.75]], 10, { mode: M.lamp }), M4(x, HS * 0.42 - 4.6, z)); G.add(lathe([[0.02, 0], [0.02, 1.3]], 4, { mode: M.gold }), M4(x, HS * 0.42 - 3.9, z)); }
   return G;
 });
+/** 楼里挂的宫灯：每两根大柱之间一盏，从垂檐底下用一截红绳吊着（kit/gongdeng.js，和战船上的是同一种）。单独一批实例，楼层拉高时灯不跟着变形 */
+const DR = 0.62, deng = (r = DR, cord = 0.55) => memo(`ct-deng|${r}`, () => { const G = gongdeng(r, { silk: M.silk, trim: M.gold, tassel: M.tassel, len: 1.7, fine: 0.5 }); G.add(lathe([[0.02, HANG * r - 0.02], [0.02, HANG * r + cord]], 5, { mode: M.tassel })); return G; });
 /** 楼板：上面是地砖，底下是层层内收的藻井；中间一个豁口，豁口里填着会炸开的碎块 */
 const HOLE = 5.6;
 const slabGeo = (RO = 20.5) => memo(`ct-slab|${RO}`, () => {
@@ -80,10 +83,11 @@ const SURF = /* glsl */`
   else if(m<4.5){ // 藻井与廊底：八瓣彩画，金线勾边；被顶穿前裂缝里先透出上一层的光
     float r=length(p.xz), a=atan(p.x,p.z+1e-5); float k=lod(.7); float pt=abs(sin(a*12.)); float w=abs(fract(r*.55+pt*.22)-.5); float ln=smoothstep(.40,.47,w)*k; float dot1=smoothstep(.75,.9,pt)*smoothstep(.2,.1,w)*k; vec3 nx=pal(min(id+1.,5.)); s.col=mix(T*.50,nx*.32+T*.15,step(.5,fract(r*.275+pt*.11))); s.col=mix(s.col,GD,ln*.85+dot1*.4); s.metal=ln*.6; s.rough=.45; s.col*=.7+.5*n1; s.emit+=T*.10*uLit+GD*ln*.10*uLit;
     if(id>4.5){ vec2 q=p.xz*.36, g=abs(fract(q)-.5); float sm=max(smoothstep(.435,.47,g.x),smoothstep(.435,.47,g.y)); float dg=smoothstep(.02,.0,abs(abs(g.x)+abs(g.y)-.30)); s.col=mix(vec3(.84,.80,.72)*(.75+.35*h21(floor(q))),GD,dg*.8); s.metal=dg*.5; s.emit=vec3(.34,.32,.27)*(1.-sm)+vec3(1.,.74,.34)*sm*(2.4+4.*exp(-r*.14)); } } // 凌霄殿的地砖从背面看：砖缝里漏下金光
-  else if(m<5.5){ vec3 lc=mix(T*1.2+vec3(.35,.32,.25),vec3(1.,.95,.84),wt); s.col=lc; s.emit+=lc*(2.6+1.2*sin(p.y*9.)*0.)*uLit; }
   else if(m<6.5){ float k=lod(1.2); float x=abs(fract(uv.x*1.2)-.5)*2.; s.col=mix(T*.75,vec3(.86,.80,.66),wt)*(.55+.6*(1.-x*x*k)); s.h=(1.-x*x)*.12*k; s.rough=.28; s.metal=.25; s.rim=.4; }
   else if(m<7.5){ s.col=GD*(.7+.5*n1); s.metal=.9; s.rough=.30; s.rim=.6; }
-  else { s.col=mix(T*.35,vec3(.5,.46,.4),.4)*(.6+.7*vnoise(wp*3.)); s.rough=.8; s.emit+=pal(min(id+1.,5.))*.05; }
+  else if(m<8.5){ s.col=mix(T*.35,vec3(.5,.46,.4),.4)*(.6+.7*vnoise(wp*3.)); s.rough=.8; s.emit+=pal(min(id+1.,5.))*.05; }
+  else { vec3 lamT=mix(vec3(1.,.95,.84),T/max(max(T.r,T.g),max(T.b,.05)),.34*(1.-wt)); float lamK=.36*uLit; /* 宫灯：米白的绢，只沾一点这一层的颜色 */
+${DENG_SURF(10, 11).replaceAll('uLampC', 'lamT').replaceAll('uLampK', 'lamK')}  }
 `;
 
 defineSet('cengtian', function* (stage) {
@@ -94,11 +98,13 @@ defineSet('cengtian', function* (stage) {
   yield;
   // —— 擎天金柱：真的如意金箍棒，按细棒的花纹尺度建好再整体放大，云头才不会糊成木纹
   const RK = ROD / 0.42, rod = makeRuyi(stage); rod.scale.setScalar(RK); root.add(rod);
+  const HN = 26, hoops = mesh(hoopGeo(HN, { seg: 64 }), rod.userData.mat, { cast: false, receive: true, cull: false }); hoops.scale.setScalar(0.42); rod.add(hoops); // 立体的箍环只套镜头前后这一段，按格子跳着跟，看不出在挪
   yield;
   // —— 楼层实例：每层按高度分成若干模块
   const L = [], bottoms = [SLAB[0] - 44, ...SLAB.slice(0, 5)], tops = SLAB; for (let i = 0; i < 6; i++) { const h = tops[i] - bottoms[i], n = Math.max(1, Math.round(h / 24)); for (let k = 0; k < n; k++) { if (i === 5 && k >= n - 2) continue; L.push([i, bottoms[i] + (h * k) / n, h / n / HS]); } }
   const inst = (G, list, f, id) => { const g = G.build(), im = mesh(g, mt, { count: list.length, cast: false, receive: false }); g.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array(list.map(id)), 1)); list.forEach((x, i) => im.setMatrixAt(i, f(x, i))); root.add(im); return im; };
   inst(storey(), L, (x, i) => M4(0, x[1], 0, (i % 2) * (Math.PI / N), 1, x[2], 1), (x) => x[0]);
+  inst(deng(), L.flatMap((x, i) => Array.from({ length: N }, (_, k) => [x[0], x[1] + (HS * 0.42 - 3.35) * x[2] - DR * HANG - 0.5, A8(k + 0.5) + (i % 2) * (Math.PI / N)])), (q) => M4(Math.sin(q[2]) * 12.3, q[1], Math.cos(q[2]) * 12.3, q[2]), (q) => q[0]);
   inst(slabGeo(), SLAB.slice(0, 5), (y, i) => M4(0, y, 0, i * 0.7), (y) => SLAB.indexOf(y)); inst(slabGeo(90), [SLAB[5]], (y) => M4(0, y, 0, 3.5), () => 5);
   yield;
   // —— 豁口里的碎块：炸开前严丝合缝，炸开后向外向上抛再落下，全在顶点着色器里算
@@ -126,7 +132,7 @@ defineSet('cengtian', function* (stage) {
   { const lay = (r, y, h, m) => { const p = semi(r, 0.6).concat([[-r, 12], [r, 12]]).map(([x, z]) => [x, -z]); const g = new Geo(); g.add(prism(p, h, 0.05, { mode: m })); tg.add(g, new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, y - h / 2, 0)); }; lay(1.9, 0, 0.22, M.slab); lay(2.05, -0.22, 0.16, M.gold); lay(1.7, -0.38, 0.3, M.eave); lay(1.35, -0.68, 0.16, M.gold); lay(1.0, -0.84, 0.4, M.eave);
     const e = semi(1.85, 0.6).map(([x, z]) => V(x, 0.55, z)); e.unshift(V(1.85, 0.55, 9)); e.push(V(-1.85, 0.55, 9)); tg.add(sweep([[0.09, 0], [0, 0.08], [-0.09, 0], [0, -0.08]], e, { mode: M.gold })); for (const y of [0.2, 0.38]) tg.add(sweep([[0.03, 0], [0, 0.03], [-0.03, 0], [0, -0.03]], e.map((q) => V(q.x, y, q.z)), { mode: M.gold }));
     const post = (x, z) => tg.add(lathe([[0.08, 0], [0.08, 0.55], [0.14, 0.6], [0.12, 0.72], [0.02, 0.84]], 8, { mode: M.gold }), M4(x, 0, z)); semi(1.85, 0.6).forEach(([x, z], i) => { if (i % 2 === 0) post(x, z); }); for (const x of [-1.85, 1.85]) for (let i = 1; i < 6; i++) post(x, 0.6 + i * 1.6);
-    for (const x of [-1.6, 1.6]) tg.add(lathe([[0.001, -0.5], [0.24, -0.46], [0.38, -0.15], [0.38, 0.15], [0.24, 0.46], [0.001, 0.5]], 12, { mode: M.lamp }), M4(x, -1.5, 0.2)); }
+    for (const x of [-1.6, 1.6]) tg.add(deng(0.36, 0.5), M4(x, -1.55, 0.2)); }
   inst(tg, GUAN, (g) => M4(g.p[0], g.p[1], g.p[2], g.a), (g) => GUAN.indexOf(g) + 1);
 
   let O; const C = new THREE.Color(), mixC = (f) => { const i = clamp(Math.floor(f), 0, 5), j = Math.min(i + 1, 5); return C.copy(pal.value[i]).lerp(pal.value[j], clamp(f - i)); };
@@ -138,7 +144,8 @@ defineSet('cengtian', function* (stage) {
     reset() { O = { k: 0, t: null, bing: 0, bingFrom: -20, lit: 1, rod: true, hot: 0.1, gold: 0.8 }; },
     /** k 0..1 攀升进度（＝镜头秒数/9.5），bing 0..1 剪影天兵瀑布的疏密，bingFrom 只画悟空头顶多少米以上的，lit 灯火 */
     set(q, c) {
-      Object.assign(O, q); const t = O.t ?? O.k * DUR, f = this.layerAt(t); uT.value = t; rod.visible = !!O.rod; { const y1 = yOf(t) + leadOf(t), y0 = yOf(t) - 160; rod.position.y = (y0 + y1) / 2; rod.userData.setSize((y1 - y0) / RK, 0.84 / 0.045); rod.userData.set({ flow: 1, hot: O.hot, gold: O.gold }); } uLit.value = O.lit; bu.uYw.value = yOf(t); bu.uPhi.value = phiOf(t); bu.uK.value = O.bing; bu.uNr.value = O.bingFrom; bing.visible = O.bing > 0;
+      Object.assign(O, q); const t = O.t ?? O.k * DUR, f = this.layerAt(t); uT.value = t; rod.visible = !!O.rod; { const y1 = yOf(t) + leadOf(t), y0 = yOf(t) - 160; rod.position.y = (y0 + y1) / 2; rod.userData.setSize((y1 - y0) / RK, 0.84 / 0.045); rod.userData.set({ flow: 1, hot: O.hot, gold: O.gold, slide: rod.position.y / RK }); /* 铸纹钉在世界里：他在柱上跑，纹就从脚下过去 */
+        const P = CELL * 0.42, k0 = Math.floor((yOf(t) - 6) / RK / P); hoops.position.y = k0 * P - rod.position.y / RK; } uLit.value = O.lit; bu.uYw.value = yOf(t); bu.uPhi.value = phiOf(t); bu.uK.value = O.bing; bu.uNr.value = O.bingFrom; bing.visible = O.bing > 0;
       const T = mixC(f).clone(), up = mixC(Math.min(5, f + 1)).clone(), w = clamp(f - 4), g = clamp(f - 3) * (1 - w);
       c.fog({ col: T.clone().multiplyScalar(lerp(0.34, 0.62, w) + 0.1 * g).addScalar(0.012 + 0.10 * w), dens: lerp(0.013, 0.0055, w), max: 0.94 }); c.hemi({ sky: up.clone().lerp(new THREE.Color(1, 1, 1), 0.35), gnd: T.clone().multiplyScalar(0.5), int: 0.5 + 0.6 * w }); c.fill({ col: T.clone().lerp(new THREE.Color(1, 1, 1), 0.2), int: 0.9 }); c.key({ col: up.clone().lerp(new THREE.Color(1, 0.96, 0.86), 0.6), int: 2.2 + 0.6 * w }); const bg = T.clone().multiplyScalar(0.12).lerp(new THREE.Color(0.80, 0.76, 0.66), w); c.look({ bg, post: { exposure: 1.05 + 0.35 * w } }); c.rim({ col: up.clone().lerp(new THREE.Color(1, 1, 1), 0.5), int: 1.1 });
     },

@@ -120,12 +120,12 @@ export default {
     // 小手：捏空 → 伸长 → 蔫 → 被按下 → 摊开 → 举高、摇
     const hx = H0.clone().addScaledVector(v, 0.013 * up - 0.016 * at(t, 4.7, 5.7)).addScaledVector(f, 0.030 * up).addScaledVector(r, -0.010 * up + 0.022 * wv), D0 = V().addScaledVector(v, 0.012 * rch - 0.012 * sad - 0.022 * pr * (1 - up)).addScaledVector(f, 0.014 * rch).addScaledVector(r, 0.0012 * wob(t * 2.1, 3)), e0 = Math.asin(f.y), q0 = { pole: [0.5, -1, 0], fingers: [sin(0.5), cos(0.5) * cos(e0), -cos(0.5) * sin(e0) + 0.12], palm: [-cos(0.5), sin(0.5) * cos(e0), -sin(0.5) * sin(e0)] };
     x.arm('R', { p: H0.clone().add(D0).lerp(hx, op), space: 'world', pole: mixA(q0.pole, locR(w3(0.35, -1, 0.5)), op), fingers: mixA(q0.fingers, locR(w3(-0.42 * wv, 1, 0.5 * (1 - up))), max(op, 0.35 * pr)), palm: mixA(q0.palm, locR(w3(0, 0, 1)), op) }, 1); if (op > 0) x.hand('R', 'palm', op);
-    // 老手：另请一位只出一条胳膊的老猴，身子坐在画外；长须长眉收掉，免得戳进画面
-    x.u('uFur', [0.0065, 62, 0.6, 0.8]).u('uTip', 0xd8a468); c.rim({ int: 0.22 });
+    // 老手：另请一位只出一条胳膊的老猴，身子坐在画外；长须长眉收掉，免得戳进画面。毛腕离镜头太近，壳层毛会露出鳞片，两只手都换真毛（coat；小手的在 pov 里换）
+    c.rim({ int: 0.22 });
     const inn = at(t, IN, TOUCH + 0.12, 'io'), hd = at(t, 2.86, 3.7, 'io'), Hk = x.point('handR').clone(), lz = c.actor('xiaohou', '老手').age(1).alive(0).pose('houSit').hide('tuft', 'tail', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue');
     const T = Hk.clone().addScaledVector(r, lerp(0.062, 0.070, hd) + 0.34 * (1 - inn)).addScaledVector(v, lerp(0.036, -0.022, hd) + 0.012 * (1 - pr) - 0.10 * (1 - inn) + 0.004 * wob(t * 0.6, 2)).addScaledVector(f, lerp(-0.034, -0.020, hd));
     lz.at(A.seat).face(V(...cm.p).addScaledVector(f, 9)); const arm = { p: T, space: 'world', pole: loc(w3(0.6, -1, -0.2)), fingers: loc(w3(-1, lerp(0.42, 0.75, hd) + 0.12 * wv, lerp(0.35, 0.2, hd))), palm: loc(w3(0.25, -0.12, 1)), hand: 'relax' }; for (let i = 0; i < 2; i++) { const sh = lz.point('armL').clone(); lz.at(lz.w.p.clone().add(T.clone().add(w3(0.22, -0.16, -0.05)).sub(sh))); }
-    lz.arm('L', arm, 1); for (let i = 0; i < 2; i++) lz.at(lz.w.p.clone().add(T).sub(lz.point('handL')));
+    lz.coat('L').hide('fur'); lz.arm('L', arm, 1); for (let i = 0; i < 2; i++) lz.at(lz.w.p.clone().add(T).sub(lz.point('handL')));
     // 银枝上走着的那颗：米白里带一点点橘，一步一颠
     const sp = (a, b) => scr(cm, a, b, 58), br = c.fx('huaguo_yinzhi', { key: '路', pts: [[-1.25, 0.20], [-0.82, 0.44], [-0.42, 0.50], [-0.02, 0.74], [0.22, 1.2]].map((q) => sp(...q).toArray()), k: 0.8, r: 0.10 }), go = lerp(0.24, 0.40, clamp(t / c.dur)), rack = at(t, 4.40, 5.25, 'io'); c.fx('a8b_deng', { id: '8-6', list: sow(cm, 110, 150, 11, (a, b) => (a * a + (b - 0.05) ** 2 < 0.05 ? 0 : 0.35 + 0.65 * smooth(b + 0.6))), k: 1 }); c.fx('huaguo_dian', { key: '他', p: br.at(go).clone().addScaledVector(v, 0.42 + 0.26 * abs(sin(t * 5.2))).toArray(), r: 0.30, k: 1.9, col: [1, 0.62, 0.36] });
     c.shadow([A.seat.x, A.seat.y + 0.6, A.seat.z], 0.9); c.focus(lerp(0.30, 60, rack), lerp(0.24, 0.10, at(t, 4.40, 4.9))); c.key({ dir: [0.5, 0.5, 0.25], int: 1.25 }); c.light(0, V(...cm.p).addScaledVector(r, 0.12).addScaledVector(v, 0.16), 0xffd8b8, 0.075, 0);

@@ -67,5 +67,13 @@ export default {
         c.fx('emitter', { key: 'sha', burst: true, at: ts, pos: FINGER, dir: [0, -1, 0.2], shape: 'ball', area: 0.06, n: 220, cone: 80, speed: [0.3, 2.2], drag: 0.8, grav: 2.2, life: [0.8, 2.2], sprite: 'dot', add: 0, lit: 1, colors: [0xd8e0ec, 0x8c98ac], size: [0.004, 0.012], fade: [0.02, 0.7] });
         c.fx('shock', { key: 'huan', at: ts, pos: FINGER, dir: [0, 0.82, 0.57], r: 0.9, dur: 0.8, hot: 0xffffff, mid: 0xbcd4ff, edge: 0x6a90d0, int: 0.55, flash: 0.2, punch: 0 }); } c.flash(0.05 * hit(t, ts, 14)); c.fill({ int: 0.16 }); c.hemi({ int: 0.26 }); c.light(1, [PIER[0] - 1.6, PIER[1] + 2.6, PIER[2] - 1.6], 0xdce8ff, 16, 9);
     } },
+    // 近景船头的定格：秒数＝第几个机位（0 正片落幅，1 退远仰拍，2 侧面，3 贴近受力点，4 站直的整船，5 首柱与船板，6 前帆与绳，7 船尾回看）
+    { id: '船头', dur: 9, run(t, u, c) {
+      const n = Math.floor(t + 1e-3), up = n === 4, F = V(...FINGER), Q = V(...PIER); c.set('jianzhen', { hero: [0, 54, 34], heroLean: up ? 0 : REST, heroLamp: 0.12, pier: true, layers: [0, 6], front: 0, kind: 'plane', dir: [0, 1], W: up ? -1e6 : 700, width: 80, ang: 62, hook: n > 6 ? null : undefined });
+      const C = [[[1.35, 0.2, 3.0], [0.2, 1.97, 0.05], 17], [[2.6, 0.25, 5.6], [0.9, 2.9, -0.6], 40], [[7.5, 1.4, 1.2], [0.3, 3.2, -3.2], 44], [[1.1, 1.9, 1.2], [0.42, 2.25, -0.12], 30], [[16, -3, 22], [0, 4, -8], 50], [[5, 0.6, -3], [0.6, 2.4, -12], 46], [[4, 0.4, 3], [1, 9, -12], 46], [[1.8, 0.3, 4.2], [0.5, 2.5, -0.4], 30]][n] ?? [[2.6, 0.25, 5.6], [0.9, 2.9, -0.6], 40];
+      c.cam(Q.clone().add(V(...C[0])), Q.clone().add(V(...C[1])), C[2]); c.clip(0.08, 6000); c.vol('sea', SEA);
+      const e = c.actor('erlang').at(...PIER).face(20).pose('stand').alive(0.3).handBehind('R').arm('L', { p: [F.x - 0.045, F.y - 0.185, F.z + 0.03], space: 'world', pole: [1, -0.2, 0.3], fingers: [-0.06, 1, -0.2], palm: [0.15, -0.2, -1], hand: [50, 26, 42, -4, 3, 74, 78, 0] }); e.head({ roll: -3 });
+      c.fill({ int: 0.16 }); c.hemi({ int: 0.26 }); c.shadow([Q.x, Q.y + 1.5, Q.z - 1], 7); c.post({ con: 1.2 }); c.light(1, [Q.x - 1.6, Q.y + 2.6, Q.z - 1.6], 0xdce8ff, 5, 9); c.light(0, [Q.x + 1.9, Q.y + 2.3, Q.z + 1.8], 0xd8e6ff, 7, 6);
+    } },
   ],
 };

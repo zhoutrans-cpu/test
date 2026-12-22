@@ -1,6 +1,6 @@
 """把开源毛笔/宋体字体裁成只含剧本用字的小文件。
 用法: python -I danaotiangong/tools/fonts.py <字体目录>      （用字自动从 src 里的剧本与界面收集，台词改了就重跑一次）
-字体（均为 SIL OFL 1.1）：志莽行书 Zhi Mang Xing（片名、幕名）、站酷小薇 ZCOOL XiaoWei（标题）、思源宋体 Noto Serif SC（字幕）"""
+字体（均为 SIL OFL 1.1）：志莽行书 Zhi Mang Xing（片名、幕名）、马善政楷书 Ma Shan Zheng（幕名里的“就”）、站酷小薇 ZCOOL XiaoWei（标题）、思源宋体 Noto Serif SC（字幕）"""
 import sys, os
 from fontTools.ttLib import TTFont
 from fontTools import subset
@@ -13,6 +13,7 @@ here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'as
 base = set(chr(i) for i in range(32, 127)) | set('　，。、；：？！“”‘’（）《》〈〉—…·～「」『』')
 jobs = {
   'brush': (['zhi-mang-xing/package/files/zhi-mang-xing-chinese-simplified-400-normal.woff2'], brush),
+  'brush2': (['ma-shan-zheng/package/files/ma-shan-zheng-chinese-simplified-400-normal.woff2'], set('就')),  # 志莽行书的“就”草得像“我”，幕名里单换这一个字（build.mjs 用 unicode-range 盖上去）
   'head': (['zcool-xiaowei/package/files/zcool-xiaowei-chinese-simplified-400-normal.woff2'], chars | base),
   'text': (['noto-serif-sc/package/files/noto-serif-sc-chinese-simplified-500-normal.woff2'], chars | base),
 }

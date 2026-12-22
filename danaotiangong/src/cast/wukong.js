@@ -19,7 +19,7 @@ import { Actor, CH } from '../engine/actor.js';
 import { decodeMesh } from '../lib/meshbin.js';
 import { INDEX } from '../lib/skeleton.js';
 import { clamp, smooth } from '../lib/util.js';
-import { v3, qt, vsub, vadd, vset, qmul, qaxis, qrot, qeul, D2R } from '../engine/ik.js';
+import { v3, qt, vsub, vadd, vset, vnorm, qmul, qaxis, qrot, qeul, qslerp, qfromTo, D2R } from '../engine/ik.js';
 import bytes from '../assets/mesh/wukong.bin';
 import { FACE_D, MOODS_D } from './wk_d.js';
 import * as K from './kit.js';
@@ -44,8 +44,8 @@ function pick(geo, keep) {
   for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; if (keep((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3, I[i], I[i + 1], I[i + 2])) out.push(I[i], I[i + 1], I[i + 2]); }
   g.setIndex(out); g.boundingSphere = geo.boundingSphere; if (geo.instanceCount !== undefined) g.instanceCount = geo.instanceCount; return g;
 }
-const X0 = 52; // 骨骼贴图 16×16 能放 64 块，人形用掉 52，余下的给耳朵与无名指、小指
-const EXTRA = ['earL', 'earR', 'ringL1', 'ringL2', 'pinkL1', 'pinkL2', 'ringR1', 'ringR2', 'pinkR1', 'pinkR2'], XI = Object.fromEntries(EXTRA.map((b, i) => [b, X0 + i]));
+const X0 = 52; // 骨骼贴图 16×16 能放 64 块，人形用掉 52，余下的给耳朵、无名指、小指与两块护肩（正好用满）
+const EXTRA = ['earL', 'earR', 'ringL1', 'ringL2', 'pinkL1', 'pinkL2', 'ringR1', 'ringR2', 'pinkR1', 'pinkR2', 'jianL', 'jianR'], XI = Object.fromEntries(EXTRA.map((b, i) => [b, X0 + i]));
 /** 雕刻时中指、无名指、小指都绑在 fing 上；这里按离哪根手指近改绑到后缀骨，三根手指就能各自弯 */
 function rebind(geo, meta, ears) {
   const g = geo.clone(); g.setAttribute('skinIndex', geo.attributes.skinIndex.clone()); g.userData = {}; const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, P = g.attributes.position.array, n = P.length / 3, F = meta.FG;
@@ -66,7 +66,7 @@ const EDGE = 'float hm=heartMask((p-uFace.xyz)/uFace.w); s.a*=smoothstep(.05,.75
 export const HEAD_PARTS = ['head', 'ear', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue', 'browL', 'browR', 'lockM', 'tuft', 'p_head'];
 const HEAD_BONES = ['jaw', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'browL', 'browR', 'mouthL', 'mouthR'];
 /** tw（可选）：{ head: 另一份只含头部部件的网格, skin: 皮毛颜色, eye: 眼睛参数, lid: 眼睑颜色, brow / tuft: 须发参数, headFur / tuftFur: [毛长, 密度, 其他]（tuftFur 给头顶那撮毛也长上壳层毛，芯的 m1 要是 1）, moods, face } */
-export const MOODS = { ...MOODS0, ...MOODS_D }; // 正片用的神态表在 wk_d.js；上面那张只给没有自带神态表的备选头垫底
+export const MOODS = { ...MOODS0, ...MOODS_D }; // 正片用的神态表在 wk_d.js；上面那张只用来兜底：wk_d.js 里没写到的名字才轮到它
 export function wukongDef(stage, tw = FACE_D) {
   const d0 = decodeMesh(bytes), d = { ...d0, geos: { ...d0.geos }, joints: { ...d0.joints }, meta: { ...d0.meta } }, own = false; { // 解码结果是全片共用的：各拿一份表，换头、放大才不会串到第二个悟空身上
     const h = decodeMesh(tw.head || FACE_D.head); if (own) d.geos.p_tuft = h.geos.p_tuft; for (const k of HEAD_PARTS) if (h.geos[k]) d.geos[k] = h.geos[k]; for (const b of HEAD_BONES) if (h.joints[b]) d.joints[b] = h.joints[b]; for (const k of ['eyeR', 'HD', 'HC', 'ear', 'cheek', 'lidArc']) if (h.meta[k] !== undefined) d.meta[k] = h.meta[k]; }
@@ -95,9 +95,9 @@ const palmAt = (J, m) => { const a = J.foreL, b = J.handL, d = [b[0] - a[0], b[1
 
 /** 把真身独有的本事挂到演员上 */
 export function wukongSkills(w) {
-  const { meta } = w.def, P = w.pos, Q = w.rot, I = INDEX, rest = w.rest, q1 = qt(), q2 = qt(), t1 = v3(), sd = (s) => (s === 'L' ? 1 : -1);
+  const { meta } = w.def, P = w.pos, Q = w.rot, I = INDEX, rest = w.rest, q1 = qt(), q2 = qt(), t1 = v3(), t2 = v3(), t3 = v3(), sd = (s) => (s === 'L' ? 1 : -1);
   const ring = [], M3 = (p, m) => [p[0] * m, p[1], p[2]];
-  for (const b of EXTRA) { let r; if (b.startsWith('ear')) r = M3(meta.ear, sd(b[3])); else r = M3(meta.FG[b.startsWith('ring') ? 2 : 3][+b[5] - 1], sd(b[4])); rest.push(r); P.push(v3()); Q.push(qt()); ring.push(b); }
+  for (const b of EXTRA) { let r; if (b.startsWith('ear')) r = M3(meta.ear, sd(b[3])); else if (b.startsWith('jian')) r = rest[I['arm' + b[4]]].slice(); else r = M3(meta.FG[b.startsWith('ring') ? 2 : 3][+b[5] - 1], sd(b[4])); rest.push(r); P.push(v3()); Q.push(qt()); ring.push(b); }
   const X = { wink: { L: 0, R: 0 }, side: { L: {}, R: {} }, ear: { L: 0, R: 0, sp: 0 }, trem: 0, tt: 0, path: null, pk: 1, toe: { L: 0, R: 0 }, chew: 0, innerUp: 0, lidSlant: 0, crescent: 0 }; w.X = X;
   const base = { reset: w.reset, commit: w.commit, mood: w.mood };
   w.reset = function () { base.reset.call(w); if (X) { X.wink.L = X.wink.R = 0; X.side.L = {}; X.side.R = {}; X.ear.L = X.ear.R = X.ear.sp = 0; X.trem = 0; X.path = null; X.pk = 1; X.toe.L = X.toe.R = 0; X.chew = X.innerUp = X.lidSlant = X.crescent = 0; } return w; };
@@ -136,6 +136,8 @@ export function wukongSkills(w) {
       if (X.toe[s]) { const i = I['toe' + s]; qaxis(q1, [1, 0, 0], -X.toe[s] * D2R); qmul(Q[i], Q[I['foot' + s]], q1); }
       // 耳
       const ei = XI['ear' + s]; child(P[ei], I.head, ei, I.head); qeul(q1, 0, m * (X.ear[s] + X.ear.sp), m * X.ear[s] * 0.25); qmul(Q[ei], Q[I.head], q1);
+      // 护肩：挂在肩头的甲，不是箍在胳膊上的筒。跟着胳膊抬到五十来度就不跟了，再往上只往肩头缩；完全跟死的话，一举手它就翻成一根朝天的管子
+      { const ji = XI['jian' + s], a = I['arm' + s], cq = Q[I['clav' + s]], hd0 = rest[I['fore' + s]], sh = rest[a]; for (let j = 0; j < 3; j++) t2[j] = hd0[j] - sh[j]; vnorm(t2, t2); qrot(t1, cq, t2); qrot(t3, Q[a], t2); const th = Math.acos(clamp(t1[0] * t3[0] + t1[1] * t3[1] + t1[2] * t3[2], -1, 1)) / D2R, k = th < 1 ? 1 : (58 * Math.tanh(th / 62)) / th; qfromTo(q1, t1, t3); q2[0] = q2[1] = q2[2] = 0; q2[3] = 1; qslerp(q2, q2, q1, k); qmul(Q[ji], q2, cq); const up = smooth((th - 50) / 60) * 0.018; vset(t3, -m * 0.35 * up, up, 0); qrot(t3, cq, t3); vadd(P[ji], P[a], t3); }
       // 无名指、小指：握得越紧跟得越紧；张开时依次舒展、外撇
       const h = CH['hand' + s], S = w.S, R = w.R['arm' + s], f1 = S[h + 5], f2 = S[h + 6], sp = S[h + 7], fan = smooth((sp - 3) / 7), hi = I['hand' + s];
       const tight = (x) => x + Math.max(0, x - 50) * 0.55; for (const [nm, k2] of [['index', 4], ['fing', 6]]) { qaxis(q1, R.flex, tight(S[h + k2]) * D2R); qmul(Q[I[nm + s + 2]], Q[I[nm + s + 1]], q1); } // 只有两节骨头：攥紧时末节多卷一些，指尖才埋进掌心
@@ -175,7 +177,7 @@ function lidArc(def) {
 }
 const tent = (I, k) => { const x = clamp(k) * 3; for (let i = 0; i < 3; i++) I[i] = Math.max(0, 1 - Math.abs(x - i - 1)); };
 export function makeWukong(stage, tw = FACE_D) {
-  const a = wukongDef(stage, tw), def = { ...a }; let g = {}; try { g = gear(stage, { J: a.joints, body: a.mats.head, H: a.height, HD: a.headH, def: a }) || {}; } catch (e) { console.error('悟空的披挂没装上：', e); }
+  const a = wukongDef(stage, tw), def = { ...a }; let g = {}; try { g = gear(stage, { J: a.joints, body: a.mats.head, H: a.height, HD: a.headH, def: a, jian: [XI.jianL, XI.jianR] }) || {}; } catch (e) { console.error('悟空的披挂没装上：', e); }
   for (const k of ['geos', 'mats', 'parts', 'strands', 'cloths', 'props', 'sockets', 'looks', 'moods', 'body', 'face']) if (g[k]) def[k] = { ...a[k], ...g[k] };
   if (def.geos.f_tuft) def.looks = Object.fromEntries(Object.entries(def.looks).map(([k, l]) => [k, l.includes('tuft') ? [...l, 'f_tuft'] : l])); // 头顶那撮毛的壳层毛：跟着 tuft 一起出入
   if (def.shen) shenDress(def);

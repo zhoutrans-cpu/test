@@ -29,7 +29,7 @@ export const pillarR = (k, R0 = 30) => { k = clamp(k); for (let i = 1; i < 4; i+
 function* buildInner(stage) {
   const root = new THREE.Group(), add = (o) => (root.add(o.root || o), o); root.visible = false;
   stage.defEnv('longgong', { top: 0x2a8f9c, mid: 0x0c4450, bot: 0x020c12, soft: [{ dir: [-0.3, 1, -0.3], col: 0xc8ffff, int: 9, size: 0.42 }, { dir: [0.9, 0.12, 0.4], col: 0x3fb0c0, int: 3, size: 0.4 }, { dir: [-0.9, 0.05, 0.5], col: 0xffdc9a, int: 2, size: 0.32 }] });
-  const dome = add(D.waterDome()), pil = add(D.pillar()), line = add(goldLine());
+  const dome = add(D.waterDome()), pil = add(D.pillar(stage)), line = add(goldLine());
   const fl = new THREE.CircleGeometry(130, 90); fl.rotateX(-Math.PI / 2); const fm = D.floorMat(); add(mesh(fl, fm, { cast: false }));
   yield;
   const cms = [D.columnMat(0x0d4a4e, 0xb4ecd8, 0x1a5a58), D.columnMat(0x4e1034, 0xeaa8b4, 0x6a2038)]; for (let v = 0; v < 2; v++) { const M = COLS.filter((_, i) => i % 2 === v).map(([x, z], i) => M4([x, 0, z], [0, i * 1.7 + v, 0], [1 + 0.25 * Math.sin(i * 3), 1 + 0.12 * Math.sin(i * 5 + v), 1 + 0.25 * Math.sin(i * 3)])); add(instanced(D.coralColumn({ seed: 3 + v * 4 }), cms[v], M, { cast: false })); }

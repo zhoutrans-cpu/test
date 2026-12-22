@@ -13,7 +13,7 @@ class Tai(Mix):
         return o
 def H(c, shot, keys, d, w=1.3):
     """落点：导演写了就用离默认时刻最近的那个（差得太远的不认，免得误抓别处的备注），没写就用默认。d 是段内秒"""
-    h = [x for k in keys.split('|') for x in c.hits(shot, k) if abs(x - d) < w]; return min(h, key=lambda x: abs(x - d)) if h else d
+    h = [x for k in keys.split('|') for x in c.hits(shot, k) if abs(x - d) < w]; return min(h, key=lambda x: abs(x - d)) if h else c.missed(shot, keys, d)
 def has(c, shot, name): return any(q['s'] == shot and q.get('sfx') == name for q in c.TL['cues'])   # 这一声音效里已经有了，配乐就不再敲
 def spans(c, *shots): return [(l.t, l.end) for s in shots for l in (c.line(s, i) for i in range(len(c.TL['shots'][s]['lines'])))]
 def fog(o, sp, dep=-3., mid=-4.):
@@ -81,7 +81,7 @@ def M1(c):
     """0-2：一粒石子 → 满天的星。要起鸡皮疙瘩，靠的是一直不给，然后一口气全给。　0-3：只剩一条线，两次点亮，两次落空，然后一支箫把它放到最偏的山上"""
     E = c.at('0-3'); hs = [x for x in c.hits('0-2', '磬') if x < E]; p0 = H(c, '0-2', '磬|按进|第一声', c.at('0-2', 3.42)); own = not has(c, '0-2', '磬')
     ps = sorted(hs) if len(hs) >= 3 else [p0 + (E - p0) / 4.58 * x for x in (0, .8, 1.3, 1.66, 1.94, 2.16)]; O = H(c, '0-2', '打开|拉到最开', E - 1.25, .9); n = E + 2.2
-    M = Tai(n, 'cosmos'); c.mark(p0, '拇指按下·磬'); c.mark(O, '全打开')
+    M = Tai(n, 'cosmos'); c.mark(p0, '拇指按下·磬', not own); c.mark(O, '全打开')
     # 低处一根 D，从听不见开始
     M.add('低弦', orc('basses', chord(['D2'], 0, O - .05, .5), n, [(0, .05), (1.2, .22), (p0, .30), (O - .1, .62)]), 0, -31, .15, [('lp', 900)]); M.add('低鸣', drone('D3', O + .6, .5, 4), 0, -37, .2, [('hp', 110)])
     # 箫：「6, 3 2」。2 落下去的那一刻，拇指按下
@@ -110,13 +110,13 @@ def M1(c):
     for i, (a, z) in enumerate(zip(on, off)): Y = Tai(z - a + .1, 'cosmos'); Y.add('亮', ya(z - a, (1., .8, .15)[min(i, 2)], i), 0, (-24, -23.5, -25)[min(i, 2)], .5); out.append((hush(Y.wet(), z - a), a)); c.mark(z, f'松手{i + 1}·断')
     # 放下石头：一支箫，「6, 3」，石头磕在山顶时「2」刚好到，悬着
     k = H(c, '0-3', '石磕|磕', S3(6.95)); a = max(off[-1] + .9, min(H(c, '0-3', '落下|下落', S3(4.75)), k - 1.9)); g = bend([(0, a), (1, a + (k - a) * .42), (2, k)]); end3 = c.end('0-3'); B = onto(parse("6,:1 3:1~ 2:1", 'D4', 60, vel=.6), g); B[2]['d'] = max(1.2, end3 - .55 - k)
-    Z = Tai(c.len + 2.5, 'cosmos'); Z.add('独箫', lin('xiao', B, seed=9, expr=[(0, .4), (a, .75), (k - .4, 1.), (k + .5, .7), (end3 - .5, .28)]), 0, -24, .5, pan=.12); c.mark(k, '石头落定'); out.append((fog(Z.wet(), spans(c, '0-3')), 0.))
+    Z = Tai(c.len + 2.5, 'cosmos'); Z.add('独箫', lin('xiao', B, seed=9, expr=[(0, .4), (a, .75), (k - .4, 1.), (k + .5, .7), (end3 - .5, .28)]), 0, -24, .5, pan=.12); c.mark(k, '石头落定', True); out.append((fog(Z.wet(), spans(c, '0-3')), 0.))
     return fin(join(c.len + 2.5, *out), -22.5)
 
 @cue('M2', '0-4', end=('0-4', None))
 def M2(c):
     """全片的门面。喷嚏滚出去，云海让开，回音里蹦出一个小孩：八拍，两脚着地。速度永远是 126，6-1 和 8-7 要靠它认出来"""
-    B = H(c, '0-4', '喷嚏', c.at('0-4', 4.0 - .86)) + .86; ti = H(c, '0-4', '片名', c.at('0-4', 5.0)); t0 = max(B + .75, ti); E = c.end('0-4'); bpm = max(126, 60 * 7 / max(1.5, E - .95 - t0)); b = 60 / bpm; M = Tai(c.len + 2.2, 'canyon'); q = lambda x: t0 + x * b
+    B = H(c, '0-4', '喷嚏', c.at('0-4', 4.0 - .86)) + .86; ti = H(c, '0-4', '片名', c.at('0-4', 5.0)); t0 = max(B + .75, ti); E = c.end('0-4'); bpm = max(126, 60 * 7 / max(1.5, E - .78 - t0)); b = 60 / bpm; M = Tai(c.len + 2.2, 'canyon'); q = lambda x: t0 + x * b
     c.mark(t0, '笑主题'); c.mark(q(4), '第五拍·片名'); c.mark(q(6), '5,'); c.mark(q(7), '1·落稳')
     # 云海推开：很薄的弦乐空五度从喷嚏里漾出来，筝往上一撩
     M.add('云开', orc('violins', chord(['D5', 'A5', 'E6'], B + .1, q(4) - B, .5), M.n / SR, [(B, .05), (t0 - .3, .55), (t0 + .1, .3), (q(3), .15), (q(4.2), .04)]) + orc('violas', chord(['D4', 'A4'], B + .1, q(4) - B, .5), M.n / SR, [(B, .1), (t0 - .3, .6), (t0 + .1, .3), (q(3), .15), (q(4.2), .04)]), 0, -28, .5, [('hp', 220)]); M.add('撩', gliss('guzheng', PEN('A3', 'A6'), max(.3, t0 - B - .45), .55, acc=1.5), B + .22, -28, .4)
@@ -140,7 +140,7 @@ def wipe(o, a, b):
 @cue('M3', '1-1', end=('1-2', 1.6))
 def M3(c):
     """晒太阳。笛子懒洋洋地晃，听见“够不到”之前自己先踮脚够了一下，差半个音。说到灯，音乐让开；刚重新高兴起来，黑影就把它抹掉了。这里不给「5, 1」"""
-    L0, L1 = c.line('1-1', 0), c.line('1-1', 1); r = min(H(c, '1-1', '捏', c.at('1-1', 3.45)) - .08, L0.t - .02); a = H(c, '1-2', '黑影|扫过', c.at('1-2', .3)); z = min(a + 1.15, c.line('1-2', 0).t - .15); n = c.len + 1; M = Tai(n, 'canyon'); c.mark(r, '够了一下')
+    L0, L1 = c.line('1-1', 0), c.line('1-1', 1); r = min(H(c, '1-1', '捏', c.at('1-1', 3.45)) - .08, L0.t - .02); a = H(c, '1-2', '黑影|扫过', c.at('1-2', .3)); z = min(a + 1.24, c.line('1-2', 0).t - .15); n = c.len + 1; M = Tai(n, 'canyon'); c.mark(r, '够了一下')
     f = bend([(0, .1), (4, .1 + (r - .1) * .675), (6, r)]); A = onto(parse("5,:.5 1:.5 5:.75g6 3:.25 6:.5~ 5:.25 3:.25 2:.5. 3:.5 5:.5. 6:.5. 5:.5. 6:.5. 7:1", 'D5', 60, vel=.62), f); A[-1].update(d=.52, fl='/\\', v=.66)
     M.add('笛', lin('dizi', hum(A, 2, .005), seed=5, expr=[(0, .8), (f(2), 1.), (f(4), .85), (f(5), .6), (r, .95), (r + .5, .4)]), 0, -19, .24, DI, pan=-.12)
     # 筝：一低一高，低的踩实，高的只是蹭一下；踮脚的时候它停下来看
@@ -160,7 +160,7 @@ def M3(c):
 @cue('M4', '1-3', end=('1-3', None))
 def M4(c):
     """叠猴子。每两拍上来一只（一件乐器），越叠越快越歪，笑主题爬到「2」站住发抖；竹竿一断，全体静住，左、右、左；该落「5, 1」的地方，落的是锣"""
-    S = H(c, '1-3', '竹竿断|啪|竿断', c.at('1-3', 5.0)); C = max(S + .55, H(c, '1-3', '塌', c.at('1-3', 6.0))); LE = c.line('1-3', 2); n = max(c.len, LE.end) + 2.; M = Tai(n, 'canyon'); c.mark(S, '竿断·收'); c.mark(C, '塌')
+    S = H(c, '1-3', '竹竿断|啪|竿断', c.at('1-3', 5.0)); C = max(S + .55, H(c, '1-3', '塌', c.at('1-3', 6.0))); LE = c.line('1-3', 2); n = max(c.len, LE.end) + 2.; M = Tai(n, 'canyon'); c.mark(S, '竿断·收', True); c.mark(C, '塌')
     nb, R = 12, 2.1; f = lambda x: .12 + (S - .12) * (1 - R ** (-x / nb)) / (1 - 1 / R); P = lambda s, k, x0, v: onto([{**m, 't': m['t'] + x0} for m in parse(s, k, 60, vel=v)], f); Sx = S + .02
     lean = lambda u: .55 * np.sin(u * 2.1) * np.clip(u / S, 0, 1)      # 塔往哪边歪，声像就往哪边歪
     M.add('板鼓', drums([(f(x), 'bangu', v, float(lean(f(x)))) for x, v in [(0, .6), (1, .4), (1.5, .3), (2, .6), (3, .35), (3.5, .45)] + [(4 + i * .5, (.65, .3, .45, .3)[i % 4] * (1 if i % 5 else .6)) for i in range(8)] + [(8 + i * .25, .3 + .35 * (i % 4 == 0) + .02 * i) for i in range(16) if i % 7 != 5]], n), 0, -26, .12)
@@ -172,14 +172,15 @@ def M4(c):
     up('笛', lin('dizi', P("5:.5. 3:.25 2:.25 1:.25. 2:2.85t", 'D5', 8, .75), n, seed=4, expr=[(f(8), .8), (f(9.5), .7), (S, 1.25)]), -16, -.15, .05, bands=DI)                         # 最顶上那只：踮着脚，2 上打颤，下不来
     up('碎弓', orc('violins_fast', [x for i in range(16) for x in chord(['E5' if i % 2 else 'B4'], f(10 + i / 8), .06, .5)], n, [(f(10), .25), (S, .95)]), -28, .1, 0, bands=[('hp', 300)]); up('小锣', drums([(f(10), 'xiaoluo', .4, -.4), (f(11), 'xiaoluo', .55, .4), (f(11.5), 'tanggu', .5, .1), (f(11.75), 'tanggu', .65, -.1)], n), -27, 0)
     # 半拍的静（全塔一起往下看），然后左……右……左
-    w = (C - S - .2) / 3
+    ex = [S + (C - S) * x for x in (.147, .441, .647, .816)]      # 塔晃到头的三个时刻（act1 里 5.94 6.22 6.45，断在 5.34、塌在 6.70），滑音滑到头正好是它
     for i, (m0, k, p) in enumerate(((57, 4, -.7), (62, -5, .7), (55, 10, -.85))):
-        s0 = S + .2 + i * w; c.mark(s0, '左右左'[i] + '晃'); cv = [(0, 0), (.03, 0), (w * .85, k), (3, k)]; M.add(f'晃{i}', st(string('guqin', m0, .75, curve=cv, seed=i)[:N(w * 1.25)], p) * .8, s0, -23 + i, .15); M.add(f'晃弦{i}', st(lin('erhu', [dict(t=0, d=w * .3, m=m0 + 12, v=.6, fl='~', g=None), dict(t=w * .3, d=w * .75, m=m0 + 12 + k, v=.75, fl='', g=None)], w * 1.2, seed=i), p), s0, -25 + i, .2)
+        s0, w = ex[i], (ex[i + 1] - ex[i]) / .85; c.mark(s0, '左右左'[i] + '晃'); cv = [(0, 0), (.03, 0), (w * .85, k), (3, k)]; M.add(f'晃{i}', st(string('guqin', m0, .75, curve=cv, seed=i)[:N(w * 1.25)], p) * .8, s0, -23 + i, .15); M.add(f'晃弦{i}', st(lin('erhu', [dict(t=0, d=w * .3, m=m0 + 12, v=.6, fl='~', g=None), dict(t=w * .3, d=w * .75, m=m0 + 12 + k, v=.75, fl='', g=None)], w * 1.2, seed=i), p), s0, -25 + i, .2)
     # 塌：一记闷锣，再一记（最后那只才掉下来）。盖着被子敲的
-    g = eq(daluo(.9, 1, 176, 1.1), ('lp', 1100), ('peak', 300, 3, .8)) * np.exp(-T(N(1.1)) / .30); M.add('闷锣', st(g, -.05) + pad(st(dagu(.8, 1), 0), N(1.1)) * .5, C, -17, .2); g2 = eq(daluo(.6, 2, 220, .8), ('lp', 1300)) * np.exp(-T(N(.8)) / .18); M.add('闷锣二', st(g2, .3) + pad(st(tanggu(.5, 1, 120), .3), N(.8)) * .5, C + min(.46, (LE.t - C) * .5), -22, .2)
-    # “就是缺根杆子。”——句号
-    k = LE.end + .07; c.mark(k, '句号'); M.add('句号', sanxian(at_("1,:.5.", 'D4', 0, .7), 5, 1.2), k, -23, .2)
-    return fin(arc(fog(M.wet(), spans(c, '1-3')[:2]), [(0, -2), (f(6), -1), (f(9), 1), (S, 4.5), (S + .1, 2), (C, 2), (C + 1, 0), (n, 0)], .15), -20)
+    g = eq(daluo(.9, 1, 176, 1.1), ('lp', 1100), ('peak', 300, 3, .8)) * np.exp(-T(N(1.1)) / .30); M.add('闷锣', st(g, -.05) + pad(st(dagu(.8, 1), 0), N(1.1)) * .5, C, -17, .2); g2 = eq(daluo(.6, 2, 220, .8), ('lp', 1300)) * np.exp(-T(N(.8)) / .18); M.add('闷锣二', st(g2, .3) + pad(st(tanggu(.5, 1, 120), .3), N(.8)) * .5, H(c, '1-3', '第二记|最后掉下来', C + min(.46, (LE.t - C) * .5), .3), -22, .2)
+    # “就是缺根杆子。”——句号。猴堆里竖起来的那只手跟着这一下；写在台词里头的时刻不认，要等他说完
+    k = max(LE.end + .05, H(c, '1-3', '竖起|句号', LE.end + .07, .6)); c.mark(k, '句号'); M.add('句号', sanxian(at_("1,:.5.", 'D4', 0, .7), 5, 1.2), k, -23, .2)
+    o = M.wet(); i, j = N(S + .012), N(ex[0] - .004); o[i:j] *= np.maximum(db(-26), np.linspace(1, 0, j - i) ** 4)[:, None]; k_ = N(.03); o[j:j + k_] *= np.linspace(db(-26), 1, k_)[:, None]      # 竿子一折，连山谷的回声都憋住半拍
+    return fin(arc(fog(o, spans(c, '1-3')[:2]), [(0, -2), (f(6), -1), (f(9), 1), (S, 4.5), (S + .1, 2), (C, 2), (C + 1, 0), (n, 0)], .15), -20)
 
 # ———————————————————————————— 第二幕
 @cue('M5', '2-1', end=('2-2', None))
@@ -227,8 +228,8 @@ def M6(c):
     x = np.zeros((N(n), 2), np.float32); [place(x, st(shui(min(m, 98), v, k), p), a) for k, (a, m, v, p) in enumerate(ev)]; M.add('水珠', x, 0, -31, .6); c.mark(ev[0][0], '海离开了自己')
     gap = L1.t - g0; k = .15 if gap < 1. else .24   # 话缝只有四百毫秒时，三个音就够丢脸了；宽的话吹满半句
     A = [dict(t=0, d=k * .7, m=45, v=.7, fl=''), dict(t=k, d=k * .7, m=50, v=.65, fl='')] + ([dict(t=2 * k, d=.34, m=56, v=.8, fl='')] if gap < 1. else [dict(t=2 * k, d=k * .7, m=57, v=.7, fl=''), dict(t=3 * k, d=k * .8, m=54, v=.6, fl=''), dict(t=4 * k, d=.4, m=58, v=.8, fl='')])
-    M.add('低单', dihei(A, 1.6, [(0, .75), (1.6, .75)], [(0, 0), (A[-1]['t'] + .06, 0), (A[-1]['t'] + .3, -.35), (1.6, -.4)]), g0, -24, .16, pan=.12); c.mark(g0, '歪了')
-    M.add('低单二', dihei([dict(t=0, d=.13, m=50, v=.6, fl=''), dict(t=.2, d=.62, m=56, v=.8, fl='')], 1.6, [(0, .7), (.3, .85), (.8, .35)], [(0, 0), (.24, .5), (.42, -.7), (.8, -2.3), (1.6, -2.3)]), g1, -24.5, .16, pan=.12); c.mark(g1, '更歪')
+    M.add('低单', dihei(A, 1.6, [(0, .75), (1.6, .75)], [(0, 0), (A[-1]['t'] + .06, 0), (A[-1]['t'] + .3, -.35), (1.6, -.4)]), g0, -24, .16, pan=.12); c.mark(g0, '歪了', True)
+    M.add('低单二', dihei([dict(t=0, d=.13, m=50, v=.6, fl=''), dict(t=.2, d=.62, m=56, v=.8, fl='')], 1.6, [(0, .7), (.3, .85), (.8, .35)], [(0, 0), (.24, .5), (.42, -.7), (.8, -2.3), (1.6, -2.3)]), g1, -24.5, .16, pan=.12); c.mark(g1, '更歪', True)
     k = H(c, '2-3', '冠|扣上', c.at('2-3', 8.42)); M.add('小锣边', st(eq(xiaoluo(.35, 2), ('hp', 900))[:N(.5)] * np.exp(-T(N(.5)) / .12) + pad(rim(.35, 1), N(.5)) * .4, .4), k, -30, .25); c.mark(k, '冠'); return fin(fog(M.wet(), spans(c, '2-3'), -2.), -30)
 
 @cue('M7', '2-4', end=('2-4', None))
@@ -260,7 +261,7 @@ def M7(c):
     F.add('定音鼓', orc('timpani', [dict(t=X0 + w * x, d=.4, m=38, v=v, fl='') for x, v in [(0, .95)] + [(1 + i / 4, .4 + .1 * (i % 4 == 0) + .1 * i / k) for i in range(int((k - 1.1) * 4))]] + [dict(t=Y, d=.4, m=38, v=.95, fl='')], n, human=.003), 0, -21.5, .2, [('hp', 70)])
     y = arc(F.wet(), [(0, 0), (Y + W, 0), (Y + W + .10, -13), (Y + W + .45, -34), (n, -50)], .05)     # 尴尬：没有人敢让余音留着
     # 又“咚”了一下
-    k = Y + max(.62, 1.35 * w); Q = Tai(3.2, 'palace'); Q.add('咚', orc('timpani', [dict(t=0, d=.8, m=38, v=.62, fl='')], 3., human=0), 0, -21, .3, pan=.3); c.mark(k, '定音鼓忘了停')
+    k = H(c, '2-4', '又咚|忘了停', Y + max(.62, 1.35 * w), .9); Q = Tai(3.2, 'palace'); Q.add('咚', orc('timpani', [dict(t=0, d=.8, m=38, v=.62, fl='')], 3., human=0), 0, -21, .3, pan=.3); c.mark(k, '定音鼓忘了停')
     return master(join(max(c.len, k) + 2.2, (o, 0), (y, 0), (Q.wet(), k)), -16.5)
 
 # ———————————————————————————— 第三幕
@@ -278,7 +279,7 @@ def M8b(c):
 @cue('M9', '3-2', end=('3-2', None))
 def M9(c):
     """一把三弦说两个人的话：太白问，规规矩矩，是天庭那粒种子；悟空答，往上一滑，是笑主题的头。帽子扣下来，音乐也被扣进去了"""
-    L = [c.line('3-2', i) for i in range(5)]; hd = c.at('3-2'); K = H(c, '3-2', '帽落|扣下|噗', L[3].t - .3, 1.6); Q = max(K + .5, H(c, '3-2', '扒开', L[3].end + .15, 1.)); n = c.len + 1.8; ev = []; c.mark(K, '帽子扣下')
+    L = [c.line('3-2', i) for i in range(5)]; hd = c.at('3-2'); K = H(c, '3-2', '帽落|扣下|噗', L[3].t - .3, 1.6); Q = max(K + .5, H(c, '3-2', '扒开', L[4].t + (L[4].end - L[4].t) * .5, 2.)); lk = max(K + .3, H(c, '3-2', '往左', L[3].end + .05, .8)); rk = max(lk + .2, H(c, '3-2', '往右', lk + .36, .5)); n = c.len + 1.8; ev = []; c.mark(K, '帽子扣下')
     def say(s, a, z, v=.55): nt = parse(s, 'D3', 60, vel=v); T1 = nt[-1]['t'] + nt[-1]['d']; ev.extend([{**x, 't': a + x['t'] * (z - a) / T1, 'd': x['d'] * (z - a) / T1} for x in nt])
     say("6,:.5. 3:.5.", .08, L[0].t - .02, .62)                                      # 抬手，请
     say("6,:1. 0:1 3:1. 0:1 2:.75. 3:.25. 6,:1. 0:.6", L[0].t, L[1].t - .02, .42)    # 上天来，求什么
@@ -286,9 +287,12 @@ def M9(c):
     say("6,:1. 3:1. 2:.75. 3:.25. 6:1.", L[2].t, L[2].end + .05, .42); g = K - L[2].end - .08   # 有。先做官
     if g > .3: say("5:1. 6:1. 5:1. 3:1.", K - min(g, .72), K, .62)                   # 双手把帽子举过来，四步
     ev.append(dict(t=K, d=.5, m=midi('D3'), v=.8, fl='.', g=None))
-    h = (Q - K); [ev.append(dict(t=K + h * u, d=.3, m=midi(m), v=v, fl=fl, g=None)) for u, m, v, fl in ((.40, 'A3', .6, '/'), (.62, 'F#3', .5, '.'), (.84, 'A3', .62, '/'))]   # 左转转，右转转
-    say("5,:.5. 1:.5. 5:1/ ", Q, L[4].t + .1, .6); say("0:.5 6,:1. 0:1 3:1. 0:1.2 2:1. 0:1", L[4].t, L[4].end, .4); ev += [dict(t=L[4].end + .14, d=.12, m=midi('F#3'), v=.6, fl='.', g=None), dict(t=L[4].end + .36, d=.5, m=midi('E3'), v=.66, fl='', g=None)]   # 是您小了。——嗯
-    x = sanxian(hum(sorted(ev, key=lambda e: e['t']), 3, .005, .1), 2, n); t = T(len(x)); p = np.interp(t, [0, K, K + h * .38, K + h * .5, K + h * .75, Q, Q + .3], [0, 0, 0, -.75, .75, .2, 0]); x = X.panmove(x.mean(1), 0, 0, p.astype(np.float32)) * 1.2
+    ev += [dict(t=lk, d=.3, m=midi('A3'), v=.6, fl='/', g=None), dict(t=rk - .13, d=.1, m=midi('F#3'), v=.5, fl='.', g=None), dict(t=rk, d=.3, m=midi('A3'), v=.62, fl='/', g=None)]; c.mark(lk, '往左找'); c.mark(rk, '往右找'); c.mark(Q, '扒开·亮一半')   # 左转转，右转转
+    ask = "6,:1. 0:1 3:1. 0:1.2 2:1. 0:.6"
+    if Q > L[4].t + .5: say(ask, L[4].t + .12, Q - .06, .46); say("5,:.5. 1:.5. 5:1.4/", Q, min(Q + .62, L[4].end), .56)      # 他解释他的，帽子里头听着；一扒开，悟空那半句「往上够」正好露出来
+    else: say("5,:.5. 1:.5. 5:1/ ", Q, L[4].t + .1, .6); say("0:.5 " + ask, L[4].t, L[4].end, .4)
+    ev += [dict(t=L[4].end + .14, d=.12, m=midi('F#3'), v=.6, fl='.', g=None), dict(t=L[4].end + .36, d=.5, m=midi('E3'), v=.66, fl='', g=None)]   # 是您小了。——嗯
+    x = sanxian(hum(sorted(ev, key=lambda e: e['t']), 3, .005, .1), 2, n); t = T(len(x)); p = np.interp(t, [0, K, lk - .06, lk + .06, rk + .06, Q, Q + .3], [0, 0, 0, -.75, .75, .2, 0]); x = X.panmove(x.mean(1), 0, 0, p.astype(np.float32)) * 1.2
     x = lpf(x, [(0, 15000), (K - .012, 15000), (K + .008, 330), (Q, 360), (Q + .10, 1500), (n, 1500)], .9); x = x * np.interp(t, [0, K - .01, K + .01, Q, Q + .1, n], [1, 1, 1.5, 1.5, 1.15, 1.15])[:, None]   # 毡子里头
     M = Tai(n, 'studio'); M.add('三弦', x.astype(np.float32), 0, -24, .12); M.add('门廊', x.astype(np.float32), 0, -36, .6, room='hall'); return master(fog(M.wet(), spans(c, '3-2'), -2.), -25)
 
@@ -303,7 +307,7 @@ def pao(n, bpm, ch, seed=0, tail=.3):
 @cue('M10', '3-3', end=('3-4', 2.5))
 def M10(c):
     """辫子扯开的那一下，观众要跟那匹马一起醒过来。前面越规矩越好；然后一声呼哨，悟空主题全片第一次放开唱。音乐跑远了，留下一只低音单簧管陪胖马坐着；再一转眼，整支队伍从左耳轰到右耳"""
-    L0, L1 = c.line('3-3', 0), c.line('3-3', 1); J = H(c, '3-3', '蝴蝶结|扯开|炸开', L1.end - .25, 1.2); V = max(J + .3, H(c, '3-3', '呼哨', J + .62, 1.2)); F = max(V + .8, H(c, '3-3', '胖马', V + 1.5, 1.)); G2 = max(F + .3, H(c, '3-3', '咻|滚', F + .35, 1.2)); E = c.at('3-4'); Z = H(c, '3-4', '过完|收净', c.at('3-4', 2.4)); n = max(c.len, Z) + .8
+    L0, L1 = c.line('3-3', 0), c.line('3-3', 1); J = H(c, '3-3', '蝴蝶结|扯开|炸开', L1.end - .25, 1.2); V = max(J + .3, H(c, '3-3', '呼哨', J + .62, 1.2)); F = max(V + .8, H(c, '3-3', '胖马', V + 2., 1.5)); G2 = max(F + .3, H(c, '3-3', '咻|滚出', F + 1.4, 1.6)); E = c.at('3-4'); Z = H(c, '3-4', '过完|收净', c.at('3-4', 2.4)); n = max(c.len, Z) + .8
     for t, s in ((J, '蝴蝶结·刮奏'), (V, '呼哨·悟空主题'), (E, '穿殿'),): c.mark(t, s)
     # 编成辫子的小步舞：同一条旋律，每个音剪得一样长，两股一前一后绞着
     M = Tai(n, 'hall'); k, bpm = fit(.05, J, 130, 3); b = 60 / bpm; bar = lambda i: .05 + i * 3 * b; A = [x for x in parse(' '.join([BIANZI] * 2), 'D5', bpm, .05, .5) if x['t'] < J - .03]; ln = n
@@ -317,7 +321,8 @@ def M10(c):
     k1, bp1 = fit(V, E, 134, 2); R1 = pao(k1, bp1, "G2,D3,B3,D4:4 F#2,D3,A3,D4:4 E2,B2,G3,D4:4 A2,E3,A3,C#4:4", 0); t = T(len(R1)); f = F - V; w = smooth(np.interp(t, [0, f - .1, f + .45], [0, 0, 1]).astype(np.float32), .1)[:, None]
     far = reverb(eq(R1, ('lp', 900), ('hp', 240), ('hs', 700, -4)) * np.array([.45, 1.]), 'canyon', .9, .7)[:len(R1)]; far = arc(far, [(0, -9), (f + .4, -11), (E - V - .5, -19), (E - V, -26)]); run = R1 * (1 - w) + far * w; run = hush(run, E - V, None, .05)
     # 胖马：我就不去了
-    S = Tai(n, 'canyon'); u = G2 - F; sit = [dict(t=0, d=min(.26, u * .5), m=54, v=.7, fl=''), dict(t=min(.30, u * .55), d=max(.12, u - min(.30, u * .55)), m=52, v=.6, fl='')]; fall_ = min(1.5, E - G2 - .05); sit.append(dict(t=u, d=fall_ + .05, m=50, v=.75, fl='')); S.add('低单', dihei(sit, u + fall_ + .3, [(0, .7), (u, .8), (u + fall_ * .5, .5), (u + fall_, .08)], [(0, 0), (u + .1, 0), (u + fall_, -15), (9, -15)]), F, -22, .25, pan=.15)
+    S = Tai(n, 'canyon'); u = G2 - F; gu = [x - F for x in c.hits('3-3', '骨碌') if F + .7 < x < G2 - .05]; s1 = (gu[0] - .12) if gu else u
+    sit = [dict(t=0, d=min(.26, u * .5), m=54, v=.7, fl=''), dict(t=min(.30, u * .55), d=max(.12, min(.62, s1 - min(.30, u * .55))), m=52, v=.6, fl='')] + [dict(t=x, d=.13, m=(54, 57)[i % 2], v=.6, fl='') for i, x in enumerate(gu)]; fall_ = min(1.5, E - G2 - .05); sit.append(dict(t=u, d=fall_ + .05, m=50, v=.75, fl='')); S.add('低单', dihei(sit, u + fall_ + .3, [(0, .7), (u, .8), (u + fall_ * .5, .5), (u + fall_, .08)], [(0, 0), (u + .1, 0), (u + fall_, -15), (9, -15)]), F, -22, .25, pan=.15)
     # 穿殿：从左耳到右耳，擦过去时调门往下一沉
     k2, bp2 = fit(E, Z, 142, 1); R2 = pao(k2, bp2, "D2,D3,A3,D4,F#4:4 B1,B2,F#3,D4,F#4:2 E2,B2,G3,D4:4 A2,E3,A3,C#4:4", 3, .3); R2 = curve(R2, [(0, .45), ((Z - E) * .42, .4), ((Z - E) * .62, -.45), (9, -.5)]); t = T(len(R2)); v = np.clip(t / (Z - E), 0, 1); p = -1.5 + 3. * v; mid = R2.mean(1, keepdims=True); sd = R2 - mid; q = np.clip(np.tanh(p * 1.4), -.92, .92); a = ((q + 1) * np.pi / 4)[:, None]; near = np.exp(-(p / 1.15) ** 2)[:, None]
     R2 = (mid * np.concatenate([np.cos(a), np.sin(a)], 1) * 1.3 + sd * near * .9) * (.40 + .60 * near); c.stop(Z)
@@ -333,7 +338,7 @@ def M11(c):
     """小猴没见过这么多灯，以为是大王寄回来的。笑主题轻轻地、完整地唱一遍；最后那两个音，是小胖马替他们落的地：咚，咚"""
     a = H(c, '3-5', '流星', c.at('3-5', .45), .8); L = c.line('3-5', 0); h1 = H(c, '3-5', '咚|落地', c.at('3-5', 3.7)); E = c.end('3-5'); h2 = [x for x in c.hits('3-5', '咚') if .25 < x - h1 < 1.]; h2 = h2[0] if h2 else h1 + .55; t0 = max(.12, a - .08); n = c.len + 4.; M = Tai(n, 'canyon')
     fast = (h1 - t0) / 6 < .43   # 落地太早，就让他先唱完，马落在「2」上
-    f = bend([(0, t0), (4.5, h1), (5.5, h2), (7, h2 + .95)]) if fast else bend([(0, t0), (4, t0 + (h1 - t0) * .645), (6, h1), (7, max(h2, h1 + .5))]); e = f(7); c.mark(f(0), '笑主题'); c.mark(L.t, '大王·暖'); c.mark(f(6), '5,·咚'); c.mark(f(7), '1·咚')
+    f = bend([(0, t0), (4.5, h1), (5.5, h2), (7, h2 + .95)]) if fast else bend([(0, t0), (4, t0 + (h1 - t0) * .645), (6, h1), (7, max(h2, h1 + .5))]); e = f(7); c.mark(f(0), '笑主题', True); c.mark(L.t, '大王·暖', True); c.mark(f(6), '5,·咚', True); c.mark(f(7), '1·咚', True)
     A = onto([{**x, 'fl': x['fl'].replace('.', '')} for x in parse("5,:.5 1:.5 5:.5 3:.5 6:.25~ 5:.25 3:.25~ 2:.25 3:1 | 5:.5 3:.25~ 2:.25 1:.25 2:.75 5,:1~ 1:1", 'D5', 60, vel=.58)], f); A[-1].update(d=1.5, fl='v'); A[4]['v'] *= .9
     M.add('箫', lin('xiao', A, seed=3, expr=[(t0, .7), (f(2.5), 1.), (f(4), .75), (f(5.2), .95), (f(6), .85), (e + .4, .8), (e + 1.4, .3)]), 0, -20, .34, pan=-.08)
     G = [(0, 'D4', .4), (.5, 'A4', .3), (1, 'F#5', .4), (1.5, 'A4', .25), (2, 'B3', .4), (2.5, 'F#4', .3), (3, 'D5', .4), (3.5, 'F#5', .25), (4, 'G3', .42), (4.5, 'D4', .3), (5, 'B4', .4), (5.5, 'E5', .3), (6, 'A3', .4), (6.5, 'E4', .25), (7, 'D3', .45), (7.35, 'A3', .3), (7.7, 'D4', .3), (8.1, 'F#4', .28), (8.6, 'A4', .25), (9.2, 'D5', .22)]; M.add('筝泛', plucked('guzheng', hum([dict(t=f(x), d=1., m=midi(m), v=v, fl='o', g=None) for x, m, v in G], 5, .01), .15, n), 0, -25, .45)

@@ -1,7 +1,7 @@
 // 悟空总验收台：四套行头的全身与脸、全部神态、手形，以及分镜里他的十六场戏（按原文摆、打对应的光）。
 //   --lab c_wukong                       全部（很多，建议点名）
 //   命名：p:全<造型>  p:背<造型>  p:脸<造型>  p:<神态>（大圣装近脸） p:手<手形>  p:s04 … p:s88（镜号）
-// 官帽、金箍棒的细看在 c_wukong_gear.js，换脸考场在 c_wk.js。
+// 官帽、金箍棒的细看在 c_wukong_gear.js，脸的考场在 c_wk_d.js。
 import { castLab, LIGHTS } from './cast_kit.js';
 import '../src/cast/wukong.js';
 import '../src/cast/xiaohou.js';

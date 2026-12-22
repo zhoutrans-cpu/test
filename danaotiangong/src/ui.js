@@ -10,16 +10,18 @@ const IDLE = 3000, GO = 1500; // 控制条几毫秒不动就藏；点下“开�
 
 // 职员表：只写角色与分工
 const CAST = [['孙悟空', '最后那块点不亮的石头'], ['小猴', '怕黑的那一个，后来讲了这个故事'], ['玉皇大帝', '只管亮的地方'], ['太白金星', '一路扶着帽子'], ['东海龙王', '家里的海，飞过一次'], ['哪吒', '叫大家站齐的'], ['二郎神', '看出那颗星在笑'], ['太上老君', '就差一口劲'], ['如来', '一直都在'], ['女娲', '把他放在了最偏的那座山上'], ['唐僧', '缺一盏灯'], ['小毛猴', '够不到，就挥挥手'], ['小胖马', '五百年后，更胖了'], ['满殿仙官', '抬头看天花板']];
-const CREW = [['故事', '取自《西游记》前七回'], ['造型', '没有现成的模型，一刀一刀算出来'], ['布景', '山、海、天宫，打开网页时现搭'], ['灯光', '橘红色，只留给家里那一盏'], ['画面', '不是录像，每一帧现画'], ['配音', '合成人声，逐句导演'], ['音乐', '程序谱写，一支竹笛领着走'], ['放映', '你面前的这台机器']];
+const CREW = [['故事', '取自《西游记》前七回'], ['造型', '没有现成的模型，一刀一刀算出来'], ['布景', '山、海、天宫，打开网页时现搭'], ['灯光', '橘红色，只留给家里那一盏'], ['画面', '不是录像，每一帧现画'], ['配音', '合成人声，逐句导演', 'k-voice'], ['音乐', '程序谱写，一支竹笛领着走', 'k-sound'], ['放映', '你面前的这台机器']];
 
 export class UI {
   constructor({ film, sound, acts, fail }) {
     Object.assign(this, { film, sound, acts, fail }); this.mode = 'title'; this.T = 0; this.t0 = performance.now(); this.scale = 1; this.slow = 0; this.fast = 0; this.dirty = true; this.lastMove = 0; this.total = film.total;
-    this.buildTrack(); this.buildScript(); this.buildLines(); this.buildCredits(); this.bind(); this.layout();
+    this.hear(sound.state); this.buildTrack(); this.buildScript(); this.buildLines(); this.buildCredits(); this.bind(); this.layout();
     this.setVoice(store.get('voice') !== '0', true); if (store.get('muted') === '1') this.setMuted(true, true);
-    sound.onState = (s) => { if (s.blocked && !this.told) { this.told = true; this.toast('浏览器先把声音关上了，点一下就响', 6000); } };
-    $('start').disabled = false; $('start').setAttribute('aria-label', '开演（还在备片，备好自动开始）');
+    sound.onState = (s) => { this.hear(s); if (s.blocked && !this.told) { this.told = true; this.toast('浏览器先把声音关上了，点一下就响', 6000); } };
+    if (window.__wish) this.open(); // 正片脚本还在路上时就点过了
   }
+  /** 哪条轨没有（没做好、没取到），就把和它有关的开关、提示、职员都收起来：别让人以为是自己的设备坏了 */
+  hear(s) { B.classList.toggle('no-voice', !s.hasVoice); B.classList.toggle('no-sound', !s.hasVoice && !s.hasScore); this.dumb = !s.hasVoice && !s.hasScore; this.mute1 = !s.hasVoice; }
   // —— 画面布局：2.2:1 画幅，黑边里放字幕；竖屏改成高一些的画框；横着的手机太矮，画面占满、字幕压在下沿
   layout() {
     const W = B.clientWidth || innerWidth, H = B.clientHeight || innerHeight, a = W / H, short = a >= 1.5 && H < 520; let w = W, h, top;
@@ -28,13 +30,18 @@ export class UI {
     else if (a >= 0.85) { h = Math.min(W / 1.55, H * 0.8); top = (H - h) * 0.42; }
     else { h = Math.min(W / 0.86, H * 0.66); top = (H - h) * 0.32; }
     if (this.mode === 'title' || this.mode === 'end') { w = W; h = H; top = 0; }
-    w = Math.round(w); h = Math.round(h); top = Math.round(top); const f = $('film').style, left = Math.round((W - w) / 2);
+    this.box = [Math.round(w), Math.round(h)];
+    // 剧本抽屉：横着从右边出来，竖着从底下上来。画面不裁、只整个缩小让出地方，黑边多一点没关系。画布的像素不变，由样式去缩，所以收放都是顺的
+    const side = a >= 1, dw = side ? Math.min(420, Math.round(W * 0.46)) : W, dh = side ? H : Math.round(H * 0.42), on = B.classList.contains('has-drawer'), vw = on && side ? W - dw : W, tight = short || !side; // 窄处放不下控制条，抽屉开着时就收起来，点画面照样能停能放
+    B.style.setProperty('--dw', dw + 'px'); B.style.setProperty('--dh', dh + 'px'); B.classList.toggle('is-tight', tight);
+    if (on) { const k = side ? Math.min(1, vw / w) : Math.min(1, (H - dh - 96) / h); w *= k; h *= k; top = side ? (H - h) * (short ? 0.36 : 0.4) : 0; }
+    w = Math.round(w); h = Math.round(h); top = Math.round(top); const f = $('film').style, left = Math.round((vw - w) / 2);
     f.left = left + 'px'; f.top = top + 'px'; f.width = w + 'px'; f.height = h + 'px'; f.setProperty('--fh', h + 'px'); f.setProperty('--fw', w + 'px');
     // 字幕：黑边够高就放进黑边（紧挨画面、躲开控制条），不够就压在画面下沿，这时控制条出来字幕要往上让
-    const s = $('sub'), bar = H - top - h, barH = a < 1 ? 96 : 48, room = bar - barH * 0.62, inside = room < 50; s.classList.toggle('over', inside);
+    const s = $('sub'), bar = H - top - h - (on && !side ? dh : 0), barH = on && tight ? 0 : a < 1 ? 96 : 48, room = bar - barH * 0.62, inside = room < 50; s.classList.toggle('over', inside); s.style.right = (on && side ? dw : 0) + 'px';
     s.style.fontSize = clamp(w * (a < 1 ? 0.049 : 0.0205), 18, 36) + 'px'; s.style.setProperty('--up', Math.max(0, barH - bar) + 'px');
     if (inside) { s.style.top = 'auto'; s.style.height = 'auto'; s.style.bottom = Math.max(bar, 0) + Math.round(h * 0.045) + 'px'; } else { s.style.bottom = 'auto'; s.style.top = top + h + 'px'; s.style.height = Math.min(room, 132) + 'px'; }
-    this.box = [w, h]; this.applySize();
+    this.mid = [left + w / 2, top + h / 2]; this.applySize();
   }
   applySize() {
     const [w, h] = this.box, d = Math.min(devicePixelRatio || 1, Q.dprMax); let k = d * this.scale; const px = w * h * k * k; if (px > Q.maxPx) k *= Math.sqrt(Q.maxPx / px);
@@ -59,7 +66,7 @@ export class UI {
     const root = $('script'); let act = null; this.rows = [];
     for (const s of this.film.shots) {
       if (s.act !== act) { act = s.act; const a = this.acts.find((x) => x.id === act); root.append(el('h3', '', this.nameOf(a))); if (a?.syn) root.append(el('p', 'syn', a.syn)); }
-      const add = (who, text, at, cls) => { const b = el('button', cls); b.type = 'button'; if (who) b.append(el('i', '', who)); b.append(el('span', '', text)); b.addEventListener('click', () => { this.seek(at + 0.02); this.play(); if (innerWidth < 700) this.drawer(false); }); root.append(b); this.rows.push({ at, b, say: !cls }); };
+      const add = (who, text, at, cls) => { const b = el('button', cls); b.type = 'button'; if (who) b.append(el('i', '', who)); b.append(el('span', '', text)); b.addEventListener('click', () => { this.seek(at + 0.02); this.play(); }); root.append(b); this.rows.push({ at, b, say: !cls }); };
       if (s.desc) add('', s.desc, s.start, 'act'); for (const l of s.lines) add(l.who, l.text, s.start + l.at);
     }
   }
@@ -69,7 +76,7 @@ export class UI {
     L.forEach((x, i) => { const n = L[i + 1]; if (n) x.end = Math.min(x.end, n.at - 0.02); }); this.lines = L;
   }
   buildCredits() {
-    const r = $('roll'), box = el('div', 'in'), list = (h, L) => { box.append(el('h2', '', h)); const d = el('dl'); for (const [a, b] of L) d.append(el('dt', '', a), el('dd', '', b)); box.append(d); };
+    const r = $('roll'), box = el('div', 'in'), list = (h, L) => { box.append(el('h2', '', h)); const d = el('dl'); for (const [a, b, k] of L) d.append(el('dt', k, a), el('dd', k, b)); box.append(d); };
     box.append(el('p', 'fin', '剧终')); list('出场', CAST); list('分工', CREW);
     const last = el('p', 'last'); last.append(el('span', '', '你还在吗？'), el('span', '', '在。')); box.append(last); r.append(box); this.roll = { box, max: 0 };
     // 观众自己滚过，就先让给他；松手五秒后从那儿接着慢慢升
@@ -86,7 +93,7 @@ export class UI {
   // —— 备片与开演
   progress(k) {
     window.__load = k; $('start').querySelector('.arc').style.strokeDasharray = `${(20 + k * 80).toFixed(1)} 100`;
-    $('loadB').textContent = k < 1 ? `点亮 ${Math.round(k * 36500)} 颗星` : '';
+    if (!this.wish) $('loadB').textContent = `点亮 ${Math.round(k * 36500)} 颗星　${Math.floor((0.2 + k * 0.8) * 100)}%`; else $('loadB').textContent = `${Math.floor((0.2 + k * 0.8) * 100)}%`;
   }
   ready() {
     this.isReady = true; window.__load = 1; B.classList.add('is-ready'); $('loadA').textContent = '开演'; $('loadB').textContent = ''; $('start').setAttribute('aria-label', '开演');
@@ -95,7 +102,7 @@ export class UI {
   }
   /** 点下“开演”：字与按钮先退场，画面往灯里推，一秒半以后正片从头开始，声音也从那一刻起 */
   open() {
-    this.sound.prime(); if (!this.isReady) { this.wish = true; $('loadA').textContent = '备好就开演'; B.classList.add('is-wish'); return; }
+    this.sound.prime(); if (!this.isReady) { this.wish = true; $('loadA').textContent = '备好就开演'; $('loadB').textContent = ''; B.classList.add('is-wish'); return; }
     if (this.going) return; this.going = true; window.__go = performance.now(); B.classList.add('is-go'); $('title').inert = true;
   }
 
@@ -117,7 +124,7 @@ export class UI {
     // 画面：单击暂停/继续；暂停时拖动环视。触屏上第一下只唤出控制条，再点才暂停
     const v = $('view'); let d = null;
     v.addEventListener('pointerdown', (e) => { if (e.button) return; d = { x: e.clientX, y: e.clientY, m: 0, yaw: this.film.stage.peek.yaw, pitch: this.film.stage.peek.pitch, quiet: B.classList.contains('is-quiet'), touch: e.pointerType === 'touch', saved: this.sound.unblock() }; try { v.setPointerCapture(e.pointerId); } catch { /* 手指已经抬起 */ } });
-    v.addEventListener('pointermove', (e) => { if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; d.m = Math.max(d.m, Math.hypot(dx, dy)); if (this.mode === 'pause' && d.m > 6) { const p = this.film.stage.peek; p.yaw = clamp(d.yaw - dx * 0.0022, -0.5, 0.5); p.pitch = clamp(d.pitch - dy * 0.0016, -0.22, 0.22); this.dirty = true; this.looked = true; } });
+    v.addEventListener('pointermove', (e) => { if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; d.m = Math.max(d.m, Math.hypot(dx, dy)); if (this.mode === 'pause' && d.m > 6) { const p = this.film.stage.peek; p.yaw = clamp(d.yaw - dx * 0.0022, -0.5, 0.5); p.pitch = clamp(d.pitch - dy * 0.0016, -0.22, 0.22); this.dirty = true; this.looked = true; B.classList.add('is-look'); } });
     v.addEventListener('pointerup', () => { if (d && d.m <= 6 && !d.saved && (this.mode === 'play' || this.mode === 'pause')) { if (d.touch && d.quiet && this.mode === 'play') this.wake(); else this.toggle(); } d = null; }); v.addEventListener('pointercancel', () => { d = null; });
     addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' || !B.classList.contains('is-quiet')) this.wake(); }, { passive: true });
     addEventListener('keydown', (e) => {
@@ -130,26 +137,32 @@ export class UI {
     });
     addEventListener('focusin', () => this.wake());
     // 切到后台：正片暂停；片尾没有暂停键，所以曲子自己停、回来自己接着走
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (this.mode === 'play') this.pause(); else if (this.mode === 'end') this.sound.endNow(true); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (this.mode === 'play') this.pause(true); else if (this.mode === 'end') this.sound.endNow(true); });
     $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.pause(); this.sound.stopEnd(); this.fail?.('显卡断开了', '多半是别的程序占满了显卡。重新放映就好。', true); });
   }
   fullscreen() { if (document.fullscreenElement) return void document.exitFullscreen(); if (!document.fullscreenEnabled) return this.toast('这里不能全屏'); document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => this.toast('这里不能全屏')); }
   drawer(on = !$('drawer').classList.contains('open')) {
-    const d = $('drawer'), was = d.classList.contains('open'); if (on === was) return; d.classList.toggle('open', on); d.inert = !on; $('open').setAttribute('aria-expanded', on); B.classList.toggle('has-drawer', on);
+    const d = $('drawer'), was = d.classList.contains('open'); if (on === was) return; d.classList.toggle('open', on); d.inert = !on; $('open').setAttribute('aria-expanded', on); B.classList.toggle('has-drawer', on); B.classList.add('is-slide'); this.layout(); clearTimeout(this.sl); this.sl = setTimeout(() => B.classList.remove('is-slide'), 560);
     if (on) { const T = this.T; let r = this.rows[0]; for (const x of this.rows) if (x.at <= T + 0.05) r = x; r.b.scrollIntoView({ block: 'center' }); r.b.focus({ preventScroll: true }); } else if (d.contains(document.activeElement) || document.activeElement === B) $('open').focus({ preventScroll: true });
   }
-  setMuted(v, quiet) { this.muted = v; this.sound.setMuted(v); $('mute').setAttribute('aria-pressed', v); store.set('muted', v ? '1' : '0'); if (!quiet) this.toast(v ? '已静音' : '声音已打开'); }
-  setVoice(v, quiet) { this.voice = v; this.sound.setVoice(v); $('vo').setAttribute('aria-pressed', v); $('voice0').checked = v; store.set('voice', v ? '1' : '0'); if (!quiet) this.toast(v ? '配音已打开' : '配音已关上，看字幕就好'); }
+  setMuted(v, quiet) { if (this.dumb && !quiet) return this.toast('这一版没有声音'); this.muted = v; this.sound.setMuted(v); $('mute').setAttribute('aria-pressed', v); store.set('muted', v ? '1' : '0'); if (!quiet) this.toast(v ? '已静音' : '声音已打开'); }
+  setVoice(v, quiet) { if (this.mute1 && !quiet) return this.toast('这一版没有配音，看字幕就好'); this.voice = v; this.sound.setVoice(v); $('vo').setAttribute('aria-pressed', v); $('voice0').checked = v; store.set('voice', v ? '1' : '0'); if (!quiet) this.toast(v ? '配音已打开' : '配音已关上，看字幕就好'); }
   setMode(m) {
-    const was = this.mode; if (was === m) return; this.mode = m; for (const k of ['title', 'end']) B.classList.toggle('is-' + k, m === k); B.classList.toggle('is-paused', m === 'pause'); $('end').inert = m !== 'end'; $('play').setAttribute('aria-label', m === 'pause' ? '播放' : '暂停');
+    const was = this.mode; if (was === m) return; this.mode = m; for (const k of ['title', 'end']) B.classList.toggle('is-' + k, m === k); B.classList.toggle('is-paused', m === 'pause'); B.classList.remove('is-look', 'is-away'); if (m !== 'play') this.veil(1); this.wake(); /* 一停下来控制条就得在：不然画面定住了，屏幕上一点交代都没有 */ $('end').inert = m !== 'end'; $('play').setAttribute('aria-label', m === 'pause' ? '播放' : '暂停');
     if (was === 'title') { B.classList.remove('is-go'); this.going = false; } if (['title', 'end'].includes(was) !== ['title', 'end'].includes(m)) this.layout();
   }
 
   // —— 走带
   play() { if (!this.isReady) return; if (this.mode === 'title' && !this.going) window.__go ??= performance.now(); if (this.T >= this.total - 0.1) this.seek(0); this.setMode('play'); if (!this.held) this.sound.play(); this.wake(); }
-  pause() { if (this.mode !== 'play') return; this.sound.pause(); this.setMode('pause'); this.dirty = true; if (!this.looked && !this.taught) { this.taught = true; this.toast('按住画面拖一拖，可以转着看', 2600); } }
+  /** away：不是观众自己停的（切走了、来电话了），回来要让他一眼看见是停着的 */
+  pause(away) { if (this.mode !== 'play') return; this.sound.pause(); this.setMode('pause'); this.dirty = true; if (away) return void B.classList.add('is-away'); if (!this.looked && !this.taught) { this.taught = true; this.toast('按住画面拖一拖，可以转着看', 2600); } }
   toggle() { this.mode === 'play' ? this.pause() : this.play(); }
   seek(T, soft) { this.T = clamp(T, 0, this.total - 0.05); this.film.stage.peek.yaw = this.film.stage.peek.pitch = 0; if (!soft) this.sound.seek(this.T); if (this.mode === 'end' || this.mode === 'title') this.setMode('pause'); this.dirty = true; this.hud(); }
+  /** 开演的接缝：片头推到满屏暖光，这里接着同一个颜色，让它往回收，收进石缝里那一点光；上下黑边跟着从四角露出来。k 走到 1 就没了。照影片时间走，第一帧卡住它也等着 */
+  veil(k) {
+    const v = $('veil'); if (k >= 1) { v.style.opacity = 0; v.style.visibility = 'hidden'; this.veiled = false; return; }
+    const e = k * k * (3 - 2 * k), s = calm() ? 1 : Math.exp(-3.9 * e); v.style.visibility = 'visible'; v.style.opacity = (calm() ? 1 - e : 1 - smooth((k - 0.55) / 0.45)).toFixed(3); v.style.transform = `translate(${this.mid[0].toFixed(1)}px,${this.mid[1].toFixed(1)}px) scale(${s.toFixed(4)})`;
+  }
   end() { this.sound.pause(); this.drawer(false); this.setMode('end'); this.sound.playEnd(); this.roll.from = undefined; this.roll.hand = 0; $('roll').scrollTop = 0; this.roll.box.style.transform = ''; $('sub').replaceChildren(); this.line = null; B.classList.remove('is-quiet'); }
   again() { this.sound.stopEnd(); this.seek(0); this.play(); this.lastMove = 0; }
   wake() { this.lastMove = performance.now(); if (this.quiet) { this.quiet = false; B.classList.remove('is-quiet'); } }
@@ -168,7 +181,7 @@ export class UI {
     if (x) s.firstChild.style.opacity = Math.min(smooth((T - x.at + 0.05) / 0.16), smooth((x.end - T) / 0.22)).toFixed(3);
     // 幕名：像毛笔从上往下写出来，停一会儿，再淡掉
     const shot = this.film.at(T), c = shot.card, e = $('card'), u = T - shot.start; if (!c) { if (this.cardOf) { this.cardOf = null; e.style.opacity = 0; } return; }
-    if (this.cardOf !== shot) { this.cardOf = shot; e.querySelector('b').textContent = c.name; e.querySelector('span').textContent = c.no || ''; }
+    if (this.cardOf !== shot) { this.cardOf = shot; e.querySelector('b').textContent = c.name; e.querySelector('span').textContent = c.no || ''; e.classList.toggle('small', !!c.small); }
     const a = c.at ?? 0.7, w = u - a, len = c.dur ?? 3.2; e.style.opacity = (w < 0 || w > len ? 0 : smooth((len - w) / 0.8)).toFixed(3); e.style.setProperty('--w', (smooth(w / 1.25) * 118).toFixed(1) + '%'); e.style.setProperty('--n', smooth((w - 0.15) / 0.7).toFixed(3));
   }
   /** 进度条上淡淡标出已经备好的镜头：跳到那里立刻就放，不用等 */
@@ -191,12 +204,12 @@ export class UI {
     const tick = (now) => {
       requestAnimationFrame(tick); const dt = now - last, a = performance.now(), P = this.film.prep; last = now; let drew = true;
       if (this.mode === 'title') {
-        if (this.going && a - window.__go >= GO) { this.T = 0; this.play(); this.lastMove = 0; this.film.show(0); this.hud(); return; } // 换画幅与第一帧在同一拍里做完，中间不露黑
+        if (this.going && a - window.__go >= GO) { this.T = 0; this.play(); this.lastMove = 0; this.veiled = true; this.veil(0); this.film.show(0); this.hud(); return; } // 换画幅与第一帧在同一拍里做完，中间不露黑
         if (this.isReady) this.film.extra('title', Math.max(0, now - this.t0) / 1000);
       } else if (this.mode === 'play') {
         const k = this.film.stage.peek; if (k.yaw || k.pitch) { const f = Math.exp(-dt * 0.009); k.yaw = Math.abs(k.yaw) < 0.002 ? 0 : k.yaw * f; k.pitch = Math.abs(k.pitch) < 0.002 ? 0 : k.pitch * f; } // 环视过再继续放：镜头自己转回来，不是一下跳回去
         if (!$('track').classList.contains('drag') && !this.held) this.T = this.sound.now(); if (this.T >= this.total - 0.005 && !this.held) return this.end();
-        if (this.waiting()) { drew = false; this.hud(); } else { this.film.show(this.T); this.hud(); if (!this.busy) this.adapt(dt); }
+        if (this.waiting()) { drew = false; this.hud(); } else { this.film.show(this.T); this.hud(); if (this.veiled) this.veil(this.T / 0.8); if (!this.busy) this.adapt(dt); }
         this.hush(now);
       }
       else if (this.mode === 'pause') { if (this.waiting()) { drew = false; this.hud(); } else if (this.dirty) { this.dirty = false; this.film.show(this.T); this.hud(); } else drew = false; }

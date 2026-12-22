@@ -1,0 +1,77 @@
+// 天舟的船首：一颗木雕包铜的龙头，昂首张口；颔下一枚铜錾的尖锥，是整艘船最靠前、最低的一点——5-4 里二郎神的指头就顶在它上面。
+// 大体积用隐式曲面塑（圆的、有肉的），角、鬃、齿、须、唇边的铜线另外用硬边的零件拼上去：只有软的会像一团化了的蜡，只有硬的会像积木。
+// 局部坐标：原点在颅心，+Z 向前，已经是昂着头的姿势；1 单位＝船上 1.1 米。
+import * as THREE from 'three';
+import { V, clamp, lerp, TAU } from '../../lib/util.js';
+import { Geo, lathe, sweep, grid, nets, M4, M4b, memo, smin, smax, sdCap, sdEll } from './arch/prim.js';
+
+/** 颔下铜锥的尖（本单位）与它的朝向：船被抵住（前倾 35 度）时这个方向正好朝下 */
+export const TIP = [0, -0.5455, 1.8182], TDIR = [0, -0.8192, 0.5736];
+
+const chain = (x, y, z, P, r0, r1, k = 0.05) => { let d = 9; const n = P.length - 1; for (let i = 0; i < n; i++) d = smin(d, sdCap(x, y, z, P[i], P[i + 1], lerp(r0, r1, i / n), lerp(r0, r1, (i + 1) / n)), k); return d; };
+function f(X, y, z) {
+  const x = Math.abs(X);
+  let d = sdEll(x, y, z, [0, 0.04, -0.18], [0.50, 0.46, 0.62]);                                                      // 颅
+  d = smin(d, sdCap(x * 1.08, y, z, [0, 0.10, 0.25], [0, 0.17, 1.32], 0.40, 0.255), 0.16);                             // 上吻
+  d = smin(d, sdEll(x, y, z, [0, 0.27, 1.50], [0.30, 0.19, 0.24]), 0.08);                                              // 鼻头
+  d = smin(d, sdEll(x, y, z, [0.17, 0.37, 1.48], [0.135, 0.12, 0.15]), 0.05); d = smax(d, -sdEll(x, y, z, [0.205, 0.375, 1.64], [0.062, 0.05, 0.11]), 0.03); // 鼻翼、鼻孔
+  for (let i = 0; i < 4; i++) d = smin(d, sdCap(x, y, z, [0, 0.455 - 0.012 * i, 0.55 + 0.21 * i], [0.17 - 0.02 * i, 0.40 - 0.012 * i, 0.49 + 0.21 * i], 0.05, 0.03), 0.03); // 鼻梁上一道道皱
+  d = smax(d, -sdEll(x, y + (z - 0.9) * -0.13, z, [0, -0.17, 1.08], [0.30, 0.115, 0.86]), 0.05);                        // 口腔
+  let j = chain(x, y, z, [[0, -0.24, -0.05], [0, -0.40, 0.55], [0, -0.42, 1.05], [0, -0.34, 1.48]], 0.30, 0.145, 0.10); // 下颌
+  j = smax(j, -sdEll(x, y + (z - 0.9) * -0.06, z, [0, -0.20, 1.02], [0.20, 0.13, 0.62]), 0.04);
+  d = smin(d, j, 0.06);
+  d = smin(d, sdEll(x, y, z, [0.35, -0.06, 0.08], [0.22, 0.32, 0.38]), 0.10);                                            // 咬肌
+  d = smin(d, chain(x, y, z, [[0.24, 0.02, 1.22], [0.36, -0.02, 0.75], [0.44, -0.12, 0.32]], 0.055, 0.09), 0.05);         // 颊棱
+  d = smax(d, -sdEll(x, y, z, [0.36, 0.285, 0.50], [0.15, 0.125, 0.18]), 0.05);                                          // 眼窝
+  d = smin(d, chain(x, y, z, [[0.13, 0.43, 0.80], [0.33, 0.49, 0.56], [0.50, 0.50, 0.24], [0.62, 0.60, -0.10]], 0.075, 0.03), 0.05); // 眉
+  d = smin(d, sdCap(x, y, z, [0.46, 0.22, -0.20], [0.86, 0.40, -0.55], 0.12, 0.02), 0.06);                                // 耳
+  d = smin(d, chain(x, y, z, [[0, 0, -0.40], [0, -0.36, -0.72], [0, -0.95, -1.12]], 0.46, 0.54, 0.2), 0.18);                 // 后颈（插进船首的颈里）
+  return d;
+}
+const snap = (p, off = 0) => { const q = p.clone(), e = 0.004; for (let k = 0; k < 6; k++) { const d = f(q.x, q.y, q.z), g = V(f(q.x + e, q.y, q.z) - f(q.x - e, q.y, q.z), f(q.x, q.y + e, q.z) - f(q.x, q.y - e, q.z), f(q.x, q.y, q.z + e) - f(q.x, q.y, q.z - e)); if (g.lengthSq() < 1e-12) break; q.addScaledVector(g.normalize(), off - d); } return q; };
+const ring = (r, n, ry = r) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * TAU) * r, Math.sin((i / n) * TAU) * ry]);
+const curve = (P, n) => new THREE.CatmullRomCurve3(P.map((p) => V(...p))).getPoints(n);
+
+/** fine 2 特写 / 1 方阵近处 / 0 方阵远处；m 纹样编号 { head, trim, tooth, eye } */
+export function longshou(fine, m) {
+  const G = new Geo();
+  if (!fine) { // 远处：几条折线，只管剪影——吻、下颌、角、鬃
+    G.add(sweep([[0.42, 0], [0, 0.42], [-0.42, 0], [0, -0.40]], [V(0, 0.0, -0.8), V(0, 0.08, 0.2), V(0, 0.2, 1.3), V(0, 0.26, 1.72)], { mode: m.head, scale: (k) => 1.15 - 0.62 * k })); G.add(sweep([[0.26, 0], [0, 0.1], [-0.26, 0], [0, -0.2]], [V(0, -0.28, 0.1), V(0, -0.42, 1.0), V(...TIP)], { mode: m.head, scale: (k) => 1.1 - 0.95 * k }));
+    for (const s of [1, -1]) G.add(sweep([[0.09, 0], [0, 0.09], [-0.09, 0]], [V(s * 0.2, 0.4, -0.2), V(s * 0.42, 1.0, -0.9), V(s * 0.3, 1.45, -1.5)], { mode: m.trim, scale: (k) => 1 - 0.8 * k })); return G;
+  }
+  const hi = fine > 1;
+  G.add(memo('long|' + fine, () => nets(f, [-1.02, -1.55, -1.75], [1.02, 0.86, 1.86], hi ? 0.05 : 0.19, { mode: m.head, aoR: hi ? 0.16 : 0, uvf: (x, y, z) => [z, y] }), true));
+  // 角：两杈的鹿角，后掠
+  for (const s of [1, -1]) {
+    const H = [[0.22, 0.38, -0.22], [0.31, 0.68, -0.52], [0.44, 0.98, -0.98], [0.40, 1.32, -1.42], [0.30, 1.60, -1.62]].map((p) => [p[0] * s, p[1], p[2]]), n = hi ? 22 : 4, sd = hi ? 10 : 4;
+    G.add(sweep(ring(0.105, sd), curve(H, n), { mode: m.trim, scale: (k) => (1 - 0.86 * k) * (hi ? 1 + 0.10 * Math.sin(k * 46) * (1 - k) : 1) }));
+    G.add(sweep(ring(0.07, sd), curve([[0.36 * s, 0.80, -0.70], [0.56 * s, 1.02, -0.72], [0.66 * s, 1.30, -0.86]], hi ? 10 : 2), { mode: m.trim, scale: (k) => 1 - 0.9 * k })); if (hi) G.add(sweep(ring(0.055, 8), curve([[0.42 * s, 1.18, -1.22], [0.58 * s, 1.30, -1.40], [0.62 * s, 1.46, -1.66]], 8), { mode: m.trim, scale: (k) => 1 - 0.9 * k }));
+  }
+  // 鬃：一绺绺火焰形的刃片，从颊后、颌下往后飘
+  const lock = (a, b, c, w, md = m.head) => G.add(sweep(hi ? [[-0.5, 0], [-0.25, 0.10], [0, 0.17], [0.25, 0.10], [0.5, 0], [0.25, -0.10], [0, -0.17], [-0.25, -0.10]] : [[-0.5, 0], [0, 0.16], [0.5, 0]], curve([a, b, c, [c[0] + (c[0] - b[0]) * 0.5, c[1] + (c[1] - b[1]) * 0.5 + w * 0.6, c[2] + (c[2] - b[2]) * 0.5]], hi ? 12 : 2), { mode: md, up: V(Math.sign(a[0] || 1) * 0.85, 0.5, 0.1).normalize(), scale: (k) => w * (0.35 + 0.75 * Math.sin(Math.min(1, k * 1.25 + 0.15) * Math.PI) ** 0.8) * (1 - k * k * 0.92) }));
+  const NL = hi ? 8 : 3; for (const s of [1, -1]) for (let i = 0; i < NL; i++) { const u = i / (NL - 1), y0 = lerp(0.42, -0.62, u), x0 = 0.44 + 0.10 * Math.sin(u * Math.PI); lock([s * x0 * 0.9, y0, -0.15 - 0.05 * i], [s * (x0 + 0.34), y0 + 0.10 - 0.05 * u, -0.72 - 0.1 * Math.sin(i * 2.1)], [s * (x0 + 0.42 + 0.08 * Math.sin(i * 1.7)), y0 + 0.30 - 0.10 * u, -1.30 - 0.22 * Math.sin(i * 1.3 + 1)], 0.30, i % 2 ? m.head : m.trim); }
+  if (!hi) return G;
+  for (const s of [1, -1]) for (let i = 0; i < 4; i++) lock([s * (0.13 + 0.03 * i), -0.50 - 0.02 * i, 1.10 - 0.27 * i], [s * (0.24 + 0.03 * i), -0.72 - 0.02 * i, 0.92 - 0.30 * i], [s * (0.27 + 0.05 * i), -0.86 - 0.02 * i, 0.60 - 0.32 * i], 0.13 + 0.012 * i, i % 2 ? m.trim : m.head); // 颔下短须：一绺铜一绺漆
+  // 眼
+  // 珠子的轴朝外偏前，uv.y 从后极量到前极：着色器在前极上画竖瞳
+  const eye = lathe([[0.001, -0.118], [0.045, -0.108], [0.083, -0.083], [0.108, -0.045], [0.118, 0], [0.108, 0.045], [0.083, 0.083], [0.045, 0.108], [0.001, 0.118]], 28, { mode: m.eye, sharp: 90 }); for (const s of [1, -1]) { const Y = V(s * 0.80, 0.02, 0.60).normalize(), X = V(0, 1, 0).cross(Y).normalize(); G.add(eye, M4b(V(s * 0.345, 0.285, 0.52), X, Y, X.clone().cross(Y))); G.add(sweep(ring(0.018, 6), Array.from({ length: 25 }, (_, i) => { const a = (i / 24) * TAU; return snap(V(s * 0.345, 0.285, 0.52).addScaledVector(Y, 0.10).addScaledVector(X, Math.cos(a) * 0.135).addScaledVector(X.clone().cross(Y), Math.sin(a) * 0.115), 0.004); }), { mode: m.trim, caps: false })); }
+  // 齿：上排往下、下排往上，前头一对大獠牙
+  const tooth = (p, L, r, up, lean = 0) => G.add(sweep(ring(1, 8), curve([p, [p[0] + lean * 0.3, p[1] + up * L * 0.55, p[2] + 0.03 * L], [p[0] + lean, p[1] + up * L, p[2] - 0.10 * L]], 5), { mode: m.tooth, up: V(0, 0, 1), scale: (k) => r * (1 - 0.93 * k) }));
+  for (const s of [1, -1]) { for (let i = 0; i < 7; i++) { const z = 1.50 - i * 0.145, a = 0.215 + 0.012 * i; tooth([s * (i ? a : 0.17), -0.055 - 0.018 * i, z], i === 0 ? 0.30 : 0.13 - 0.006 * i, i === 0 ? 0.050 : 0.036, -1, s * 0.015); } for (let i = 0; i < 6; i++) { const z = 1.44 - i * 0.15; tooth([s * (0.115 + 0.014 * i), -0.265 - 0.012 * i, z], i === 1 ? 0.23 : 0.11, i === 1 ? 0.044 : 0.032, 1, s * 0.02); } }
+  for (const x of [-0.06, 0.06]) tooth([x, -0.02, 1.60], 0.10, 0.032, -1);
+  // 舌
+  G.add(sweep([[-0.13, 0], [-0.06, 0.028], [0, 0.012], [0.06, 0.028], [0.13, 0], [0, -0.05]], curve([[0, -0.27, 0.45], [0, -0.25, 0.95], [0, -0.20, 1.32], [0, -0.10, 1.52]], 12), { mode: m.tongue ?? m.trim, scale: (k) => 1 - 0.6 * k * k }));
+  // 唇边、下颌边、眉棱：沿着曲面走的铜线，轮廓光全靠它们接
+  const trimLine = (P, r, n = 26) => { for (const s of [1, -1]) G.add(sweep(ring(r, 6), curve(P, n).map((p) => snap(V(p.x * s, p.y, p.z), r * 0.45)), { mode: m.trim, scale: (k) => 0.45 + 0.55 * Math.sin(clamp(k * 1.1 + 0.02) * Math.PI) ** 0.4 })); };
+  trimLine([[0.17, 0.06, 1.60], [0.24, 0.02, 1.48], [0.30, -0.01, 1.30], [0.36, -0.06, 0.80], [0.48, -0.10, 0.36]], 0.030); trimLine([[0.05, -0.27, 1.62], [0.17, -0.30, 1.44], [0.26, -0.34, 1.0], [0.36, -0.36, 0.55], [0.46, -0.30, 0.15]], 0.028); trimLine([[0.13, 0.50, 0.80], [0.34, 0.57, 0.54], [0.52, 0.57, 0.22], [0.64, 0.64, -0.10]], 0.026); trimLine([[0.03, 0.47, 1.60], [0.05, 0.50, 1.20], [0.06, 0.52, 0.80], [0.07, 0.55, 0.20]], 0.022);
+  // 须：两根长铜须，从鼻侧甩出去
+  for (const s of [1, -1]) { G.add(sweep(ring(0.036, 7), curve([[s * 0.24, 0.20, 1.50], [s * 0.52, 0.10, 1.62], [s * 0.80, -0.16, 1.42], [s * 0.94, -0.22, 0.98], [s * 1.12, 0.02, 0.62], [s * 1.34, 0.16, 0.44]], 34), { mode: m.trim, scale: (k) => 1.1 - k })); }
+  // 颔下的铜锥：莲瓣座、圈口、尖
+  const d = V(...TDIR), t = V(...TIP), x = V(1, 0, 0), z = x.clone().cross(d.clone().negate()).normalize(), B = M4b(t, x, d.clone().negate(), z);
+  // 尖：八道棱的錾子头，底下收成一粒圆珠（指尖就顶着它）；往上是联珠圈、仰莲瓣，嵌进颔骨
+  G.add(lathe([[0.001, 0], [0.013, 0.003], [0.022, 0.012], [0.025, 0.023], [0.021, 0.034], [0.019, 0.038]], 20, { mode: m.trim, sharp: 60 }), B);
+  G.add(grid(64, 9, (u, v) => { const a = u * TAU, k = Math.abs(((u * 8) % 1) - 0.5) * 2, R = 0.022 + 0.066 * v ** 1.35, r = R * (1 + (0.16 * k - 0.05) * Math.sin(Math.min(1, v * 1.3) * Math.PI) ** 0.6); return { p: V(Math.cos(a) * r, 0.036 + 0.104 * v, Math.sin(a) * r), u: [u, v], ao: 0.55 + 0.45 * k }; }, { mode: m.trim, flip: false }), B);
+  G.add(lathe([[0.080, 0.136], [0.094, 0.140], [0.098, 0.148], [0.092, 0.156], [0.080, 0.160], [0.084, 0.196], [0.098, 0.202], [0.102, 0.210], [0.096, 0.218], [0.104, 0.30], [0.118, 0.42]], 40, { mode: m.trim, sharp: 55 }), B); { const bd = lathe([[0.001, -0.017], [0.012, -0.012], [0.017, 0], [0.012, 0.012], [0.001, 0.017]], 8, { mode: m.trim, sharp: 90 }); for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU; G.add(bd, B.clone().multiply(M4(Math.cos(a) * 0.088, 0.178, Math.sin(a) * 0.088))); } }
+  for (let L = 0; L < 2; L++) for (let i = 0; i < 9; i++) { const a = ((i + L * 0.5) / 9) * TAU; G.add(grid(6, 7, (u, v) => { const q = (u * 2 - 1) * Math.sqrt(Math.max(0, 1 - v ** 2.6)) * 0.046, R = 0.100 + (0.062 - 0.016 * L) * v ** 1.4 - q * q * 5 + 0.006 * Math.cos((u - 0.5) * 6); return { p: V(q, 0.212 + (0.105 + 0.035 * L) * v, R), u: [u, v], ao: 0.7 + 0.3 * v }; }, { mode: m.trim }), B.clone().multiply(M4(0, 0, 0, a))); }
+  return G;
+}

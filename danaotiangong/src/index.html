@@ -12,20 +12,12 @@
 /*CSS*/
 </style>
 </head>
-<body class="is-title">
-<!-- 毛笔的毛边与飞白：先把轮廓揉毛，再顺着笔势抽掉几丝墨 -->
+<body class="is-title<!--无声-->">
+<!-- 毛笔的毛边：把轮廓轻轻揉毛。飞白不靠滤镜，是一丝丝顺着每一笔画出来的（见 build.mjs 的 feibai） -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <filter id="ink" x="-4%" y="-2%" width="108%" height="104%" color-interpolation-filters="sRGB">
-    <feTurbulence type="fractalNoise" baseFrequency=".021" numOctaves="4" seed="8" result="n"/>
-    <feDisplacementMap in="SourceGraphic" in2="n" scale="13" xChannelSelector="R" yChannelSelector="G" result="e"/>
-    <feTurbulence type="fractalNoise" baseFrequency=".003 .055" numOctaves="4" seed="21" result="s"/>
-    <feColorMatrix in="s" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -7 0 0 0 3.6" result="hair"/>
-    <feTurbulence type="fractalNoise" baseFrequency=".0042" numOctaves="2" seed="13" result="w"/>
-    <feColorMatrix in="w" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 -9 0 0 6.0" result="wet"/>
-    <feMerge result="dry"><feMergeNode in="hair"/><feMergeNode in="wet"/></feMerge>
-    <feComposite in="e" in2="dry" operator="in" result="worn"/>
-    <feComponentTransfer in="e" result="base"><feFuncA type="linear" slope=".3"/></feComponentTransfer>
-    <feMerge><feMergeNode in="base"/><feMergeNode in="worn"/></feMerge>
+    <feTurbulence type="fractalNoise" baseFrequency=".024" numOctaves="4" seed="8" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="12" xChannelSelector="R" yChannelSelector="G"/>
   </filter>
   <filter id="rough" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
     <feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="4" result="n"/>
@@ -37,22 +29,25 @@
 <div id="film">
   <canvas id="view" role="img" aria-label="动画画面"></canvas>
   <div id="card" aria-hidden="true"><span></span><div class="pen"><div class="ink"><b></b></div></div></div>
+  <div id="still" aria-hidden="true"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="56"/><path d="M51.5 42 L79 60 L51.5 78 Z"/></svg></div>
   <div id="wait" role="status" aria-label=""><i></i><i></i><i></i><i></i><i></i></div>
 </div>
 <div id="sub"></div>
+<div id="veil" aria-hidden="true"></div>
 
 <main id="title">
   <h1 aria-label="太空西游记之大闹天宫">
     <span class="pre" aria-hidden="true">太空西游记之</span>
-    <svg class="big" viewBox="40 -40 830 3170" aria-hidden="true"><g transform="rotate(-52 450 1540)" class="dry"><g transform="rotate(52 450 1540)" fill="url(#gold)"><path transform="translate(0 -273)" d="<!--字:大-->"/><path transform="translate(0 462)" d="<!--字:闹-->"/><path transform="translate(0 1246)" d="<!--字:天-->"/><path transform="translate(0 2050)" d="<!--字:宫-->"/></g></g></svg>
+    <svg class="big" viewBox="40 -40 830 3170" aria-hidden="true"><mask id="dry" maskUnits="userSpaceOnUse" x="0" y="-80" width="920" height="3260"><path fill="#fff" d="M0-80h920v3260H0z"/><g fill="#000" transform="translate(0 -273)"><!--飞白:大--></g><g fill="#000" transform="translate(0 462)"><!--飞白:闹--></g><g fill="#000" transform="translate(0 1246)"><!--飞白:天--></g><g fill="#000" transform="translate(0 2050)"><!--飞白:宫--></g></mask><g class="dry"><g mask="url(#dry)" fill="url(#gold)"><path transform="translate(0 -273)" d="<!--字:大-->"/><path transform="translate(0 462)" d="<!--字:闹-->"/><path transform="translate(0 1246)" d="<!--字:天-->"/><path transform="translate(0 2050)" d="<!--字:宫-->"/></g></g></svg>
   </h1>
   <div class="go">
-    <button id="start" type="button" disabled aria-label="备片中">
+    <button id="start" type="button" aria-label="开演（还在备片，备好自动开始）" onclick="__wish=1;document.body.classList.add('is-wish');document.getElementById('loadA').textContent='备好就开演'">
       <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="56"/><circle class="arc" cx="60" cy="60" r="56" pathLength="100"/><path class="tri" d="M51.5 42 L79 60 L51.5 78 Z"/></svg>
     </button>
     <div class="say">
       <p id="load" role="status"><b id="loadA">炼石</b><span id="loadB"></span></p>
-      <p class="hint"><!--片长-->　建议横屏、戴上耳机</p>
+      <p class="early">可以先点，备好自动开演</p>
+      <p class="hint"><span><!--片长--></span><span class="turn">建议横屏</span><span class="ear">戴上耳机</span></p>
       <label class="voice"><input type="checkbox" role="switch" id="voice0" checked><i></i><span>配音</span></label>
     </div>
   </div>
@@ -83,7 +78,7 @@
 <script>
 // 正片脚本有十来兆，慢网要等一阵：先一边取一边走进度圈（占前两成），取完直接写进页面运行。
 // 有的框架不许页面自己取文件，双击打开的本地页面也取不了：那就退回普通的 <script src>，只是没有进度。
-window.__dl = function (k) { var a = document.querySelector('#start .arc'); if (a) a.style.strokeDasharray = (k * 20).toFixed(1) + ' 100'; };
+window.__dl = function (k) { var a = document.querySelector('#start .arc'); if (a) a.style.strokeDasharray = (k * 20).toFixed(1) + ' 100'; var b = document.getElementById('loadB'); if (b) b.textContent = Math.floor(k * 20) + '%'; };
 window.__load_app = function (url) {
   function plain() { if (window.__app) return; var s = document.createElement('script'); s.src = url; s.onerror = function () { var f = document.getElementById('fail'); f.hidden = false; f.innerHTML = '<b>片子没取到</b><p>网络断了一下，刷新页面再试一次。</p>'; }; document.body.appendChild(s); }
   if (!/^http/.test(location.protocol) || !window.fetch || !window.ReadableStream) return plain();

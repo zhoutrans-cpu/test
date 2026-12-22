@@ -229,13 +229,13 @@ export default {
     if (near === 4) c.fx('a6_xian', { key: 'zhu', p: V(0.95, K.y + 9, -21.62), len: 9, w: 1.3, k: 0.13 * lit }); // 挂稳了，细光落成一整片
     // —— 悟空
     if (near !== 4 && (near !== 1 || t < pov + 0.9)) {
-      const reach = at(t, up - 0.05, hang - 0.3), back = at(t, hang + 0.5, hang + 1.3), w = wu(c).at(W.x + 0.12 * reach, W.y, W.z - 0.10 * reach - (near === 1 ? 0.5 : 0)).turn(180 - 44 * reach).pose('stand'); idle(w, t, 0.5); w.mood('平静').expr({ brow: 0.45, browIn: 0.55, squint: 0.28 }, 0.8).mood('心疼', at(t, face + 0.2, L.at + 0.6) * 0.6);
+      const reach = at(t, up - 0.05, hang - 0.3), back = at(t, hang + 0.5, hang + 1.3), w = wu(c).at(W.x + 0.12 * reach, W.y, W.z - 0.10 * reach - (near === 1 ? 0.5 : 0)).turn(180 - 44 * reach).pose('stand'); idle(w, t, 0.5); w.mood('平静').expr({ brow: 0.45, browIn: 0.55, squint: 0.28 }, 0.8).mood('心疼', at(t, face + 0.2, L.at + 0.6) * 0.9);
       // 挂桃用离镜头远的那只手（左手），别让胳膊挡住脸
       const cup = (sx) => ({ p: P.clone().add(V(sx, -0.075, 0.03)), space: 'world', pole: [1, -1, 0], fingers: [-0.55, 0.12, 0.8], palm: [-0.35, 0.92, 0.1], hand: 'relax' });
       w.arm('R', cup(0.075), 1 - at(t, up - 0.05, up + 0.35)).arm('L', cup(lerp(-0.075, -0.05, reach)), 1 - off); w.lean([5 * at(t, 0.4, 0.95) * (1 - at(t, 1.3, 1.8)), 0, 0]);
       if (reach > 0) w.hips([0, 0.03 * reach, 0.07 * reach]).lean([9 * reach * (1 - back), 0, 0]);
       // 先看家，再被那道光拽下去；挂好以后，又往家那边看
-      const home = V(2.6, 1.6, -27.5), down = V(P.x + 0.1, 0.5, P.z - 0.25); w.gaze(home, at(t, 0.15, 0.55)).gaze(down, at(t, 1.22, 1.55)); if (t > up - 0.1) w.gaze(T, at(t, up - 0.1, up + 0.35)).gaze(V(T.x, 0, T.z), at(t, hang + 0.3, hang + 0.6)).gaze(V(9, 0.5, -32), at(t, wide + 0.2, wide + 0.9));
+      const home = V(2.6, 1.6, -27.5), down = V(P.x + 0.1, 0.5, P.z - 0.25); w.gaze(home, at(t, 0.15, 0.55)).gaze(down, at(t, 1.22, 1.55), { head: 0.48 }); if (t > up - 0.1) w.gaze(T, at(t, up - 0.1, up + 0.35)).gaze(V(T.x, 0, T.z), at(t, hang + 0.3, hang + 0.6)).gaze(V(9, 0.5, -32), at(t, wide + 0.2, wide + 0.9));
       w.expr({ smile: 0.5 * at(t, L.end - 0.05, L.end + 0.45), blink: Math.max(blink(t, 1.22), blink(t, L.at - 0.25, 0.2)) }).u('uChest', 0); c.say(w, '悟空');
       if (near === 1) w.hide(...FACE_PARTS.filter((k) => w.parts?.[k] || w.strands?.[k])); // 主观镜头：别拍到自己的脸
       c.shadow([W.x, W.y + 0.9, W.z], 2.2); if (near < 3) c.focus(near === 1 ? P : w.point('eye'), 0.45);
@@ -243,7 +243,7 @@ export default {
     // —— 镜头
     if (near === 0) cv(c, mixCam({ p: [1.42, 3.36, -24.05], l: [0.10, 3.58, -22.36], fov: 25 }, { p: [1.36, 3.38, -23.98], l: [0.12, 3.56, -22.40], fov: 24 }, at(t, 0, pov, 'lin')));
     else if (near === 1) { const n = at(t, pov + 0.25, face - 0.3, 'io'), p0 = V(-0.02, 4.10, -23.05), p1 = V(1.25, K.y + 2.1, K.z + 2.7), pp = p0.clone().lerp(p1, n); pp.x += 0.9 * Math.sin(n * Math.PI); const l0 = V(0.1, -43, -24.1), l1 = V(0.62, K.y + 0.28, K.z - 0.1); c.cam(pp, l0.lerp(l1, at(t, pov, face - 0.5)), lerp(44, 32, n)); c.up(V(0, 0, -1).lerp(V(0, 1, 0), at(t, pov + 0.7, face - 0.3)).normalize()); }
-    else if (near === 2) cv(c, mixCam({ p: [0.86, 3.42, -23.55], l: [0.09, 3.60, -22.34], fov: 20 }, { p: [0.78, 3.45, -23.42], l: [0.08, 3.62, -22.34], fov: 18.5 }, at(t, face, up, 'lin')));
+    else if (near === 2) cv(c, mixCam({ p: [0.80, 3.33, -23.62], l: [0.09, 3.60, -22.34], fov: 20 }, { p: [0.72, 3.35, -23.50], l: [0.08, 3.62, -22.34], fov: 18.5 }, at(t, face, up, 'lin')));
     else if (near === 3) cv(c, mixCam({ p: [2.38, 3.30, -23.62], l: [0.36, 3.73, -22.62], fov: 27 }, { p: [2.28, 3.32, -23.58], l: [0.38, 3.74, -22.62], fov: 26 }, at(t, up, isle, 'lin')));
     else if (near === 4) cv(c, { p: [1.75, K.y + 1.25, K.z + 2.6], l: [0.55, K.y + 0.55, K.z - 0.3], fov: 34 });
     else { cv(c, mixCam(q.c, q.d, at(t, wide - 0.4, c.dur + 0.6, 'out'))); c.fx('a6_hei', { p: [30, -14, -90], s: [34, 24], k: 0.94 }); }

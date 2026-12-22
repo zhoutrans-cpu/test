@@ -1,0 +1,64 @@
+// 猴子的真毛丝：壳层毛离近了会露出一片片的“鳞”，发际也只能靠像素裁出边来。这里从毛皮网格上撒根，长出一根根有粗细、有弧度的细毛，
+// 盖在壳层上面：脸周一圈（自动，走近才画）和手腕前臂（coat，特写镜头点名才造）。几何格式与 hou.js 的 tufts 相同，共用一个材质、一个着色程序。
+import * as THREE from 'three';
+import { clamp, smooth, lerp, rng, noise3 } from '../lib/util.js';
+
+const CACHE = new WeakMap(), ss = (a, b, x) => smooth((x - a) / (b - a));
+/** 几何按雕刻数据缓存：同一只猴在片里有好几个分身（老手、远处的他），顶点只存一份；画多少根各管各的 */
+function share(pelt, key, make) { let m = CACHE.get(pelt); if (!m) CACHE.set(pelt, (m = {})); const g = (m[key] ??= make()), s = new THREE.BufferGeometry(); for (const k in g.attributes) s.setAttribute(k, g.attributes[k]); s.setIndex(g.index); s.boundingSphere = g.boundingSphere; s.userData.dyn = true; return s; }
+
+/**
+ * 在网格上撒 n 根毛。where(p,n,b) → 疏密权重；hair(p,n,b,R) → { len 米, d0 根向, d1 梢向, lift 根离皮多高, w 半宽, young/old 小时候与老了各长几成, sag 下垂, pale 0..1 浅毛, skin 0..1 根部有多像皮肤, tone 明暗 } 或 null。
+ * b = 烘焙 [遮蔽, 曲率, 毛长, 浅毛]。撒点用黄金分割序列：只画前面几成也仍然均匀，远了就少画。
+ */
+function hairs(pelt, n, seg, seed, where, hair) {
+  const P = pelt.attributes.position, N = pelt.attributes.normal, B = pelt.attributes.bake, I = pelt.index, SI = pelt.attributes.skinIndex, SW = pelt.attributes.skinWeight, R = rng(seed), V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), t = V(), p = V(), nn = V(), bk = [0, 0, 0, 0], cdf = [], tri = []; let sum = 0;
+  const bake = (i, j) => (j === 0 ? B.getX(i) : j === 1 ? B.getY(i) : j === 2 ? B.getZ(i) : B.getW(i));
+  for (let i = 0; i < I.count; i += 3) { const v = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; a.fromBufferAttribute(P, v[0]); b.fromBufferAttribute(P, v[1]); c.fromBufferAttribute(P, v[2]); p.copy(a).add(b).add(c).multiplyScalar(1 / 3); nn.fromBufferAttribute(N, v[0]); for (let j = 0; j < 4; j++) bk[j] = (bake(v[0], j) + bake(v[1], j) + bake(v[2], j)) / 3; const w = where(p, nn, bk); if (!(w > 0)) continue; sum += w * t.crossVectors(b.sub(a), c.sub(a)).length(); cdf.push(sum); tri.push(v); }
+  const pick = (x) => { let l = 0, h = cdf.length - 1; while (l < h) { const m = (l + h) >> 1; if (cdf[m] < x) l = m + 1; else h = m; } return l; };
+  const vn = n * (seg + 1) * 2, F = (k) => new Float32Array(vn * k), pos = F(3), nor = F(3), uv = F(2), rt = F(3), gr = F(4), sd = F(4), sw = F(4), si = new Uint16Array(vn * 4), idx = new Uint32Array(n * (seg * 2 - 1) * 3); let nv = 0, ni = 0, at = R();
+  const d = V(), q = V(), side = V();
+  for (let k = 0, tries = 0; k < n && tries < n * 6 && tri.length; tries++) {
+    at = (at + 0.61803398875) % 1; const T = tri[pick(at * sum)]; let u1 = R(), v1 = R(); if (u1 + v1 > 1) { u1 = 1 - u1; v1 = 1 - v1; } const W = [1 - u1 - v1, u1, v1]; p.set(0, 0, 0); nn.set(0, 0, 0); for (let j = 0; j < 4; j++) bk[j] = 0;
+    for (let i = 0; i < 3; i++) { p.addScaledVector(t.fromBufferAttribute(P, T[i]), W[i]); nn.addScaledVector(t.fromBufferAttribute(N, T[i]), W[i]); for (let j = 0; j < 4; j++) bk[j] += bake(T[i], j) * W[i]; } nn.normalize();
+    const h = hair(p, nn, bk, R); if (!h) continue; k++; const m = T[W[0] > W[1] ? (W[0] > W[2] ? 0 : 2) : W[1] > W[2] ? 1 : 2], spin = (R() - 0.5) * 1.8, tone = h.tone ?? 1, code = -(0.02 + clamp(h.pale) * 0.9 + Math.round(clamp(h.skin) * 7)), l0 = V().copy(p).addScaledVector(nn, h.lift - 0.0006), lean = (R() - 0.5) * 0.5; q.copy(l0);
+    for (let i = 0; i <= seg; i++) {
+      const v = i / seg; d.copy(h.d0).lerp(h.d1, v).normalize(); if (i) q.addScaledVector(d, h.len / seg); side.crossVectors(d, nn); if (side.lengthSq() < 1e-8) side.set(1, 0, 0); side.normalize(); t.copy(side); side.applyAxisAngle(d, spin); const w = h.w * Math.pow(1 - v, 0.55) * Math.min(1, 0.3 + v * 2.4); /* 根也收细：短毛的根若是平头，贴着皮肤就像一排刷子 */
+      for (const s of [-1, 1]) { const o = nv * 3, o4 = nv * 4; pos[o] = q.x; pos[o + 1] = q.y; pos[o + 2] = q.z; nor[o] = nn.x - d.x * 0.15 + t.x * lean; nor[o + 1] = nn.y - d.y * 0.15 + t.y * lean; nor[o + 2] = nn.z - d.z * 0.15 + t.z * lean; uv[nv * 2] = (s + 1) / 2; uv[nv * 2 + 1] = v; rt[o] = l0.x; rt[o + 1] = l0.y; rt[o + 2] = l0.z; gr[o4] = h.young; gr[o4 + 1] = h.old; gr[o4 + 2] = h.sag; gr[o4 + 3] = code; sd[o4] = side.x * w * s; sd[o4 + 1] = side.y * w * s; sd[o4 + 2] = side.z * w * s; sd[o4 + 3] = tone; si[o4] = SI.getX(m); si[o4 + 1] = SI.getY(m); si[o4 + 2] = SI.getZ(m); si[o4 + 3] = SI.getW(m); sw[o4] = SW.getX(m); sw[o4 + 1] = SW.getY(m); sw[o4 + 2] = SW.getZ(m); sw[o4 + 3] = SW.getW(m); nv++; }
+      if (i) { const z = nv - 4; idx[ni++] = z; idx[ni++] = z + 1; idx[ni++] = z + 2; if (i < seg) { idx[ni++] = z + 1; idx[ni++] = z + 3; idx[ni++] = z + 2; } }
+    }
+  }
+  const G = new THREE.BufferGeometry(), A = (name, x, k) => G.setAttribute(name, new THREE.BufferAttribute(x.subarray(0, nv * k), k)); A('position', pos, 3); A('normal', nor, 3); A('uv', uv, 2); A('aRoot', rt, 3); A('aGr', gr, 4); A('aSide', sd, 4); A('skinIndex', si, 4); A('skinWeight', sw, 4); G.setIndex(new THREE.BufferAttribute(idx.subarray(0, ni), 1)); G.computeBoundingSphere(); return G;
+}
+
+/** 与 kit.js 的 HAIRLINE 同一条发际线（那边逐像素，这边逐根），改一处要改两处 */
+export function heartD(x, y, age) {
+  const ax = Math.abs(x); y -= age * ss(0, 0.16, y) * (0.032 + 0.034 * Math.exp(-ax * ax * 90)); const a = Math.hypot((ax - 0.155) / 0.19, (y - 0.06) / 0.17) - 1, b = Math.hypot(ax / 0.27, (y + 0.17) / 0.255) - 1, h = Math.max(0.35 - Math.abs(a - b), 0) / 0.35;
+  return Math.min(a, b) - h * h * 0.0875 - age * quan(ax, y) + age * (0.32 * ss(-0.33, -0.41, y) + 0.24 * ss(-0.15, -0.28, y) * ss(0.08, 0.2, ax));
+}
+const quan = (ax, y) => 0.42 * Math.exp(-(((ax - 0.315) / 0.075) ** 2) - ((y + 0.085) / 0.095) ** 2);
+
+/** 脸周：发际两边是短短的绒，从肤色过渡到毛色；越往外越长，盖住壳层。lenFur = 壳层毛长（米） */
+export function faceHair(pelt, { cy, u, fur }) {
+  return share(pelt, 'face', () => { const f = new THREE.Vector3(), C = new THREE.Vector3(), T = new THREE.Vector3(), Y0 = (p) => f.set(p.x / u, (p.y - cy) / u, p.z / u);
+    return hairs(pelt, 13000, 3, 67, (p, n, b) => { Y0(p); const ax = Math.abs(f.x); if (f.y < -0.56 || f.z < -0.42 || f.y > 0.44) return 0; if (ax > 0.4 && f.y > -0.2 && f.y < 0.28) return 0; if (f.z < 0.06) return 1.1 * ss(-0.42, -0.05, f.z); const dy = heartD(f.x, f.y, 0), da = heartD(f.x, f.y, 1), m = Math.max(dy, da); const chin = ss(-0.27, -0.36, f.y); if (m < -0.3 - 0.14 * chin) return 0; const near = m < 0.35 || Math.min(dy, da) < 0.35, top = ss(0.02, -0.05, f.y) * ss(-0.3, -0.22, f.y) * ss(0.17, 0.24, ax); return (near ? 3 : 1.2) * (1 + 1.6 * chin + (near ? 2.2 * top : 0)); /* 颊毛上沿全靠长在那儿的毛自己盖，多撒；下巴要跟须接上，也多撒 */ },
+      (p, n, b, R) => {
+        Y0(p); const ax = Math.abs(f.x), front = ss(0.03, 0.16, f.z), j = (noise3(f.x * 15 + 9, f.y * 15, f.z * 15) - 0.5) * 0.2, dy = lerp(0.6, heartD(f.x, f.y, 0) + j, front), da = lerp(0.6, heartD(f.x, f.y, 1) + j, front), r = R(), chin = ss(-0.27, -0.36, f.y) * front, yy = ss(-0.24, 0.12, dy - 0.2 * chin) * (1 - 0.35 * chin) > r /* 小时候下巴是光的，别长出胡茬来 */, oo = ss(-0.24, 0.12, da + 0.15 * chin) > r; if (!yy && !oo) return null;
+        const jaw = ss(-0.12, -0.32, f.y) * front, ly = u * (0.028 + 0.05 * ss(-0.15, 0.4, dy)) * lerp(1, 0.6, jaw), lo = u * (0.032 + 0.07 * ss(-0.15, 0.55, da)) * (1 + 1.1 * jaw), len = Math.max(ly, lo), x = f.x < 0 ? -1 : 1, sh = (d) => fur * b[2] * (0.13 + 0.87 * ss(-0.1, 0.62, d));
+        // 毛流：额上往后梳，颊上往后往下梳，跟壳层一致
+        C.set(f.x * 2.2, f.y + 0.02, -0.42).normalize(); C.y -= 0.35; const ck = ss(0.06, -0.12, f.y) * ss(0.1, 0.24, Math.abs(f.x)); C.lerp(T.set(x * 0.42, -0.8, -0.62), ck); C.addScaledVector(n, -C.dot(n)).normalize(); T.crossVectors(n, C); C.addScaledVector(T, (R() - 0.5) * 0.5 + (noise3(f.x * 9, f.y * 9 + 4, f.z * 9) - 0.5) * 0.9).normalize();
+        const d = Math.max(yy ? dy : -1, oo ? da : -1), up = 0.3 + 0.35 * R(), k = 0.78 + 0.4 * R();
+        return { len: len * k, d0: new THREE.Vector3().copy(C).addScaledVector(n, up), d1: new THREE.Vector3().copy(C).addScaledVector(n, -0.12 + 0.2 * R()), lift: (yy ? (oo ? (sh(dy) + sh(da)) * 0.5 : sh(dy)) : sh(da)) * (0.42 + 0.5 * R()), w: u * (0.0009 + 0.0005 * R()), young: yy ? ly / len : 0, old: oo ? lo / len : 0, sag: 0.08 + 0.25 * jaw, pale: b[3], skin: 1 - ss(-0.12, 0.3, d), tone: (0.68 + 0.42 * R()) * lerp(lerp(0.55, 0.9, chin), 1, ss(0.1, 0.8, b[0])) * lerp(0.3, 1, ss(0.16, 0.25, Math.hypot(ax - 0.178, f.y, f.z - 0.212))) * (1 - 0.5 * Math.exp(-(((ax - 0.31) / 0.07) ** 2) - ((f.y + 0.07) / 0.08) ** 2)) };
+      }); });
+}
+
+/** 手腕到肘的一身真毛。E 肘、W 腕（静止姿态关节），k 身量，m +1 左 -1 右 */
+export function armHair(pelt, { E, W, k, m, fur, u }) {
+  return share(pelt, 'arm' + m, () => { const e = new THREE.Vector3(...E), ax = new THREE.Vector3(...W).sub(e), L = ax.length(), C = new THREE.Vector3(), T = new THREE.Vector3(), q = new THREE.Vector3(); ax.normalize(); const sa = (p) => q.copy(p).sub(e).dot(ax) / L;
+    return hairs(pelt, 20000, 4, 91, (p, n, b) => { if (p.x * m < 0.02 || Math.abs(p.x) < Math.min(Math.abs(E[0]), Math.abs(W[0])) - 0.03 * k) return 0; const a = sa(p); if (a < 0.02 || q.addScaledVector(ax, -a * L).length() > 0.075 * k) return 0; return 0.5 + 0.5 * ss(0.25, 0.6, a) + 1.3 * ss(0.75, 1, a) * (1 - 0.8 * ss(1, 1.15, a)); },
+      (p, n, b, R) => {
+        const f = b[2], up = ss(0.98, 1.18, sa(p) + (noise3(p.x * 120 / k, p.y * 120 / k, p.z * 120 / k) - 0.5) * 0.12); /* 过了腕往手背、掌缘去越来越稀越短，不留孤零零的一撮 */ if (ss(-0.02, 0.36, f + (noise3(p.x * 90 / k, p.y * 90 / k, p.z * 90 / k) - 0.5) * 0.08) * (1 - 0.93 * up) * 1.25 - 0.1 < R()) return null; const g = ss(0, 0.6, f) * (1 - 0.7 * up), k2 = 0.72 + 0.5 * R();
+        C.copy(ax).addScaledVector(n, -ax.dot(n)).normalize(); T.crossVectors(n, C); C.addScaledVector(T, (R() - 0.5) * 0.45 + (noise3(p.x * 40 / k, p.y * 40 / k, p.z * 40 / k) - 0.5) * 0.8).normalize();
+        return { len: k * lerp(0.004, 0.021, g) * k2, d0: new THREE.Vector3().copy(C).addScaledVector(n, 0.25 + 0.4 * R()), d1: new THREE.Vector3().copy(C).addScaledVector(n, -0.15 + 0.25 * R()), lift: fur * f * 0.3 * R(), w: k * (0.00014 + 0.0001 * R()) * lerp(0.5, 1, g), young: 0.85, old: 1, sag: 0.12, pale: b[3], skin: Math.max(1 - ss(0.05, 0.34, f), 0.8 * up), tone: (0.72 + 0.46 * R()) * lerp(0.6, 1, ss(0.1, 0.8, b[0])) };
+      }); });
+}

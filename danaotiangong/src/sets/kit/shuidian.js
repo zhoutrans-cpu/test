@@ -4,30 +4,32 @@ import { mat, fx, mesh } from '../../engine/mat.js';
 import { V, rng, lerp, smooth, clamp, hash, TAU, noise3 } from '../../lib/util.js';
 import { merge, M4, setBake, bakeAO, instanced, geoOf, CAUSTIC } from './nature/core.js';
 import { limb } from './nature/plants.js';
+import { ZHU_GLSL, zhuTex, hoopGeo, FOOT } from './dinghai.js';
 import { coralGeo, coralMat, brainGeo } from './nature/sea.js';
 
 const C = (x) => ({ value: new THREE.Color(x) }), F = (x) => ({ value: x });
 
 // —————————————————————————————————————————— 金柱
-/** 单位半径、高 1 的柱面；真实尺寸由 uSz(半径,高) 给着色器，云纹按弧长铺，粗细都不拉伸 */
-export function pillar() {
-  const g = new THREE.CylinderGeometry(1, 1, 1, 160, 1, true); g.translate(0, 0.5, 0);
-  const u = { uSz: { value: new THREE.Vector2(30, 90) }, uSc: F(1.15), uGl: F(1), uHot: F(0), uFr: F(0.055), uFt: { value: new THREE.Vector4(0, 1.2, 0, 0) } };
-  // 与如意棒同一种纹样：玄铁底，错金的流云（噪声的等高线），一圈圈缓缓往上淌。柱子越粗云越多，云的个头不变
-  const m = mat({ color: 0xffffff, metalness: 0.9, roughness: 0.4, envMapIntensity: 0.3, rim: 0.3, uniforms: u, decl: CAUSTIC + `uniform vec2 uSz; uniform float uSc,uGl,uHot,uFr; uniform vec4 uFt;
-    /* x 金线 y 高低 z 疏密 w 离线多远 */
-    vec4 liu(vec3 c,float sc,float t){ vec3 q=c*sc; q+=(vec3(vnoise(q*.8+vec3(0.,-t*.5,0.)),vnoise(q*.8+vec3(7.,-t*.4,3.)),vnoise(q*.8+vec3(3.,-t*.6,9.)))-.5)*1.9; float f=vnoise(q-vec3(0.,t,0.))*.70+vnoise(q*2.1-vec3(4.,t*1.6,0.))*.30; float v=f*13.; float w=max(fwidth(v),1e-4); float d=abs(fract(v)-.5); float th=.17+.12*sin(f*19.+c.y*.6); float l=1.-smoothstep(th-w*.8,th+w*.8,d); float far=smoothstep(.35,1.1,w); return vec4(mix(l,th*2.,far),1.-smoothstep(th*.4,th*1.7+w,d),f,1.-far); }`,
-    surf: `float R=uSz.x, Y=p.y*uSz.y+modelMatrix_y; float a=atan(p.x,p.z+1e-6); vec3 c=vec3(cos(a),Y/R,sin(a)); float t=uTime*.075;
-      vec4 l1=liu(c,uSc,t), l2=liu(c+11.,uSc*4.3,t*1.7); float ln=l1.x, fi=l2.x*(1.-l1.x);
-      float g1=vnoise(c*uSc*5.), g2=vnoise(c*uSc*17.); float st=vnoise(vec3(c.xz*uSc*.9,c.y*uSc*.35+2.));
-      vec3 iron=vec3(.020,.024,.030)*(.6+.8*g1), au=vec3(.60,.42,.19); s.col=mix(iron,au*(.55+.6*g2),ln*.92+fi*.22); s.col*=1.-.55*l2.x*ln; s.metal=.9; s.rough=mix(.56,.42,ln)+.14*(g2-.5);
-      float cs=R/uSc; s.h=(l1.y*.011*l1.w+l2.y*.0028*l2.w*l2.w)*cs; s.ao=mix(.7,1.,ln);
-      /* 暗金的光顺着云纹往上淌 */ float wv=smoothstep(.46,.74,vnoise(vec3(c.xz*uSc*.7,c.y*uSc*.36-uTime*.30))); vec3 gc=vec3(1.,.70,.24); float hz=exp(-pow(max(Y-16.,0.)/24.,2.)); float lam=clamp(dot(n,normalize(vec3(cameraPosition.x-wp.x,0.,cameraPosition.z-wp.z)+1e-4)),0.,1.); lam=.25+.75*lam*lam;
-      s.emit+=gc*uGl*lam*((ln*(1.-.6*l2.x)*(.035+.85*wv*wv)+fi*(.012+.20*wv)+.006)*(.35+.9*st)*(.12+.88*hz));
-      vec3 fq=wp-uFt.xyz; float fd=dot(fq,fq); s.emit+=vec3(1.,.76,.36)*uFt.w*(exp(-fd*uFr)*.60+exp(-fd*uFr*.18)*.16)*(.10+.9*ln*(1.-.5*l2.x)+.35*fi);
-      s.emit+=gc*uHot*(.35+.9*ln); s.emit+=uKeyCol*(s.col+.01)*caustic(vec3(wp.x+wp.z*.5,0.,wp.y),uTime)*.30*smoothstep(-.4,.6,dot(n,uKeyDir)); s.rim=.3;`.replace('+modelMatrix_y', '') });
-  const root = mesh(g, m, { cast: false, receive: true, cull: false });
-  return { root, u, set({ r, h = 90, y = -4, x = 0, z = 0, glow = 1, hot = 0, foot = 0, footR = 4.2, zf = 0 }) { u.uFr.value = 1 / (footR * footR); u.uFt.value.set(0, 1.1, zf, foot); root.position.set(x, y, z); root.scale.set(r, h, r); u.uSz.value.set(r, h); u.uSc.value = 1.15 * Math.max(1, r / 7); u.uGl.value = glow; u.uHot.value = hot; } };
+/**
+ * 定海神针。暗金浮雕（kit/dinghai.js）：柱脚一圈海水江崖，往上每隔一段一道箍环、两带云雷纹夹着卷云捧珠。纹样以柱半径为单位，从地面量起：柱子缩一圈，满身的纹跟着缩一圈。
+ * 单位半径、高 1 的柱面拉到真实尺寸；箍环另有一份立体的（剪影上看得见），整体等比缩放。
+ */
+export function pillar(stage) {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 160, 1, true); g.translate(0, 0.5, 0); g.setAttribute('bake', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4).map((_, i) => (i % 4 ? 0 : 1)), 4));
+  const u = { uZhu: { value: zhuTex(stage.r, 0) }, uZhuF: { value: zhuTex(stage.r, 1) }, uSz: { value: new THREE.Vector2(30, 90) }, uGl: F(1), uHot: F(0), uFr: F(0.055), uFt: { value: new THREE.Vector4(0, 1.2, 0, 0) } };
+  const m = mat({ color: 0xffffff, metalness: 1, roughness: 0.4, envMapIntensity: 0.7, rim: 0.3, bake: true, uniforms: u, decl: CAUSTIC + ZHU_GLSL + 'uniform sampler2D uZhu,uZhuF; uniform vec2 uSz; uniform float uGl,uHot,uFr; uniform vec4 uFt;',
+    surf: `float R=uSz.x, v=wp.y/R, hoop=step(1.5,bk.z); vec3 o=vec3(p.x,0.,p.z); float fv=v/${FOOT.toFixed(4)};
+      vec4 za=zhu(uZhu,o,v-${FOOT.toFixed(4)}), zb=zhuAt(uZhuF,o,fv,vec2(1.,0.)); vec4 z=mix(za,zb,1.-step(1.,fv)); if(hoop>.5) z=vec4(0.,0.,1.,.12+.5*smoothstep(.0,.03,length(p.xz)-1.));
+      vec3 mc; float mr; zhuCol(z,.12,mc,mr); float g1=vnoise(vec3(normalize(o.xz+1e-6)*9.,v*9.)), g2=vnoise(vec3(normalize(o.xz+1e-6)*70.,v*70.)); s.col=mc*(.72+.5*g1)*(.86+.28*g2)*mix(.72,1.,smoothstep(1.5,9.,R)); /* 细到贴着人的时候压暗一点，别抢他一身金毛 */ s.metal=1.; s.rough=mr+.12*(g1-.5); s.ao=mix(.45,1.,smoothstep(-.35,.1,z.w)); if(hoop<.5) s.g=zhuG(z,o,R,uSz.y,zhuKs(wp,p));
+      /* 站在柱脚的人跟前有一团光：用浮雕自己的起伏接它，凸的迎光、凹的背光 */
+      vec2 dn=normalize(o.xz+1e-6); vec3 T=vec3(dn.y,0.,-dn.x), nb=normalize(vec3(dn.x,0.,dn.y)-T*z.x-vec3(0.,z.y,0.)); if(hoop>.5) nb=n; float hi=smoothstep(.22,.95,z.z);
+      vec3 fq=wp-uFt.xyz; float fd=dot(fq,fq); vec3 fl=normalize(uFt.xyz+vec3(.5,1.2,2.2)/sqrt(max(uFr,1e-3))*.45-wp); float fb=clamp(dot(nb,fl),0.,1.); vec3 hv=normalize(fl+normalize(cameraPosition-wp)); float sp=pow(clamp(dot(nb,hv),0.,1.),24.);
+      s.emit+=vec3(1.,.80,.44)*uFt.w*(exp(-fd*uFr)*.95+exp(-fd*uFr*.16)*.34)*s.ao*(mc*1.6*fb+vec3(.55,.42,.2)*sp*(.25+hi));
+      /* 暗金的光顺着凸纹往上淌：看得出是金属在发热，不是贴花在亮 */
+      float wv=smoothstep(.46,.74,vnoise(vec3(dn*2.2,v*2.4-uTime*.30))); vec3 gc=vec3(1.,.72,.28); float hz=exp(-pow(max(v-.3,0.)/.5,2.)); vec3 cv=normalize(vec3(cameraPosition.x-wp.x,(cameraPosition.y-wp.y)*.35,cameraPosition.z-wp.z)+1e-4); float lam=clamp(dot(nb,cv),0.,1.); lam=.12+.88*lam*lam;
+      s.emit+=gc*uGl*lam*s.ao*hi*(.030+.30*wv*wv)*(.20+.80*hz); s.emit+=gc*uHot*(.35+.9*hi); s.emit+=uKeyCol*(s.col+.01)*caustic(vec3(wp.x+wp.z*.5,0.,wp.y),uTime)*.35*smoothstep(-.4,.6,dot(nb,uKeyDir)); s.rim=.3;` });
+  const root = new THREE.Group(), body = mesh(g, m, { cast: false, receive: true, cull: false }), hoops = mesh(hoopGeo(14, { seg: 96 }), m, { cast: false, receive: true, cull: false }); root.add(body, hoops);
+  return { root, u, set({ r, h = 90, y = -4, x = 0, z = 0, glow = 1, hot = 0, foot = 0, footR = 4.2, zf = 0 }) { u.uFr.value = 1 / (footR * footR); u.uFt.value.set(0, 1.1, zf, foot); body.position.set(x, y, z); body.scale.set(r, h, r); hoops.position.set(x, r * FOOT, z); hoops.scale.setScalar(r); hoops.visible = y <= 0; u.uSz.value.set(r, h); u.uGl.value = glow; u.uHot.value = hot; } };
 }
 
 // —————————————————————————————————————————— 珊瑚柱

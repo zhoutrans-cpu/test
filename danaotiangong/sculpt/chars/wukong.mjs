@@ -1,4 +1,4 @@
-// 孙悟空的身体：躯干、手、脚、尾。头是另一件（wukong_head.mjs），颈部切口两边用同一条场、同一条蒙皮函数，换哪个头都接得上。
+// 孙悟空的身体：躯干、手、脚、尾。头是另一件（wk_d.mjs），颈部切口两边用同一条场、同一条蒙皮函数。
 // 骨架与粗胎在 wukong_base.mjs（披挂也用它）。部件：trunk(躯干臂腿) hand foot tail nail，p_*(毛区低面数，给壳层毛)
 // 遮罩：m1 = 毛区(1 长毛 → 0 裸皮)；m2：毛区里 = 浅色毛，裸皮上 = 朱砂红的浓淡。
 import { rough, H, HD, HC, HEADS } from './wukong_base.mjs';
@@ -14,31 +14,33 @@ export default ({ fast } = {}) => {
   const E0 = J.foreL, W0 = J.handL, dir = v3.norm(v3.sub(W0, E0)), pn = v3.norm([dir[1], -dir[0], 0]), kk = 0.06 * H, hp = (a, z, n = 0) => v3.add(v3.add(v3.add(W0, dir, a * kk), pn, n * kk), [0, 0, z * kk]);
   const toHand = (x, y, z) => { const d = v3.sub([Math.abs(x), y, z], W0); return [v3.dot(d, dir) / kk, d[2] / kk, v3.dot(d, pn) / kk]; };
   // [指根, 中节, 指尖, 半径]：食 中 无名 小；中节约在 47%
-  const FG = [[hp(0.95, 0.36), hp(1.36, 0.4, 0.02), hp(1.86, 0.44, 0.17), 0.0084], [hp(0.98, 0.115), hp(1.44, 0.125, 0.02), hp(2.0, 0.135, 0.19), 0.0087], [hp(0.94, -0.13), hp(1.37, -0.155, 0.02), hp(1.88, -0.19, 0.19), 0.0083], [hp(0.84, -0.355, -0.01), hp(1.17, -0.42, 0.01), hp(1.56, -0.5, 0.14), 0.0073]];
+  const FG = [[hp(0.95, 0.36), hp(1.36, 0.4, 0.02), hp(1.86, 0.44, 0.17), 0.0081], [hp(0.98, 0.115), hp(1.44, 0.125, 0.02), hp(2.0, 0.135, 0.19), 0.0083], [hp(0.94, -0.13), hp(1.37, -0.155, 0.02), hp(1.88, -0.19, 0.19), 0.0079], [hp(0.84, -0.355, -0.01), hp(1.17, -0.42, 0.01), hp(1.56, -0.5, 0.14), 0.0069]];
   const TH = [hp(0.2, 0.4, 0.1), hp(0.68, 0.76, 0.2), hp(1.1, 1.0, 0.24), 0.0098];
   for (const [s, m] of [['L', 1], ['R', -1]]) { const q = (p) => [p[0] * m, p[1], p[2]]; J['index' + s + '1'] = q(FG[0][0]); J['index' + s + '2'] = q(FG[0][1]); J['fing' + s + '1'] = q(FG[1][0]); J['fing' + s + '2'] = q(FG[1][1]); J['thumb' + s + '1'] = q(TH[0]); J['thumb' + s + '2'] = q(TH[1]); }
-  const finger = ([a, b, d, r]) => { const c = v3.add(v3.mix(b, d, 0.52), pn, -0.045 * kk), a0 = v3.add(a, dir, -0.12 * kk); // 指节略粗、指腹鼓、末节收圆
-    return S.union(0.0035, S.capsule(a0, b, r * 1.12, r * 0.98), S.capsule(b, c, r * 0.98, r * 0.9), S.capsule(c, d, r * 0.94, r * 0.9), S.sphere(r * 1.06, v3.add(b, pn, -r * 0.1)), S.sphere(r * 0.98, v3.add(c, pn, -r * 0.05)), S.sphere(r * 0.98, v3.add(v3.mix(c, d, 0.78), pn, r * 0.14)), S.sphere(r * 0.9, v3.add(v3.mix(a, b, 0.5), pn, r * 0.3)), S.sphere(r * 0.84, v3.add(v3.mix(b, c, 0.5), pn, r * 0.28))); };
-  const thumb = S.union(0.005, S.capsule(TH[0], TH[1], TH[3] * 1.25, TH[3] * 1.02), S.capsule(TH[1], TH[2], TH[3] * 1.0, TH[3] * 0.9), S.sphere(TH[3] * 1.08, TH[1]), S.sphere(TH[3] * 0.98, v3.add(v3.mix(TH[1], TH[2], 0.62), pn, 0.002)));
+  const finger = ([a, b, d, r]) => { const c = v3.add(v3.mix(b, d, 0.52), pn, -0.045 * kk), a0 = v3.add(a, dir, -0.12 * kk); // 指节略粗、两节之间收细一圈、指腹扁而鼓、指尖往里收：不然就是一根腊肠
+    const t = v3.norm(v3.sub(d, c)), o = v3.norm(v3.cross(v3.cross(t, pn), t)), sd = v3.norm(v3.cross(o, t)), pad = (k, a1, a2, a3, dn) => S.ellipsoid([r * a1, r * a2, r * a3], [0, 0, 0]).rot([sd[0], o[0], t[0], sd[1], o[1], t[1], sd[2], o[2], t[2]]).at(v3.add(v3.mix(c, d, k), o, r * dn));
+    return S.union(0.0045, S.capsule(a0, v3.mix(a, b, 0.55), r * 1.1, r * 0.9), S.capsule(v3.mix(a, b, 0.55), b, r * 0.9, r * 0.96), S.capsule(b, v3.mix(b, c, 0.55), r * 0.95, r * 0.85), S.capsule(v3.mix(b, c, 0.55), c, r * 0.85, r * 0.88), S.capsule(c, d, r * 0.84, r * 0.72), S.sphere(r * 1.03, v3.add(b, pn, -r * 0.12)), S.sphere(r * 0.92, v3.add(c, pn, -r * 0.08)), pad(0.74, 0.9, 0.66, 1.25, 0.26), S.sphere(r * 0.86, v3.add(v3.mix(a, b, 0.5), pn, r * 0.3)), S.sphere(r * 0.76, v3.add(v3.mix(b, c, 0.5), pn, r * 0.28))); };
+  const thumb = S.union(0.005, S.capsule(TH[0], TH[1], TH[3] * 1.25, TH[3] * 1.02), S.capsule(TH[1], v3.mix(TH[1], TH[2], 0.45), TH[3] * 0.98, TH[3] * 0.84), S.capsule(v3.mix(TH[1], TH[2], 0.45), TH[2], TH[3] * 0.86, TH[3] * 0.76), S.sphere(TH[3] * 1.08, TH[1]), S.ellipsoid([TH[3] * 0.92, TH[3] * 0.92, TH[3] * 0.92], v3.add(v3.mix(TH[1], TH[2], 0.66), pn, 0.0026)));
   let palm = S.union(0.013, S.tube([hp(-0.3, 0), hp(0.05, 0.03), hp(0.4, 0.02), hp(0.86, 0.01)], [[0.0225, 0.0195], [0.024, 0.0175], [0.034, 0.014], [0.0375, 0.0115]], { up: pn }), S.ellipsoid([0.012, 0.02, 0.013], hp(0.42, 0.34, 0.12)), S.ellipsoid([0.011, 0.022, 0.011], hp(0.42, -0.3, 0.11)));
   palm = palm.sub(S.ellipsoid([0.012, 0.02, 0.018], hp(0.56, 0.02, 0.34)), 0.014); // 掌心微凹
   for (const [a, , , r] of FG) palm = palm.add(S.sphere(r * 0.95, v3.add(a, pn, 0.002)), 0.009).add(S.sphere(r * 0.86, v3.add(v3.add(a, pn, -r * 0.42), dir, -0.004)), 0.006); // 指根肉垫与拳峰
   let handS = S.union(0.0012, ...FG.map(finger)).add(S.union(0.009, palm, thumb), 0.0065);
   const line = (pts, w, d) => { handS = handS.stroke(pts.map(([a, z]) => handS.snap(hp(a, z, 0.4))), w, d, { taper: 0.4 }); };
-  line([[0.72, 0.42], [0.56, 0.18], [0.3, 0.1], [0.06, 0.12]], 0.0022, -0.0013); line([[0.7, 0.44], [0.62, 0.1], [0.44, -0.18], [0.3, -0.38]], 0.002, -0.0011); line([[0.82, 0.16], [0.7, -0.08], [0.66, -0.42]], 0.002, -0.0012); // 生命线、智慧线、感情线
-  for (const f of FG) { for (const [p, q, d] of [[f[1], f[2], 0.0011], [v3.mix(f[1], f[2], 0.5), f[2], 0.0009], [v3.mix(f[0], f[1], 0.18), f[1], 0.0009]]) { const c = v3.add(p, pn, f[3] * 1.4), e = f[3] * 0.85; handS = handS.stroke([[c[0], c[1], c[2] - e], c, [c[0], c[1], c[2] + e]], 0.0014, -d, { taper: 0.3 }); } }
+  line([[0.72, 0.42], [0.56, 0.18], [0.3, 0.1], [0.06, 0.12]], 0.0024, -0.0016); line([[0.7, 0.44], [0.62, 0.1], [0.44, -0.18], [0.3, -0.38]], 0.0022, -0.0015); line([[0.82, 0.16], [0.7, -0.08], [0.66, -0.42]], 0.0022, -0.0015); // 生命线、智慧线、感情线
+  for (const f of FG) { for (const [p, q, d] of [[f[1], f[2], 0.0011], [v3.mix(f[1], f[2], 0.5), f[2], 0.0009], [v3.mix(f[0], f[1], 0.18), f[1], 0.0009]]) { for (const q2 of [-0.0011, 0.0014]) { const c = v3.add(v3.add(p, pn, f[3] * 1.4), dir, q2), e = f[3] * 0.85; handS = handS.stroke([[c[0], c[1], c[2] - e], c, [c[0], c[1], c[2] + e]], 0.0012, -d * (q2 < 0 ? 1.1 : 0.8), { taper: 0.3 }); } } } // 每道关节两条褶，一深一浅
   const wCut = -0.42, handBox = S.plane(v3.mul(dir, -1), -(v3.dot(dir, W0) + wCut * kk)).inter(S.box([0.6, 1, 0.4], 0, [0.65, 0.6, 0]));
-  const armHand = S.union(0.012, R.arm, handS);
+  let armHand;
   // 指甲
-  const nail = (c, d, r) => { const t = v3.norm(v3.sub(d, c)), side = [0, 0, 1], up = v3.norm(v3.cross(side, t)); const o = v3.dot(up, pn) > 0 ? v3.mul(up, -1) : up; const x = v3.norm(v3.cross(t, o)); return S.ellipsoid([r * 0.68, r * 0.26, r * 0.8], [0, 0, 0]).rot([...x, ...o, ...t]).at(v3.add(v3.add(d, t, r * 0.12), o, r * 0.74)); };
-  const nails = [...FG.map((f) => nail(v3.add(v3.mix(f[1], f[2], 0.52), pn, -0.045 * kk), f[2], f[3])), nail(TH[1], TH[2], TH[3] * 1.05)];
+  const nail = (c, d, r) => { const t = v3.norm(v3.sub(d, c)), side = [0, 0, 1], up = v3.norm(v3.cross(side, t)); const o = v3.dot(up, pn) > 0 ? v3.mul(up, -1) : up; const x = v3.norm(v3.cross(t, o)); return { at: (k, up2 = 0) => S.ellipsoid([r * 0.7 * k, r * 0.36 * k, r * 0.86 * k], [0, 0, 0]).rot(5, 0, 0).rot([x[0], o[0], t[0], x[1], o[1], t[1], x[2], o[2], t[2]]).at(v3.add(v3.add(d, t, -r * 0.16), o, r * (0.41 + up2))) }; }; // 嵌在肉里：只露出一道横着的弧面，前缘比指尖多出一线
+  const nails = [...FG.map((f) => nail(v3.add(v3.mix(f[1], f[2], 0.52), pn, -0.045 * kk), f[2], f[3])), nail(TH[1], TH[2], TH[3] * 1.05)].map((n) => { handS = handS.sub(n.at(1.13, 0.05), 0.0008); return n.at(1); }); // 甲沟：先按大一圈的甲形压一道槽
 
+  armHand = S.union(0.012, R.arm, handS);
   // ————————————————————————————————— 脚：脚掌长、大脚趾分开像拇指，抓得住树枝和棍子
   const F0 = J.footL, fk = 1.5, ft = (x, y, z) => [F0[0] + x * fk, y * fk, F0[2] + z * fk];
   const footB = S.union(0.018, S.ellipsoid([0.0255, 0.025, 0.031], ft(0, 0.0165, -0.014)), S.tube([ft(0, 0.034, 0), ft(0.002, 0.022, 0.035), ft(0.006, 0.0135, 0.073)], [[0.0245, 0.0255], [0.03, 0.021], [0.0365, 0.0145]], { up: [0, 1, 0] }));
   const TO = [[-0.004, 0.076, -0.009, 0.11, 0.0078], [0.01, 0.077, 0.012, 0.113, 0.0078], [0.0215, 0.073, 0.03, 0.105, 0.0073], [0.03, 0.065, 0.043, 0.091, 0.0066], [-0.016, 0.034, -0.038, 0.074, 0.0098]].map(([x0, z0, x1, z1, r]) => { const a = ft(x0, 0.0125, z0), c = ft(x1, r * 0.95, z1); return { a, b: v3.add(v3.mix(a, c, 0.5), [0, 0.0065, 0]), c, r: r * fk }; });
   const foot = S.union(0.009, footB, ...TO.map(({ a, b, c, r }) => S.union(0.004, S.capsule(a, b, r * 1.05, r), S.capsule(b, c, r, r * 0.86), S.sphere(r * 1.05, b)))).inter(S.plane([0, -1, 0], -0.002), 0.005);
-  const toeNails = TO.map(({ b, c, r }) => { const t = v3.norm([c[0] - b[0], (c[1] - b[1]) * 0.5, c[2] - b[2]]), x = v3.norm(v3.cross([0, 1, 0], t)), o = v3.norm(v3.cross(t, x)); return S.ellipsoid([r * 0.62, r * 0.28, r * 0.75], [0, 0, 0]).rot([...x, ...o, ...t]).at(v3.add(v3.add(c, t, r * 0.2), o, r * 0.6)); });
+  const toeNails = TO.map(({ b, c, r }) => { const t = v3.norm([c[0] - b[0], (c[1] - b[1]) * 0.5, c[2] - b[2]]), x = v3.norm(v3.cross([0, 1, 0], t)), o = v3.norm(v3.cross(t, x)); return S.ellipsoid([r * 0.6, r * 0.34, r * 0.78], [0, 0, 0]).rot([x[0], o[0], t[0], x[1], o[1], t[1], x[2], o[2], t[2]]).at(v3.add(v3.add(c, t, r * 0.12), o, r * 0.56)); });
   const fCut = 0.1, footBox = S.plane([0, 1, 0], fCut);
 
   // ————————————————————————————————— 尾：根粗梢蓬
@@ -47,7 +49,7 @@ export default ({ fast } = {}) => {
   const tDir = v3.norm(v3.sub(T[1], T[0])), tCut = v3.dot(tDir, v3.add(T[0], tDir, 0.03)), tailBox = S.plane(v3.mul(tDir, -1), -tCut).inter(S.tube([...T, tEnd], [0.074, 0.056, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05], { seg: 60 })); // 只圈尾巴自己，别把后背也切走
 
   // ————————————————————————————————— 遮罩
-  const handM1 = (x, y, z, n) => { const [a, , ] = toHand(x, y, z), tq = seg([Math.abs(x), y, z], TH[0], TH[2]), pal = v3.dot([x < 0 ? -n[0] : n[0], n[1], n[2]], pn); return Math.min(1 - 0.35 * sstep(-0.5, 0.0, a), 1 - sstep(-0.32, 0.05, a) * sstep(-0.55, 0.15, pal), 1 - sstep(0.5, 0.92, a), Math.max(sstep(0.016, 0.026, tq[1]), 1 - sstep(-0.004, 0.022, tq[0]))); };
+  const handM1 = (x, y, z, n) => { const [a, , ] = toHand(x, y, z), tq = seg([Math.abs(x), y, z], TH[0], TH[2]), pal = v3.dot([x < 0 ? -n[0] : n[0], n[1], n[2]], pn); return Math.min(1 - 0.35 * sstep(-0.5, 0.0, a), 1 - sstep(-0.32, 0.05, a) * sstep(-0.55, 0.15, pal), 1 - sstep(-0.12, 0.8, a), Math.max(sstep(0.016, 0.026, tq[1]), 1 - sstep(-0.004, 0.022, tq[0]))); };
   const handM2 = (x, y, z, n) => { const [a, zz] = toHand(x, y, z), pal = v3.dot([x < 0 ? -n[0] : n[0], n[1], n[2]], pn); let tip = 0; for (const f of [...FG, TH]) tip = Math.max(tip, 1 - sstep(0.008, 0.024, v3.dist([Math.abs(x), y, z], f[2])), 0.6 * (1 - sstep(0.006, 0.013, v3.dist([Math.abs(x), y, z], f[1])))); return clamp(0.1 + 0.5 * tip + 0.25 * sstep(0.3, 0.9, pal) * (1 - sstep(0.08, 0.3, Math.hypot(a - 0.56, zz - 0.02)) * 0.4), 0, 0.8); };
   const footM1 = (x, y, z) => Math.min(1 - sstep(0.045, 0.085, z - F0[2] + (0.05 - y) * 0.6), sstep(0.006, 0.02, y)), footM2 = (x, y, z) => { let tip = 0; for (const t of TO) tip = Math.max(tip, 1 - sstep(0.008, 0.024, v3.dist([Math.abs(x), y, z], t.c))); return y < 0.006 ? 0.35 : 0.12 + 0.4 * tip; };
   const bodyM2 = (x, y, z, n) => { const ax = Math.abs(x), belly = sstep(0.1, 0.75, n[2]) * (1 - sstep(0.055, 0.105, ax)) * sstep(0.6, 0.68, y), thigh = 0.6 * sstep(0.2, 0.8, -n[0] * Math.sign(x)) * sstep(0.35, 0.5, y) * (1 - sstep(0.6, 0.68, y)); let arm = 0; if (ax > 0.24) arm = 0.55 * sstep(0.2, 0.8, v3.dot([x < 0 ? -n[0] : n[0], n[1], n[2]], pn)); return z < -0.05 ? 0 : clamp(Math.max(belly, thigh, arm)); };
@@ -73,10 +75,11 @@ export default ({ fast } = {}) => {
   const cutY = J.neck[1] + 0.012, headBox = S.plane([0, -1, 0], -cutY);
   const parts = {}, only = process.env.ONLY?.split(',');
   parts.trunk = { sdf: whole.sub(headBox).sub(handBox.mirrorX()).sub(footBox).sub(tailBox), voxel: 0.0026, tris: 6000, m1: 1, m2: bodyM2, skin: { bones: [...B.torso, ...B.arms, ...B.legs], k: 2.6, over: trunkOver } };
-  parts.hand = { sdf: armHand.inter(handBox).mirrorX(), voxel: 0.0009, tris: 11500, m1: handM1, m2: handM2, skin: handSkin };
+  parts.hand = { sdf: armHand.inter(handBox).mirrorX(), voxel: fast ? 0.0009 : 0.0007, tris: 14000, m1: handM1, m2: handM2, skin: handSkin };
   parts.foot = { sdf: S.union(0.014, S.union(0.03, R.torso, R.leg), foot).inter(footBox).mirrorX(), voxel: 0.0014, tris: 3400, m1: footM1, m2: footM2, skin: footSkin };
   parts.tail = { sdf: S.union(0.03, S.union(0.03, R.torso), tail).inter(tailBox), voxel: 0.0024, tris: 1800, m1: 1, m2: (x, y, z) => 0.35 * sstep(0.5, 0.9, tailParam([x, y, z])), skin: tailSkin };
-  parts.nail = { sdf: S.union(0, ...nails, ...toeNails).mirrorX(), voxel: 0.0006, tris: 1100, skin: (x, y, z) => (y < 0.1 && Math.abs(x) < 0.3 ? footSkin(x, y, z) : handSkin(x, y, z)), ao: false };
+  const nailSkin = (x, y, z) => { const s = x > 0 ? 'L' : 'R', p = [Math.abs(x), y, z]; let b = 9, i = 0; [...FG, TH].forEach((f, k) => { const d = v3.dist(p, f[2]); if (d < b) { b = d; i = k; } }); return { [(i === 4 ? 'thumb' : i === 0 ? 'index' : 'fing') + s + '2']: 1 }; }; // 甲片整片硬跟末节，不跟着皮肉弯
+  parts.nail = { sdf: S.union(0, ...nails, ...toeNails).mirrorX(), voxel: 0.0005, tris: 4600, skin: (x, y, z) => (y < 0.1 && Math.abs(x) < 0.3 ? footSkin(x, y, z) : nailSkin(x, y, z)), ao: false };
   // 毛区低面数：与真身同一个场，只是粗
   parts.p_trunk = { sdf: whole.sub(headBox).sub(handBox.mirrorX()).sub(footBox).sub(tailBox), voxel: 0.0062, tris: 5000, m1: 1, m2: bodyM2, skin: { from: 'trunk' } };
   parts.p_hand = { sdf: armHand.inter(handBox).mirrorX(), voxel: 0.003, tris: 1500, m1: handM1, m2: handM2, skin: handSkin };

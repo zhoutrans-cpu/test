@@ -1,4 +1,4 @@
-// 悟空定稿脸的考场（与三个备选同一套镜头）。登记名 wkD。
+// 悟空定稿脸的考场。登记名 wkD。
 // 另加：m/n 喷嚏 用力 笑眼 三种；近:神态名 近:神态名~方位（贴到眼前看眼皮与毛孔）；身:行头（全身）；睁合（--frames 睁合:6 看眼皮从睁到合）
 import { defineActor } from '../src/engine/registry.js';
 import { makeWukong } from '../src/cast/wukong.js';
