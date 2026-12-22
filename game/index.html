@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>四万八千</title>
+<meta name="claude:search" content="《四万八千》是一款皮影戏风格的网页割草游戏（幸存者类、动作肉鸽）：你是孙悟空，独闯师驼岭，岭上真有四万八千只小妖，打掉一只，计数就少一只，灯海也暗一盏。走位躲闪，金箍棒自动横扫；升级时三选一，学火眼金睛、定身法、芭蕉扇等十样神通，迎战青狮、白象、大鹏三个魔头。一局约七分钟，键盘、鼠标、触屏都能玩。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#05060b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="stage" aria-label="师驼岭战场"></canvas>
+
+<!-- 打起来时的界面 -->
+<div id="hud" hidden>
+  <div class="xp"><i id="xp"></i></div>
+  <div class="me">
+    <p class="lv">道行 <b id="lv">1</b></p>
+    <div class="hp"><i id="hpGhost"></i><i id="hp"></i><span id="hpText">100</span></div>
+    <p class="lives" id="lives" aria-label="救命毫毛"></p>
+    <ul class="kit" id="kit"></ul>
+  </div>
+  <div class="tally" role="status" aria-live="off">
+    <p class="cap">余妖</p>
+    <p class="num" id="count"></p>
+    <div class="road" aria-hidden="true"><i id="road"></i></div>
+    <div class="boss" id="bossBar" hidden><b id="bossName"></b><div><i id="bossHp"></i></div></div>
+  </div>
+  <div class="tools">
+    <button id="btnMute" class="round" aria-label="声音"></button>
+    <button id="btnPause" class="round" aria-label="暂停"></button>
+  </div>
+  <p class="combo" id="combo" aria-hidden="true"></p>
+  <p class="mark" id="mark" aria-hidden="true"></p>
+  <p class="bubble" id="bubble" hidden></p>
+  <p class="note" id="note" aria-live="polite"></p>
+  <button id="btnDash" class="dash" aria-label="筋斗" hidden><canvas width="1" height="1"></canvas><span>筋斗</span></button>
+</div>
+<p class="sub" id="sub" aria-live="polite"></p>
+<div class="stick" id="stick" hidden aria-hidden="true"><i></i></div>
+
+<!-- 片头 -->
+<section id="title" class="screen title" hidden>
+  <canvas id="hero" aria-hidden="true"></canvas>
+  <div class="bill">
+    <p class="from">太空西游记 · 师驼岭</p>
+    <h1 aria-label="四万八千"><span>四万</span><span>八千</span><i class="seal" aria-hidden="true"><b>齐天</b><b>大圣</b></i></h1>
+    <p class="quote"><b>太白金星</b><span>三个魔头，四万八千小妖。大圣，绕路吧。</span></p>
+    <div class="go">
+      <button id="btnStart" class="plaque">不绕，开打</button>
+      <button id="btnResume" class="plain" hidden></button>
+    </div>
+    <fieldset id="level" class="level" hidden>
+      <legend>来的是谁</legend>
+      <label><input type="radio" name="level" value="0" checked><span>行者</span></label>
+      <label><input type="radio" name="level" value="1"><span>大圣<small>妖更硬更快，毫毛少一根</small></span></label>
+    </fieldset>
+    <p class="how" id="how"></p>
+    <p class="best" id="best" hidden></p>
+  </div>
+</section>
+
+<!-- 选神通 -->
+<section id="pick" class="screen pick" hidden role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+  <header><h2 id="pickTitle">功德圆满</h2><p id="pickSub"></p></header>
+  <div class="cards" id="cards"></div>
+  <button id="btnReroll" class="plain"></button>
+</section>
+
+<!-- 魔头亮相 -->
+<section id="intro" class="screen intro" hidden>
+  <div class="who"><h2 id="introName"></h2><div><p class="rank" id="introRank"></p><p class="line" id="introLine"></p><p class="tip" id="introTip"></p></div></div>
+</section>
+
+<!-- 暂停 -->
+<section id="pause" class="screen veil" hidden role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+  <div class="board">
+    <h2 id="pauseTitle">歇口气</h2>
+    <p id="pauseInfo" class="info"></p>
+    <ul class="build" id="pauseBuild"></ul>
+    <div class="col">
+      <button id="btnGo" class="plaque">接着打</button>
+      <div class="pair">
+        <button id="optMute" class="toggle" role="switch">声音</button>
+        <button id="optCalm" class="toggle" role="switch">晃动与闪光</button>
+      </div>
+      <div class="pair">
+        <button id="btnAgainP" class="plain">重新来过</button>
+        <button id="btnHomeP" class="plain">回到片头</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 最后一只 -->
+<section id="final" class="screen final" hidden role="dialog" aria-modal="true" aria-labelledby="finalText">
+  <p id="finalText"><b>小钻风</b><span></span></p>
+  <div class="go">
+    <button id="btnKill" class="plaque">一棒送走</button>
+    <button id="btnSpare" class="plaque jade">放他一马</button>
+  </div>
+</section>
+
+<!-- 战报 -->
+<section id="report" class="screen veil" hidden role="dialog" aria-modal="true" aria-labelledby="repTitle">
+  <article class="scroll">
+    <header><h2 id="repTitle"></h2><i class="seal" aria-hidden="true" id="repSeal"></i></header>
+    <p class="kills"><span id="repVerb">打掉小妖</span><b id="repKills"></b><span id="repLeft"></span></p>
+    <p class="title-of"><b id="repRank"></b><span id="repSay"></span></p>
+    <dl id="repStats"></dl>
+    <ul class="share" id="repShare" aria-label="各样神通打掉的份额"></ul>
+    <p class="news" id="repNews"></p>
+    <div class="go">
+      <button id="btnAgain" class="plaque">再来一局</button>
+      <button id="btnCopy" class="plain">复制战报</button>
+      <button id="btnHome" class="plain">回到片头</button>
+    </div>
+  </article>
+</section>
+
+<p id="fail" class="fail">点灯……</p>
+
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
