@@ -8,6 +8,8 @@ const v3 = (p) => (p && p.isVector3 ? p : p && p.isObject3D ? p.getWorldPosition
 
 /** 口型表：字母 → [张, 圆, 扁]。a 大张 o 圆 u 撮 i 扁 e 半开 m 闭 f 咬唇 s 齿缝 c 舌抵 . 停 */
 const VIS = { a: [1, 0, 0.1], o: [0.62, 0.6, 0], u: [0.26, 0.95, 0], i: [0.3, 0, 0.8], e: [0.55, 0.08, 0.3], m: [0, 0.18, 0], f: [0.1, 0, 0.2], s: [0.2, 0.05, 0.5], c: [0.38, 0, 0.15], '.': [0, 0, 0] };
+/** 说话时头动得多不多 */
+const NOD = { 玉帝: 0, 如来: 0, 旁白: 0, 二郎神: 0.45, 太上老君: 0.9, 太白金星: 0.9, 小猴: 1.25, 哪吒: 1.2, 龙王: 0.8 };
 export class Ctx {
   constructor(film) { this.film = film; this.stage = film.stage; this.pool = film.pool; this.THREE = THREE; }
   begin(shot, t, T) { this.shot = shot; this.t = t; this.dur = shot.dur; this.u = clamp(t / shot.dur); this.T = T; }
@@ -38,8 +40,23 @@ export class Ctx {
       const loud = 0.35 + 0.65 * m; return [(o[0] / sum) * loud, o[1] / sum, o[2] / sum];
     } return null;
   }
-  /** 让角色说话：口型跟配音走。k 嘴张的幅度 */
-  say(w, who, k = 0.8) { const v = this.viseme(who); this._say = v ? this.mouth(who) : 0; if (v) { if (w.lips) w.lips(v[0] * k, v[1] * k, v[2]); else w.expr?.({ open: v[0] * k }); } return w; }
+  /** 某人这句话的重音 -1..1：响度的快包络减慢包络，重读的字冒尖。dx 往前看多少秒。没有台词时为 0 */
+  stress(who, dx = 0) {
+    for (const l of this.shot.lines || []) if (l.who === who && this.t > l.at - 0.35 && this.t < l.at + l.dur + 0.4) {
+      const e = l.env, x = this.t + dx - l.at; if (!e) return 0.5 * Math.sin(x * 11) * smooth(x / 0.15) * smooth((l.dur - x) / 0.2);
+      let a = 0, aw = 0, b = 0, bw = 0; const f = x * 25, i0 = Math.round(f); for (let i = i0 - 16; i <= i0 + 16; i++) { const v = i < 0 || i >= e.length ? 0 : +e[i] / 9, d = (i - f) / 25, p = Math.exp(-(d * d) / 0.0098), q = Math.exp(-(d * d) / 0.18); a += v * p; aw += p; b += v * q; bw += q; }
+      return clamp((a / aw - b / bw) * 2.6, -1, 1);
+    } return 0;
+  }
+  /**
+   * 让角色说话：口型跟配音走。k 嘴张的幅度。
+   * 重读的字头会微微一点、眉毛早一拍先动，说话时头有极轻的摆：nod 是这部分的强弱（1 平常，0 只动嘴）。不写就按人来：玉帝、如来纹丝不动，二郎神收着，小猴活泼。
+   */
+  say(w, who, k = 0.8, nod = NOD[who] ?? 1) {
+    const v = this.viseme(who); this._say = v ? this.mouth(who) : 0; if (v) { if (w.lips) w.lips(v[0] * k, v[1] * k, v[2]); else w.expr?.({ open: v[0] * k }); }
+    if (nod && w.accent) { const d = this.stress(who, 0.03), b = this.stress(who, 0.14); if (d || b) { const g = clamp(Math.abs(d) * 2.5); w.accent(d * nod, b * nod, wob2(this.t * 0.9, who.length + 11) * g * nod); } }
+    return w;
+  }
 
   // —— 摄影机
   cam(pos, look, fov = 35, roll = 0) { const s = this.stage; s.camPos.copy(v3(pos)); s.camLook.copy(v3(look)); s.fov = fov; s.roll = roll; return this; }

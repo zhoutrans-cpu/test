@@ -1,7 +1,7 @@
 // 仙官。两样东西：fx('xianguan') 一次画出满殿站班的（目视前方 / 齐刷刷抬头看天花板 / 被风刮）；actor('xianguan') 是能演戏的单人（端茶拦客、赴宴夹空气）。
 import { defineActor, defineFx } from '../engine/registry.js';
 import { decodeMesh } from '../lib/meshbin.js';
-import { mesh } from '../engine/mat.js';
+import { mesh, mat } from '../engine/mat.js';
 import { Crowd } from '../engine/crowd.js';
 import { hash } from '../lib/util.js';
 import bytes from '../assets/mesh/xianguan.bin';
@@ -22,29 +22,65 @@ defineFx('xianguan', (stage) => {
     vec3 ap=vec3(abs(p.x),p.yz); float e=max(max(step(p.y,.115),step(${ck[3].toFixed(4)},dot(ap,vec3(${ck.slice(0, 3).map((x) => x.toFixed(4))})))*step(.03,p.z)*step(p.y,1.36)*step(.62,p.y)),smoothstep(-.002,.002,p.y-${cl.toFixed(4)}+.034*smoothstep(-.02,.06,p.z))*step(length(p.xz),.098));
     vec2 q=vec2(atan(p.x,p.z+1e-5)*2.2,p.y*7.); float pa=yunwen(q)*lod(28.); s.col*=.86+.2*pa; s.col*=mix(vec3(.45,.44,.52),vec3(1.),smoothstep(.2,.62,bk.y))*mix(.62,1.,bk.x);
     float hm=huiwen(vec2(q.x*4.,p.y*20.))*lod(140.); s.col=mix(s.col,tr,e); s.col=mix(s.col,vec3(.62,.36,.08),e*hm*.8); s.metal=e*hm*.7; s.rough=mix(s.rough,.4,pa*.3+e*hm*.5); s.sss=s.col*.12;` };
+  // 帽子、笏板能单独摘掉（被风掀走）：iOff.x 帽子、iOff.y 笏板。帽子收成头顶一个小发髻，笏板缩没
+  const off = { vdecl: 'attribute vec2 iOff;' }, NOHAT = '{ if(iOff.x>.5&&position.y>1.692){ vec3 b0=vec3(0.,1.792,-.026), dd=normalize(position-vec3(0.,1.79,-.01)+vec3(0.,1e-4,0.)); p=(M*vec4(b0+dd*vec3(.043,.040,.043),1.)).xyz; n=normalize(mat3(M)*dd); } }';
   const un = 's.col/=max(vCrowd,vec3(.02));'; // 袍色只染袍子
   const skin = { color: 0xeabf9e, roughness: 0.55, sss: 0x7a2412, rim: 0.8, surf: `${un} s.col*=.92+.12*vnoise(p*60.); s.col=mix(s.col,vec3(.62,.18,.12),bk.w*.6); s.col=mix(s.col,vec3(.018,.016,.02),smoothstep(.4,.6,bk.z)); s.col*=mix(vec3(.62,.45,.42),vec3(1.),smoothstep(.15,.5,bk.y)); s.rough=.5;` };
-  const dark = { color: 0x17161d, roughness: 0.6, rim: 1, ...blow(0.17, 0.12), surf: `${un} s.col=mix(s.col,vec3(.72,.68,.58),step(p.y,.044)); s.col*=.85+.3*vnoise(p*vec3(200.,20.,200.));` };
+  const bl = blow(0.17, 0.12), dark = { color: 0x17161d, roughness: 0.6, rim: 1, ...bl, vdecl: bl.vdecl + off.vdecl, vert: NOHAT + bl.vert, surf: `${un} s.col=mix(s.col,vec3(.72,.68,.58),step(p.y,.044)); s.col*=.85+.3*vnoise(p*vec3(200.,20.,200.));` };
   const eye = { color: 0x0c0706, roughness: 0.1, rim: 0.3, surf: 'float r=length(uv); s.col=mix(vec3(.006),vec3(.07,.035,.018),smoothstep(.24,.32,r)); s.col=mix(s.col,vec3(.62,.57,.5),smoothstep(.5,.56,r)); float g=1.-smoothstep(.1,.15,length(uv-vec2(-.2,.24))); s.emit+=vec3(.7)*g*(.2+uKeyCol*.1);' };
   const belt = { color: 0x8e2014, roughness: 0.5, surf: `${un} float a=atan(p.x,p.z)*12./6.28318; vec2 c=vec2(fract(a+.5)-.5,0.); float k=1.-smoothstep(.3,.34,abs(c.x)); s.col=mix(s.col,vec3(.72,.46,.13),k); s.metal=k*.8; s.rough=.35;` };
-  const tab = { color: 0xe6d6b0, roughness: 0.42, sss: 0x4a3418, surf: `${un} s.col*=.86+.2*vnoise(p*vec3(90.,9.,90.));` }, lids = { color: 0xe4b896, roughness: 0.55, sss: 0x7a2412, surf: un };
+  const tab = { ...off, vert: 'if(iOff.y>.5) p=vec3(0.,-50.,0.);', color: 0xe6d6b0, roughness: 0.42, sss: 0x4a3418, surf: `${un} s.col*=.86+.2*vnoise(p*vec3(90.,9.,90.));` }, lids = { color: 0xe4b896, roughness: 0.55, sss: 0x7a2412, surf: un };
   const still = (w) => w.pose({ hips: [0, 0, 0], lean: [0, 0, 0], spine: [0, 0, 0], head: [2, 0, 0] }).expr({ blink: false });
   const crowd = new Crowd(stage, { joints: d.joints, geos: d.geos, mats: { robe, skin, dark, eyeL: eye, eyeR: eye, belt, tab, lids }, height: H, headH: d.meta.headH, max: 64, clips: {
     fwd: { dur: 4, frames: 2, pose: still }, up: { dur: 1, frames: 20, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ lean: [-2.5 * k, 0, 0], spine: [-5 * k, 0, 0], head: [2 - 40 * k, 0, 0] }); } },
     nod: { dur: 1, frames: 14, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ spine: [5 * k, 0, 0], head: [2 + 24 * k, 0, 0] }); } } } });
+  const OFF = new THREE.InstancedBufferAttribute(new Float32Array(128), 2); OFF.usage = THREE.DynamicDrawUsage; for (const k of ['dark', 'tab']) crowd.meshes[k].geometry.setAttribute('iOff', OFF);
   const yawOf = (q) => (q.yaw !== undefined ? q.yaw : ((q.ry ?? 0) * 180) / Math.PI), P = (p) => (p.isVector3 ? [p.x, p.y, p.z] : p);
   return { root: crowd.root, crowd,
     reset() { crowd.reset(); wind.value.set(0, 0, 0, 0); }, commit() { crowd.commit(); },
     /**
      * places:[{ p|pos, ry 弧度|yaw 角度, robe 0..2 }]（可直接传 lingxiao 的 anchors.officials；list 同义），或 rows:{ n 每列人数, cols 每侧几列, x 过道半宽, dx 列距, dz 行距, z0 }。
-     * look 0..1 目视前方→一起抬头看天花板，stagger 个人快慢差；wind 0..1 被马群掀起；windDir 世界风向；bow 0..1 低头；sway 一人一点点的站姿差
+     * look 0..1 目视前方→一起抬头看天花板，stagger 个人快慢差；wind 0..1 被马群掀起；windDir 世界风向；bow 0..1 低头；sway 一人一点点的站姿差；
+     * off(i) → [帽子没了, 笏板没了]（真假值；配合 fx('guanmao').off 用，帽子飞走的那一刻头上就只剩发髻）
      */
-    set({ places, list, rows, look = 0, up, wind: g = 0, windDir = [1, 0, 0], stagger = 0.16, bow = 0, sway = 1 } = {}) {
+    set({ places, list, rows, look = 0, up, wind: g = 0, windDir = [1, 0, 0], stagger = 0.16, bow = 0, sway = 1, off = null } = {}) {
       let L = places || list; if (!L) { const r = { n: 8, cols: 2, x: 3.2, dx: 1.12, dz: 1.5, z0: -5, ...rows }; L = []; for (const s of [-1, 1]) for (let c = 0; c < r.cols; c++) for (let i = 0; i < r.n; i++) L.push({ p: [s * (r.x + c * r.dx), 0, r.z0 + i * r.dz], yaw: -s * 90 }); }
       const k = up !== undefined ? clamp(up / 0.62) : clamp(look), v = new THREE.Vector3(...windDir).normalize().multiplyScalar(clamp(g, 0, 1.5)); wind.value.set(v.x, v.y, v.z, 0);
+      for (let i = 0; i < 64; i++) { const a = off ? off(i) : null; OFF.setXY(i, a?.[0] ? 1 : 0, a?.[1] ? 1 : 0); } OFF.needsUpdate = true;
       crowd.count = 0; L.slice(0, 64).forEach((q, i) => { const r = (n) => hash(i * 1.37 + n * 71.3 + 0.21), h = k * (1 + stagger) - r(1) * stagger, c = q.robe ?? i % 3; crowd.place(i, { pos: P(q.p || q.pos), yaw: yawOf(q) + (r(2) - 0.5) * 2.5 * sway, scale: q.scale ?? 0.985 + 0.03 * r(3), clip: bow > 0 ? 'nod' : 'up', phase: bow > 0 ? clamp(bow * (1 + stagger) - r(1) * stagger) : clamp(h), rate: 0, tint: ROBES[NAMES[c]][0] }); });
       return this;
     } };
+});
+
+// ————————————————————————————— 满天的帽子、笏板、奏折（3-4）：一阵风从左到右刮过去，谁头上的帽子就从谁头上飞走，打着滚落一地
+defineFx('guanmao', () => {
+  const d = decodeMesh(lo), root = new THREE.Group(), R = (i, n) => hash(i * 1.73 + n * 57.1 + 0.37), ease3 = (x) => 1 - (1 - x) ** 3;
+  // 从低模上把帽子单独切下来，原点放到帽口中央
+  const cut = (g, y0, c) => { const p = g.attributes.position, n = g.attributes.normal, b = g.attributes.bake, map = new Map(), P = [], N = [], B = [], I = [], ix = g.index; const v = (i) => { if (!map.has(i)) { map.set(i, P.length / 3); P.push(p.getX(i) - c[0], p.getY(i) - c[1], p.getZ(i) - c[2]); N.push(n.getX(i), n.getY(i), n.getZ(i)); B.push(b.getX(i), b.getY(i), b.getZ(i), b.getW(i)); } return map.get(i); };
+    for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (t.every((q) => p.getY(q) > y0)) I.push(...t.map(v)); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); o.setAttribute('bake', new THREE.Float32BufferAttribute(B, 4)); o.setIndex(I); return o; };
+  const hatG = cut(d.geos.dark, 1.69, [0, 1.7, 0.01]), huG = new THREE.BoxGeometry(0.056, 0.4, 0.01, 1, 6, 1), zG = new THREE.PlaneGeometry(0.62, 0.24, 24, 1), zp = zG.attributes.position; for (let i = 0; i < zp.count; i++) zp.setZ(i, 0.022 * (Math.abs(((zp.getX(i) + 0.31) / 0.155) % 1 - 0.5) * 2 - 0.5)); zG.computeVertexNormals();
+  const MAX = 64, NZ = 26, hats = mesh(hatG, mat({ color: 0x17161d, roughness: 0.55, bake: true, rim: 1.2, side: THREE.DoubleSide, surf: 's.col*=.85+.3*vnoise(p*vec3(200.,20.,200.));' }), { count: MAX }), hus = mesh(huG, mat({ color: 0xe6d6b0, roughness: 0.42, sss: 0x4a3418 }), { count: MAX }), zhe = mesh(zG, mat({ color: 0xf2ead6, roughness: 0.8, side: THREE.DoubleSide, sss: 0x6a5a3a, rim: 0.6, surf: 'float l=smoothstep(.36,.40,abs(fract(uv.x*16.)-.5)); s.col*=mix(1.,.62,(1.-l)*step(.12,uv.y)*step(uv.y,.86)*.35*step(.05,fract(uv.y*9.+floor(uv.x*16.)*.37))); s.col=mix(s.col,vec3(.55,.05,.03),step(uv.x,.03)+step(.97,uv.x));' }), { count: NZ }); root.add(hats, hus, zhe); for (const m of [hats, hus, zhe]) m.frustumCulled = false;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q1 = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), HID = new THREE.Matrix4().makeScale(0, 0, 0);
+  /** 一件东西从 a 飞到 b：s 秒，全程 D 秒，拱高 h；打滚的劲头越来越小，落地前收成 (rx,rz) 的歪姿势，再晃两下 */
+  const fly = (M, i, s, { a, b, D, h, spin, rest, yaw }) => { const k = Math.min(1, s / D), x = ease3(k) * 0.65 + k * 0.35, up = Math.min(1, s / 0.35), y = a[1] * (1 - k * k) + b[1] * k * k + h * (Math.sin(Math.PI * Math.pow(k, 0.62))); const tw = (1 - k) * (1 - k * 0.4), w = s > D ? Math.exp(-(s - D) * 5) * Math.sin((s - D) * 24) * 0.35 : 0;
+    p.set(a[0] + (b[0] - a[0]) * x, y, a[2] + (b[2] - a[2]) * x); q.setFromEuler(e.set(rest[0] + w, yaw + spin[1] * tw, rest[1] + w * 0.6, 'YXZ')); q1.setFromEuler(e.set(spin[0] * tw * up, 0, spin[2] * tw * up)); M.setMatrixAt(i, m4.compose(p, q.multiply(q1), one)); };
+  const when = (P, i, o) => o.t0 + (P[0] + 16) / o.speed + R(i, 1) * o.spread;
+  let cur = { t: -1, places: [], o: null };
+  const api = { root, reset() { cur.t = -1; root.visible = false; },
+    /** 第 i 个人这一刻帽子 / 笏板还在不在：直接交给 fx('xianguan') 的 off */
+    off: (i) => { const { t, places, o } = cur; if (!o || t < 0 || !places[i]) return [0, 0]; const P = places[i].p, w = when([P.x, P.y, P.z], i, o); return [t > w, t > w + 0.12 + 0.2 * R(i, 8)]; },
+    /** places 站班（anchors.officials）；t 秒；t0 风头从左边到、speed 风头每秒走多少米；落点在 land:[[x0,x1],[z0,z1]] 里散开，avoid:[x,z,r] 这一圈不落 */
+    set({ places = [], t = 0, t0 = 0.1, speed = 34, spread = 0.55, land = [[-2.9, 2.9], [-1.2, 10.5]], avoid = null }) {
+      cur = { t, places, o: { t0, speed, spread } }; root.visible = t > 0; const spot = (i, n) => { let x = land[0][0] + (land[0][1] - land[0][0]) * R(i, n), z = land[1][0] + (land[1][1] - land[1][0]) * R(i, n + 1); if (avoid) { const dx = x - avoid[0], dz = z - avoid[1], l = Math.hypot(dx, dz); if (l < avoid[2]) { x = avoid[0] + (dx / (l || 1)) * avoid[2]; z = avoid[1] + (dz / (l || 1)) * avoid[2]; } } return [x, z]; };
+      for (let i = 0; i < MAX; i++) { const P = places[i]?.p, w = P ? when([P.x, P.y, P.z], i, cur.o) : 1e9, s = t - w; if (s <= 0) { hats.setMatrixAt(i, HID); hus.setMatrixAt(i, HID); continue; }
+        // 八成落在当中空地上，剩下的落在人堆里
+        const c = R(i, 2) < 0.82 ? spot(i, 3) : [P.x + 1.5 + R(i, 5), P.z + R(i, 6)], up = R(i, 7), flip = up < 0.22; fly(hats, i, s, { a: [P.x, P.y + 1.7, P.z], b: [c[0], flip ? 0.215 : 0.012, c[1]], D: 1.5 + 1.5 * R(i, 9), h: 1.2 + 3.6 * R(i, 10) ** 1.5, spin: [(R(i, 11) - 0.5) * 26, (R(i, 12) - 0.5) * 30, (R(i, 13) - 0.5) * 18], rest: flip ? [Math.PI, 0] : [0, up > 0.8 ? 0.5 : 0], yaw: R(i, 14) * 6.28 });
+        const s2 = s - 0.12 - 0.2 * R(i, 8), c2 = R(i, 15) < 0.6 ? spot(i, 16) : [P.x + 0.8 * R(i, 18), P.z + 1.2 * (R(i, 19) - 0.5)]; if (s2 <= 0) hus.setMatrixAt(i, HID); else fly(hus, i, s2, { a: [P.x, P.y + 1.35, P.z], b: [c2[0], 0.012, c2[1]], D: 1.1 + 1.1 * R(i, 20), h: 0.8 + 3.2 * R(i, 21) ** 1.5, spin: [(R(i, 22) - 0.5) * 34, (R(i, 23) - 0.5) * 20, (R(i, 24) - 0.5) * 30], rest: [Math.PI / 2, 0], yaw: R(i, 25) * 6.28 }); }
+      // 奏折：从左上被卷进来，翻着跟头，最后几张慢悠悠飘下来
+      for (let i = 0; i < NZ; i++) { const s = t - t0 - 0.9 * R(i, 31), c = spot(i, 32); if (s <= 0) zhe.setMatrixAt(i, HID); else fly(zhe, i, s, { a: [-11 + 6 * R(i, 34), 1.5 + 2 * R(i, 35), -1 + 9 * R(i, 36)], b: [c[0], 0.03, c[1]], D: 2.2 + 2.4 * R(i, 37), h: 2 + 3 * R(i, 38), spin: [(R(i, 39) - 0.5) * 30, (R(i, 40) - 0.5) * 16, (R(i, 41) - 0.5) * 16], rest: [-Math.PI / 2, 0], yaw: R(i, 42) * 6.28 }); }
+      hats.instanceMatrix.needsUpdate = hus.instanceMatrix.needsUpdate = zhe.instanceMatrix.needsUpdate = true; return api;
+    } };
+  return api;
 });
 
 // ————————————————————————————— 单人

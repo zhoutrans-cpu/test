@@ -21,7 +21,7 @@ const SURF_PARS = /* glsl */`
 varying vec3 vPos; varying vec3 vWPos; varying vec3 vNW; varying vec4 vBake; varying vec2 vUv0; varying float vId;
 uniform float uTime; uniform vec3 uRimCol; uniform vec3 uRimDir; uniform float uRimP; uniform vec3 uKeyDir; uniform vec3 uKeyCol;
 uniform float uRim; uniform vec3 uSss; uniform float uAo; uniform float uDissolve; uniform vec3 uDissolveCol; uniform vec4 uTint;
-struct Surf { vec3 col; float rough; float metal; vec3 emit; float h; float a; float ao; vec3 sss; float rim; };
+struct Surf { vec3 g; vec3 col; float rough; float metal; vec3 emit; float h; float a; float ao; vec3 sss; float rim; };
 /* 频率 f（每米的周期数）的纹样在当前像素下是否还分辨得出：1 清晰 → 0 糊掉。避免远处闪烁。 */
 float lod(float f){ return 1.-smoothstep(.22,.6,f*length(fwidth(vPos))); }
 float lodw(float f){ return 1.-smoothstep(.22,.6,f*length(fwidth(vWPos))); }
@@ -79,12 +79,13 @@ ${o.vert ? '	vert(pV, objectNormal, uv, toWorld(position).xyz, vId, vBake);' : '
   s.fragmentShader = D + s.fragmentShader
     .replace('#include <common>', `#include <common>
 ${NOISE}${PATTERN}${FOG_PARS}${SURF_PARS}${useMir ? MIRROR : ''}
+${/\bs\.g\s*[+=]/.test(o.surf || '') ? 'uniform mat3 normalMatrix;' : ''}
 ${o.decl || ''}
 void surf(inout Surf s, vec3 p, vec3 wp, vec3 n, vec2 uv, float id, vec4 bk){
 ${o.surf || ''}
 }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
-	Surf S; S.col = diffuseColor.rgb; S.rough = roughness; S.metal = metalness; S.emit = vec3(0.); S.h = 0.; S.a = diffuseColor.a; S.ao = 1.; S.sss = uSss; S.rim = 1.;
+	Surf S; S.col = diffuseColor.rgb; S.rough = roughness; S.metal = metalness; S.emit = vec3(0.); S.h = 0.; S.a = diffuseColor.a; S.ao = 1.; S.sss = uSss; S.rim = 1.; S.g = vec3(0.);
 	surf(S, vPos, vWPos, normalize(vNW), vUv0, vId, vBake);
 	S.col = mix(S.col, uTint.rgb, uTint.a); S.sss *= 1. - uTint.a; // 染成剪影时连透肉光一起收掉
 	diffuseColor = vec4(max(S.col, vec3(0.)), S.a);
@@ -95,7 +96,8 @@ ${o.surf || ''}
 #ifdef SURF_BUMP
 	{ vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); vec3 r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1) * faceDirection;
 	  vec3 gr = sign(det) * (dFdx(S.h) * r1 + dFdy(S.h) * r2); vec3 nb = abs(det) * normal - gr; float nl = dot(nb, nb); if (nl > 1e-28) normal = nb / sqrt(nl); }
-#endif`)
+#endif
+${/\bs\.g\s*[+=]/.test(o.surf || '') ? '	normal = normalize(normal - normalMatrix * S.g * faceDirection);' : ''}`)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n	totalEmissiveRadiance += S.emit;')
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 	float bAo = clamp(mix(1., vBake.x, uAo) * S.ao, 0., 1.);
@@ -118,7 +120,7 @@ ${o.surf || ''}
 /**
  * 受光材质。
  *   mat({ color, roughness, metalness, side, ... three 的 MeshPhysical/Standard 参数,
- *         surf: 'GLSL 语句：改 s.col / s.rough / s.metal / s.emit / s.h(凹凸,米) / s.a / s.ao / s.sss / s.rim；可用 p(静止姿态局部坐标) wp(世界) n(世界法线) uv id bk(烘焙 ao,曲率,遮罩1,遮罩2)',
+ *         surf: 'GLSL 语句：改 s.col / s.rough / s.metal / s.emit / s.h(凹凸,米；屏幕导数算的，大全景里会碎成方格) / s.g(凹凸的解析梯度 dh/dp，局部坐标，远山大面积凹凸用它) / s.a / s.ao / s.sss / s.rim；可用 p(静止姿态局部坐标) wp(世界) n(世界法线) uv id bk(烘焙 ao,曲率,遮罩1,遮罩2)',
  *         decl: 'GLSL 函数或 uniform 声明', uniforms: {uX:{value}}, vert: 'GLSL：改 p, n；可用 uv wp0 id bk uTime uWind', vdecl,
  *         rim: 1, sss: 0xRRGGBB 或 0, ao: 1, bump: true, bake: 几何有 bake 属性时 true, iid: 几何有实例随机数 iid 时 true, rest: 有 rest 属性时 true, fog: true })
  */

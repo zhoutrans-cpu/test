@@ -13,6 +13,8 @@ export default ({ fast } = {}) => {
     brow: [[.04, .085, .325], [.11, .125, .315], [.19, .13, .268], [.255, .09, .18]], browR: [.018, .022, .022, .016], browIn: [[.04, .085, .356], [.1, .125, .345], [.19, .138, .3], [.27, .095, .22]], browW: [.006, .008, .007, .003], brows: 0,
     nose: [[0, .08, .33, .017], [0, .005, .352, .0165], [0, -.075, .394, .019], [0, -.138, .428, .0245]], ala: [[.0195, .019, .028], [.027, -.155, .392]], nostril: [[.007, .005, .012], [.016, -.17, .4]], mouth: { y: -.275, w: .086, z: .378, curve: .008, up: .0165, lo: .021, bow: .02, gap: .001 }, ear: [.292, -.03, -.03, .86] } });
   const h = F.h, r3 = (a) => a.map((x) => x * u); let head = F.head.add(S.sphere(F.er * .985, F.E).mirrorX(), .002 * u);
+  // 鼻侧壁：鼻梁那根管与脸颊之间要填实，否则侧看鼻翼上方会透出一个洞
+  head = head.add(S.tube([h(0, -.02, .315), h(0, -.09, .345), h(0, -.15, .368)], [.024 * u, .038 * u, .046 * u]), .034 * u);
   // —— 发：额上中分、往后拢成高髻（双环），耳前垂一绺
   const line = (x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = (z - 0) / u; return .315 - .06 * Math.exp(-((X / .05) ** 2)) * -1 - .20 * sstep(.05, .30, X) - .30 * sstep(.24, .33, X) - .9 * sstep(.05, -.12, Z) - Y; };
   const comb = (x, y, z) => { const a = Math.atan2(x, (y - cy) * .8 + .15 * u); return .006 * u * (Math.sin(a * 40 + 2 * S.noise(x * 40, y * 40, z * 40)) * .6 + Math.sin(a * 17 + 1) * .6); };
@@ -32,9 +34,7 @@ export default ({ fast } = {}) => {
   body = body.stroke2([[.012, N[1] - .045, .03], [.06, N[1] - .038, .03], [A[0] * .85, A[1] + .024, .014]], .012, .0045, { taper: .3 }); // 锁骨
   const arm = S.tube([[A[0] - .012, A[1] - .002, A[2]], [A[0] + .05, A[1] - .06, A[2]], [(A[0] + E[0]) / 2, (A[1] + E[1]) / 2, A[2]], E, [E[0] * .62 + W[0] * .38, E[1] * .62 + W[1] * .38, E[2] * .62 + W[2] * .38 - .002], W, [W[0] * 1.04 - E[0] * .04, W[1] * 1.04 - E[1] * .04, W[2]]], [.043, .041, .036, .031, .032, [.0275, .021], [.027, .021]]);
   body = body.add(arm.mirrorX(), .03);
-  // 腕钏：两道细箍夹一道宽箍，也正好遮住与巨掌相接的地方
-  const at = (t) => E.map((q, i) => q + (W[i] - q) * t), ring = (a, b, r) => S.tube([at(a), at(b)], r), cuff = S.union(.004, ring(.80, .90, .0385), ring(.765, .78, .0405), ring(.925, .94, .0385)).displace((x, y, z) => .0012 * Math.sin(Math.atan2(z - E[2], y + x) * 18 + y * 120), .002).mirrorX();
-  body = body.add(cuff, .003);
+  // 腕钏不雕：前臂后半截由巨掌自带，接缝上的金臂钏在 src/cast/nvwa.js 里做
   // 裹身的云衣：几道自肩斜到腰的褶，与一道抹胸的沿
   for (let i = 0; i < 7; i++) { const k = i / 6; body = body.stroke([[.125 - .02 * k, C[1] + .075 - .10 * k, .05], [.05, C[1] + .02 - .115 * k, .11], [-.04, C[1] - .035 - .10 * k, .11], [-.115, J.spine[1] + .045 - .05 * k, .04]], .0075, i % 2 ? -.005 : .006, { taper: .4 }); }
   const sash = S.tube([[-.1, J.spine[1] + .018, .0], [-.06, J.spine[1] + .004, .062], [0, J.spine[1] - .004, .078], [.06, J.spine[1] + .004, .062], [.1, J.spine[1] + .018, .0], [.05, J.spine[1] + .03, -.062], [-.05, J.spine[1] + .03, -.062]], [[.02, .01]], { up: [0, 0, 1], closed: true });
@@ -43,6 +43,6 @@ export default ({ fast } = {}) => {
   const arms = ['clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR'];
   const cut = N[1] + .008, nk = (x, y) => (Math.abs(x) < .075 ? sstep(N[1] - .04, N[1] - .004, y) : 0);
   return { H, joints: J, meta: { u, cy, wristR: .027 }, parts: {
-    head: { sdf: all.inter(S.plane([0, -1, 0], -cut), .0), voxel: fast ? .0021 : .00125, tris: fast ? 20000 : 26000, dense: [{ at: face, tris: 9000 }], m1: hd, m2: (x, y, z) => face(x, y, z) * (1 - hd(x, y, z)), ao: { dist: .08 }, skin: (x, y) => { const k = sstep(cy - .62 * u, cy - .40 * u, y); return { head: k, neck: 1 - k }; } },
-    body: { sdf: all.inter(S.plane([0, 1, 0], cut + .003), .0), voxel: fast ? .0036 : .0024, tris: 18000, m1: (x, y, z) => (cuff.d([x, y, z]) < .0015 ? .5 : 0), ao: { dist: .12 }, skin: { bones: ['hips', 'spine', 'chest', 'neck', ...arms], over: (x, y) => ({ neck: nk(x, y) }) } } } };
+    head: { sdf: all.inter(S.plane([0, -1, 0], -cut), .0), voxel: fast ? .0021 : .00105, tris: fast ? 20000 : 52000, dense: [{ at: face, tris: 30000 }], m1: hd, m2: (x, y, z) => face(x, y, z) * (1 - hd(x, y, z)), ao: { dist: .08 }, skin: (x, y) => { const k = sstep(cy - .62 * u, cy - .40 * u, y); return { head: k, neck: 1 - k }; } },
+    body: { sdf: all.inter(S.plane([0, 1, 0], cut + .003), .0), voxel: fast ? .0036 : .0024, tris: 18000, m1: () => 0, ao: { dist: .12 }, skin: { bones: ['hips', 'spine', 'chest', 'neck', ...arms], over: (x, y) => ({ neck: nk(x, y) }) } } } };
 };

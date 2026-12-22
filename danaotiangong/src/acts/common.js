@@ -79,6 +79,20 @@ export const wave = (w, { cup = 1, up = 1, a = 0 } = {}) => {
   return w;
 };
 
+// ———————————————————————————————— 和声音共用的节奏（音效、配乐照同一份数据做，画面照它走就严丝合缝）
+/**
+ * 喷嚏：0-4 与 5-9 是同一个。t0 = 炸开的那一刻。先有两下小吸（t0-2.3、t0-1.55），再长长一吸（t0-0.86 起，0.72 秒），憋住（0.14 秒），炸。
+ * 返回 { sniff 小吸的抽动 0..1, inhale 长吸 0..1（炸开时归零）, hold 憋住 0..1, burst 炸开后的冲劲 1→0, after 炸开以后 0..1 }。
+ * 声音点：吸鼻子写在 t0+SNEEZE.sniff[i]，喷嚏写在 t0+SNEEZE.cue
+ */
+export const SNEEZE = { sniff: [-2.3, -1.55], inhale: -0.86, hold: -0.14, cue: -0.86 };
+export const sneeze = (t, t0) => { const x = t - t0, s = (a) => { const q = (x - a) / 0.42; return q > 0 && q < 1 ? Math.sin(q * Math.PI) ** 1.4 : 0; }; return { sniff: Math.max(0.8 * s(SNEEZE.sniff[0]), s(SNEEZE.sniff[1])), inhale: x < 0 ? smooth((x + 0.86) / 0.72) : Math.max(0, 1 - x / 0.05), hold: x > -0.16 && x < 0 ? 1 : 0, burst: x < 0 ? 0 : Math.exp(-x * 4.2), after: smooth(x / 0.5) }; };
+/** 吃桃的固定音型：[第几拍, 声]，126 拍/分，一轮 8 拍 = 3.81 秒。4-2 原速（动作踩在上面），8-1 放慢许多倍，8-4 换成钟琴。与 audio/themes.py 的 BITE 是同一份 */
+export const BEAT = 60 / 126;
+export const BITE = [[0, '咔嚓'], [1, '吐核'], [1.5, '叮'], [2, '咔嚓'], [2.75, '叮'], [3, '吐核'], [3.5, '叮'], [4, '咔嚓'], [4.5, '咔嚓'], [5, '吐核'], [5.5, '叮'], [6, '叮'], [6.5, '叮'], [7, '叮']];
+/** 从 t0 起一轮里某种声音的时刻表：biteAt(2.9, '咔嚓') → [2.9, 3.85, …] */
+export const biteAt = (t0, name, beat = BEAT) => BITE.filter((e) => !name || e[1] === name).map((e) => t0 + e[0] * beat);
+
 // ———————————————————————————————— 小零件
 /** 活着：站定的人也在呼吸、换重心。amp 1 平常，0.3 屏住 */
 export const idle = (w, t, amp = 1, seed = 0) => w.hips([0.012 * amp * wob(t * 0.45, seed), 0, 0.006 * amp * wob(t * 0.38, seed + 3)]).head({ yaw: 1.6 * amp * wob(t * 0.5, seed + 5), pitch: 1.1 * amp * wob(t * 0.42, seed + 8), roll: 1.2 * amp * wob(t * 0.36, seed + 11) });

@@ -4,7 +4,7 @@
 //   node danaotiangong/tools/shot.mjs --lab wukong a@1.2 b     指定镜头与镜内秒数（省略 @ 取 55% 处）
 //   node danaotiangong/tools/shot.mjs 3-2@1.5 3-4 act:2 act:5a 正片镜头（来自 src/acts），act:2 = act2.js 里全部，act:5a = act5a.js 里全部；只打包写着这些镜号的文件
 //   node danaotiangong/tools/shot.mjs --motion 4-3,6-1          动作体检：不渲染，查跳变、脚滑、死住、镜头急转、台词时人在不在画面里（见 motion-run.mjs）
-//   选项：--w 960（宽，高按 2.2:1）  --h 436  --q draft|low|mid|high  --out 目录  --cols 3  --frames 3-2:6（一个镜头均匀取 6 帧）  --one（不拼图） --dsf 1
+//   选项：--w 960（宽，高按 2.2:1）  --h 436  --q draft|low|mid|high  --out 目录  --cols 3  --frames 3-2:6（一个镜头均匀取 6 帧）  --one（不拼图） --dsf 1  --raw（关掉自动减面与合并，做画面对照用）
 //   默认交给常驻的截图进程（shotd.mjs，自动拉起）：第一次慢，之后改代码再看只要几秒。--fresh 另开一个全新的浏览器。
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
@@ -19,7 +19,7 @@ import { motionJobs } from './motion-run.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..');
 const av = process.argv.slice(2), opt = {}, ids = [];
-for (let i = 0; i < av.length; i++) { const a = av[i]; if (a === '--one' || a === '--fresh') opt[a.slice(2)] = true; else if (a.startsWith('--')) opt[a.slice(2)] = av[++i]; else ids.push(a); }
+for (let i = 0; i < av.length; i++) { const a = av[i]; if (a === '--one' || a === '--fresh' || a === '--raw') opt[a.slice(2)] = true; else if (a.startsWith('--')) opt[a.slice(2)] = av[++i]; else ids.push(a); }
 if (opt.motion) { ids.push(...opt.motion.split(',')); opt.fresh = true; }
 const w = +(opt.w || 960), h = +(opt.h || Math.round(w / 2.2)), q = opt.q || 'draft', out = resolve(opt.out || join(root, 'shots', opt.lab || 'film'));
 mkdirSync(out, { recursive: true });
@@ -53,6 +53,7 @@ else {
 ${use.map((f, i) => `import a${i} from ${JSON.stringify(join(root, 'src/acts', f))};`).join('\n')}
 const R = Object.assign({}, ${use.map((_, i) => 'a' + i).join(', ') || '{}'}); window.__go = boot(SHOTS.map((s) => ({ ...s, run: (R[s.id]?.run || R[s.id]) || (() => {}) , missing: !R[s.id] })), {});`;
 }
+entry = `window.__RAW = ${!!opt.raw};\n` + entry;
 const t0 = Date.now(), lap = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s ${s}`);
 // 常驻进程里 three 只有一份（window.__T3），代码包里不再带
 const share = { name: 'three', setup(b) { b.onResolve({ filter: /^three$/ }, () => ({ path: 'three', namespace: 't3' })); b.onLoad({ filter: /.*/, namespace: 't3' }, () => ({ contents: 'module.exports = window.__T3', loader: 'js' })); } };

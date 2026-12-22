@@ -30,6 +30,7 @@ async function handle(req, log) {
     Object.assign(spy, { bad: 0, seen: new Set(), log }); await page.evaluate(() => window.__sweep()); await page.addScriptTag({ path: req.app });
     await runJobs(page, req, lap, async () => (p2 && !p2.isClosed() ? p2 : (p2 = await browser.newPage()))); bad = spy.bad;
   } catch (e) { bad = 1; log('[失败] ' + e.message); await page?.close().catch(() => {}); page = null; }
+  p2?.close().catch(() => {}); p2 = null; // 拼图页每次塞进几十兆图片，留着会一直涨到近 1 GB
   log('输出目录 ' + req.out); return bad ? 1 : 0;
 }
 const server = net.createServer((c) => {

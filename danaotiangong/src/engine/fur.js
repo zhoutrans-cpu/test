@@ -49,5 +49,5 @@ ${decl}`,
       c*=.72+.5*sqrt(max(0.,1.-tl*tl)); c*=1.+uFk.w*1.6*pow(max(0.,1.-th*th),24.)*h;
       s.col=c; s.ao=mix(.4,1.,smoothstep(0.,.7,h)); s.rim=uFk.z*(.25+h*1.4); s.sss*=h*1.6; ${stateGLSL}`,
   });
-  const x = skinned ? new THREE.SkinnedMesh(g, m) : new THREE.Mesh(g, m); x.castShadow = false; x.receiveShadow = true; x.renderOrder = order; x.frustumCulled = !skinned; x.customDepthMaterial = undefined; x.userData.fur = u.uFur; return x; // fur 标记：远处自动减层、倒影里不画，见 passes.js
+  const x = skinned ? new THREE.SkinnedMesh(g, m) : new THREE.Mesh(g, m); x.castShadow = false; x.receiveShadow = true; x.renderOrder = order; x.frustumCulled = !skinned; x.customDepthMaterial = undefined; m.userData.fur = u.uFur; return x; // fur 标记：远处自动减层、倒影里不画，见 passes.js
 }

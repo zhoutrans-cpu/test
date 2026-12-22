@@ -83,7 +83,8 @@ export function lamps({ items = [], twig = false, cone = true, detail = 1, body 
   const n = Math.max(1, items.length), M = mats(), root = new THREE.Group(), dyn = (k) => new THREE.InstancedBufferAttribute(new Float32Array(n * k), k).setUsage(THREE.DynamicDrawUsage), at = { aP: dyn(4), aC: dyn(4), aL: dyn(4), aS: dyn(4) }, R = rng(items.length * 7 + 3);
   items.forEach((o, i) => { const c = tcol(o.tint), s = o.s ?? 0.15, j = 0.92 + R() * 0.16; at.aP.setXYZW(i, ...(o.p.isVector3 ? o.p.toArray() : o.p), s); at.aC.setXYZW(i, c.r * j, c.g, c.b * (2 - j), o.k ?? 1); at.aL.setXYZW(i, o.len ?? 10, o.w ?? 1, s * 0.55, 1); at.aS.setXYZW(i, o.seed ?? R(), 0, 0, 0); });
   const mb = M.body(), mh = M.halo(), mc = cone ? M.cone() : null, add = (g, m, order) => { const q = new THREE.Mesh(inst(g, at), m); q.geometry.instanceCount = items.length; q.frustumCulled = false; q.castShadow = q.receiveShadow = false; q.renderOrder = order; root.add(q); return q; }; mh.uniforms.uSolo.value = body ? 0 : 1;
-  const B = body ? add(bodyGeo(detail, twig), mb, 0) : null, H = add(quad(), mh, 6), K = cone ? add(shell(), mc, 5) : null, out = V(), base = items.map((o) => o.k ?? 1);
+  const B = body ? add(bodyGeo(detail, twig), mb, 0) : null; if (B) B.userData.inst = { attr: 'aP', r: twig ? 2.6 : 1.3 }; // 逐盏剔除、按远近减面，见 engine/passes.js
+  const H = add(quad(), mh, 6), K = cone ? add(shell(), mc, 5) : null, out = V(), base = items.map((o) => o.k ?? 1);
   let dirtyP = false, last = '';
   const api = {
     root, items, mats: { body: mb, halo: mh, cone: mc },

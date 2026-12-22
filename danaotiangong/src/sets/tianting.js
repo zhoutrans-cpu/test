@@ -11,7 +11,7 @@ import { buildCity, BOTTOM } from './kit/tiancheng.js';
 /** 太阳在左后方、不到三十度高：台面和屋顶全亮，朝镜头的墙都在冷影里，影子一圈压一圈地拖过来 */
 export const SUN = [-0.90, 0.46, 0.20];
 export const LOOK = {
-  key: { dir: SUN, col: 0xfff0d6, int: 9.5, shadow: 0.97, soft: 1.6 }, fill: { dir: [0.7, 0.05, 0.7], col: 0x6fb2e4, int: 0.2 }, hemi: { sky: 0x4a90c8, gnd: 0x9cc4dc, int: 0.52 }, env: { id: 'tian', k: 0.3 },
+  key: { dir: SUN, col: 0xfff0d6, int: 12, shadow: 0.97, soft: 1.6 }, fill: { dir: [0.7, 0.05, 0.7], col: 0x6fb2e4, int: 0.2 }, hemi: { sky: 0x4a90c8, gnd: 0x9cc4dc, int: 0.43 }, env: { id: 'tian', k: 0.3 },
   fog: { col: 0x86b6e0, sun: [0.55, 0.44, 0.24], dir: SUN, dens: 0.00007, hk: 0, hy: 0, max: 0.9 }, rim: { col: 0xfff2d8, int: 0.9, dir: [-0.6, 0.5, -1], p: 3 }, bg: 0x7fb0dc,
   post: { exposure: 1.22, ca: 0.1, bloom: 0.5, bloomThr: 1.35, bloomWide: 0.55, bloomTint: [1, 0.95, 0.84], sat: 1.22, con: 1.3, vig: 0.3, grain: 0.02 },
 };
@@ -42,7 +42,7 @@ defineSet('tianting', (stage) => {
     commit(t) {
       const sp = O.mode === 'space'; city.visible = !sp; space.visible = sp; const N = sp ? NT : day; sky.u.uTop.value.copy(N.top); sky.u.uMid.value.copy(N.mid); sky.u.uBot.value.copy(N.bot); sky.u.uSunCol.value.copy(day.sun).multiplyScalar(sp ? 0 : 1); sky.u.uNebK.value = sp ? 1.9 : 0; sky.u.uStarK.value = sp ? 1.2 : 0;
       rod.visible = tip.visible = !!O.rod; rod.scale.set(O.rodR, 3000, O.rodR); rod.position.set(0, O.tip - 1500, 0); tip.scale.set(O.rodR, O.rodR * 0.8, O.rodR); tip.position.set(0, O.tip, 0); rodM.userData.u.uHot.value = O.hot;
-      u.uTap.value.set(O.tap, O.tapAmp, 1100, 0); u.uGlow.value = O.glow; T.glory.material.uniforms.uH.value = O.glory; if (sp) { st.material.uniforms.uS.value.set(O.y, O.warp, 1, 0); return; }
+      u.uTap.value.set(O.tap, O.tapAmp, 1100, 0); u.uGlow.value = O.glow; T.glory.material.uniforms.uH.value = O.glory * Math.min(1, Math.max(0, (stage.camPos.y + 120) / 220)); if (sp) { st.material.uniforms.uS.value.set(O.y, O.warp, 1, 0); return; }
       T.commit(t, { cam: stage.camPos, tap: O.tap, cranes: O.cranes });
     },
   };

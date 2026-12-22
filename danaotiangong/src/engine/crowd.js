@@ -53,11 +53,11 @@ export class Crowd {
     U.uTime.value = t0; w.tex.dispose();
     const data = new Float32Array(rows.length * nb * 12); rows.forEach((r, i) => data.set(r, i * nb * 12)); const tex = this.tex = new THREE.DataTexture(data, nb * 3, rows.length, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
     const attr = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(this.max * n), n); a.usage = THREE.DynamicDrawUsage; return a; }; this.A = attr(4); this.B = attr(4); this.C = attr(3); this.I = attr(1); this.M = attr(16); for (let i = 0; i < this.max; i++) this.I.array[i] = hash(i + 0.5);
-    this.clock = { value: 0 }; this.meshes = {}; const parts = { ...o.geos }; for (const k in o.props || {}) parts[k] = rigid(o.props[k].geo, o.props[k].bone);
+    const one = new Map(); this.clock = { value: 0 }; this.meshes = {}; const parts = { ...o.geos }; for (const k in o.props || {}) parts[k] = rigid(o.props[k].geo, o.props[k].bone);
     for (const k in parts) {
       const src = parts[k], g = new THREE.BufferGeometry(); g.setIndex(src.index); for (const a of ['position', 'normal', 'uv', 'bake', 'skinIndex', 'skinWeight']) if (src.attributes[a]) g.setAttribute(a, src.attributes[a]); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
       g.setAttribute('iA', this.A); g.setAttribute('iB', this.B); g.setAttribute('iC', this.C); g.setAttribute('iid', this.I);
-      const mo = o.props?.[k]?.mat || o.mats?.[k] || o.mats?.default || {}, m = mat({ ...mo, iid: true, bake: !!g.attributes.bake, vdecl: VDECL + (mo.vdecl || ''), vert: VERT + (mo.vert || ''), decl: 'varying vec3 vCrowd;' + (mo.decl || ''), surf: 's.col*=vCrowd;' + (mo.surf || ''), uniforms: { uBones: { value: tex }, uClock: this.clock, ...mo.uniforms } });
+      const mo = o.props?.[k]?.mat || o.mats?.[k] || o.mats?.default || {}, same = one.get(mo), m = same && !!same.bk === !!g.attributes.bake ? same.m : mat({ ...mo, iid: true, bake: !!g.attributes.bake, vdecl: VDECL + (mo.vdecl || ''), vert: VERT + (mo.vert || ''), decl: 'varying vec3 vCrowd;' + (mo.decl || ''), surf: 's.col*=vCrowd;' + (mo.surf || ''), uniforms: { uBones: { value: tex }, uClock: this.clock, ...mo.uniforms } }); one.set(mo, { m, bk: !!g.attributes.bake }); // 参数对象相同的部件（两只眼、几片眼皮）共用一份材质，引擎会把它们合成一次画
       const x = mesh(g, m, { count: this.max, cast: o.cast ?? true }); x.instanceMatrix = this.M; x.frustumCulled = false; x.userData.cull = true; x.name = k; this.meshes[k] = x; this.root.add(x);
     }
     this.k = 1;

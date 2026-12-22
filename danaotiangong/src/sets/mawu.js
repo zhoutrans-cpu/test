@@ -84,15 +84,15 @@ vec3 tr(float s, float r, float h){ float a=r*2.4+h*30., sp=.05+s*(.55+.35*fract
     /** 第 i 匹马奔出 s 秒后的位置：flight(i, s) → { p, yaw, pitch, run } */
     flight: (i, s) => flight(H[i], s, { p: new THREE.Vector3() }),
   };
-  const cams = { '3-3': { a: { p: [3.6, 1.6, 7.4], l: [2.4, 1.72, -2], fov: 30 }, b: { p: [-8.6, 1.6, 7.4], l: [-9.8, 1.72, -2], fov: 30 }, whip: { p: [3, 1.35, 6.9], l: [13, 2.6, -2], fov: 42 }, c: { p: [EDGE + 0.2, 2.0, 7.4], l: [EDGE + 0.3, 0.98, 0], fov: 34 } } };
+  const cams = { '3-3': { a: { p: [3.6, 1.6, 7.4], l: [2.4, 1.72, -2], fov: 30 }, b: { p: [-8.6, 1.6, 7.4], l: [-9.8, 1.72, -2], fov: 30 }, whip: { p: [3, 1.35, 6.9], l: [13, 2.6, -2], fov: 42 }, c: { p: [EDGE + 0.2, 1.75, 7.6], l: [EDGE + 0.5, 1.62, 0], fov: 37 } } };
   const O = { p: new THREE.Vector3() }, O2 = { p: new THREE.Vector3() }, m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), one = V(1, 1, 1);
   console.log(`# 构建 mawu ${(performance.now() - t0).toFixed(0)} ms`);
   let S;
   return {
     root, look: LOOK, anchors, cams,
-    reset() { S = { open: 0, wind: 0.4, run: -1, horses: true, hide: [], cloud: 1, edge: false }; },
-    /** open 栏门 0..1；run 奔出后的秒数（<0 还在栏里）；hide 不画的近排马编号（换真角色）；horses 总开关 */
-    set(o = {}, c) { Object.assign(S, o); if (c) { c.wind(1, 0, 0.1, 0.4 + S.wind); if (S.cloud > 0) { c.vol('sea', { y: -20, h: 26, size: 26, cover: 0.72, softness: 1.4, flow: [2, 0, 0.4], far: 1100, lit: 0xfff6e4, ambT: 0xeef7fb, ambB: 0xacd6ec, amb: 2.5, holes: [[-70, 9, -8, 21, EDGE - 4, 9, -4], [-70, 16, -34, 24, 0, 16, -34]] });
+    reset() { S = { open: 0, wind: 0.4, run: -1, horses: true, hide: [], cloud: 1, edge: false, seaY: -20 }; },
+    /** seaY 云海高低（云沿那一段压低，让出天空）；open 栏门 0..1；run 奔出后的秒数（<0 还在栏里）；hide 不画的近排马编号（换真角色）；horses 总开关 */
+    set(o = {}, c) { Object.assign(S, o); if (c) { c.wind(1, 0, 0.1, 0.4 + S.wind); if (S.cloud > 0) { c.vol('sea', { y: S.seaY, h: 26, size: 26, cover: 0.72, softness: 1.4, flow: [2, 0, 0.4], far: 1100, lit: 0xfff6e4, ambT: 0xeef7fb, ambB: 0xacd6ec, amb: 2.5, holes: [[-70, 9, -8, 21, EDGE - 4, 9, -4], [-70, 16, -34, 24, 0, 16, -34]] });
       if (S.edge) c.vol('puff', { e0: [EDGE + 0.35, -0.86, -0.1, 1.75], e1: [EDGE + 0.1, -0.6, 3.5, 1.45], e2: [EDGE + 0.2, -0.72, -3.5, 1.7], e3: [EDGE + 1.5, -1.75, 1.6, 1.6], flat: 0.56, size: 1, billow: 1.1, softness: 0.8, curl: 0.3, lit: 0xfff6e6, ambT: 0xeaf4fa, ambB: 0xa4c4da, amb: 1.25 }); } } },
     commit(t) {
       const s = S.run; ma.group.visible = S.horses; tails.visible = S.horses && s > 0;

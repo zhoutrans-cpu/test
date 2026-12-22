@@ -100,7 +100,7 @@ export class Stage {
     const p = c.clone().applyQuaternion(q.clone().invert()); p.x = Math.round(p.x / tx) * tx; p.y = Math.round(p.y / tx) * tx; p.applyQuaternion(q);
     this.key.target.position.copy(p); this.key.position.copy(p).addScaledVector(this.keyDir, D);
     if (sc.right !== r || sc.far !== D * 2) { sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 0.05; sc.far = D * 2; sc.updateProjectionMatrix(); }
-    this.key.shadow.normalBias = tx * 1.6; this.key.shadow.bias = -0.00035;
+    this.key.shadow.normalBias = tx * (this.sh.nb ?? 1.6); this.key.shadow.bias = this.sh.bias ?? -0.00035; // 布景可在 commit 里写 stage.sh.nb / bias：大全景里陡峭的崖面要给大一点，否则满是锯齿状的自阴影
     this.key.target.updateMatrixWorld(); this.key.updateMatrixWorld();
   }
   /** 平面镜：以 y=h 水平面为镜面，先用镜像相机画一遍（分辨率随画质档 Q.mirror） */

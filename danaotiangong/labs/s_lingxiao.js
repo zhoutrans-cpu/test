@@ -22,12 +22,14 @@ export default { shots: [
   }),
   // —————————————————————— 殿A 第二次：万马穿殿
   S('3-4', (t, u, c) => {
-    const k = win(t, -9, 2.5, 0.35), s = c.set('lingxiao', { wind: k, sway: 0.5 * hit(t, 2.4, 0.8) }); dianA(c, s);
-    guan(c, s, 0, k); taibai(c, s.anchors.taibai, 0.5)?.hat?.(0.7 * at(t, 1.5, 2.3)); yudi(c, s);
-    // 彗星一样的马群：从左边柱后冲进来、右边柱后冲出去，两秒多过完
-    if (t < 3) { const run = { path: [[-70, 3.4, -3.5], [-20, 3.2, -2.6], [0, 3.5, -2.2], [20, 3.3, -2.6], [80, 3.6, -4]], dist: 66 + t * 46, len: 74, wave: 0.8 };
-      c.fx('tianmaqun', { ...run, n: 120, spread: [2.0, 1.6], tail: 12, scale: 1.25, glow: 1.05 }); c.fx('tianmaqun', { ...run, key: 'wei', n: 320, spread: [2.4, 2.4], tail: 16, body: false, width: 1.3, glow: 1.5 }); c.fx('ts_luan', { t }); }
-    if (k > 0) { c.light(0, [-4, 4.5, -1], 0xa8dcff, 45 * k, 26); c.light(1, [5, 4.5, -2], 0xa8dcff, 45 * k, 26); c.shake(0.05 * k); c.look({ key: { int: 0.6 }, hemi: { int: 0.55 }, post: { exposure: 0.8 } }, k); s.set({ glow: 1 - 0.4 * k }, c); }
+    const k = win(t, -9, 2.3, 0.5), s = c.set('lingxiao', { wind: k, sway: Math.max(0.5 * hit(t, 2.2, 0.8), 0.35 * k) }), A = s.anchors; dianA(c, s);
+    // 帽子从各人头上飞走、落一地；百官头上从此只剩发髻
+    const mao = c.fx('guanmao', { places: A.officials, t, t0: 0.05, avoid: [0.95, 3.4, 0.75] }); guan(c, s, 0, 1.25 * k * (0.8 + 0.2 * Math.sin(t * 9)), { off: mao.off, bow: 0.55 * at(t, 4.3, 5.0) });
+    taibai(c, A.taibai, 0.5)?.hat?.(0.7 * at(t, 1.5, 2.3)); yudi(c, s).curtain({ sway: 0.25 + 0.75 * k, gust: 1.5 * k + 0.5 * hit(t, 2.3, 1.2) });
+    // 彗星一样的马群：从左边柱后冲进来、右边柱后冲出去，两秒多过完。冰身压在前，光尾压在后
+    if (t < 3.2) { const run = { path: [[-70, 3.2, -4.5], [-20, 3.0, -2.6], [0, 3.6, -1.6], [20, 3.2, -2.8], [80, 3.8, -5]], dist: 62 + t * 40, wave: 1.3 };
+      c.fx('tianmaqun', { ...run, n: 95, len: 70, spread: [2.4, 1.7], tail: 5, scale: 1.45, glow: 1.25, width: 0.8 }); c.fx('tianmaqun', { ...run, key: 'wei', n: 150, len: 78, spread: [3.4, 2.4], tail: 9, body: false, width: 0.65, glow: 1.0, wave: 3 }); c.fx('motes', { key: 'xing', pos: [0, 3.4, -1], area: [13, 3, 4], n: 420, colors: [0xbfe4ff, 0xffffff, 0x7fc0ff], int: 2.4 * k, k: 1 }); }
+    if (k > 0) { c.light(0, [-4 + 6 * Math.sin(t * 5), 4.2, 0], 0x8fd0ff, 42 * k, 26); c.light(1, [5 - 5 * Math.sin(t * 4), 4.2, -1], 0x8fd0ff, 42 * k, 26); c.shake(0.05 * k); c.look({ key: { int: 0.55 }, hemi: { int: 0.42 }, env: { k: 0.3 }, post: { exposure: 0.72, con: 1.2 } }, k); s.set({ glow: 1 - 0.45 * k }, c); }
     // 静下来以后，天上掉下一只靴子，端端正正站好
     if (t > 2.6) { const b = clamp((t - 2.6) / 0.42), h = 6 * (1 - b * b) + 0.35 * Math.max(0, Math.sin(Math.PI * clamp((t - 3.02) / 0.3))); c.fx('ts_luan', { t: -1, xue: { p: V(0.95, h, 3.4), rz: (1 - b) * 5 + 0.35 * hit(t, 3.02, 6) * Math.sin((t - 3.02) * 22), ry: 0.5 } }); }
   }),

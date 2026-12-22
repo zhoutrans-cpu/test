@@ -8,10 +8,10 @@ import head from '../assets/mesh/wk_a.bin';
 
 /** 毛流：脸周先贴着往外，再往后上方卷，像火；头顶从额往后梳 */
 const COMB = `mix(vec3(0.,-1.,-.25),(abs(p.x)>.05&&p.y<1.42&&p.y>1.2?mix(vec3(sign(p.x)*1.,(p.y-1.34)*4.,-.75),vec3(sign(p.x)*.5,1.,-.75),smoothstep(.085,.17,abs(p.x))):vec3(p.x*5.,mix(-1.1,.5,smoothstep(1.17,1.36,p.y)),-1.)),smoothstep(1.13,1.2,p.y))`;
-/** 眼里的光：上方一大一小，位置跟着镜头走，两只眼永远一样 */
-const GLINT = 'vec3 gv=normalize((viewMatrix*vec4(n,0.)).xyz); s.emit+=vec3(1.,.95,.88)*(3.2*smoothstep(.9885,.9925,dot(gv,normalize(vec3(-.2,.27,.94))))+1.5*smoothstep(.9955,.9975,dot(gv,normalize(vec3(.12,.36,.92)))));';
+/** 眼里的光：上方一大一小，主要跟着瞳仁、略微跟着镜头，两只眼永远一样 */
+const GLINT = 's.col*=1.-.8*min(uCore*uEye*3.,1.); s.emit*=1.-.35*min(uCore*uEye*3.,1.); vec3 gv=normalize((viewMatrix*vec4(n,0.)).xyz); vec2 gp=mix(uv,gv.xy,.3); s.emit+=vec3(1.,.95,.88)*(3.2*smoothstep(.15,.115,length(gp-vec2(-.19,.27)))+1.6*smoothstep(.075,.05,length(gp-vec2(.13,.37))));';
 /** 脸边的绒毛：越靠近裸皮越短、越稀、越像皮肤的桃粉色，没有边线 */
-const EDGE = 's.a*=smoothstep(.06,.46,bk.z+(t.g-.5)*.4); if(s.a<.06) discard; { float e=1.-smoothstep(.1,.7,bk.z); s.col=mix(s.col,vec3(.86,.42,.24)*(.85+.3*t.g),e); s.ao=mix(s.ao,1.,e); }';
+const EDGE = 's.a*=smoothstep(.06,.46,bk.z+(t.g-.5)*.4); if(s.a<.06) discard; { float e=1.-smoothstep(.1,.7,bk.z); s.col=mix(s.col,mix(vec3(.9,.44,.25),vec3(.36,.05,.02),bk.w*.75)*(.9+.2*t.g),e); s.ao=mix(s.ao,1.,e); }';
 
 /**
  * 神态。除通用参数外另有几项只归这张脸（见 makeWkA）：
@@ -24,7 +24,7 @@ const MOODS = {
   坏笑: { smile: 0.55, squint: 0.5, lid: 0.1, brow: -0.3, tilt: -4, R: { smile: -0.35, brow: -0.2 }, L: { smile: 0.85, brow: 1.5 } },
   大笑: { smile: 1.2, open: 0.85, squint: 0.3, up: 17, brow: 1.3, tilt: -2 },
   憋笑: { smile: 0.9, squint: 0.9, brow: 1.1, tilt: 8, pucker: 0.75, mouthY: 0.35, open: -0.03, L: { smile: 0.3 }, R: { smile: 0.3 } },
-  愣: { brow: 1.2, wide: 0.8, open: 0.18, smile: -0.1 },
+  愣: { brow: 1.2, wide: 0.8, open: 0.2, smile: -0.28 },
   疑惑: { brow: 0.2, browIn: 0.4, squint: 0.15, smile: -0.25, L: { brow: 1.7, lid: -0.1 }, R: { brow: -0.8, lid: 0.16 } },
   馋: { brow: 1.0, wide: 0.6, smile: 0.75, open: 0.22 },
   心疼: { brow: 0.9, tilt: 14, droop: 7, browIn: 0.9, lid: 0.1, smile: 0.12 },
@@ -39,11 +39,11 @@ const XK = ['tilt', 'droop', 'up'];
 export function makeWkA(stage, tw = {}) {
   const w = makeWukong(stage, {
     head,
-    skin: { color: 0xa0601f, pale: 0xe8be84, skin: 0xf4b088, blush: 0xa42008 },
-    eye: { iris: 0xd98a10, r: 0.69, pupil: 0.33, spark: 0, art: GLINT },
-    lid: { color: 0xc05a3c, sss: 0xa84428, lidArt: 's.rim=.3;', line: 0x140604 },
-    brow: {}, tuft: { color: 0xb0722c, tip: 0xffd88c },
-    headFur: [0.02, 700, { clump: 0.55, comb: COMB, faceGLSL: EDGE, colorGLSL: 'c*=.78+.42*vnoise(vec3(p.x*46.,p.y*20.,p.z*20.));' }],
+    skin: { color: 0xa0601f, pale: 0xe8be84, skin: 0xf4b088, blush: 0x901804 },
+    eye: { iris: 0xd98a10, r: 0.78, pupil: 0.36, spark: 0, art: GLINT },
+    lid: { color: 0xb65236, sss: 0xa84428, lidArt: 's.rim=.3;', line: 0x140604 },
+    brow: {}, tuft: { color: 0xac681e, tip: 0xffcf80 },
+    headFur: [0.02, 700, { clump: 0.55, comb: COMB, mask: 'bk.z*(1.-.55*smoothstep(.15,.24,abs(p.x)))', faceGLSL: EDGE, colorGLSL: 'c*=.78+.42*vnoise(vec3(p.x*46.,p.y*20.,p.z*20.));' }],
     moods: MOODS, face: { lidClose: 48, lidCloseD: 16, brow: 7, jaw: 24 }, ...tw,
   });
   const X = Object.fromEntries(XK.map((k) => [k, 0])), F = { reset: w.reset, mood: w.mood, faceUp: w.faceUp }, q1 = qt();

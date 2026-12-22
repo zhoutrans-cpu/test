@@ -11,7 +11,7 @@ import '../src/cast/rulai.js';
 import '../src/cast/tianmaqun.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 /** 满殿仙官；look 0..1 抬头看天花板，wind 0..1 被风掀 */
-export const guan = (c, s, look = 0, wind = 0) => c.fx('xianguan', { places: s.anchors.officials, look, wind });
+export const guan = (c, s, look = 0, wind = 0, o = {}) => c.fx('xianguan', { places: s.anchors.officials, look, wind, ...o });
 /** 太白：p 脚底，ry 弧度 */
 export const taibai = (c, p, ry = 0) => c.actor('taibai').at(p.x, p.y, p.z).turn((ry * 180) / Math.PI);
 /** 玉帝坐在御座上；rise 0..1 起身，aside 0..1 往画面左让开 1.3 米 */
