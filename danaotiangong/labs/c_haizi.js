@@ -19,7 +19,7 @@ export default castLab('haizi', {
     rou: (w, t, c) => { w.mood('困').rub(t); cone(c); cu(c, w, 14, -2, 1.5); },
     hui: (w, t, c) => { w.mood('笑').wave(t); cone(c); },
     awe0: (w, t, c) => { w.cry(1).awe(0.25).gaze([0.35, 1.5, 2.2]); cone(c); cu(c, w); }, awe1: (w, t, c) => { w.cry(1).awe(0.6).gaze([0.35, 1.5, 2.2]); cone(c); cu(c, w); }, awe2: (w, t, c) => { w.cry(1).awe(1).gaze([0.35, 1.5, 2.2]); cone(c); cu(c, w); },
-    lo: (w, t, c) => { w.far(); cone(c); }, lonv: (w, t, c) => { w.look('nv').far(); cone(c); }, yuan: (w, t, c) => { cone(c); c.orbit([0, 0.56, 0], 26, 20 * D, 6 * D, 24); },
+    lo: (w, t, c) => { w.far(); cone(c); }, lonv: (w, t, c) => { w.look('nv').far(); cone(c); }, yuan: (w, t, c) => { cone(c); c.orbit([0, 0.56, 0], 40, 20 * D, 6 * D, 24); },
     shou: (w, t, c) => { w.pose('haiChuang').sill([0.13, 0.66, 0.29], [-0.13, 0.66, 0.29]); cone(c); c.orbit([0.1, 0.68, 0.25], 1.0, 50 * D, 20 * D, 24); },
     zheng: (w, t, c) => { c.orbit([0, 0.56, 0], 2.7, 24 * D, 3 * D, 25); }, nvz: (w, t, c) => { w.look('nv').mood('笑', 0.4); c.orbit([0, 0.56, 0], 2.7, 24 * D, 3 * D, 25); }, jin: (w, t, c) => { w.gaze([0.4, 1.5, 2.2]); cone(c); cu(c, w, 24, -3, 0.72); },
     yi: (w, t, c) => { w.pose('haiYang'); cone(c); c.orbit([0, 0.5, 0.05], 1.5, 16 * D, 8 * D, 26); }, yinv: (w, t, c) => { w.look('nv').pose('haiYang'); cone(c); c.orbit([0, 0.5, 0.05], 1.5, -16 * D, 8 * D, 26); },

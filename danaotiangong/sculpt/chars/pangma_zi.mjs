@@ -41,13 +41,13 @@ export default ({ fast } = {}) => {
   const seat = S.union(0.09, E([0.40, 0.225, 0.37], [0, 0.17, -0.25]), E([0.36, 0.24, 0.26], [0, 0.24, -0.02]));
   const sf = foot([0.185, 0, 0.285], 0, 6), sh = foot([0.41, 0.094, 0.27], -62, 24, 0.95);
   const fore = S.union(0.04, S.tube([[0.175, 0.47, 0.225], [0.19, 0.31, 0.28], [0.187, 0.20, 0.29], [0.185, 0.165, 0.297]], [0.14, 0.114, 0.095, 0.088], { seg: 40 }), sf.leg);
-  const hind = S.union(0.05, E([0.165, 0.21, 0.245], [0.345, 0.2, -0.12], [-14, 14, 6]), S.tube([[0.36, 0.12, -0.05], [0.385, 0.1, 0.07], [0.398, 0.095, 0.17]], [0.122, 0.105, 0.09]), sh.leg);
-  const T = trunk.add(back(seat), 0.09).add(back(hind.mirrorX()), 0.022).add(back(fore.mirrorX()), 0.03).inter(back(up(0)), 0.03).stroke2(arc([0.44, 0.2, -0.12], 0.255, 0.225, 5, 150, fromW), 0.032, -0.016, { taper: 0.4 }).stroke2([[0.25, 0.42, 0.33], [0.29, 0.3, 0.26], [0.28, 0.17, 0.24]].map(fromW), 0.026, -0.01, { taper: 0.4 });
+  const hind = S.union(0.05, E([0.185, 0.245, 0.275], [0.36, 0.225, -0.13], [-14, 12, 8]), S.tube([[0.36, 0.12, -0.05], [0.385, 0.1, 0.07], [0.398, 0.095, 0.17]], [0.122, 0.105, 0.09]), sh.leg);
+  const T = trunk.add(back(seat), 0.09).add(back(hind.mirrorX()), 0.022).add(back(fore.mirrorX()), 0.03).inter(back(up(0)), 0.03).stroke2(arc([0.47, 0.225, -0.13], 0.285, 0.255, 0, 155, fromW), 0.036, -0.024, { taper: 0.4 }).stroke2([[0.25, 0.42, 0.33], [0.29, 0.3, 0.26], [0.28, 0.17, 0.24]].map(fromW), 0.026, -0.01, { taper: 0.4 });
   const sit = S.union(0.07, T, head), sitHoof = back(S.union(0, sf.hoof, sh.hoof).mirrorX());
   const lowS = (x, y, z) => { const [, Y, Z] = toW(x, y, z); return Math.max(1 - sstep(0.02, 0.09, Y), (1 - sstep(0.12, 0.2, Y)) * sstep(0.12, 0.2, Z)); };
 
   const part = (sdf, low) => ({ sdf, voxel: 0.0042, tris: 15500, dense: { at: faceBox, tris: 8000 }, m1: fur(low), m2, skin: heat, ao: { self: true, dist: 0.1 }, occlude: false });
-  const coat = (sdf, low, from) => ({ sdf, voxel: 0.0062, tris: 11000, m1: fur(low), m2, skin: { from }, ao: { self: true, dist: 0.1 }, occlude: false });
+  const coat = (sdf, low, from) => ({ sdf, voxel: 0.0055, tris: 13500, dense: { at: faceBox, tris: 5000 }, m1: fur(low), m2, skin: { from }, ao: { self: true, dist: 0.1 }, occlude: false });
   return { H, joints: J, meta: {}, parts: {
     lie: part(lie, lowL), lieFur: coat(lie, lowL, 'lie'), lieHoof: { sdf: lieHoof, voxel: 0.003, tris: 1200, skin: (x, y, z) => ({ [z > 0.4 ? 'chest' : 'hips']: 1 }), ao: { self: true }, occlude: false },
     sit: part(sit, lowS), sitFur: coat(sit, lowS, 'sit'), sitHoof: { sdf: sitHoof, voxel: 0.003, tris: 1600, skin: (x, y, z) => ({ [Math.abs(x) < 0.3 ? 'chest' : 'hips']: 1 }), ao: { self: true }, occlude: false },

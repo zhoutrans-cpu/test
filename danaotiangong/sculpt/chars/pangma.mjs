@@ -71,7 +71,7 @@ export function forge({ fast } = {}) {
     body: { sdf: all, voxel: 0.0034, tris: 13000, dense: { at: faceBox, tris: 11000 }, m1, m2, skin: heat },
     hooves: { sdf: hooves, voxel: 0.003, tris: 1600, skin: (x, y, z) => ({ [z > 0 ? (x > 0 ? 'thumbL1' : 'thumbR1') : x > 0 ? 'toeL' : 'toeR']: 1 }) },
     mane: { sdf: mane, voxel: 0.0024, tris: 8500, skin: { from: 'body' }, uv: (x, y, z) => [x, y] },
-    pelt: { sdf: all, voxel: 0.0065, tris: 9000, m1, m2, skin: { from: 'body' }, occlude: false },
+    pelt: { sdf: all, voxel: 0.0055, tris: 13000, dense: { at: faceBox, tris: 5000 }, m1, m2, skin: { from: 'body' }, occlude: false },
     braid: { sdf: braid(tw, (t) => 0.052 * (1 - 0.45 * t) * (0.7 + 0.3 * Math.min(1, t * 6)), 3.2).add(lock([tw(0.84), v3.add(tw(0.97), [0, -0.03, 0]), v3.add(tw(1), [0, -0.08, 0.03])], 0.045, 0.045), 0.006), voxel: 0.0024, tris: 3000, skin: tailSkin(J) },
     bow: { sdf: bow(0.105).rot(10, 180, 0).at(bAt[0], bAt[1] + 0.005, bAt[2] - 0.035), voxel: 0.002, tris: 1800, skin: 'tail6' },
     ...ey.parts,

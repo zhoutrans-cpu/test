@@ -13,13 +13,14 @@ const _f = new THREE.Vector3();
 // 卧与坐不靠腿骨硬折（四条短腿折到底，皮会扯成一片片碎面），而是各换一身已经把腿收好、褶子捏好的肉（sculpt/chars/pangma_zi.mjs）。LIE = 卧时躯干下沉多少米，与雕刻里的地面高度同一个数
 const LIE = 0.195, FORM = { lie: 'lie', sleep: 'lie', sit: 'sit' }, SKIN = { stand: ['body', 'fur', 'hooves'], lie: ['lie', 'lieFur', 'lieHoof'], sit: ['sit', 'sitFur', 'sitHoof'] };
 // 半透的冰糯米：肚皮薄，光从里头透得最亮，往背上渐渐沉成深蓝；轮廓一圈毛梢兜着光
-const GLOW = `{ vec3 V2=normalize(cameraPosition-wp); float nv=clamp(dot(normalize(vFn),V2),0.,1.), by=smoothstep(.66,.24,p.y)*smoothstep(.62,.25,abs(p.z+.06)), th=.55+.45*vnoise(p*5.+vec3(0.,-uTime*.10,uTime*.16));
-  s.emit+=(mix(uDeep,uIce,.35+.5*by)*(by*th*(.35+.65*nv)*1.5)+mix(uDeep,uIce,.55)*pow(max(1.-nv,0.),2.2)*(.25+.5*h)*.75)*(.07+uGlow)*smoothstep(.1,.6,bk.z); s.col=mix(s.col,s.col*vec3(.62,.80,1.06),(1.-by)*.55); }`;
+const GLOW = `{ vec3 V2=normalize(cameraPosition-wp); float nv=clamp(dot(normalize(vFn),V2),0.,1.), by=smoothstep(.66,.24,p.y)*smoothstep(.04,.21,p.y)*smoothstep(.62,.25,abs(p.z+.06)), th=.55+.45*vnoise(p*5.+vec3(0.,-uTime*.10,uTime*.16));
+  s.emit+=(mix(uDeep,uIce,.35+.5*by)*(by*th*(.35+.65*nv)*1.5)+mix(uDeep,uIce,.55)*pow(max(1.-nv,0.),2.2)*(.25+.5*h)*.75)*(.07+uGlow/(1.+.6*uGlow))*smoothstep(.1,.6,bk.z); s.col=mix(s.col,s.col*vec3(.62,.80,1.06),(1.-by)*.55); }`;
 /** 毛底下的皮：毛的最里一层本来就不透明，皮只该在鼻唇、耳内这些裸处露面。两层网格疏密不同，一弯就东一块西一块地戳出来，
  *  所以主画面里只留裸处的三角；影子和倒影（倒影里短毛不画）仍用整张 */
 function bare(geo) {
   const g = new THREE.BufferGeometry(), B = geo.attributes.bake, I = geo.index.array, out = []; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.name = geo.name;
   const m = (i) => B.array[i * 4 + 2] < 90; for (let t = 0; t < I.length; t += 3) if (m(I[t]) || m(I[t + 1]) || m(I[t + 2])) out.push(I[t], I[t + 1], I[t + 2]);
+  const P = geo.attributes.position, N = geo.attributes.normal, a = new Float32Array(P.array); for (let i = 0; i < P.count; i++) { const k = 0.005 * smooth((B.array[i * 4 + 2] / 255 - 0.06) / 0.22); a[i * 3] -= N.getX(i) * k; a[i * 3 + 1] -= N.getY(i) * k; a[i * 3 + 2] -= N.getZ(i) * k; } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); // 裸皮与毛交界处往里收半分，毛梢盖过来才没有锯齿边
   g.setIndex(new THREE.BufferAttribute(new I.constructor(out), 1)); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; g.userData.shadow = g.userData.mirror = geo; return g;
 }
 defineActor('pangma', (stage) => {
@@ -66,8 +67,9 @@ defineActor('pangma', (stage) => {
   w.commit = () => { const on = S.lie > 0.5 ? 'lie' : S.sit > 0.5 ? 'sit' : 'stand'; for (const m in SKIN) for (const n of SKIN[m]) w.parts[n].visible = m === on; commit(); const y = w.w.yaw, k = S.flow; _f.set(-Math.sin(y) * (0.12 + k), 0.12 - 0.5 * (1 - k) * 0.7, -Math.cos(y) * (0.12 + k)); tail.commit(_f); wisp.commit(_f.setY(0.3 + 0.1 * k)); tail.mesh.visible = !!w.loose; };
   /** 让它真的照亮四周：占用第 i 盏点光源，放在肚皮外侧，亮度跟着身上的光走 */
   w.lamp = (c, i = 0, k = 1) => { const p = w.point('spine'); c.light(i, [p.x, p.y + 0.12 * w.w.sc, p.z], 0x9fd0ff, 2.6 * k * (w.glowK ?? 0.5) * w.w.sc ** 2, 0); return w; };
+  for (const n of ['lidUL', 'lidUR', 'lidDL', 'lidDR', 'mane', 'braid']) w.parts[n].userData.lod = false; // 眼睑和鬃毛三角本来就不多，再减就有棱有角，特写里最显眼
   w.tailLight = tail; w.headH = 0.6;
   { const low = (m, f) => { w.reset(); w.life.breathe = w.life.drift = 0; w.pose(m).fat(f); w.resolve(); let y = 9; for (const n of SKIN[m]) { const g = w.parts[n].geometry, P = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight, M = w.bm; for (let i = 0; i < P.count; i += 3) { let v = 0; for (let j = 0; j < 4; j++) { const q = W.array[i * 4 + j] / 255, o = I.array[i * 4 + j] * 16; if (q) v += q * (M[o + 1] * P.getX(i) + M[o + 5] * P.getY(i) + M[o + 9] * P.getZ(i) + M[o + 13]); } if (v < y) y = v; } } return y; };
-    for (const m of ['lie', 'sit']) { const a = low(m, 0), b = low(m, 1); LIFT[m] = a - b; console.log('LIFT', m, a, b); } }
+    for (const m of ['lie', 'sit']) { const a = low(m, 0), b = low(m, 1); LIFT[m] = a - b; } }
   w.reset(); return w;
 });

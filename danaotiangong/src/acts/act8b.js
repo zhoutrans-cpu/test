@@ -149,7 +149,7 @@ export default {
     w.hips([-0.035 * aw, 0.012 * pant, 0], stay).spine([1.2 * pant - 3 * fin * (1 - drop), 0, 4 * aw], stay).lean([5 * at(T, 2.3, 3.0) * (1 - at(T, LE, 6)) * at(t, 0.4, 0.9), 0, 0], stay);
     wave(w, { cup: 0, up: raise * (1 - drop), a }); w.arm('L', CUP, at(T, LE - 0.10, LE + 0.42) * (1 - at(t, END + 0.10, END + 0.62)));
     // 脸：和 6-1 同一张笑脸（那时候嘴张着，等回音）→ 挥完了，嘴合上，眼睛弯起来
-    const ready = at(T, LE + 0.35, 6 - 0.35), glad = at(t, END - 0.12, END + 0.34); w.mood('平静').expr({ smile: 1, open: lerp(0.10 + 0.30 * ready, 0.04, glad), brow: 0.6, browIn: 0.55 * (1 - glad), wide: 0.22, blink: max(blink(t, 0.30), blink(T, 4.72), blink(t, 4.70, 0.2)) }).crescent(0.16).mood('笑眼', glad); w.crescent(lerp(0.16, 0.86, glad)).u('uEye', 0.24);
+    const ready = at(T, LE + 0.35, 6 - 0.35), glad = at(t, END - 0.12, END + 0.34); w.mood('平静').expr({ smile: 1, open: lerp(0.10 + 0.30 * ready, 0.04, glad), brow: 0.6, browIn: 0.55 * (1 - glad), wide: 0.22, blink: max(blink(t, 0.30), blink(T, 4.72), blink(t, 4.70, 0.2)) }).crescent(0.16).mood('笑眼', glad); w.crescent(lerp(0.16, 0.86, glad)).u('uEye', 0.24); w.expr({ blink: false }); // 自动眨眼关掉：停住的那一秒，连眼皮都不能动
     const HOME = W.clone().add(loc(6, -1.6, 15)); w.gaze(HOME, at(t, 0.0, 0.34) * (1 - at(t, 4.70, 4.95))).head({ roll: -4 * aw + 7 * glad * stay, pitch: 3 * glad * stay });
     w.tail({ lift: 55, curl: 120, side: 16 * sin(T * 6) * (1 - at(T, 5.7, 6)) + 20 * sin((t - F) * 8) * at(t, END, END + 0.3) });
     // —— 前头那两位：听见他站住了，也站住，回头等着；他跟上来了，才接着走
@@ -176,7 +176,7 @@ export default {
     const kp = tr(DARK.cam.p[0], DARK.cam.p[2], DARK.cam.p[1]), kl0 = tr(DARK.cam.l[0], DARK.cam.l[2], DARK.cam.l[1]); kp.sub(kl0).multiplyScalar(1.14).add(kl0); kp.y -= 0.17; kl0.y -= 0.17; const K0 = { p: kp.toArray(), l: kl0.toArray(), fov: DARK.cam.fov }; // 退一点、低一点：和尚的脚要在画面里
     // —— 结尾的机位：在路的上方，顺着路往前看；路自己走进了星星里
     const E0 = A.onRoad(106, 0), aim = A.onRoad(420, 0).sub(E0).setY(0).normalize(), Ep = E0.clone().add(V(0, 30, 0)).addScaledVector(V(aim.z, 0, -aim.x), 10), K1 = { p: Ep.toArray(), l: Ep.clone().addScaledVector(aim, 100).addScaledVector(V(-aim.z, 0, aim.x), -14).add(V(0, 5, 0)).toArray(), fov: 42 }, k = at(t, RISE, GONE + 0.4, 'io');
-    const HOME = scr(K1, 0.07, -0.47, 300), STAR = scr(K1, 0.36, 0.46, 620), lit = at(t, RISE + 0.4, RISE + 2.6);
+    const HOME = scr(K1, 0.07, -0.43, 300), STAR = scr(K1, 0.36, 0.46, 620), lit = at(t, RISE + 0.4, RISE + 2.6);
     s0.set({ gorge: true, glow: lerp(0.16, 1, lit), night: 1 - 0.8 * lit, sunAt: HOME, sunR: 5.4, sun: at(t, RISE + 0.3, RISE + 1.4), lamps: 0.95 * at(t, RISE + 0.3, RISE + 2.4), stars: lerp(0.06, 1.15, at(t, RISE, RISE + 2.6)), stone: false }, c);
     c.fx('a8b_deng', { id: '8-8', k: lit, list: sow(K1, 150, 900, 29, (a, b) => (b < -0.75 ? 0 : (a + 0.18) ** 2 / 0.22 + (b - 0.02) ** 2 / 0.12 < 1 ? 0.10 : 0.8)) });
 

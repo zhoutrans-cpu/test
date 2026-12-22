@@ -26,3 +26,4 @@ import './xiaotian.js';
 import './yu.js';
 import './yudi.js';
 import './yuqun.js';
+import './haizi.js';

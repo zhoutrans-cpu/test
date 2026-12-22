@@ -238,7 +238,7 @@ export class Actor {
   /** 手臂。o: { p, space:'chest'|'root'|'ground'(上=离地高度)|'head'(原点头心、单位半个头高)|'mid'(外从身体中线量，双手合拢用)|'world', pole, roll, wrist:[屈,偏], fingers:指向, palm:掌心朝向, hand }；world 时 p 为世界点/演员/Vector3 */
   arm(s, o, k = 1) {
     if (s === 'LR' || s === 'both') return this.arm('L', o, k).arm('R', o, k);
-    if (o.space === 'world') { const { p, space, ...x } = o; this.pin['arm' + s] = { p: this.pt(p).clone(), k, grip: o.grip }; return Object.keys(x).length ? this.one(() => { putArm(s, { ...x }, false); if (o.pole) put(CH['arm' + s + 'poleW'], 1); }, k) : this; }
+    if (o.space === 'world') { const { p, space, ...x } = o; this.pin['arm' + s] = { p: this.pt(p).clone(), k, grip: o.grip, late: this.S[CH['arm' + s + 'hd']] > 0.001 || this.S[CH['arm' + s + 'mid']] > 0.001 }; return Object.keys(x).length ? this.one(() => { putArm(s, { ...x }, false); if (o.pole) put(CH['arm' + s + 'poleW'], 1); }, k) : this; }
     return this.one(() => putArm(s, o, false), k);
   }
   /** 腿。o: { p:[外,上,前], pole, foot:[俯仰,外撇], air }；space:'world' 时 p 为脚踝世界坐标 */
@@ -402,9 +402,10 @@ export class Actor {
     qrot(T1, qconj(Q1, Qc), dirM); vnorm(T1, T1); const up = clamp(T1[1]), fw = T1[2], inn = clamp(-T1[0] * m), cl = CH['clav' + s], reach = clamp(vlen(dirM));
     qeul(Q2, 0, -m * (S[cl + 1] + (fw * 14 * (1 - up * 0.6) + inn * 12) * reach), -m * (S[cl] + up * 24 * reach + br * 1.0)); qmul(Q[I['clav' + s]], Qc, Q2); child(I[a], I['clav' + s]); const sh = vcopy(F.sh, P[I[a]]);
     // 目标
-    const tg = vmad(v3(), sh, toM(T2, p), AL); if (gnd) tg[1] += (0.022 * H + p[1] * AL - tg[1]) * gnd; if (pin) { local(pin.p, T2); vmix(tg, tg, T2, pin.k); }
+    const tg = vmad(v3(), sh, toM(T2, p), AL); if (gnd) tg[1] += (0.022 * H + p[1] * AL - tg[1]) * gnd; if (pin && !pin.late) { local(pin.p, T2); vmix(tg, tg, T2, pin.k); }
     const hs = clamp(S[CH[a + 'hd']]); if (hs > 0) { const r = this.hd * 0.5; vset(T1, m * p[0] * r, p[1] * r, p[2] * r); qrot(T1, Q[I.head], T1); vadd(T1, T1, this.skin(T2, I.head, this.hc)); vmix(tg, tg, T1, hs); }
     const md = clamp(S[CH[a + 'mid']]); if (md > 0) { vset(T1, m * p[0] * AL, J[a][1] - J.chest[1] + p[1] * AL, p[2] * AL); qrot(T1, Qc, T1); vadd(T1, T1, P[I.chest]); vmix(tg, tg, T1, md); }
+    if (pin?.late) { local(pin.p, T2); vmix(tg, tg, T2, pin.k); } // 先写了 head / mid 再写 world：后写的说了算，否则手会赖在头边不走
     // 手不插进身体和脑袋：腕点推到表面外（抱拳、叉腰、捂肚子因此正好贴住，胖瘦角色通用）
     const sk = (1 - (pin?.k || 0)) * (1 - gnd); if (sk > 0) for (const c of this.solid) { this.skin(T1, c.i, c.a); this.skin(T2, c.i, c.b); vsub(T2, T2, T1); vsub(T3, tg, T1); const u = clamp(vdot(T3, T2) / (vdot(T2, T2) || 1)); vmad(T3, T3, T2, -u); const d = vlen(T3), rr = (c.ra + (c.rb - c.ra) * u) * 0.94 + 0.02 * H; if (d < rr && d > 1e-4) vmad(tg, tg, T3, (rr / d - 1) * sk); }
     // 肘朝向：默认向下向外向后，手举过头时转到前外

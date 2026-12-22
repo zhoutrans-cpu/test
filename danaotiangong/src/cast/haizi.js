@@ -23,7 +23,7 @@ Object.assign(POSES, {
   haiBao: { hips: [0, -0.8, -0.12], lean: [2, 0, 0], spine: [22, 0, 2], head: [-10, 3, -6], armL: { p: [-0.1, -0.36, 0.72], pole: [1, -0.4, 0.1], fingers: [-0.95, -0.1, 0.2], palm: [-0.1, 0, -1], hand: 'relax' }, armR: { p: [-0.14, -0.44, 0.7], pole: [1, -0.4, 0.1], fingers: [-0.95, -0.1, 0.2], palm: [-0.1, 0, -1], hand: 'relax' }, legL: { p: [0.04, 0, 0.5], pole: [0.2, 0.9, 0.7], foot: [0, 8] }, legR: { p: [0.06, 0, 0.46], pole: [0.25, 0.9, 0.7], foot: [0, 12] } },
 });
 const MOODS = {
-  平静: { brow: 0.1, smile: 0.12 }, 困: { lid: 0.56, brow: 0.42, browIn: 0.1, smile: -0.04, pucker: 0.25, open: 0.05 }, 怕: { brow: 0.6, browIn: 1.4, wide: 0.42, smile: -0.75, pucker: 0.35, open: 0.07 },
+  平静: { brow: 0.1, smile: 0.12 }, 困: { lid: 0.56, brow: 0.42, browIn: 0.1, smile: -0.04, pucker: 0.25, open: 0.05 }, 怕: { brow: 0.7, browIn: 1.4, wide: 0.6, smile: -0.9, pucker: 0.6, open: 0.1 },
   好奇: { brow: 0.55, wide: 0.42, open: 0.12, pucker: 0.3, smile: 0.1 }, 惊喜: { brow: 0.95, wide: 1, open: 0.6, pucker: 0.34, smile: 0.2 }, 笑: { smile: 0.8, squint: 0.55, brow: 0.5, open: 0.42 },
   哭刚停: { brow: 0.5, browIn: 1.4, lid: 0.2, squint: 0.12, smile: -0.6, pucker: 0.55, open: 0.04, mouthY: 0.18 },
 };
@@ -34,9 +34,9 @@ const skinMat = (m, o = {}) => mat({
   decl: `uniform vec3 uHair, uBlush, uChap; uniform vec4 uFace; uniform float uCry;${K.STATE}`,
   surf: `vec3 f=vec3(p.x,p.y-uFace.x,p.z-uFace.y)/uFace.z; float ax=abs(f.x); vec3 sk=s.col*(.95+.09*vnoise(p*60.)); float red=bk.w*(1.-smoothstep(.85,.95,bk.w));
     vec2 c=vec2(ax-.232,(f.y+.172)*1.12); float n1=vnoise(p*95.), n2=vnoise(p*430.), d=length(c)+(n1-.5)*.045, ch=(1.-smoothstep(.035,.135,d))*smoothstep(.02,.12,f.z)*uFace.w; float cr=smoothstep(.62,.8,vnoise(p*vec3(520.,900.,520.)))*lod(300.);
-    float nose=exp(-dot(vec3(f.x,f.y+.158,(f.z-.4)*.6),vec3(f.x,f.y+.158,(f.z-.4)*.6))*420.); vec2 e=vec2(ax-.172,f.y+.055); float er=1.-smoothstep(.125,.2,length(e*vec2(.9,1.15)));
+    float nose=exp(-dot(vec3(f.x,f.y+.158,(f.z-.4)*.6),vec3(f.x,f.y+.158,(f.z-.4)*.6))*420.); vec2 e=vec2(ax-.172,f.y+.055); float er=(1.-smoothstep(.125,.2,length(e*vec2(.9,1.15))))*step(.1,f.z); s.ao=mix(s.ao,1.,er*.6); /* 眼睛睁大时上眼眶那道沟别黑成眼影 */
     sk=mix(sk,uBlush,red*.72); sk=mix(sk,uChap*(.92+.2*n1),ch*(.46+.12*n2)); sk=mix(sk,sk*vec3(1.05,.86,.8),ch*cr*.6); sk=mix(sk,uBlush,clamp(nose*(.16+.6*uCry)+er*uCry*.34*step(.1,f.z),0.,.8));
-    sk=mix(sk,vec3(.24,.03,.035),smoothstep(.85,.95,bk.w)); sk*=mix(vec3(.6,.45,.42),vec3(1.),smoothstep(.12,.85,bk.x))*mix(.9,1.05,smoothstep(.3,.62,bk.y));
+    sk=mix(sk,vec3(.24,.03,.035),smoothstep(.85,.95,bk.w)); sk*=mix(vec3(.6,.45,.42),vec3(1.),smoothstep(.12,.85,mix(bk.x,1.,er*.7)))*mix(.9,1.05,smoothstep(.3,.62,bk.y));
     float hr=smoothstep(.3,.72,bk.z+(vnoise(p*vec3(1000.))-.5)*.42*lod(420.)); sk=mix(sk,sk*vec3(.42,.52,.64)*(.85+.3*vnoise(p*900.)),smoothstep(.02,.38,bk.z)*step(bk.z,.5)*.9); s.col=mix(sk,uHair,hr*mix(.42,1.,step(.5,bk.z)));
     float tear=0.; if(uCry>0.){ float tx=ax-.175-.018*sin(f.y*21.)-.05*smoothstep(-.17,-.33,f.y); tear=(1.-smoothstep(.004,.013,abs(tx)))*smoothstep(-.34,-.28,f.y)*(1.-smoothstep(-.19,-.17,f.y))*smoothstep(.05,.15,f.z)*uCry; }
     s.rough=mix(mix(.44+.12*n1+.12*ch,.62,hr),.12,tear); s.h=(vnoise(p*1100.)*.00004+ch*cr*.00009)*(1.-hr)+tear*.0004; s.sss=mix(s.sss,s.sss*.5,ch)*(1.-hr*.6)*mix(.25,1.,smoothstep(.2,.8,bk.x)); bodyState(s,p,wp,n,bk,0.);`,
@@ -82,9 +82,10 @@ export function makeHaizi(stage) {
   /** 减面档（约 1900 面、6 件）。不写就自动：画面里不足 1/14 高时换上。.far(false) 强制用精模 */
   w.far = (on = true) => { far = on; return w; };
   // 眉：平时抬眉是整条平着起（惊喜），带 browIn 时眉梢才往下耷拉（怕、想哭）
-  w.faceUp = function (...a) { this.def.face.brow = 4 + 17 * clamp(this.S[CH.expr + 1], 0, 1.3); return P0.faceUp.apply(this, a); };
-  const c0 = new V3(), cam = () => stage.camera;
-  w.commit = function (t, c) { let f = far; if (f === null) { const k = cam(c); if (k) { c0.setFromMatrixPosition(k.matrixWorld); const d = Math.max(0.01, c0.distanceTo(this.w.p)); f = H * this.w.sc / (2 * d * Math.tan((k.fov || 40) * D / 2)) < 1 / 14; } } if (f) P0.look.call(this, lk + 'Lo'); else if (this.S[CH.expr + 6] < 0.06) { this.parts.teethU.visible = this.parts.teethD.visible = false; } /* 抿着嘴时牙从唇缝里漏一星白 */ return P0.commit.call(this, t, c); };
+  w.faceUp = function (...a) { this.def.face.brow = 4 + 27 * clamp(this.S[CH.expr + 1], 0, 1.3); return P0.faceUp.apply(this, a); };
+  const c0 = new V3();
+  // 机位取导演这一帧写下的 camPos：相机本身要到渲染前才挪，切镜头的第一帧它还停在上一个机位
+  w.commit = function (t, c) { const f = far ?? H * this.w.sc / (2 * Math.max(0.01, c0.copy(stage.camPos).distanceTo(this.w.p)) * Math.tan((stage.fov || 40) * D / 2)) < 1 / 14; if (f) P0.look.call(this, lk + 'Lo'); else if (this.S[CH.expr + 6] < 0.06) this.parts.teethU.visible = this.parts.teethD.visible = false; /* 抿着嘴时别从唇缝里漏一星牙 */ return P0.commit.call(this, t, c); };
   w.reset(); return w;
 }
 defineActor('haizi', makeHaizi);

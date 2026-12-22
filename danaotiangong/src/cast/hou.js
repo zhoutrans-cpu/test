@@ -107,14 +107,15 @@ export function tufts(roots, style, { seg = 5 } = {}) {
 export const tuftMat = (body, o = {}) => { const u = body.userData.u; return mat({
   color: body.color.getHex(), roughness: 0.7, side: THREE.DoubleSide, sss: 0x4a2408, rim: 1.1,
   uniforms: { uTipC: { value: new THREE.Color(o.tip ?? 0xf0c890) }, uDown: { value: new THREE.Vector3(0, -1, 0) }, uGrey: u.uGrey, uAge: u.uAge, uFrost: u.uFrost },
-  vdecl: 'attribute vec3 aRoot; attribute vec4 aGr; attribute vec4 aSide; uniform vec3 uDown; uniform float uAge; uniform vec2 uRes; varying vec2 vDk;',
+  vdecl: 'attribute vec3 aRoot; attribute vec4 aGr; attribute vec4 aSide; uniform vec3 uDown; uniform float uAge; uniform vec2 uRes; varying vec3 vDk;',
+  // 远了一根毛不到一个像素，撑宽的同时按比例抽掉一部分毛，总的遮盖面积不变，才不会远看成一把粗面条。
   // 风：一缕毛同根同风，所以噪声按毛根取；老了毛长，再叠一层慢慢的起伏。最后按离镜头多远给毛一个最小宽度（影子那一遍 uRes 是 0，自动跳过）
-  vert: `vDk=vec2(aGr.w,aSide.w); float g=mix(aGr.x,aGr.y,uAge); vec3 d=(p-aRoot)*g; float L=length(d); float v=uv.y; vec3 rw=toWorld(aRoot).xyz; float sw=((vnoise(rw*7.+vec3(uTime*1.1,0.,uTime*.6))-.5)*.5+(vnoise(rw*31.+vec3(0.,uTime*2.1,uTime))-.5)*.22)*uWind.w*v*(.45+.55*v);
+  vert: `vDk=vec3(aGr.w,aSide.w,1.); float g=mix(aGr.x,aGr.y,uAge); vec3 d=(p-aRoot)*g; float L=length(d); float v=uv.y; vec3 rw=toWorld(aRoot).xyz; float sw=((vnoise(rw*7.+vec3(uTime*1.1,0.,uTime*.6))-.5)*.5+(vnoise(rw*31.+vec3(0.,uTime*2.1,uTime))-.5)*.22)*uWind.w*v*(.45+.55*v);
     d=mix(d,uDown*L,aGr.z*v*mix(.25,1.,uAge)); d+=vec3(sw,0.,sw*.7)*L; float l2=length(d); d*=l2>1e-6?mix(1.,L/l2,.8):1.; p=aRoot+d;
-    vec3 sv=aSide.xyz*min(1.,g*3.); float sl=length(sv); if(uRes.y>0.&&sl>1e-7){ float px=distance(wp0,cameraPosition)/(uRes.y*projectionMatrix[1][1])*1.05*min(1.,g*6.); sv*=max(1.,px*min(1.,(1.-v)*4.)/sl); } p+=sv;`,
-  decl: 'uniform vec3 uTipC; uniform float uGrey, uAge, uFrost; varying vec2 vDk;',
+    vec3 sv=aSide.xyz*min(1.,g*3.); float sl=length(sv); if(uRes.y>0.&&sl>1e-7){ float px=distance(wp0,cameraPosition)/(uRes.y*projectionMatrix[1][1])*1.05*min(1.,g*6.); float q=px/sl*min(1.,(1.-v)*4.), q0=px/max(length(aSide.xyz),1e-6); sv*=max(1.,q); if(v<.9&&v>.0) q0*=pow(1.-v,.6); q0=max(q0,1.); sv*=smoothstep(-.12,.12,1.5/q0-(aSide.w-.72)*2.5+.12); vDk.z=min(1.,1.3/q0); } p+=sv;`,
+  decl: 'uniform vec3 uTipC; uniform float uGrey, uAge, uFrost; varying vec3 vDk;',
   surf: `float st=vnoise(vec3(p.x*900.,p.y*60.,p.z*900.)); vec3 c=mix(s.col,uTipC,smoothstep(.1,1.,uv.y)*.75); c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.62,1.64,1.68)+.16,uGrey*(1.-step(1.5,vDk.x))); c*=mix(1.,.34,min(vDk.x,1.)*(1.-uGrey*.9)); c=mix(c,vec3(.022,.012,.008),step(1.5,vDk.x)); c*=(.8+.25*st)*mix(vDk.y,1.,uGrey*.35)*(1.1+.3*uGrey); c*=mix(.6+.25*uGrey,1.,smoothstep(0.,.35,uv.y));
-    c=mix(c,vec3(.74,.82,.92),uFrost*.6*smoothstep(.3,1.,uv.y+st*.4)); s.col=c; s.rough=.68; s.sss=c*mix(vec3(.4,.26,.16)*(1.-.8*min(vDk.x,1.)),vec3(.2),uGrey); s.rim=.8*(1.-.7*min(vDk.x,1.)*(1.-uGrey));`,
+    c=mix(c,vec3(.74,.82,.92),uFrost*.6*smoothstep(.3,1.,uv.y+st*.4)); s.col=c; s.rough=.68; s.sss=c*mix(vec3(.4,.26,.16)*(1.-.8*min(vDk.x,1.)),vec3(.2),uGrey); s.sss*=vDk.z; s.rim=.8*vDk.z*(1.-.7*min(vDk.x,1.)*(1.-uGrey));`,
 }); };
 /** 发际那一圈的绒毛：从毛皮网格上、桃心边内外一条带子里撒根（面积均匀），让皮肤到长毛之间有一根根看得见的过渡。骨权重抄网格的，张嘴鼓腮都跟着走 */
 function edgeRoots(pelt, cy, u, n) {
@@ -157,13 +158,13 @@ export function makeHou(stage, d, o = {}) {
     brow: (r, R) => { const m = sg(r.x), out = r.t, tail = smooth((out - 0.45) / 0.55), len = u * (0.13 + 0.05 * out + 0.27 * tail) * rnd(R, 0.75, 1.1); return { len, dir: [m * (0.55 + 0.75 * out), 0.8 - 0.55 * out + rnd(R, -0.15, 0.15), 0.42 - 0.1 * out], dir2: [m * (0.95 - 0.1 * tail), 0.1 - 0.85 * tail, 0.12 - 0.85 * tail], w: u * rnd(R, 0.0017, 0.0024), n: 6, ny: 2, spread: u * 0.011, young: (0.078 + 0.018 * out) / (0.13 + 0.05 * out + 0.27 * tail), old: 1, sag: 0.12 + 0.3 * tail, dark: 1 }; },
     lash: (r, R) => { const m = sg(r.x); return { len: u * (0.016 + 0.045 * r.t), dir: [r.n[0] + m * r.t * 0.35, r.n[1] * 0.5 - 0.35, r.n[2]], dir2: [r.n[0] + m * r.t * 0.9, 0.12, r.n[2] * 0.9], w: u * 0.0028, young: 1, old: 0.7, sag: 0, dark: 2 }; },
     cheek: (r, R) => ({ len: u * rnd(R, 0.1, 0.2), dir: [r.n[0] * 0.9, -0.5 + r.n[1] * 0.4, -0.8], dir2: [r.n[0] * 0.5, -0.9, -0.7], w: u * rnd(R, 0.002, 0.0028), n: 5, spread: u * 0.014, young: 0.8, old: 1.7, sag: 0.3, dark: 0.3 }),
-    ear: (r, R) => ({ len: u * rnd(R, 0.05, 0.1), dir: [sg(r.x) * 0.8, (r.y - M.cy) / u * 4 + 0.35, -0.6 + rnd(R, -0.2, 0.2)], w: u * rnd(R, 0.0018, 0.0026), n: 4, ny: 2, spread: u * 0.012, young: 0.72, old: 1.5, sag: 0.05, dark: 0.45 }),
+    ear: (r, R) => ({ len: u * rnd(R, 0.05, 0.1), dir: [sg(r.x) * 0.8, (r.y - M.cy) / u * 4 + 0.35, -0.6 + rnd(R, -0.2, 0.2)], w: u * rnd(R, 0.0018, 0.0026), n: 4, ny: 2, spread: u * 0.012, young: 0.52, old: 1.5, sag: 0.05, dark: 0.6 }),
     crown: (r, R) => ({ len: u * rnd(R, 0.12, 0.26), dir: [r.x / u * 1.6 + rnd(R, -0.35, 0.35), 1, rnd(R, -0.1, 0.45)], dir2: [r.x / u * 2.5 + rnd(R, -0.5, 0.5), 0.35, -0.7 + rnd(R, -0.3, 0.3)], w: u * rnd(R, 0.002, 0.0028), n: 5, spread: u * 0.014, young: 1, old: 0.9, sag: 0.1 }),
     // 发际的绒毛：顺着毛流往外倒，离脸心越远越长；下颌一圈老了长成络腮，跟胡须接上
     edge: (r, R) => { const X = r.x / u, Y = (r.y - M.cy) / u, jw = smooth((-0.12 - Y) / 0.2); return { len: u * (0.035 + 0.075 * r.t) * rnd(R, 0.7, 1.15), dir: [X * 2.2 + r.n[0] * 0.55, Y + 0.02 + r.n[1] * 0.55 - 0.1 - 0.25 * jw, -0.3 + r.n[2] * 0.55], dir2: [X * 2 + rnd(R, -0.12, 0.12), Y - 0.35 - 0.6 * jw + rnd(R, -0.12, 0.12), -0.42 + 0.3 * jw], w: u * rnd(R, 0.0011, 0.0017), n: 3, spread: u * 0.014, young: (0.18 + 0.45 * r.t) * (1 - 0.8 * jw), old: 0.95 + 1.6 * jw, sag: 0.1 + 0.3 * jw, dark: 0.55 }; },
     // 须：小时候没有；老了从下巴铺下来，中间长两边短，收成一个尖。先分成二十来绺，绺里再散成细丝
     beard: (r, R) => { const cx = r.x / u, e = Math.min(1, Math.abs(cx) / 0.21), q = Math.round(cx * 26 + rnd(R, -0.8, 0.8)), len = u * (0.66 - 0.4 * e * e) * rnd(R, 0.72, 1.06), tx = q / 26 * 0.55 + 0.012 * Math.sin(q * 5.1); return { len, dir: [cx * 2.2, -0.8, 0.75 + rnd(R, -0.2, 0.2)], dir2: [0, -1, -0.15], to: [(tx + rnd(R, -0.014, 0.014)) * u, r.y - len, r.z + u * (0.07 + 0.05 * Math.sin(q * 2.3) + rnd(R, -0.015, 0.015) - 0.1 * r.t)], w: u * rnd(R, 0.002, 0.003), n: 5, spread: u * 0.02, young: 0, old: 1, sag: 0.25, nor: [cx * 2 + rnd(R, -0.3, 0.3), 0.45, 0.9 - 0.4 * r.t] }; },
-    chest: (r, R) => ({ len: u * rnd(R, 0.07, 0.14), dir: [r.x / u * 1.6 + rnd(R, -0.3, 0.3), -0.9, 0.55], dir2: [-r.x / u * 0.9 + rnd(R, -0.3, 0.3), -1, -0.25], w: u * rnd(R, 0.002, 0.0028), n: 5, spread: u * 0.014, young: 0.75, old: 1.6, sag: 0.1 }),
+    chest: (r, R) => ({ len: u * rnd(R, 0.07, 0.14), dir: [r.x / u * 1.6 + rnd(R, -0.3, 0.3), -0.9, 0.55], dir2: [-r.x / u * 0.9 + rnd(R, -0.3, 0.3), -1, -0.25], w: u * rnd(R, 0.002, 0.0028), n: 5, spread: u * 0.014, young: 0.4, old: 1.6, sag: 0.1, dark: 0.95 }),
   };
   geos.tuft = tufts([...(M.roots || []), ...edge], style);
   const mats = { body, nails: nail, eyeL: eye, eyeR: eye, lidUL: lid, lidUR: lid, lidDL: lid, lidDR: lid, teethU: K.mouthMat(0xe8dcc4), tongue: K.mouthMat(0xb0504a), tuft: tm }; mats.teethD = mats.teethU;
