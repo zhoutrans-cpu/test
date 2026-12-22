@@ -199,7 +199,7 @@ export function rigD(w) {
     { const ye = YAN.uYe.value, k = ML.night * smooth(((cb - cr) / (ca + 1e-5) - 0.12) / 0.16) * (1 - smooth((on - 0.24) / 0.4)); faceU.uYin.value = Math.max(0, (k - ye) / Math.max(0.05, 1 - ye)); }
     u.set(n.x, n.y + 0.35, n.z, 0); const l = Math.hypot(u.x, u.y, u.z); u.x /= l; u.y /= l; u.z /= l; u.w = ML.k * see * MIANG(on, ey) / ex / Math.PI + ML.add; faceU.uBin.value = (Math.min(on, 0.9) * 0.62) / ex / Math.PI; faceU.uDi.value = 0.3 + 0.7 * Math.max(smooth(on / 0.1), ey); /* 全黑里把本色的底光也收掉大半，免得身子没了、只剩一颗橘红的头浮着 */
   }
-  const FS = { ep: 0, bl: 0, wink: null, low: 0 }, Z0 = { L: 0, R: 0 };
+  const FS = { ep: 0, bl: 0, wink: null, low: 0, sl: { L: 0, R: 0 } }, Z0 = { L: 0, R: 0 };
   /** 骨头：头、眼珠、嘴角、腮帮、上下唇、下颌 */
   w.faceUp = function (eg, ek, T, sd) {
     const wk = FS.wink || X.wink, P = this.pos, Q = this.rot, h = I.head, hd = this.hd, e = CH.expr, fc = def.face, bk = this.life.blink, [brow, browIn, lid, sq, wide, smile, open, puck, my] = this.S.subarray(e, e + 9);
@@ -211,7 +211,7 @@ export function rigD(w) {
     const j = Math.floor(T * 1.7 + sd * 3), jy = (hash(j + sd) - 0.5) * 1.8 * bk, jp = (hash(j + sd + 9) - 0.5) * 1.2 * bk; if (this.eyeAdd) { ep += this.eyeAdd[0]; ey += this.eyeAdd[1]; } FS.ep = ep + jp;
     const up = Math.max(0, smile), dn = Math.max(0, -smile), op = clamp(open, 0, 1.3), { puff, press, teeth } = E;
     for (const s of 'LR') {
-      const m = s === 'L' ? 1 : -1, close = clamp(Math.max(lid, FS.bl, wk[s])); move('brow' + s, -browIn * 0.02 * m, clamp(brow, -1.5, 1.5) * 0.012, 0, 0, 0, 0);
+      const m = s === 'L' ? 1 : -1, close = clamp(Math.max(lid, FS.bl, wk[s], FS.sl[s] * 2 - 1)); /* 单侧 lid 过半：这只眼的眼珠也要跟着往里退，不然瞳仁从合上的眼皮里顶出来 */ move('brow' + s, -browIn * 0.02 * m, clamp(brow, -1.5, 1.5) * 0.012, 0, 0, 0, 0);
       move('eye' + s, 0, 0, -Lid.sink(close) * er / HD, ep + jp, ey + jy, 0);
       const qv = puff > 1.05 ? (puff - 1) * 0.006 * Math.sin(T * 33 + m) : 0; // 憋不住的那点抖
       move('mouth' + s, m * (up * 0.03 * (1 - 0.35 * op) + dn * 0.004 - puck * 0.09 - press * 0.012), up * 0.046 - dn * 0.078 - E.flat * 0.026 + my * 0.03 + op * (up * 0.012 - 0.018) - puff * 0.004 + qv, puck * 0.03 - up * 0.01, 0, 0, m * smile * 8);
@@ -263,7 +263,7 @@ export function rigD(w) {
   // 低头补偿：头往下埋（相对镜头）的时候，眉骨和上睑会把眼睛盖成一条凶线，两撇眉也叠成倒八字。看得见的眼睛和眉头得往回找，人才是难过，不是在盘算。0 平视，1 埋下去 25 度以上
   const lowOf = (c) => { const cam = c?.stage?.camPos; if (!cam) return 0; w.root.updateWorldMatrix(true, false); V3.copy(cam).applyMatrix4(M4.copy(w.root.matrixWorld).invert()); vsub(T1, [V3.x, V3.y, V3.z], w.pos[I.head]); T1[1] -= 0.05; vnorm(T1, T1); qrot(T2, qconj(Q1, w.rot[I.head]), T1); return T2[2] < 0.1 ? 0 : smooth((Math.asin(clamp(T2[1], -1, 1)) / D2R - 3) / 22); };
   w.commit = function (t, c) {
-    const { wink, innerUp, lidSlant, crescent } = X, L = X.side.L, R = X.side.R; FS.wink = wink; X.wink = Z0; X.innerUp = X.lidSlant = X.crescent = 0; const sm = w.S[CH.expr + 5], one = (o, k) => { const v = (o.smile || 0) + k * 0.4; return { smile: v > 0 ? Math.min(v, Math.max(0, 1.35 - sm)) : Math.max(v, Math.min(0, -1.3 - sm)) }; }; X.side = { L: one(L, wink.L), R: one(R, wink.R) }; // 嘴角提得过头，腮上的皮会叠进眼眶里：总量封顶
+    const { wink, innerUp, lidSlant, crescent } = X, L = X.side.L, R = X.side.R; FS.wink = wink; FS.sl.L = clamp(L.lid || 0); FS.sl.R = clamp(R.lid || 0); X.wink = Z0; X.innerUp = X.lidSlant = X.crescent = 0; const sm = w.S[CH.expr + 5], one = (o, k) => { const v = (o.smile || 0) + k * 0.4; return { smile: v > 0 ? Math.min(v, Math.max(0, 1.35 - sm)) : Math.max(v, Math.min(0, -1.3 - sm)) }; }; X.side = { L: one(L, wink.L), R: one(R, wink.R) }; // 嘴角提得过头，腮上的皮会叠进眼眶里：总量封顶
     try { return base.commit.call(w, t, c); } finally { FS.wink = null; Object.assign(X, { wink, innerUp, lidSlant, crescent }); X.side = { L, R }; FS.low = lowOf(c); mian(c); { const st = c?.stage, h = w.parts.head; if (st?.camPos) { w.point('eye', W3); h.userData.lod = def.meta.HD * w.w.sc / (W3.distanceTo(st.camPos) * 2 * Math.tan((st.fov * D2R) / 2)) > 0.11 ? false : undefined; } } /* 脸占到画面高的一成以上就用原网格：减过面的下巴上会翻出一粒黑点，鼻孔也会没了 */ flushU.value = clamp(E.flush); w.parts.eyeL.material.userData.u.uLow.value = FS.low; if (w.parts.kmao) w.parts.kmao.visible = !!(w.parts.head.visible && w.parts.lockM.visible && (w.parts.guan?.visible || w.parts.guanw?.visible)); /* 冠下的鬃只跟着冠出入 */ for (const s of 'LR') { lids(s); brows(s); } tongue(); }
   };
   w.reset(); return w;
