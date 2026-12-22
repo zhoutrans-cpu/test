@@ -162,32 +162,51 @@ export default {
     // —— 光：他背着窗外的星光，脸从下面补一点，眼睛才看得见；那只手的边要亮
     c.key({ dir: [-0.5, 0.75, 0.6], col: 0xfff2de, int: 1.3 }); c.hemi({ int: 0.6 }); c.rim({ col: 0xbcd0ff, int: 1.6, dir: [0.5, 0.4, -1], p: 2.4 }); c.light(0, [T.x + 0.75, T.y + 1.05, T.z + 0.75], 0xffe9cc, 1.0, 3); c.light(1, [hand.x - 0.7, hand.y + 0.1, hand.z + 0.7], 0xfff0da, 1.7, 2.2); c.shadow([T.x + 0.3, T.y + 1.7, T.z - 1], 1.9); c.wind(-0.7, 0.05, 0.75, 0.9);
   },
-  // 6-4 动作单（8.5 秒，一个机位慢慢靠近）
-  // 0.00 小猴跪在胖马身边，把唯一的草毯拽过来；0.62 按着毯角拍两下，掖实；1.40 往后一蹦缩回来，自己抱住自己
-  // 1.95 胖马的光往下走，2.75 几乎灭了，停半秒——观众和小猴都在等——3.25 又慢慢亮起来
-  // 2.6 他抬起头；3.20“大王，你还在吗？”和镜 1-2 一个字不差；4.80 问完，还仰着头等
-  // 5.85 没有人答，头低下来看自己的脚；6.42 右脚抬起来往旁边挪开，7.04 落地；身子探过去，看看刚才踩着的地方有没有什么
-  // 7.4 到末尾：就那么看着。画面里脸和脚都在
+  // 6-4 动作单（9.2 秒，一个机位：远处慢慢靠到他脸上，再顺着他低头往下摇）
+  // 0.00 胖马趴在雪里打瞌睡，头搁在雪地上，肚子那点冰蓝只照亮一小圈雪；一大家子挤在它身边，大的搂着小的，抖。小猴在它背后，把唯一的草毯铺上去；0.62 拍两下，掖实
+  // 1.35 他绕过马头走出来；1.62 旁边那只马上挪进他空出来的位子。2.35 站定，两手从肚子那儿抬起来抱住自己，肩膀缩到耳朵边
+  // 2.62 抬头；2.98 嘴唇抖一下；3.20“大王，你还在吗？”；4.80 问完，不动，等。5.25 侧过一只耳朵对着天，5.85 又转一点。没有人答
+  // 6.50 低头，镜头跟着往下；7.24 右脚抬起来挪开，7.80 落地。原来踩着的地方，什么也没有。7.95 起他抱着自己慢慢蹲下去，脸凑近那一小块雪，看着
   '6-4': (t, u, c) => {
-    const L = c.line(0), s = c.set('huaguo', { mode: 'frost', moteAt: [0.4, 0.9, 1.2] }), PX = 1.9, PZ = 0.2, P = V(PX, s.height(PX, PZ), PZ), YW = -28;
-    // —— 胖马：一吸一呼，灯就一亮一暗。第三口气之后暗下去，暗得有点久——他会不会就不亮了——然后又慢慢回来
-    const g = kf(t, [[-1, 0.30], [0.1, 0.80, 'io'], [1.15, 0.34, 'io'], [1.95, 0.70, 'io'], [2.75, 0.05, 'io'], [3.25, 0.05, 'lin'], [4.5, 0.72, 'io'], [5.9, 0.32, 'io'], [7.0, 0.74, 'io'], [8.6, 0.30, 'io']]), m = c.actor('pangma').at(P).face(YW).pose('side').mood('疲倦').pulse(t, 0.42, 0.0, 13); m.u('uGlow', g); m.glowK = g; m.lamp(c, 0, 1.6);
-    c.fx('houqun', { mode: 'huddle', c: P.toArray(), yaw: YW, ground: s.height, gap: [318, 104], frost: 0.45 });
-    // —— 小猴：把草毯的角掖进去，拍实；缩回来，抱住自己；抬头问；没有人答；低下头，挪一挪脚，看看踩到什么没有
-    const back = at(t, 1.40, 1.96, 'io'), K0 = V(P.x - 0.98, 0, P.z - 0.42), K1 = V(P.x - 1.02, 0, P.z + 0.02), K = K0.clone().lerp(K1, back); const G = s.height(K.x, K.z); K.y = G + 0.10 * Math.sin(Math.PI * back); const x = kid(c).at(K).floor(G), pat = Math.max(0, Math.sin((t - 0.62) * 13)) * win(t, 0.62, 1.12, 0.08);
-    const yaw0 = Math.atan2(P.x - K0.x, P.z + 0.15 - K0.z) * 57.3, yaw1 = -24, look = at(t, L.at - 0.62, L.at - 0.08, 'io'), dn = at(t, L.end + 1.05, L.end + 1.5, 'io'), M0 = L.end + 1.62, sh = at(t, M0, M0 + 0.62, 'io'), peek = at(t, M0 + 0.45, M0 + 0.95, 'io');
-    x.turn(lerp(yaw0, yaw1, back)).pose('houCover').pose('houStand', back).mood('冷').shiver(0.55 * (0.4 + 0.6 * back) * (1 - 0.8 * win(t, L.at - 0.2, L.end + 1.0, 0.3)) * (1 - 0.7 * dn)).head({ yaw: 1.2 * wob(t * 0.5, 5), roll: 1.2 * wob(t * 0.36, 11) });
-    for (const h of 'LR') x.arm(h, { p: [-0.24, h === 'L' ? -0.22 : -0.34, h === 'L' ? 0.44 : 0.36], pole: [0.8, -0.8, 0.1], fingers: [-0.85, 0.35, 0], palm: [0, 0, -1], hand: 'relax' }, back); 
-    x.leg('L', { p: [0.03, 0, 0.02], pole: [0.3, 0, 1], foot: [0, 12] }, back).leg('R', { p: [0.04, 0, 0.05], pole: [0.3, 0, 1], foot: [0, 14] }, back);
-    x.leg('R', { p: [lerp(0.04, 0.36, sh), 0.09 * Math.sin(Math.PI * clamp((t - M0) / 0.62)), lerp(0.05, 0.16, sh)], pole: [0.3 + 0.4 * sh, 0, 1], foot: [10 * Math.sin(Math.PI * clamp((t - M0) / 0.62)), 12 + 22 * sh] }, at(t, M0 - 0.05, M0));
-    if (t > 2.3) x.lean([10 + 6 * peek, 3 * (1 - peek), -3 + 9 * peek]).spine([18 + 3 * peek, -4 - 6 * peek, 4]).hips([0.03 + 0.07 * at(t, M0 - 0.25, M0), -0.12 - 0.05 * peek, -0.05]);
-    const e0 = x.point('eye').clone(), ft = V(K1.x + 0.05, G, K1.z + 0.62); x.gaze(V(P.x - 0.4, P.y + 0.45, P.z + 0.1), (1 - back) * 0.9).gaze([e0.x - 0.6, e0.y + 0.02, e0.z + 2], back * (1 - look)).gaze([e0.x - 1.7, e0.y + 2.6, e0.z + 3.4], look * (1 - dn)).gaze(ft, dn);
-    x.mood('盼', 0.6 * look * (1 - dn)).expr({ blink: Math.max(blink(t, 2.42, 0.22), blink(t, L.end + 0.62, 0.26), blink(t, M0 + 0.2, 0.16)) }).tail({ side: -100, lift: -20 }); c.say(x, '小猴');
-    // 草毯：他够得着的那一角先是翘着的，掖下去就服帖了
-    c.fx('tanzi', { over: { c: P.toArray(), r: [0.64, 1.0, 0.84], yaw: YW }, size: [1.35, 1.5], shift: [lerp(-0.12, -0.42, at(t, 0.05, 0.95, 'io')) + 0.012 * pat, 0.12], lift: lerp(0.12, 0.06, at(t, 0.3, 1.05)), k: 1, frost: 0.45 });
-    // —— 镜头：贴着雪地，极慢地靠过去。最后一格里既有他的脸，也有他的脚
-    const F = V(K1.x, s.height(K1.x, K1.z), K1.z), q = at(t, -0.5, 5.6, 'io'); c.cam(V(F.x - 1.35, F.y + 1.05, F.z + 3.7).lerp(V(F.x - 0.75, F.y + 0.40, F.z + 2.45), q), V(F.x + 0.55, F.y + 0.44, F.z).lerp(V(F.x + 0.22, F.y + 0.40, F.z + 0.05), q), lerp(27, 24, q)); c.clip(0.72, 900); c.focus(x.point('eye'), 0.35); c.shadow([P.x - 0.7, P.y + 0.4, P.z + 0.1], 1.7);
-    c.light(1, [F.x + 0.55, F.y + 0.42, F.z + 0.55], 0x9fd0ff, 0.75 * g + 0.04, 2.4); c.light(2, [F.x - 0.5, F.y + 0.62, F.z + 1.0], 0xbcd4f4, 0.62 + 0.2 * g, 2.6);
+    const L = c.line(0), s = c.set('huaguo', { mode: 'frost', moteAt: [0.4, 0.9, 1.2] }), PX = 1.9, PZ = 0.2, P = V(PX, s.height(PX, PZ), PZ), YW = -60, fw = V(Math.sin(YW / 57.3), 0, Math.cos(YW / 57.3)), nn = V(-fw.z, 0, fw.x).multiplyScalar(-1), loc = (l, n, up = 0) => { const q = P.clone().addScaledVector(fw, l).addScaledVector(nn, n); q.y = s.height(q.x, q.z) + up; return q; };
+    // —— 胖马：一口气一口气地暗下去，一次比一次亮不起来。眼皮一沉一沉
+    const g = kf(t, [[-1, 0.14], [0.1, 0.40, 'io'], [1.15, 0.15, 'io'], [1.95, 0.32, 'io'], [2.75, 0.06, 'io'], [3.25, 0.06, 'lin'], [4.5, 0.26, 'io'], [5.9, 0.08, 'io'], [7.0, 0.19, 'io'], [8.6, 0.05, 'io']]), lid = kf(t, [[-1, 0.62], [0.3, 0.86, 'io'], [0.9, 0.60, 'io'], [1.7, 0.94, 'io'], [2.4, 0.72, 'io'], [3.2, 1, 'io']]);
+    const m = c.actor('pangma').scale(0.80).at(P).face(YW).pose('lie').pose('sleep').pose({ neck: [74 + 2 * g, 6, 8], head: [-30, 8, 6] }).alive({ blink: 0 }).mood('疲倦').expr({ lid }).pulse(t, 0.42, 0.0, 13, 2.2); m.u('uGlow', g); m.glowK = g; m.ground(s.height, { shade: 0.9, glow: 0.5 }).lamp(c, 0, 0.9);
+    // —— 一大家子：l 沿着马身（正 = 马头那边），n 离脊梁多远（正 = 镜头这边）。各抖各的，抖一阵就往里拱一下
+    const face = (l, n, d = 0) => (Math.atan2(nn.x * Math.sign(n), nn.z * Math.sign(n)) * 57.3) + d, fill = at(t, 1.62, 2.10, 'io'), hop = 0.07 * Math.sin(Math.PI * clamp((t - 1.62) / 0.48));
+    c.fx('houqun', { frost: 0.45, list: [
+      [-0.16, 0.56, 'cuddle', 1.00, -14], [-0.10, 0.86, 'hug', 0.58, -16], [-0.56, 0.60, 'hug', 0.88, 10], [-0.42, 0.92, 'nod', 0.64, 12], // 镜头这边，背靠着马肚子、脸朝外：大的搂着小的
+      [-0.92, 0.40, 'hug', 0.74, 34], [-1.02, 0.02, 'cuddle', 0.92, 62], [-1.22, 0.34, 'hug', 0.60, 30], // 屁股后头
+      [lerp(-0.46, 0.0, fill), -0.52, fill > 0.02 && fill < 0.98 ? 'squat' : 'hug', 1.0, 180 + 40 * Math.sin(Math.PI * fill), 0.10 + hop], [-0.82, -0.52, 'sit', 0.96, 186, 0.06], [0.42, -0.60, 'hug', 0.90, 170, 0.04], // 背后：越过马背看得见脸
+    ].map(([l, n, clip, scale, d, up = 0], i) => { const q = Math.max(0, Math.sin(t * (0.9 + 0.13 * i) + i * 2.1)) ** 6; return { pos: loc(l, n * (1 - 0.07 * q), up).toArray(), yaw: Math.abs(d) > 90 ? face(l, 1, d - 180) : face(l, 1, d), clip, scale, phase: hash(i + 2), rate: 0.8 + 0.5 * hash(i * 3 + 1), tilt: [6 + 5 * q, 5 * (hash(i + 9) - 0.5)] }; }) });
+    // —— 小猴
+    const K0 = loc(0.02, -0.56), Ka = loc(0.98, -0.80), K1 = loc(1.72, -0.10), wk0 = at(t, 1.35, 2.30, 'io'), PT = path([K0, Ka, K1]), K = PT(wk0), G = s.height(K.x, K.z); K.y = G;
+    const x = kid(c).at(K).floor(G), pat = Math.max(0, Math.sin((t - 0.62) * 13)) * win(t, 0.62, 1.12, 0.08), stand = at(t, 1.25, 1.5), hug = at(t, 2.05, 2.6, 'io'), look = at(t, L.at - 0.62, L.at - 0.10, 'io'), dn = at(t, 6.46, 7.05, 'io'), M0 = 7.20, st = clamp((t - M0) / 0.60), sh = smooth(st), sq = at(t, 7.95, 9.0, 'io'), wait = at(t, L.end + 0.1, L.end + 0.5);
+    const yawW = Math.atan2(K1.x - Ka.x, K1.z - Ka.z) * 57.3, yaw = kf(t, [[1.20, face(0, 1)], [1.55, yawW - 20, 'io'], [1.95, yawW, 'lin'], [2.40, 24, 'io']]), lip = win(t, L.at - 0.24, L.at - 0.03, 0.05, 0.05), ear1 = at(t, 5.20, 5.52, 'io'), ear2 = at(t, 5.84, 6.10, 'io');
+    x.turn(yaw).pose('houStand').mood('冷').lean([26 * (1 - stand), 0, 0]).spine([20 * (1 - stand), 0, 0], 1 - stand);
+    if (t > 1.25 && t < 2.4) x.gait('walk', wk0 * 1.95, { crouch: -0.10 }, win(t, 1.40, 2.22, 0.12, 0.14));
+    for (const h of 'LR') { const e = h === 'L' ? 1 : -1; if (stand < 1) x.arm(h, { p: loc(0.02 + 0.17 * e, -0.06 - 0.06 * at(t, 0.1, 0.6), 0.76 - 0.05 * pat), space: 'world', pole: [1, -0.2, 0], fingers: [0, -0.35, 0.9], palm: [0, -1, -0.2], hand: 'relax' }, 1 - stand); }
+    // 抱住自己：两手各抓着另一边的胳膊，肩膀耸到耳朵边，尾巴绕到脚前头
+    x.arm('L', { p: [-0.30, -0.16, 0.40], pole: [1, -0.55, 0.1], fingers: [-0.9, 0.42, -0.1], palm: [-0.15, -0.1, -1], hand: 'relax' }, hug).arm('R', { p: [-0.30, -0.27, 0.48], pole: [1, -0.55, 0.1], fingers: [-0.9, 0.34, -0.1], palm: [-0.15, -0.1, -1], hand: 'relax' }, hug).pose({ clavL: [24, 16], clavR: [24, 16], tail: { lift: -46, curl: 150, side: 118, wave: 0.1 } }, hug);
+    if (hug > 0) {
+      x.leg('L', { p: [0.03, 0, 0.02], pole: [0.3, 0, 1], foot: [0, 12] }, hug).leg('R', { p: [lerp(0.04, 0.40, sh), 0.10 * Math.sin(Math.PI * st), lerp(0.05, 0.14, sh)], pole: [0.3 + 0.4 * sh, 0, 1], foot: [10 * Math.sin(Math.PI * st), 14 + 22 * sh] }, hug);
+      x.hips([lerp(0.03, 0.10, at(t, M0 - 0.25, M0)) + 0.05 * sh, -0.13 - 0.50 * sq, -0.05 - 0.10 * sq], hug).lean([8 + 14 * sq, 2 * (1 - sh), -3 + 5 * sh], hug).spine([16 + 12 * dn + 8 * sq, -4 * dn, 3], hug);
+    }
+    const e0 = V(K1.x, G + 0.84, K1.z), gone = V(K1.x - 0.04, G, K1.z + 0.16), sky = V(e0.x + 2.4, e0.y + 2.4, e0.z + 2.5);
+    x.gaze(loc(0.1, 0.05, 0.7), 0.9 * (1 - stand)).gaze([e0.x + 1.5, e0.y - 0.1, e0.z + 2], at(t, 1.9, 2.3) * (1 - look)).gaze(sky, look * (1 - dn)).gaze(gone, dn, { head: 0.55 });
+    x.head({ yaw: 1.2 * wob(t * 0.5, 5) + 13 * ear1 * (1 - dn) + 7 * ear2 * (1 - dn), roll: 1.2 * wob(t * 0.36, 11) + (13 * ear1 - 24 * ear2) * (1 - dn) }); // 猴子的耳朵长死在头上：转头，把一只耳朵朝天送过去，再换另一只
+    x.shiver(0.5 * (0.5 + 0.5 * hug) * (1 - 0.75 * win(t, L.at - 0.1, 6.4, 0.3)) * (1 - 0.6 * dn));
+    x.mood('盼', 0.65 * look * (1 - dn)).expr({ browIn: 0.75 * hug, smile: -0.32 * hug, blink: Math.max(blink(t, 2.42, 0.2), blink(t, L.end + 0.75, 0.2), blink(t, 6.2, 0.22), blink(t, 7.02, 0.16), blink(t, 8.7, 0.3)) }); c.say(x, '小猴'); if (lip > 0) x.expr({ open: 0.05 + 0.05 * Math.sin(t * 60) * lip, smile: -0.35 * lip }); if (wait > 0 && dn < 1) x.expr({ open: 0.07 * wait * (1 - dn) });
+    x.u('uPale', 0xb88654); // 肚子上那片浅黄在蓝光里像穿了件小背心：压成毛色
+    // 草毯：他够得着的那一角先是翘着的，拍下去就服帖了
+    c.fx('tanzi', { over: { c: P.toArray(), r: [0.50, 0.74, 0.66], yaw: YW }, size: [1.30, 1.0], shift: [lerp(-0.16, -0.02, at(t, 0.0, 0.7, 'io')) + 0.012 * pat, -0.16], lift: lerp(0.10, 0.05, at(t, 0.3, 1.05)), k: 1, frost: 0.45 });
+    // —— 镜头：贴着雪地靠过去，3.2 秒到胸像，5 秒脸占半个画面，停住陪他等；他一低头，跟着往下
+    const FV = 22, hh = kf(t, [[-0.4, 2.35], [1.3, 2.15, 'lin'], [3.2, 1.10, 'io'], [5.0, 0.72, 'out'], [6.5, 0.70, 'lin'], [7.7, 1.02, 'io'], [9.2, 0.98, 'lin']]), d = hh / (2 * Math.tan((FV * Math.PI) / 360)), az = kf(t, [[-0.4, 16], [1.3, 17, 'lin'], [3.2, 24, 'io'], [9.2, 27, 'lin']]) / 57.3, cy = kf(t, [[-0.4, 0.62], [1.3, 0.60, 'lin'], [3.2, 0.74, 'io'], [5.0, 0.83, 'out'], [6.5, 0.83, 'lin'], [7.7, 0.36, 'io'], [9.2, 0.34, 'lin']]), off = kf(t, [[-0.4, 1.45], [1.3, 1.25, 'lin'], [3.2, 0.42, 'io'], [5.0, 0.27, 'out'], [6.5, 0.26, 'lin'], [7.7, 0.28, 'io'], [9.2, 0.22, 'lin']]), el = kf(t, [[-0.4, 0.13], [3.2, 0.02, 'io'], [6.5, -0.02, 'lin'], [7.7, 0.05, 'io']]);
+    const G1 = s.height(K1.x, K1.z), LK = V(K1.x + off * Math.cos(az), G1 + cy, K1.z - off * Math.sin(az)); c.cam([LK.x + Math.sin(az) * d * Math.cos(el), LK.y + d * Math.sin(el), LK.z + Math.cos(az) * d * Math.cos(el)], LK, FV); c.clip(0.5, 900);
+    if (t < 1.9) c.focus(loc(0.4, 0), 0.25); else c.focus(x.point('eye'), 0.45); c.shadow([P.x - 0.7 * at(t, 1.8, 3), P.y + 0.4, P.z + 0.2], 1.9);
+    // —— 光：同一个夜。背后一道冷边；马肚子那点光从右边扫到他半张脸上，跟着马的呼吸一明一暗
+    night(c, { at: [x], deep: [0.2, 0, -1], right: [1, 0, 0.2], lights: [1], face: 0, lv: 1.1, hero: 0 });
+    const q0 = 1 - at(t, 1.5, 1.95), q1 = at(t, 1.95, 2.5), Q = loc(-0.35, 1.9, 0.75); if (q0 > 0) c.light(2, Q, 0xa8ccff, (1.1 + 0.8 * g) * q0, 3.4); else c.light(2, [K1.x + 0.75, G1 + 0.72, K1.z + 0.55], 0xa8d4ff, (0.45 + 1.3 * g) * q1, 2.6);
   },
   // 6-5 动作单（10.5 秒，五个机位）
   // 0.00 悟空站在殿中央，低机位仰拍；0.28 眼睛先起、头跟着抬，说“这些灯”
