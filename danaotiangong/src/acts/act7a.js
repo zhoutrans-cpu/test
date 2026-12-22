@@ -107,7 +107,7 @@ export default {
   '7-1': (t, u, c) => {
     const a = c.line(0), b = c.line(1), d = c.line(2), T1 = b.end + 0.38, T2 = c.dur - 1.3, OUT = T2 + 0.55, sh = t < T1 ? 0 : t < T2 ? 1 : 2, say = loud(c, '如来');
     const s = c.set('lingxiao', { broken: 1, flow: 1, seatLamp: 0, dark: 1, cut: 1, roof: sh === 2 ? 1 : 0, lantern: 0, shards: sh === 2 ? 1 : 0, tree: sh ? 0 : 1 - at(t, 0.3, a.end), treeK: sh ? 0 : 1 - at(t, 0.3, b.at), home: sh ? 0 : 1 - at(t, 0.3, b.at), skyRot: SKY[sh],
-      zhi: sh === 2 ? 0 : 1, zhiAt: sh === 1 ? { d: [SIT, 0, 0], yaw: -0.62 } : null, tao: sh === 2 ? null : { cone: sh ? 0.3 : 0.4 * (1 - at(t, 1.7, 2.9)), p: [0.58 + (sh ? SIT : 0), 3.98, -22.83] } }), A = s.anchors, W = A.sill; c.post({ ca: 0 }); // 满画面的星：不要边缘色散，一颗就是一颗
+      zhi: sh === 2 ? 0 : 1, zhiAt: sh === 1 ? { d: [SIT, 0, 0], yaw: -0.62 } : null, tao: sh === 2 ? null : { cone: sh ? 0.3 : 0, p: [0.58 + (sh ? SIT : 0), 3.98, -22.83] } }), A = s.anchors, W = A.sill; c.post({ ca: 0 }); // 满画面的星：不要边缘色散，一颗就是一颗
     const swing = 1 - at(t, a.at + 0.05, a.at + 0.55) + 0.25 * at(t, b.end + 0.1, b.end + 0.7);
     if (sh < 2) {
       const w = sitSill(wu(c), W, W.x + (sh ? SIT : 0), { t, yaw: sh ? 10 : 0, bow: sh ? 1 : 0, hand: sh ? [0.25, 0.25] : [0.29, 0.30] }), up = at(t, d.at + 0.55, d.end + 0.1); // 两手撑着窗沿
@@ -121,7 +121,7 @@ export default {
       } else { const h = w.point('head').clone(); c.light(0, h.clone().add(V(-0.7, 0.30, -0.6)), 0xe6b468, 5, 1.5); c.light(2, h.add(V(0.5, 0.35, -0.55)), 0xe6b468, 2.5, 1.2); } // 如来的光给他勾一圈暗金
     }
     c.key({ int: sh === 2 ? 0.05 : 0.12 }); c.shadow(sh ? [0, 3, -21] : [0, 2.8, -22.2], sh ? 4 : 1.5); c.fill({ dir: [-0.4, 0.5, 1], col: 0x7f9ad8, int: sh === 2 ? 0.42 : 0.30 });
-    // 散星以脸为心、往外渐稀（soft），一颗颗离开：原先那只星盒子的棱正好竖在他脸前。4 秒往后是原样
+    // 散星以脸为心、往外渐稀（soft），一颗颗离开：原先那只星盒子的棱正好竖在他脸前。头一段桃灯也不带光柱：灯在画外，只剩一条竖直的褐带子压在星上，又是一道直边。4 秒往后是原样
     if (sh === 0) { const form = kf(t, [[-1, 0.02], [a.at, 0.16, 'lin'], [b.at, 0.50, 'lin'], [T1, 0.80, 'lin']]); c.fx('rulai', { at: [-1500, 300, -880], scale: 1000, rot: [4, 60, 0], form, eyes: 0.25, k: 0.85, sky: 1, say: say * 1.2, soft: 1 - at(t, 3.55, 4.0, 'lin') }); }
     if (sh === 1) {
       const v = pullBack(kf(t, [[T1, 0.30], [d.end + 0.35, 0.462, 'io'], [c.dur, 0.466, 'lin']])), z = v.p[2], q = at(t, T1, d.end + 0.35); c.cam([v.p[0], v.p[1] + 1.1 * smooth((z + 9) / 12), z], v.l, v.fov); c.clip(0.3, 9000); c.rim({ col: COLD, int: 2.6, dir: [0.1, 0.5, -1], p: 2.0 });

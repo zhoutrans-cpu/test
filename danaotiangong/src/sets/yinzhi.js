@@ -51,7 +51,7 @@ defineSet('yinzhi', function* (stage) {
   yield;
   // —— 背光的山谷：两列石峰夹着路
   const GD = 66, gp = onRoad(GD), gy = yawAt(GD), gu = new THREE.Group(); gu.position.copy(gp); gu.rotation.y = gy; add(gu); const GM = { gold: 0.12, pig: 0.35, moss: 0.2, qing: 0x33506e, zhe: 0x3c4252 };
-  const pk = N.peaks({ list: [[-9.5, -16, 34, 6], [-8.2, -2, 27, 5], [-10.5, 12, 38, 7], [-15, 2, 52, 9], [9.2, -13, 30, 5.5], [8.6, 3, 25, 4.6], [11, 17, 41, 7], [16, -2, 56, 9], [-13, 30, 30, 6], [14, 34, 34, 6]].map(([x, z, H, R0], i) => ({ p: [x, -13, z], H, R: R0, yaw: i * 1.3, tone: 0.5 })), eye: [0, 0], lod: [60, 200], details: [1, 1, 1], variants: 3, look: GM, scale: 0.34 }); gu.add(pk.root);
+  const pk = N.peaks({ list: [[-9.5, -16, 34, 6], [-8.2, -2, 27, 5], [-10.5, 12, 38, 7], [-15, 2, 52, 9], [9.2, -13, 30, 5.5], [8.6, 3, 25, 4.6], [11, 17, 41, 7], [16, -2, 56, 9], [-24, 29, 30, 6] /* 原先在 -13，正骑在路上：俯视时路像被齐齐切断，露一道带豁口的直边 */, [14, 34, 34, 6]].map(([x, z, H, R0], i) => ({ p: [x, -13, z], H, R: R0, yaw: i * 1.3, tone: 0.5 })), eye: [0, 0], lod: [60, 200], details: [1, 1, 1], variants: 3, look: GM, scale: 0.34 }); gu.add(pk.root);
 
   yield;
   // —— 家：一座小青山，头顶一盏橘红的小太阳

@@ -255,7 +255,7 @@ export default {
     c.fx('a8b_hei', { p: STAR.clone().sub(Ep).multiplyScalar(1.15).add(Ep), r: 0.42 * tz * 1.15, k: at(t, 9.4, GONE) }); for (const [i, a, b] of [[1, -0.475, 0.015], [2, -0.415, 0.134], [3, -0.11, -0.42]]) c.fx('a8b_hei', { key: 'n' + i, p: scr(K1, a, b, 1500), r: 0.075 * 1500 * Math.tan(21 * D), k: 0.9 * at(t, 9.8, GONE) }); // 它身边清出一小片干净的黑，谁都看得见是哪一颗
 
     // —— 往前走：dd 是他们沿路走出去的米数。先是真的走，升高以后越走越快，走进天里；ft 只管迈步，远了还是一步一步走，腿不跟着飞
-    const GO = 8.62, walk = max(0, t - GO), ddAt = (x) => 1.25 * max(0, x - GO) + 330 * clamp((x - 9.2) / (GONE - 9.2)) ** 2.2, dd = ddAt(t), ft = 1.25 * walk, near = t < 10.0, y0 = O.y;
+    const GO = 8.62, walk = max(0, t - GO), ddAt = (x) => 1.25 * max(0, x - GO) + 330 * clamp((x - 9.2) / (GONE - 9.2)) ** 2.2, dd = ddAt(t), ft = 1.25 * walk, near = t < 10.15 /* 人小到十来个像素才收走 */, y0 = O.y;
     const w = bareHands(wk(c)), m = c.actor('tangseng'), h = c.actor('baima'), rd = A.yawAt(d0 + dd) / D, stand = at(t, 7.72, 8.22), B0 = tr(DARK.big[0], DARK.big[1]), Fw = V(sin(yw), 0, cos(yw)), Sd = A.onRoad(d0, 1).sub(O), along = (P) => d0 + P.clone().sub(O).dot(Fw), offs = (P) => P.clone().sub(O).dot(Sd);
     const M0 = tr(DARK.small0[0], DARK.small0[1]), M1 = tr(DARK.small[0] + 0.05, DARK.small[1]).addScaledVector(R, -0.15), dMv = M1.clone().sub(M0), hop1 = at(t, LIFT + 0.12, LIFT + 0.43), hop2 = at(t, LIFT + 0.43, LIFT + 0.74), M2 = M1.clone().addScaledVector(R, 0.16), floorAt = (P) => A.onRoad(along(P), offs(P)).y;
     const adv = 0.30 * at(t, -0.40, 0.12) + 0.30 * at(t, 0.52, 1.02) + 0.40 * at(t, STEP, TREAD + 0.22), M = walk > 0 ? A.onRoad(along(M2) + dd, offs(M2)) : M0.clone().addScaledVector(dMv, adv).addScaledVector(R, 0.08 * (hop1 + hop2)), B = walk > 0 ? A.onRoad(along(B0) + dd, offs(B0)) : B0.clone(); if (!walk) { M.y = floorAt(M); B.y = floorAt(B0); }
@@ -291,7 +291,7 @@ export default {
     }
     cold(0.8 * (1 - at(t, OPEN - 0.10, OPEN + 0.30)));
     // —— 眼睛的光：近处是两只弯弯的眼，远了是并排两粒，最后并成一粒，停在银枝末端的弯头上，颜色也褪成和别的星一样
-    const show = at(t, RISE + 0.9, RISE + 1.7), merge = at(t, 9.7, GONE), fade = at(t, 10.2, GONE + 0.3), bob = abs(sin(dd < 3 ? dd * 3 : (t - 8) * 6.5)) * (1 - at(t, GONE - 0.4, GONE)), road = A.onRoad(d0 + 1.2 + dd, 0.1).add(V(0, 1.25, 0)), eye = near ? w.point('eye').clone() : road, cp = V(...K1.p).lerp(V(...K0.p), 1 - k), sk = at(t, 9.7, GONE, 'io'), P = eye.clone().lerp(STAR, sk), D1 = P.distanceTo(cp), gv = giggle(t, GIG), ge = giggle.env(t, GIG);
+    const show = at(t, RISE + 0.9, RISE + 1.7), merge = at(t, 9.7, GONE), fade = at(t, 10.2, GONE + 0.3), bob = abs(sin(dd < 3 ? dd * 3 : (t - 8) * 6.5)) * (1 - at(t, GONE - 0.4, GONE)), road = A.onRoad(d0 + 1.2 + dd, 0.1).add(V(0, 1.25, 0)), eye = near ? w.point('eye').clone() : road, cp = V(...K1.p).lerp(V(...K0.p), 1 - k), sk = at(t, 9.95, GONE, 'io') /* 眼光先跟着人走，人小得看不清了才离开路面、往枝头那颗星去；早了会看见两粒光丢下人自己跑 */, P = eye.clone().lerp(STAR, sk), D1 = P.distanceTo(cp), gv = giggle(t, GIG), ge = giggle.env(t, GIG);
     const col = new THREE.Color(ORANGE).lerp(LC[4], fade).lerp(new THREE.Color(ORANGE_LIT), 0.95 * ge); if (show > 0) for (const i of [-1, 1]) c.fx('lidian', { key: 'y' + i, p: P.clone().addScaledVector(K1r, i * 0.0095 * D1 * (1 - merge) + 0.042 * D1 * gv).add(V(0, 0.010 * D1 * bob * at(t, 8.8, 9.5) + 0.018 * D1 * abs(gv), 0)), col, k: show * (merge > 0.98 && i > 0 ? 0 : 1) * lerp(1, 1.5, fade) * (1 - 0.30 * ge), px: lerp(13, 19, fade) * (1 + 0.6 * ge), top: k > 0.2 });
 
     c.hemi({ int: lerp(0.03, 0.4, lit) }); c.look({ env: { k: lerp(0.012, 0.05, lit) } }); // 两边的山压到几乎看不见，只剩人的边；镜头一起，山就让开

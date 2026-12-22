@@ -63,14 +63,14 @@ export function makeTianbing(stage, max = 1200) {
         if (q) { const v = q.dir || [1, 0], l = Math.hypot(v[0], v[1]) || 1, f = q.from || [pos[0], pos[2]], h = ((p[0] - f[0]) * v[0] + (p[2] - f[1]) * v[1]) / l, u = (T - (q.t0 || 0) - h / (q.speed || 6)) / 1.1; if (u > 0) { delete e.dist; e.clip = 'topple'; e.phase = clamp(u); e.rate = 0; const y2 = Math.atan2(v[0], v[1]) / D, dy = ((y2 - yaw + 540) % 360) - 180; if (Math.abs(dy) > 45 && Math.abs(dy) < 135) { e.clip = dy > 0 ? 'toppleSide' : 'toppleSideR'; e.yaw = dy > 0 ? y2 - 90 : y2 + 90; } else e.yaw = y2; } }
         put(i, e); }
     },
-    /** 人瀑：绕着竖直的柱子从 top 倾泻到 bottom。cleave：{ y 劈开的高度, az 迎面方位角, k } 以上两米起向两侧甩开、翻滚 */
+    /** 人瀑：绕着竖直的柱子从 top 倾泻到 bottom。cleave：{ y 劈开的高度, az 迎面方位角, k } 以上两米起向两侧甩开、翻滚。zheng:1 头朝上掉下来（缺省 0 头朝下俯冲）：看得清轮廓的距离上，成排倒挂的人偶瘆人 */
     pour(o, T) {
-      const { n = 700, pos = [0, 0, 0], top = 60, bottom = -30, r = [6, 14], speed = 26, arc = [-180, 180], cleave: q, scale = 1 } = o, H = top - bottom;
+      const { n = 700, pos = [0, 0, 0], top = 60, bottom = -30, r = [6, 14], speed = 26, arc = [-180, 180], cleave: q, scale = 1, zheng = 0 } = o, H = top - bottom;
       for (let i = 0; i < Math.min(n, crowd.max); i++) {
         const az = lerp(arc[0], arc[1], r01(i, 1)) * D, R0 = lerp(r[0], r[1], Math.sqrt(r01(i, 2))), v = speed * (.82 + .36 * r01(i, 3)); let y = bottom + ((((r01(i, 4) * H - v * T) % H) + H) % H), a = az, R = R0, mix = 0, roll = 0;
         if (q) { const qk = q.k ?? 1, da = Math.atan2(Math.sin(az - (q.az || 0) * D), Math.cos(az - (q.az || 0) * D)), w = q.width ?? .5, near = Math.exp(-((da / w) ** 2) * .5), h = clamp(((q.y + (q.lead ?? 5)) - y) / 16), sd = da >= 0 ? 1 : -1, push = qk * near * (1 - (1 - h) ** 2.4); a += sd * push * (w * 1.9 + .5 * r01(i, 7)); R += push * (3 + 7 * r01(i, 5)); mix = clamp(push * 3); roll = sd * push * 140; }
         const p = [pos[0] + Math.sin(a) * R, pos[1] + y, pos[2] + Math.cos(a) * R], sway = 8 * Math.sin(T * 2 + i);
-        put(i, { pos: p, yaw: a / D + 180 + 40 * (r01(i, 6) - .5), tilt: [sway, roll + sway * .6], scale: scale * (.96 + .08 * r01(i, 8)), clip: mix > .5 ? 'tumble' : 'dive', phase: r01(i, 9), rate: 1 });
+        put(i, { pos: p, yaw: a / D + 180 + 40 * (r01(i, 6) - .5), tilt: [sway + 180 * zheng * (mix > .5 ? 0 : 1), roll + sway * .6], scale: scale * (.96 + .08 * r01(i, 8)), clip: mix > .5 ? 'tumble' : 'dive', phase: r01(i, 9), rate: 1 });
       }
     },
     list(o) { (o.list || []).forEach((x, i) => put(i, x)); },
