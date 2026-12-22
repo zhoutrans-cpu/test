@@ -186,7 +186,7 @@ defineActor('tangseng', (stage) => {
     // 握竿时手掌朝向由竿子定，所以改写 p（顺带清掉姿势里写死的手指指向，两样一起给，手会错位）
     this.arm(to, { p: [0.05, -0.62, 0.62], pole: [1, -0.3, 0] }, near); if (near < 1) this.arm(from, { p: [0.14, -0.9, 0.1], pole: [0.8, 0, -0.9] });
     if (near < 1) { this.hold('gan', from, { mode: 'free', pos: b, dir: d, grip: g }); return near > 0 ? this.pose({ two: f }, near) : this; }
-    this.pose({ two: g }, 1 - smooth(move * 4)); return this.hold('gan', to, { mode: 'free', pos: b, dir: d, grip: f });
+    this.hand(from, 'grip', 1 - smooth(move * 8)); /* 送竿的手到这儿就松开、跟着身子走：再扶下去会被竿尾猛拽一把，袖子追不上，小臂就从袖子里戳出来 */ return this.hold('gan', to, { mode: 'free', pos: b, dir: d, grip: f });
   };
   /** 灯笼搁稳之后手松开：k 1→0。先摆成刚放下的样子取腕点，再慢慢让位给后面的姿势，手不会跳 */
   w.letGo = function (k, { at, yaw = 0, side = 'R' } = {}) {

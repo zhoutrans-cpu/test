@@ -22,6 +22,8 @@ const NIGHT = { key: { dir: [0.35, 0.6, -0.75], col: 0x9db8ea, int: 0.32 }, fill
 defineSet('yinzhi', function* (stage) {
   const t0 = performance.now(), root = new THREE.Group(), R = rng(31), add = (o) => { root.add(o.root || o); return o; };
   const sky = add(makeSky(stage, { top: 0x050816, mid: 0x0c1430, bot: 0x04050c, midH: 0.5, gain: 0.8, stars: 14000, starK: 1.25, seed: 21, nebK: 0.5, nebula: { seed: 14, c1: 0x24407c, c2: 0x54437a, c3: 0xdfe2ff, c4: 0x4a5674, base: 0x02030a, band: [0.62, 1, 0.35], width: 0.34, dust: 0.9, fill: 0.10, coreGlow: 0.04, cores: [[-0.8, 0.45, -1, 0.8, 0.5], [0.5, 0.0, -1, 0.5, 0.5]] } }));
+  // 高画质档比中档多出三千五百颗星，里头恰有两颗带十字芒的大星，正落在 8-8 末尾那颗星的左右，比它还抢眼。多出来的只许是小星
+  sky.root.traverse((o) => { const a = o.isPoints && o.geometry.attributes.s; if (a) for (let i = 10500; i < a.count; i++) if (a.getW(i) > 1) a.setW(i, 1); });
 
   yield;
   // —— 路：一根枝背压平的长枝
@@ -70,7 +72,6 @@ defineSet('yinzhi', function* (stage) {
   };
   const home = { '8-5': inCam(cams['8-5'], 130, 0.80, -0.06), '8-7': inCam(hui, 150, 0.66, -0.34), '8-8': inCam(cams['8-8'].c, 300, 0.47, -0.10) };
   const anchors = { rest: V(0, 0, 0), monk: onRoad(1.35, 0), stone: ST.clone().add(V(0, 0.36, 0)), wave: W7, gorge: gp, onRoad, yawAt, home, wukong8: onRoad(GD + 1.3, 0.55), monk8: onRoad(GD, -0.62) };
-  const CAST = []; root.traverse((o) => { if (o.castShadow && o !== stone.root && o.parent !== stone.root) CAST.push(o); }); let cast = 1;
   let st; const S0 = { night: 0, sun: 1, sunAt: '8-5', sunR: 1, stars: 1, lamps: 1, gorge: false, stone: true, breath: 0.5 };
   console.log(`# 构建 yinzhi ${(performance.now() - t0).toFixed(0)} ms`);
   return {
@@ -79,8 +80,7 @@ defineSet('yinzhi', function* (stage) {
     root, look: LOOK, NIGHT, anchors, cams, sky, sp,
     reset() { st = { ...S0 }; L.reset(); W.reset(); hl.reset(); hw.reset(); const u = bm.userData.u; u.uGlow.value = 1; u.uStar.value = 1; am.uniforms.uAura.value = 1; },
     set(o = {}, c) {
-      Object.assign(st, o); if (cast !== (st.cast ?? 1)) { cast = st.cast ?? 1; for (const q of CAST) q.castShadow = !!cast; } // cast 0：路和石壁不投影，只剩人的影子（取景框的边会把大影子齐齐切断）
-      if (st.night > 0) c?.look(NIGHT, st.night); const k = lerp(1, 0.07, clamp(st.night)) * (st.glow ?? 1); bm.userData.u.uGlow.value = k; am.uniforms.uAura.value = k * 0.9 * (st.halo ?? 1); /* halo：枝条外那圈柔光。它是朝着镜头的一条带子，镜头贴着路升到头顶时会拧出直边来（8-8），那几秒收掉 */ dustP.set({ k }); sky.u.uStarK.value = 1.25 * st.stars; sky.u.uNebK.value = lerp(0.5, 0.16, clamp(st.night)); sky.u.uGain.value = lerp(0.8, 0.4, clamp(st.night)); L.set({ k: st.lamps, breath: st.breath }); L.root.visible = W.root.visible = st.lamps > 0.01; W.set({ lit: st.lamps });
+      Object.assign(st, o); if (st.night > 0) c?.look(NIGHT, st.night); const k = lerp(1, 0.07, clamp(st.night)) * (st.glow ?? 1); bm.userData.u.uGlow.value = k; am.uniforms.uAura.value = k * 0.9 * (st.halo ?? 1); /* halo：枝条外那圈柔光。它是朝着镜头的一条带子，镜头贴着路升到头顶时会拧出直边来（8-8），那几秒收掉 */ dustP.set({ k }); sky.u.uStarK.value = 1.25 * st.stars; sky.u.uNebK.value = lerp(0.5, 0.16, clamp(st.night)); sky.u.uGain.value = lerp(0.8, 0.4, clamp(st.night)); L.set({ k: st.lamps, breath: st.breath }); L.root.visible = W.root.visible = st.lamps > 0.01; W.set({ lit: st.lamps });
       gu.visible = st.gorge; stone.root.visible = st.stone; const p = typeof st.sunAt === 'string' ? home[st.sunAt] : V(...(st.sunAt.isVector3 ? st.sunAt.toArray() : st.sunAt)); hm.visible = st.sun > 0; hm.position.copy(p); const q = (st.sunAt === '8-8' ? 26 : st.sunAt === '8-7' ? 4.2 : 3.4) * st.sunR; hm.scale.setScalar(q); // 太阳：中心不动（山顶上空 y=-.5 那一点），直径放大一半；8-8 俯瞰那次光晕本来就够，只放一点点
       const big = st.sunR > 4, ss = big ? 1.12 : 1.5; hl.root.scale.setScalar(ss); hl.root.position.y = 0.5 * (ss - 1); hl.set({ k: st.sun * 2.4, breath: 0.15, halo: big ? 1.0 : 1.35, cone: big ? 0.7 : 0.45, grain: 1 }); hw.set({ lit: st.sun, gain: 1.75, pool: 0.25 }); hc.material.uniforms.uK.value = st.sun; void smooth;
     },

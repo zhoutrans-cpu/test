@@ -31,15 +31,15 @@ defineFx('rulai', () => {
   vec3 mq=(p-vec3(0.,-.28,.40))*vec3(4.6,9.,3.); float mo=exp(-dot(mq,mq)); /* 离嘴多近 */
   float f=smoothstep(aR.x*.45,aR.x*.45+.55,uForm)*(1.-stay); vec3 q=lid(p,aB.w), h=vec3((aR.y-.5)*2.,(aR.z-.5)*1.15,-.25-aR.x*.9)*uSpread; float dt=uTime*uDrift*.006; h.xy+=vec2(sin(aR.x*40.+dt*3.),cos(aR.y*37.+dt*2.6))*.05*uSpread+vec2(dt*(.4+aR.w),0.);
   h.x=(fract(h.x/(2.*uSpread)+.5)-.5)*2.*uSpread; vec3 dr=vec3(vnoise(p*5.+uTime*.05),vnoise(p*5.+7.+uTime*.043),vnoise(p*5.+15.))-.5; q+=dr*(.010+.05*(1.-uForm))+aN*(.007+.006*aR.w);
-  float dim=1.; if(uSoft>0.){ /* 以脸为心撒：方向是一团高斯，外头掺两成更散的，边上再用噪声推歪；离脸轮廓越远走得越晚 */
+  float dim=1., sz=1.; if(uSoft>0.){ /* 以脸为心撒：方向是一团高斯，外头掺两成更散的，边上再用噪声推歪；离脸轮廓越远走得越晚 */
     float g=clamp((1.-uSoft-fract(aR.x*57.3+aR.y*23.1)*.7)/.3,0.,1.); dim=abs(g*2.-1.);
     if(g<.5){ vec3 cl=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz, c0=vec3(0.,-.05,.3), d0=c0-cl, up=normalize(transpose(mat3(modelMatrix))*vec3(0.,1.,0.)), rt=normalize(cross(d0,up)), u2=normalize(cross(rt,d0));
-      float r1=fract(aR.y*71.3+aR.x*13.7), r2=fract(aR.z*53.9+aR.w*17.1), r3=fract(aR.x*91.7+aR.z*37.3), rr=sqrt(-2.*log(1.-r1*.985)), an=r2*6.2832+dt*.4; vec2 o=rr*vec2(cos(an),sin(an))*vec2(.80,.56)*(r3>.80?2.1:1.); o+=(vec2(vnoise(vec3(o*1.9,3.)),vnoise(vec3(o*1.9,9.)))-.5)*.55;
-      h=cl+(d0+rt*o.x+u2*o.y)*(.80+.75*aR.x); dim*=1.-smoothstep(1.7,2.9,rr);
+      float r1=fract(aR.y*71.3+aR.x*13.7), r2=fract(aR.z*53.9+aR.w*17.1), r3=fract(aR.x*91.7+aR.z*37.3), rr=sqrt(-2.*log(1.-r1*.985)), an=r2*6.2832+dt*.4; vec2 o=rr*vec2(cos(an),sin(an))*vec2(.70,.56)*(r3>.80?2.1:1.); o+=(vec2(vnoise(vec3(o*1.3,3.)),vnoise(vec3(o*1.3,9.)))-.5)*.20;
+      h=cl+(d0+rt*o.x+u2*o.y)*(.80+.75*aR.x); dim*=.85*(1.-smoothstep(1.7,2.9,rr)); sz=.66;
       float od=.55*smoothstep(.1,2.4,length(o/vec2(.40,.56)))+.45*fract(r3*7.7+r1*3.3); od*=mix(1.,mix(.95,.60,smoothstep(-.05,.10,p.y)),aL); f=smoothstep(.17+od*.72,.17+od*.72+.15,uForm)*(1.-stay); } }
   float e=f*f*(3.-2.*f), ar=sin(f*3.1416); p=mix(h,q,e)+vec3(-h.y,h.x,0.)*ar*.10; 
   vec3 vw=normalize(cameraPosition-(modelMatrix*vec4(p,1.)).xyz), nw=normalize(mat3(modelMatrix)*aN); float nv=dot(nw,vw), lit=max(dot(normalize(aN),normalize(uLit)),0.); float face=smoothstep(-.02,.22,nv)*(.07+1.15*lit*lit+.5*pow(1.-clamp(nv,0.,1.),3.))*mix(.3,1.,aB.x)*mix(.5,1.5,smoothstep(.35,.7,aB.y)); face=mix(face,smoothstep(0.,.3,nv)*(.24+.4*lit),aL);
-  float tw=.72+.28*sin(uTime*(.7+2.*aR.z)+aR.y*60.), big=pow(aR.y,mix(16.,34.,aL)); size=mix(.0020+.0052*big,mix(.0011,.0015,aL)+.0050*big,e)*uS; k=tw*mix((.9+4.*big)*uSky*step(aR.z,.75-.45*(1.-stay)*uForm+.25),face*(.62+3.*big),e);
+  float tw=.72+.28*sin(uTime*(.7+2.*aR.z)+aR.y*60.), big=pow(aR.y,mix(16.,34.,aL)); size=mix(.0020+.0052*big,mix(.0011,.0015,aL)+.0050*big,e)*uS*mix(sz,1.,e); k=tw*mix((.9+4.*big)*uSky*step(aR.z,.75-.45*(1.-stay)*uForm+.25),face*(.62+3.*big),e);
   vec3 cool=mix(vec3(.45,.62,1.),vec3(1.,.86,.68),aR.x), gold=mix(vec3(.95,.50,.17),vec3(1.,.80,.46),aR.z*.6+big*.4); col=mix(cool,gold,max(e*uWarm,uWarm*.25*(1.-stay))); k*=1.-.75*smoothstep(-.6,-1.15,q.y)*e; k*=dim*(1.+uSay*mix(.9,.42+1.35*mo,e)); size*=1.+uSay*.18*mo*e;` });
   // 浮雕：几乎看不见的一层暗金，替脸挡住身后的星，也让星尘有个依托
   const fb = `vec3 n=normalize(vN), nw=normalize(vNW); float nv=clamp(dot(nw,vView),0.,1.), fr=pow(1.-nv,3.); float lit=max(dot(n,normalize(uLit)),0.), v=fbm3(vPos*3.+uTime*.02), v2=vnoise(vPos*22.+uTime*.05); float in_=smoothstep(.55,1.,uForm+ (v-.5)*.35)*uBody; float cv=smoothstep(.3,.72,vBake.y);

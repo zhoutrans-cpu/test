@@ -121,8 +121,8 @@ defineFx('a5_pai', () => {
 /** 5-5 开头两人身后：5-4 那一片深蓝的夜空和云雾，远远两艘倒船，虚着，只有一侧一线冷光。k 1..0 仰起头来就散掉 */
 defineFx('a5_ye', () => {
   const root = new THREE.Group(), m = fx({ add: false, fog: 0, fs: `vec2 q=vWPos.xy; float y=q.y/60.; float n=fbm2(q*vec2(.012,.026)+vec2(3.,uTime*.02)), n2=fbm2(q*vec2(.034,.060)+n*2.+7.); float mist=smoothstep(.30,.75,n*.62+n2*.42)*smoothstep(1.5,-.35,y); float glow=exp(-dot((q-vec2(8.,-22.))/vec2(82.,34.),(q-vec2(8.,-22.))/vec2(82.,34.)));
-    col=mix(vec3(.0085,.0145,.030),vec3(.030,.050,.090),smoothstep(1.2,-.7,y))+vec3(.050,.078,.128)*mist*(.45+.9*glow)+vec3(.030,.048,.080)*glow; a=1.; col*=uK; a*=uK;` }), M = mesh(new THREE.PlaneGeometry(1, 1), m, { cast: false, receive: false, cull: false, order: -2 }); M.scale.set(5200, 3200, 1); M.position.set(0, 200, -960); root.add(M);
-  const sM = shipMat(), geo = shipGeo(1).build(), boats = [[[9, -33, -600], 1.35, 13, 16], [[-86, -30, -640], 1.95, -20, -14]].map(([p, yaw, roll, pitch]) => { const b = mesh(geo, sM, { cast: false, receive: false, cull: false }); b.position.set(...p); b.rotation.set(pitch * DEG, yaw, roll * DEG, 'YXZ'); root.add(b); return b; }); sM.userData.u.uLampK.value = 0.25;
+    col=mix(vec3(.0060,.0125,.031),vec3(.020,.042,.094),smoothstep(1.2,-.7,y))+vec3(.031,.062,.126)*mist*(.42+.68*glow)+vec3(.018,.036,.074)*glow; a=1.; col*=uK; a*=uK;` }), M = mesh(new THREE.PlaneGeometry(1, 1), m, { cast: false, receive: false, cull: false, order: -2 }); M.scale.set(5200, 3200, 1); M.position.set(0, 200, -960); root.add(M);
+  const sM = shipMat({ surf: 's.emit+=vec3(.34,.50,.86)*pow(max(0.,dot(n,normalize(vec3(.86,.42,-.12)))),2.5)*.55;' }), geo = shipGeo(1).build(), boats = [[[9, -33, -600], 1.35, 13, 16], [[-86, -30, -640], 1.95, -20, -14]].map(([p, yaw, roll, pitch]) => { const b = mesh(geo, sM, { cast: false, receive: false, cull: false }); b.position.set(...p); b.rotation.set(pitch * DEG, yaw, roll * DEG, 'YXZ'); root.add(b); return b; }); sM.userData.u.uLampK.value = 0.25;
   return { root, set({ k = 1 }) { m.uniforms.uK.value = k; for (const b of boats) b.visible = k > 0.5; } };
 });
 /** 5-4 从龙头上震下来的几片刨花：卷着，打着旋落到他肩上，就停在那儿 */
@@ -205,7 +205,7 @@ function dance(t) {
   };
 }
 
-export default {
+const ACT = {
   // 5-1　让让（7.2 秒）　看哪里：船 → 哪吒的脸 → 他手指的那一头 → 右下角那个担着棍子的背影
   // 0.0–1.4   在舰阵深处倒着飞，船头一排排从身边掠过；哪吒背后的六条光影手臂“唰”地张开
   // 1.6       哪吒「站齐了！」扭头冲着身后吼，手臂一抡；吼完全阵船灯齐齐一亮（令旗声）
@@ -251,6 +251,7 @@ export default {
   // 5.75–6.95 沿着一根金线直升上去：视线从浪头滑到螺旋正中，一路压在船阵上，不看天
   // 6.95–8.60 顶视。满天船灯倒成一个大螺旋，正中的棍子尖上蹲着一只猴，托着腮，看
   '5-2': (t, u, c) => {
+    if (t < 0) return c.peek(ACT['5-1'], '5-1', 7.2 + t); // 切进来以前预滚的那一秒，照着 5-1 的收尾滚：飘带、翎子接得上，切点才看不出来
     const tk = 1.25, tf = 1.5, th = 2.2, tb = 2.5, tr = 2.78, h2 = 3.6, h3 = 4.02, wv = 4.32, K = V(3.1, 61.62, 145.0), top = at(t, 6.08, 6.95, 'io5'), pt = at(t, 6.0, 6.5), hi = t > 4.62;
     const e0 = at(t, 0.3, 0.8, 'io'), k0 = 1 - at(t, 0.12, 0.5, 'io'), t1 = 7.2 + t, B0 = c.film.shots.find((x) => x.id === '5-1')?.lines?.[1] || { at: 5.1, dur: 1.4 }, bEnd = B0.at + (B0.dur ?? 1.4); // 第一格就是 5-1 的最后一格：同一个机位、站姿、光；e0 光和镜头走开，k0 他的身子放开，t1 接着 5-1 往下数的秒数
     const W = t < wv ? -1e4 : thru(t, [[wv, 102], [4.75, 250], [6.0, 1120], [7.0, 2500], [9, 3500]]);
@@ -292,7 +293,7 @@ export default {
       w.def.props.staff.userData.set({ gold: 0.95 * grow, flow: 0.8 * grow });
       if (grow > 0.02) c.fx('emitter', { key: 'jian', pos: t < tf ? K : tip, sprite: 'glow', n: 2, exact: true, area: 0.01, speed: [0, 0], size: [0.55, 0.7], grow: [1, 1, 1], life: [2, 3], fade: [0.3, 0.3], colors: [0xffffff, 0xfff0c8, 0xf2d890], int: 2.6 * grow * (t < tk ? at(t, tk - 0.1, tk) : 1) });
       w.tail({ lift: 30, curl: 120, side: 40 }, 0.4).tail({ lift: -8, curl: 62, side: 62 - 105 * at(t1, bEnd + 0.1, 7.6) }, 0.95 * k0); cloud(c, WK, lerp(1, 0.85, e0)); { const hp = heart(c, w, lerp(1.2, 1, e0), lerp(0.5, 0.4, e0)).clone(); if (e0 < 1) c.fx('emitter', { key: 'lou', pos: hp.add(V(0, -0.02, -0.1)), sprite: 'glow', n: 2, exact: true, area: 0.01, speed: [0, 0], size: [1.35, 1.5], grow: [1, 1, 1], life: [2, 3], fade: [0.3, 0.3], colors: [0xfff6e0, 0xfff0cc, 0xf6e2a8], int: 0.55 * (1 - e0) }); }
-      const near = nk ** 3 * (t < tf ? 1 - 0.6 * ho : 0); c.wind(0.5, 0.4, 9 * near, 1 + 3 * near); if (e0 < 0.5) c.light(0, V(WK.x - 2.4, WK.y + 1.9, WK.z + 3.0), 0xb8ccf4, 9 * (1 - 2 * e0), 8); else c.light(0, np.clone().add(V(-0.6, 0.2, 1.4)), 0xfff0d0, 34 * near * (2 * e0 - 1), 14);
+      const near = nk ** 3 * (t < tf ? 1 - 0.6 * ho : 0); c.wind(lerp(1, 0.5, e0), 0.4 * e0, lerp(0.3, 0, e0) + 9 * near, 1 + 3 * near); /* 起头还是 5-1 那阵风 */ if (e0 < 0.5) c.light(0, V(WK.x - 2.4, WK.y + 1.9, WK.z + 3.0), 0xb8ccf4, 9 * (1 - 2 * e0), 8); else c.light(0, np.clone().add(V(-0.6, 0.2, 1.4)), 0xfff0d0, 34 * near * (2 * e0 - 1), 14);
       c.light(1, V(WK.x + lerp(1.0, -1.5, e0), WK.y + lerp(1.9, 2.2, e0), WK.z + lerp(-1.3, 1.0, e0)), 0xdfeaff, lerp(24, 7, e0), 6); c.light(2, V(lerp(WK.x + lerp(-1.1, 1.4, e0), 3.3, grow), WK.y + lerp(1.5, 1.9, e0), lerp(WK.z + lerp(-0.9, 0.6, e0), 148, grow)), 0xf6edd4, lerp(14, 6, e0), lerp(5, 6, e0));
     }
     // —— 碰上的那几下
@@ -360,7 +361,7 @@ export default {
   '5-4': (t, u, c) => {
     const A = c.line(0), ts = 1.8, x = t - ts, sk = A.at + 0.77, dn = at(t, sk, sk + 0.17, 'in') * (1 - at(t, sk + 0.42, sk + 1.0, 'back')), sink = (x > 0 ? 0.8 * Math.exp(-x * 5) * Math.sin(Math.min(x * 9, Math.PI)) : 0) + 2.5 * dn + 0.06 * wob(t * 3.1, 7) * at(x, 0.5, 1.2);
     const lean = kf(t, [[0.7, 0], [ts, REST, 'in3']]) + 0.15 * sink, th = lean * DEG, F = x < 0 ? V(...FINGER) : V(FINGER[0], LAST[1] + BEAK[1] * Math.cos(th) - BEAK[2] * Math.sin(th), LAST[2] + BEAK[2] * Math.cos(th) + BEAK[1] * Math.sin(th)), Q = V(...PIER), hush = at(t, ts - 0.05, ts + 0.7); // sink：下颌比顶住的那一刻低了几寸（1 = 五厘米），手跟着它走
-    moon(c.set('jianzhen', { hero: [LAST[0] + CHIN[0], LAST[1] + CHIN[1], LAST[2] + CHIN[2]], bare: true, heroLean: lean, heroLamp: lerp(0.24, 0.08, at(t, 2.4, 3.8)), heroDir: [0, 1], pier: true, hook: [-1.6, 6.6, 5.6], layers: [0, 6], front: 0, kind: 'plane', dir: [0, 1], center: [0, 0], W: kf(t, [[-0.5, -330], [1.45, 10, 'lin'], [6, 700, 'lin']]), width: 80, trail: 16, ang: 62, lamp: lerp(1, 0.3, hush), dull: lerp(0.3, 0.8, hush), flash: 2.4 * (1 - hush), after: 0.35, swing: x < 0 ? [-lean * 0.35, 0] : [26 * Math.exp(-x * 0.75) * Math.cos(x * 4.2) - REST * 0.35 * Math.exp(-x * 4), 7 * Math.exp(-x * 0.6) * Math.sin(x * 3.3)] }), lerp(0.8, 0.5, hush));
+    moon(c.set('jianzhen', { hero: [LAST[0] + CHIN[0], LAST[1] + CHIN[1], LAST[2] + CHIN[2]], bare: true, pierMatte: 0.75 * at(t, 3.25, Math.max(4.1, A.at + 0.1), 'io'), heroLean: lean, heroLamp: lerp(0.24, 0.08, at(t, 2.4, 3.8)), heroDir: [0, 1], pier: true, hook: [-1.6, 6.6, 5.6], layers: [0, 6], front: 0, kind: 'plane', dir: [0, 1], center: [0, 0], W: kf(t, [[-0.5, -330], [1.45, 10, 'lin'], [6, 700, 'lin']]), width: 80, trail: 16, ang: 62, lamp: lerp(1, 0.3, hush), dull: lerp(0.3, 0.8, hush), flash: 2.4 * (1 - hush), after: 0.35, swing: x < 0 ? [-lean * 0.35, 0] : [26 * Math.exp(-x * 0.75) * Math.cos(x * 4.2) - REST * 0.35 * Math.exp(-x * 4), 7 * Math.exp(-x * 0.6) * Math.sin(x * 3.3)] }), lerp(0.8, 0.5, hush));
     // 机位：越过船阵往后退 → 停在指尖前 → 沉到地面 → 慢慢摇上来
     const a = lean * DEG, KO = [0, 11.34, 14.93], head = V(LAST[0], LAST[1] + KO[1] * Math.cos(a) - KO[2] * Math.sin(a), LAST[2] + KO[2] * Math.cos(a) + KO[1] * Math.sin(a)); // head：龙头正中此刻在哪儿（精模船放大一倍半以后）
     const q = (x, y, z) => V(Q.x + x, Q.y + y, Q.z + z), hold = q(2.6, 0.2, 5.6), holdL = q(0.9, 2.5, -0.6), nearA = q(1.60, 0.98, 2.72), nearB = q(1.02, 1.40, 1.55), cr2 = kf(t, [[4.1, 0], [5.4, 0.12, 'lin'], [c.dur + 0.1, 1, 'io']]), nearL = q(0.12, 1.62, -0.05).lerp(q(0.31, 2.06, -0.05), cr2), k0 = at(t, 1.0, ts, 'io'), up = at(t, 3.25, Math.max(4.1, A.at + 0.1), 'io'), cr = at(t, ts, 3.6);
@@ -440,3 +441,4 @@ export default {
     c.shadow([0, 2.6, -18], 3); c.post({ sat: 1 + 0.3 * at(t, pf, pf + 0.4) });
   },
 };
+export default ACT;

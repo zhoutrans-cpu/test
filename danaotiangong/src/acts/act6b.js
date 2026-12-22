@@ -42,10 +42,10 @@ defineFx('a6_chang', () => {
   const m = mat({ color: 0x100e14, roughness: 0.62, rim: 1.1, side: THREE.DoubleSide, surf: 'float a=uv.x, v=uv.y, fr=min(a,1.-a); float bib=1.-smoothstep(.066,.070,fr); s.col=mix(s.col,vec3(.24,.035,.022),bib); float e=max((1.-smoothstep(.004,.007,abs(fr-.068))),smoothstep(.945,.952,v)*(1.-smoothstep(.985,.99,v))); float hw=smoothstep(.72,.60,abs(fract(v*7.+.5)-.5)*2.)*bib*step(.12,v)*step(v,.9); vec2 q=vec2(fr*15.,fract(v*7.)-.5); float ring=1.-smoothstep(.03,.06,abs(length(q)-.30)); e=max(e,ring*bib*.8*step(.10,v)*step(v,.93)); s.col=mix(s.col,vec3(.62,.42,.15),e*.85); s.metal=e*.75; s.rough=mix(s.rough,.36,e); float fold=.6+.4*sin(a*163.4); s.col*=mix(.75+.35*fold,1.,bib);' }), q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; q.frustumCulled = false;
   return { root: q, set({ p, h = 1.1, yaw = 0 }) { q.position.copy(p); q.rotation.y = yaw; q.scale.set(1, h, 1); } };
 });
-/** 家那个方向的黑：一大团没有星的地方，盖住远处的星与灯，边上化开。{ p, s:[半宽,半高], k } */
+/** 家那个方向的黑：一大团没有星的地方，盖住远处的星与灯，边上化开。{ p, s:[半宽,半高], k, flat 平铺在地上（脚底下那一小团接触影，同一份着色程序） } */
 defineFx('a6_hei', () => {
   const m = fx({ add: false, fs: 'vec2 q=vPos.xy; float d=length(q); float n=fbm3(vec3(q*1.6,3.))-.5; a=smoothstep(1.,.35,d+n*.55); col=vec3(.006,.008,.018);' }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; q.renderOrder = 8;
-  return { root: q, set({ p, s = [1, 1], k = 1 }) { q.position.set(...(p.isVector3 ? p.toArray() : p)); q.scale.set(s[0], s[1], 1); m.uniforms.uK.value = k; } };
+  return { root: q, set({ p, s = [1, 1], k = 1, flat = false }) { q.position.set(...(p.isVector3 ? p.toArray() : p)); q.rotation.x = flat ? -Math.PI / 2 : 0; q.scale.set(s[0], s[1], 1); m.uniforms.uK.value = k; } };
 });
 
 /** 小世界里的一扇窗：土墙、木框、两扇糊纸的格子窗。孩子的脸就在这儿拍特写，所以用受光的材质，桃光能在窗框和他脸上落下同一道影子。{ p, yaw, s, open 0–1 两扇窗推开, frost 0–1 霜 }；shut(q, d, out) 取窗板内侧一点（q ±1 左右，d 离合页多远），手推在那儿 */
@@ -204,6 +204,7 @@ export default {
       w.at(F.x, F.y, F.z).turn(258); idle(w, t, 0.4); if (sh === 1) { w.at(1.56, F.y, -7.16).face([1.22, 0, -8.3]).pose('squat').arm('R', { p: V(1.06, F.y + 0.44, -7.66), space: 'world', pole: [1, -0.6, 0], fingers: [-0.2, -0.5, 0.8], palm: [0, -1, -0.2], hand: 'point' }); } else w.lean([26 * bow, 0, 0]).hips([0, -0.10 * bow, -0.10 * bow]); w.gaze(A.seatLamp, 1 - at(t, 0.5, 0.95)).gaze(A.seatLamp, bow).gaze(y.point('head'), look); w.head({ roll: 7 * win(t, 0.7, L.end, 0.3) }); w.mood('平静').expr({ smile: 0.4 * win(t, 0.6, L.end, 0.25), brow: 0.25, squint: 0.3 * at(t, L.end, L.end + 0.4), blink: Math.max(blink(t, 0.55), blink(t, L.end + 0.1, 0.22)) }); c.say(w, '悟空');
       if (sh >= 2) { w.at(F.x + 1.15, F.y, F.z - 0.82); if (sh === 2) w.turn(18); } // 人家要起身，他往后让开半步；这一侧的袍摆也收进来一截（见上面 y.shou），两只靴子才踩在砖上
       if (sh === 3) w.face([A.seatLamp.x, 0, A.seatLamp.z]);
+      if (sh === 2) for (const f of 'LR') { const a = w.point('foot' + f).clone().lerp(w.point('toe' + f), 0.55); a.y = F.y + 0.006; c.fx('a6_hei', { key: 'jiao' + f, p: a, s: [0.15, 0.12], k: 0.42, flat: true }); } // 殿里四面都亮，靴子底下没有影子就像浮着
     } else pitchUp(c, w, { t, F, cD, thr });
     // —— 棍出手以后
     if (t >= thr) { const P = clamp((t - thr) / (hitT - thr)), a = V(F.x + 0.20, F.y + 1.75, F.z + 0.72), b = V(0, 27, -5.5), d = b.clone().sub(a).normalize(), len = lerp(3.3, 8, P), m = a.clone().lerp(b, P ** 1.25); if (t > hitT) m.addScaledVector(d, (t - hitT) * 70); if (t < hitT + 1.2) c.fx('ruyi', { from: m, to: m.clone().addScaledVector(d, len), thick: lerp(3.1, 6, P), flow: 1, gold: 1 }); }
@@ -237,7 +238,7 @@ export default {
     if (t < cC) {
       const s = c.set('lingxiao', { broken: 1, flow: lerp(0.06, 0.62, at(t, -0.4, 4.2, 'lin')), big: at(t, -0.3, 2.9, 'lin'), roof: 0, shards: t < cB ? 1 : 0, lantern: 1.1, dark: 0.55 * at(t, 1.6, 3), seatLamp: 1 - at(t, -0.2, 0.3), cut: 1, tree: 0.4, lampK: 1.4 }), A = s.anchors, q = s.cams['6-7'], F = A.front; c.look(DUSKY); c.clip(0.1, 5000);
       if (t < cB) {
-        const w = wu(c).at(F.x + 0.35, F.y, F.z + 0.55).turn(14).he('ear', 1, [0.028, -0.020, -0.010]); /* 从这边看，桃核和耳朵之间露着一道缝，像脸上掉下来的零件：往耳后收 */ idle(w, t, 0.5); w.gaze([lerp(-2.5, 1.9, at(t, 0, 0.7)), 7.2, 0.2]).mood('平静').expr({ smile: lerp(0.15, 0.6, at(t, L.at, L.end)), browIn: 0.4, blink: blink(t, 0.45) }); c.say(w, '悟空');
+        const w = wu(c).at(F.x + 0.35, F.y, F.z + 0.55).turn(14).he('ear', 1, [0.028, -0.040, -0.030]); /* 从这边看，桃核悬在眼角外头，像脸上掉下来的零件：往耳窝里收，让耳朵边和鬓毛压住它半颗 */ idle(w, t, 0.5); w.gaze([lerp(-2.5, 1.9, at(t, 0, 0.7)), 7.2, 0.2]).mood('平静').expr({ smile: lerp(0.15, 0.6, at(t, L.at, L.end)), browIn: 0.4, blink: blink(t, 0.45) }); c.say(w, '悟空');
         w.arm('R', { p: [0.28, 0.30, 0.42], space: 'chest', pole: [1, -0.6, 0], fingers: [0.2, 1, 0.3], palm: [0.1, 0.3, 1], hand: 'open' }, at(t, L.at - 0.3, L.at + 0.25)); chang(c, zhan(c, s, 0.75, 0.45).arm('LR', { p: [0.16, -0.92, 0.10], pole: [1, -0.2, -0.6], fingers: [0, -1, 0.1], palm: [-1, 0, 0], hand: 'relax' }).curtain({ calm: 1, sway: 0.2 }).head({ pitch: -7 * at(t, 0.5, 1.4, 'io') }), A.throne.y); /* 站着，头比悟空的肩高出一截，也在抬头看灯走 */
         cv(c, mixCam({ p: [2.05, 2.85, -4.55], l: [1.16, 3.46, -6.55], fov: 34 }, { p: [1.98, 2.80, -4.65], l: [1.14, 3.56, -6.55], fov: 34 }, at(t, 0, cB, 'lin'))); c.focus(w.point('eye'), 0.5); c.shadow([F.x, 3.2, F.z], 3);
         // 灯河从身边挤过去：几盏近的，照着他的脸一明一暗
