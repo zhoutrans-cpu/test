@@ -8,7 +8,7 @@ const Sound = (() => {
 
   /** 必须由一次点击或按键触发，浏览器才许出声 */
   function start() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
+    if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; } // iPhone 切出去再回来，状态是 interrupted
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try { ctx = new AC({ latencyHint: 'interactive' }); } catch { return; }
     master = ctx.createGain(); master.gain.value = muted ? 0 : vol; comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 16; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.16;

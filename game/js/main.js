@@ -47,7 +47,8 @@
   }
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return; Sound.start(); const c = e.code; keys.add(c); // 选神通时也记着，选完还按着就接着走
-    if (state === 'pick') { if (UI.key(c)) e.preventDefault(); return; }
+    if (state === 'pick' || state === 'final') { if (UI.key(c)) e.preventDefault(); return; }
+    if (state === 'title' && c === 'Enter' && document.activeElement === document.body) { $('btnStart').click(); return; }
     if (c === 'KeyM') { toggleMute(); return; }
     if (state === 'intro' && !e.repeat) { introDone(); e.preventDefault(); return; }
     if (state === 'epilogue' && stateT > 3 && !e.repeat) { settle(); return; }

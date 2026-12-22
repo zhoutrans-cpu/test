@@ -142,7 +142,7 @@ const UI = (() => {
     $('repShare').replaceChildren(...rows.map(([k, v]) => { const s = D.SKILLS[k], i = el('i'); i.style.width = `${max(2, (v / top) * 100)}%`; return el('li', '', icon(s ? s.icon : SRC[k][1], 28), el('span', '', s ? (s.name.length > 5 ? s.name.slice(-3) : s.name) : SRC[k][0]), el('u', '', i), el('em', '', `${round((v / tot) * 100)}%`)); }));
     $('repNews').textContent = news || ''; let n = 0; const t0 = performance.now(), num = $('repKills'); num.textContent = '0'; (function roll() { n = min(1, (performance.now() - t0) / 900); num.textContent = comma(st.kills * (1 - (1 - n) ** 3)); if (n < 1) requestAnimationFrame(roll); })();
     shareText = st.won ? (st.spared ? `我在师驼岭打掉了 47,999 只小妖，放了最后一只。用时 ${clock(st.t)}，最狠一棒 ${st.best} 只。` : `师驼岭四万八千只小妖，一只不剩。用时 ${clock(st.t)}，最狠一棒 ${st.best} 只。`) : `我在师驼岭打掉了 ${comma(st.kills)} 只小妖，封号「${rank}」，最狠一棒 ${st.best} 只。还剩 ${comma(left)} 盏灯，谁来？`;
-    $('btnCopy').textContent = '复制战报'; show($('report')); $('report').scrollTop = 0; $('hud').hidden = true;
+    $('btnCopy').textContent = '复制战报'; show($('report')); $('report').scrollTop = 0; $('hud').hidden = true; setTimeout(() => { if (!$('report').hidden) $('btnAgain').focus({ preventScroll: true }); }, 1500); // 晚一点再给焦点，免得连按空格把战报按没了
   }
   /** 不让自动复制，就把话摊开、选中，请人动手 */
   function copy() { const ok = (y) => { $('btnCopy').textContent = y ? '复制好了' : '请手动复制'; if (!y) { const n = $('repNews'); n.textContent = shareText; getSelection().selectAllChildren(n); } }; try { navigator.clipboard.writeText(shareText).then(() => ok(true), () => ok(false)); } catch { ok(false); } }
@@ -152,6 +152,7 @@ const UI = (() => {
   /** 键盘在各个面板里的用法；吃掉了就返回 true */
   function key(code) {
     if (!$('pick').hidden) { const i = ['Digit1', 'Digit2', 'Digit3', 'Numpad1', 'Numpad2', 'Numpad3'].indexOf(code); if (i >= 0) { choose(i % 3); return true; } if (code === 'KeyR') { reroll(); return true; } const go = { ArrowLeft: -1, KeyA: -1, ArrowUp: -1, ArrowRight: 1, KeyD: 1, ArrowDown: 1 }[code]; if (go) { const c = [...$('cards').children], n = c.indexOf(document.activeElement); c[(n + go + c.length + (n < 0 && go < 0 ? 1 : 0)) % c.length].focus(); return true; } }
+    if (!$('final').hidden && /^(Arrow|Key[WASD]$)/.test(code)) { (document.activeElement === $('btnKill') ? $('btnSpare') : $('btnKill')).focus(); return true; }
     return false;
   }
   function init(cb, opt) {
