@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { defineSet } from '../engine/registry.js';
 import { makeSky } from '../engine/sky.js';
 import { clamp, smooth, at, V, rng, TAU } from '../lib/util.js';
-import { bakeSky, seaBall, seaDrops, iceRing, crownDrops } from './kit/shuiqiu.js';
+import { bakeSky, seaBall, seaDrops, iceRing, crownDrops, waterSheet } from './kit/shuiqiu.js';
 import { goldLine, climb, rushStaff } from './kit/jinxian.js';
 import * as D from './kit/shuidian.js';
 import './kit/pengshui.js';
@@ -36,7 +36,7 @@ function* buildInner(stage) {
   yield;
   add(D.reef(COLS.slice(0, 12).map(([x, z]) => [x, z, 3.0]), { n: 9, seed: 2 }));
   const lampAt = []; COLS.slice(0, 14).forEach(([x, z], i) => { const s = Math.sign(x), a = i * 2.1; lampAt.push({ p: [x - s * 2.1, 5.2 + (i * 37 % 5) * 1.2, z + 1.2], s: 0.8, yaw: s > 0 ? -1.2 : 1.2, tilt: 0.25 }, { p: [x + Math.cos(a) * 4.2, 0.15, z + Math.sin(a) * 4.2], s: 1.1, yaw: a, tilt: -0.35 }); });
-  lampAt.push({ p: [0.78, 3.12, 30], s: 0.62, yaw: 0, tilt: 0, roll: Math.PI, open: 0.95 }); // 2-1 悟空倒挂时脚勾着的那一盏（吊着，口朝下）
+  lampAt.push({ p: [0.78, 3.12, 30], s: 0.62, yaw: 0, tilt: 0, roll: Math.PI, open: 0.95, glowZ: -1.2 }); // 2-1 悟空倒挂时脚勾着的那一盏（吊着，口朝下）。光晕挪到他身后去：原来那片光正好切在他手臂上，伸出来的一截没被罩住，成了一块滑来滑去的深色补丁
   yield;
   const lamps = add(D.shellLamps(lampAt)); const J = []; for (let i = 0; i < 46; i++) { const a = i * 2.4, r = 9 + 44 * Math.sqrt((i + 0.5) / 46), x = Math.cos(a) * r, z = 14 + Math.sin(a) * r; if (Math.abs(x) < 4 && z > 26) continue; J.push({ p: [x, 6 + ((i * 53) % 29), z], s: 0.35 + 0.75 * ((i * 31) % 17) / 17, seed: ((i * 71) % 97) / 97 }); }
   yield;
@@ -78,7 +78,7 @@ defineSet('longgong', function* (stage) {
   const T0 = performance.now(), root = new THREE.Group(), out = new THREE.Group(); root.add(out);
   const sky = makeSky(stage, SKY); root.add(sky.root); const cube = bakeSky(stage, sky.root);
   yield;
-  const ball = seaBall(cube); ball.root.scale.setScalar(R); yield; const drops = seaDrops(cube, R), ring = (yield, iceRing()), PERCH = V(0, 7, 152), up = climb(), ENTRY = V(-0.2, 0.93, 0.31).normalize().multiplyScalar(R), crown = crownDrops(cube, ENTRY, R); up.root.visible = false; out.add(up.root, ring.floe, crown.root, ball.root, drops.root, ring.root);
+  const ball = seaBall(cube); ball.root.scale.setScalar(R); yield; const drops = seaDrops(cube, R), ring = (yield, iceRing()), PERCH = V(0, 7, 152), up = climb(), ENTRY = V(-0.2, 0.93, 0.31).normalize().multiplyScalar(R), crown = crownDrops(cube, ENTRY, R), veil = waterSheet(cube, { P: ENTRY, R }), swirl = waterSheet(cube, { kind: 'heal', R }); up.root.visible = false; out.add(up.root, ring.floe, crown.root, veil.root, swirl.root, ball.root, drops.root, ring.root);
   yield;
   const north = goldLine(), south = goldLine(), lance = goldLine(); out.add(north.root, south.root, lance.root);
   const inn = yield* buildInner(stage), near = (yield, buildNear(stage, cube)); root.add(inn.root, near.root);
@@ -119,12 +119,13 @@ defineSet('longgong', function* (stage) {
         const bub = at(f, 0, 0.14, 'io') * (1 - at(f, 0.2, 0.3)), lump = h > 0 ? (1 - grow) * 0.5 + 0.1 * smooth((1 - h) / 0.2) : at(f, 0.08, 0.36, 'in') * 0.75, brk = h > 0 ? (h > 0.42 ? 0 : 1) : Math.max(at(f, 0.17, 0.42, 'lin'), rg);
         ball.set({ t, amp: p.wave * (h > 0 ? 1 + 1.5 * (1 - h) : 1), lump, jig: p.jig, bub: bub > 0.002 ? [0.62, 0.38, 0.72, bub] : null, brk, pil: 0.021 * Math.max(p.pillar, 0.0001), pilK: p.pillar > 0.002 ? smooth(p.pillar * 4) : 0, haze: h > 0 ? grow : 1 });
         const Rb = R * Math.max(0.02, h > 0 ? 0.25 + 0.75 * grow : 1 - 0.12 * brk); ball.root.scale.setScalar(Rb); if (alive <= 0) ball.root.visible = false;
-        drops.set({ t, go: h > 0 || rg >= 1 ? 0 : at(f, 0.1, 1, 'lin'), heal: h > 0 ? clamp(h / 0.95) : 0, grow: h > 0 ? 1 : 1 - rg, wob: 0.02 + 0.16 * (1 - at(f, 0.2, 0.75)), ball: [0, 0, 0, R], cov: 0.09, drift: 1, org: O, tint: p.seaTint });
+        drops.set({ t, go: h > 0 || rg >= 1 ? 0 : at(f, 0.1, 1, 'lin'), heal: h > 0 ? clamp(h / 0.95) : 0, grow: h > 0 ? 1 : 1 - rg, wob: 0.02 + 0.16 * (1 - at(f, 0.2, 0.75)), ball: [0, 0, 0, R], cov: 0.09, drift: 1, org: O, tint: p.seaTint,
+          ...(h > 0 ? { clear: 1, stretch: 1.1, big: [4.2, 0.62], cov: 0.12, glow: [O[0], O[1], O[2], 420 * p.pillar], glowCol: 0xffe0a0, sea: [O[0], O[1], O[2], h > 0.42 ? R * (0.25 + 0.75 * grow) : 0] } : null) /* 归海：换成清水，沿着旋进去的方向拉长，越靠近金线越融进那几股水里 */ }); swirl.set({ t, heal: h, org: O, rb: Rb });
         ring.floe.visible = p.perch; ring.floe.position.set(O[0] + PERCH.x, O[1] + PERCH.y - 0.62, O[2] + PERCH.z);
         ring.set({ k: hr, melt: smooth((h - 0.08) / 0.5), t });
         const w = R * 0.021 * p.pillar, k = p.pillar > 0.002 ? p.beam : 0; const Rp = brk < 0.9 ? Rb : h > 0 ? 0 : R; north.set({ a: off([0, Rp * 0.985, 0]), b: off([0, R * 2.6, 0]), w, k, halo: 4, fade: [0.0, 0.92], speed: 3, sharp: 1 }); south.set({ a: off([0, -Rp * 0.985, 0]), b: off([0, -R * 2.6, 0]), w, k, halo: 4, fade: [0.0, 0.92], speed: 3, sharp: 1 });
         up.root.visible = !!p.climb; if (p.climb) up.set(p.climb);
-        crown.set({ t, go: p.splash, wob: 0.08, cov: 0.1, drift: 0, org: O });
+        crown.set({ t, go: p.splash, wob: 0.11, cov: 0.12, drift: 0, org: O, ball: [0, 0, 0, R], clear: 1, stretch: 1.0, sea: [O[0], O[1], O[2], R] }); veil.set({ t, go: p.splash, org: O });
         if (p.lance) lance.set({ tip: 1, ...p.lance, a: off(p.lance.a), b: off(p.lance.b) }); else lance.root.visible = false;
       }
     },

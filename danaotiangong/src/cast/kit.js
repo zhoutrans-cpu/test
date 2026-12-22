@@ -9,7 +9,7 @@
 //
 // 全身状态（所有材质都认，导演用 w.u('uCrack', .5) 一句话全身生效；0 时不花钱）：
 //   uChest 0..1 怀里那颗桃透出的白金光（uChestP 桃的位置，静止姿态坐标）  uCrack 0..1 石心裂纹的橘红光
-//   uDust 0..1 石粉   uFrost 0..1 落霜   uSoot 0..1 烟熏   uCheek 0..1 腮帮子透光（uCheekP 位置，uCheekC 颜色）
+//   uDust 0..1 石粉   uFrost 0..1 落霜   uSoot 0..1 烟熏   uCheek 0..1 腮帮子透光（uCheekP 位置，uCheekC 颜色）；写成负数 = 含着一小团柔光：峰值低、五厘米出头就收干净，近景里不盖口鼻（4-2 用）
 import * as THREE from 'three';
 import { mat } from '../engine/mat.js';
 import { fur } from '../engine/fur.js';
@@ -41,7 +41,7 @@ void bodyState(inout Surf s, vec3 p, vec3 wp, vec3 n, vec4 bk, float fur){
   if(uFrost>0.){ float d=smoothstep(.95-uFrost*.9,1.2-uFrost*.75,max(n.y,0.)*.75+vnoise(p*30.)*.35+vnoise(p*120.)*.2); s.col=mix(s.col,vec3(.72,.8,.9),d*.9); s.rough=mix(s.rough,.7,d); s.emit+=vec3(.03,.045,.06)*d*step(.93,vnoise(p*520.))*6.*lod(260.); }
   /* 怀里揣着的光：只在心口巴掌大一团。金属板自己几乎不亮（1 成），光从甲片缝、领口、护心镜边上漏出来；布和毛被它透亮，透出来的是自己的颜色，不是一片白 */
   if(uChest>0.){ vec3 q=p-uChestP; float d2=dot(q,q); float mt=smoothstep(.3,.7,s.metal), k=(exp(-d2*494.)*1.4+exp(-d2*60.)*.12)*mix(1.,.1+1.1*smoothstep(.72,.35,bk.x),mt); s.emit+=mix(vec3(1.,.9,.7),vec3(1.2,.95,.7),mt)*uChest*smoothstep(-.24,-.1,q.z)*k*mix(vec3(.06),vec3(.35),max(mt,fur))+mix(vec3(1.),vec3(1.,.9,.7),mt)*uChest*smoothstep(-.24,-.1,q.z)*k*.8*s.col/(max(max(s.col.r,s.col.g),max(s.col.b,.04))); }
-  if(uCheek>0.){ vec3 q=p-uCheekP; float d2=dot(q,q); s.emit+=uCheekC*uCheek*(exp(-d2*1500.)*1.6+exp(-d2*260.)*.35); }
+  if(uCheek>0.){ vec3 q=p-uCheekP; float d2=dot(q,q); s.emit+=uCheekC*uCheek*(exp(-d2*1500.)*1.6+exp(-d2*260.)*.35); } else if(uCheek<0.){ float d=1.-min(length(p-uCheekP)/.056,1.); s.emit-=uCheekC*uCheek*d*d*(3.-2.*d)*.62; }
   if(uCrack>0.){ vec2 k=crackLine(p); vec3 hc=vec3(1.,.195,.045); s.emit+=hc*uCrack*(k.x*5.*(1.-fur*.45)+k.y*(.5+fur*.35)); }
 }
 `;
@@ -134,7 +134,7 @@ export const eyeMat = (o = {}) => mat({
   ...(o.fin ? { fin: o.fin } : {}),
 });
 /** 眼睑：m1 = 睑缘的深色线（睫毛线）。color 与周围皮肤一致 */
-export const lidMat = (o = {}) => mat({ color: o.color ?? 0xdc9a80, roughness: 0.45, bake: true, sss: o.sss ?? 0x501408, uniforms: { uHair: C(o.line ?? 0x0c0504), ...stateU(o), ...o.uniforms }, decl: `uniform vec3 uHair;${o.decl || ''}${STATE}`, ...(o.vert ? { vert: o.vert, vdecl: o.vdecl } : {}), ...(o.rim !== undefined ? { rim: o.rim } : {}), surf: 's.col*=.94+.1*vnoise(p*160.); s.col=mix(s.col,uHair,bk.z*.85); ' + (o.lidArt || '') + 'bodyState(s,p,wp,n,bk,0.);' });
+export const lidMat = (o = {}) => mat({ color: o.color ?? 0xdc9a80, roughness: 0.45, bake: true, sss: o.sss ?? 0x501408, uniforms: { uHair: C(o.line ?? 0x0c0504), ...stateU(o), ...o.uniforms }, decl: `uniform vec3 uHair;${o.decl || ''}${STATE}`, ...(o.vert ? { vert: o.vert, vdecl: o.vdecl } : {}), ...(o.rim !== undefined ? { rim: o.rim } : {}), ...(o.fin ? { fin: o.fin } : {}), surf: 's.col*=.94+.1*vnoise(p*160.); s.col=mix(s.col,uHair,bk.z*.85); ' + (o.lidArt || '') + 'bodyState(s,p,wp,n,bk,0.);' });
 /** 舌、牙、口腔 */
 export const mouthMat = (c = 0xa03a34) => mat({ color: c, roughness: 0.3, bake: true, sss: 0x401008, surf: 's.col*=mix(.15,1.,bk.x);' });
 
@@ -171,19 +171,36 @@ export const gauzeMat = (o = {}) => mat({
 
 // —————————————————————————————————————————— 甲、金、玉、须发
 /**
+ * 锁子甲的环（etch:'suozi' 专用，只有它才编进着色器）。
+ * 花样按静止姿态的三个正面投影，环到哪儿都是圆的、一样大：绕身铺的话，肩头、腋下的面几乎是平躺的，环会抻成一条条。
+ * 各面朝哪边由几何的 uv 带进来——存的是静止姿态法线的 x、y（见 restNormalUv），不是贴图坐标。
+ * 凹凸只走解析梯度：原先按屏幕导数求，一个环只有七八个像素，坡又陡，2×2 一格的法线各朝各的，就是满身雪花点。
+ */
+const SUO = `vec4 suoR(vec2 p, float k){ vec4 o=vec4(0.); vec2 c=cos(6.2831853*vec2(p.x+p.y,p.x-p.y)); o.w=c.x+c.y; if(k<=0.) return o; float top=-1.;
+  for(int i=0;i<2;i++){ vec2 g=fract(p+.5*float(i))-.5; float r=length(g)+1e-4, d=(r-.385)/.112, t=max(1.-d*d,0.), h=t*t, u=h*(1.+2.*g.y*(i==0?1.:-1.)); /* 环比间距略大，一环穿一环、一排压一排 */ if(u>top){ top=u; o.xyz=vec3(h,g/r*(-4.*d*t/.112)); } } return o; }
+/* 出 h 环高，g 坡度，lo 环纹最粗的那一阶起伏（-2..2，孔心为正） */
+void suoW(vec3 p, vec2 e, float f, float k, out float h, out vec3 g, out float lo){ vec3 w=vec3(e,sqrt(max(1.-dot(e,e),0.))); w=pow(w,vec3(10.)); w/=w.x+w.y+w.z; h=0.; lo=0.; g=vec3(0.); vec3 q=p*f; vec4 a;
+  if(w.x>.02){ a=suoR(q.zy,k)*w.x; h+=a.x; g.zy+=a.yz; lo+=a.w; } if(w.y>.02){ a=suoR(q.xz,k)*w.y; h+=a.x; g.xz+=a.yz; lo+=a.w; } if(w.z>.02){ a=suoR(q.xy,k)*w.z; h+=a.x; g.xy+=a.yz; lo+=a.w; } g*=f; }`;
+/** 给锁子甲备料：换一份 uv 存静止姿态法线的 x、y，别的属性照旧共用（解码缓存里的那份不动） */
+export const restNormalUv = (geo) => { const g = new THREE.BufferGeometry(), N = geo.attributes.normal, U = new Float32Array(N.count * 2); for (let i = 0; i < N.count; i++) { U[i * 2] = N.getX(i); U[i * 2 + 1] = N.getY(i); } for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(geo.index); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; g.name = geo.name; return g; };
+/**
  * 金属甲胄。color 主金属色，trim 泥金边(m1)，inlay 嵌色(m2：珐琅、皮革)，rough，etch 花样 'none'|'lin'|'suozi'|'yun'，freq 每米格数，wear 0..1 磨损。
+ * suozi 要先用 restNormalUv(geo) 备料；一环在屏幕上不足四五个像素时，凹凸、明暗、镜面一起收干净，剩一片匀净的暗金。
  * 边棱自动磨亮、凹处积垢，所以几何要有倒角。mottle 0..1 表面斑驳（默认 1：旧铁；0：一块匀净的反光，适合二郎神这样擦得发亮的银甲）。
  */
 export const metalMat = (o = {}) => mat({
   color: o.color ?? 0xd9a441, metalness: 1, roughness: o.rough ?? 0.34, bake: o.bake ?? true, side: o.side ?? THREE.FrontSide, rim: o.rim ?? 1,
   uniforms: { uB: C(o.trim ?? 0xe8bc62), uC: C(o.inlay ?? 0x8f1f14), uE: V({ none: 0, lin: 1, suozi: 2, yun: 3 }[o.etch ?? 'none'], o.freq ?? 60, o.wear ?? 0.6, o.inlayRough ?? 0.35), uWrap: V(o.wrap ?? 1, o.uv ? 1 : 0, o.mottle ?? 1), ...stateU(o) },
-  decl: `uniform vec3 uB, uC; uniform vec4 uE; uniform vec3 uWrap;${STATE}`,
+  decl: `uniform vec3 uB, uC; uniform vec4 uE; uniform vec3 uWrap;${STATE}${o.etch === 'suozi' ? SUO : ''}`,
   surf: `vec2 m=uWrap.y>.5?uv:vec2(atan(p.x,p.z+1e-5)/6.2831853*uWrap.x,p.y); vec2 q=m*uE.y; float inl=smoothstep(.4,.6,bk.w), tr=smoothstep(.4,.6,bk.z), hh=0., ln=0.; int k=int(uE.x+.5);
-    if(k==1){ vec3 l=lin(q); hh=l.x*.0016; ln=l.y; } else if(k==2){ float z=suozi(q); hh=z*.0012; ln=1.-z; } else if(k==3){ float z=yunwen(q); hh=z*.0006; ln=z*.5; }
-    float lk=lod(uE.y*1.6)*(1.-tr)*(1.-inl); hh*=lk; ln*=lk; float wear=smoothstep(.56,.8,bk.y+(vnoise(p*60.)-.5)*.18*uWrap.z)*uE.z, dirt=1.-smoothstep(.2,.52,bk.y); float br=vnoise(p*vec3(260.,40.,260.))*lod(130.);
+    if(k==1){ vec3 l=lin(q); hh=l.x*.0016; ln=l.y; } else if(k==3){ float z=yunwen(q); hh=z*.0006; ln=z*.5; }
+    float lk=lod(uE.y*1.6)*(1.-tr)*(1.-inl); hh*=lk; ln*=lk; ${o.etch === 'suozi' ? `
+    /* 分三档收：一环十来个像素是真环；六七个像素起凹凸先没了，只留最粗一阶的淡淡明暗；到四个像素全收成平均值，进出不跳 */
+    float sz=uE.y*length(fwidth(p)), sk=1.-smoothstep(.10,.25,sz), sl=1.-smoothstep(.20,.35,sz), on=(1.-tr)*(1.-inl), sh=0., so=0.; vec3 sg=vec3(0.); if(sl>0.) suoW(p,uv,uE.y,sk,sh,sg,so); ln=mix(.56+.09*so*sl,1.-sh,sk)*on; s.g+=sg*(.00028*sk*on);
+    ` : ''}float wear=smoothstep(.56,.8,bk.y+(vnoise(p*60.)-.5)*.18*uWrap.z)*uE.z, dirt=1.-smoothstep(.2,.52,bk.y); float br=vnoise(p*vec3(260.,40.,260.))*lod(130.);
     vec3 c=mix(s.col,uB,tr); c*=mix(.97,.82+.3*vnoise(p*17.),uWrap.z); c*=mix(1.,.38,ln*.8); c=mix(c,c*1.35+.05,wear); c*=mix(1.,.34,dirt*.8)*mix(.4,1.,smoothstep(0.,.7,bk.x));
     float ro=mix(s.rough,.27,tr)+.14*br*uWrap.z+.16*dirt-.12*wear; vec3 ic=uC*(.8+.35*vnoise(p*50.)); ic=mix(ic,ic*1.4+.03,wear*.6)*mix(.5,1.,smoothstep(.1,.8,bk.x));
-    s.col=mix(c,ic,inl); s.metal=mix(1.,.06,inl); s.rough=mix(ro,uE.w,inl); s.h=hh+br*.00008*uWrap.z; s.rim=mix(1.,.8,inl); bodyState(s,p,wp,n,bk,0.);`,
+    s.col=mix(c,ic,inl); s.metal=mix(1.,.06,inl); s.rough=mix(ro,uE.w,inl); ${o.etch === 'suozi' ? 's.rough+=(.20-.12*sk)*on; s.ao=1.-.45*(1.-sh)*sk*on; /* 收掉的坡并进粗糙度，高光摊开、不起亮点 */ ' : ''}s.h=hh+br*.00008*uWrap.z; s.rim=mix(1.,.8,inl); bodyState(s,p,wp,n,bk,0.);`,
 });
 /** 须、眉、发、翎毛。color 根色，tip 梢色；gloss 高光；fray 0..1 毛片梢部裂成细丝（uv.x 的整数部分当每片的随机数）；band 0..1 雉鸡翎那样的横斑（bandCol，bandN 条） */
 export const hairMat = (o = {}) => mat({

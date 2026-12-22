@@ -225,13 +225,13 @@ defineSet('pianwei', function* (stage) {
   const sea = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), fx({ fog: 0, uniforms: { uG: { value: 0.36 } }, decl: 'uniform float uG;', fs: 'vec2 q=(vUv-.5)*vec2(4.,2.); float w=fbm3(vec3(q*vec2(1.1,2.2)+7.,uTime*.008)); float n=fbm3(vec3(q*vec2(1.5,3.6)+w*2.4+vec2(uTime*.006,0.),2.+uTime*.01)); float b=exp(-pow((q.y+.42-.22*sin(q.x*1.3+.6)-(w-.5)*.7)*1.9,2.)); vec3 qi=vec3(.040,.12,.42), lv=vec3(.035,.25,.21), pk=vec3(.24,.15,.27); col=mix(mix(qi,lv,smoothstep(.36,.68,w+.10*q.x)),pk,smoothstep(.52,.82,n)*.5)*b*(.25+1.5*n*n)*uG; col*=smoothstep(-1.9,-.2,q.x)*.75+.25; col*=smoothstep(2.,1.5,abs(q.x))*smoothstep(1.,.75,abs(q.y));' }))); sea.position.copy(inView(ref, 0, 0, 1000)); sea.scale.set(1000 * ref.k * 2.2 * 4, 1000 * ref.k * 4, 1); sea.renderOrder = -5;
   yield;
   // —— 家：一座小青山，头顶一颗橘红的小太阳。整部片子里它都在画面右下
-  const hs = add(homeSun()), hw = add(worlds({ items: [{ p: [0, 0, 0], s: 1, kind: 'shan', seed: 1, yaw: 0.3, tint: [1, 0.62, 0.36] }], detail: 1, smoke: false }));
+  const hs = add(homeSun()), hw = add(worlds({ items: [{ p: [0, 0, 0], s: 1, kind: 'jia', seed: 1, yaw: 0, tint: [1, 0.62, 0.36] }], detail: 1, smoke: false })); // 和第八幕远远望见的是同一座山
   if (tool()) console.log(`# 构建 pianwei ${(now() - t0).toFixed(0)} ms，灯 ${NL.length}+${FL.length}`);
   let first = true;
   return {
     root, look: E_LOOK, LX, sky, roadY: (x) => sp.at(uOf(x)).y,
     reset() { const u = bm.userData.u; u.uGlow.value = 0.62; u.uStar.value = 1.6; am.uniforms.uAura.value = 0.75; if (first) { first = false; for (const x of [L, W, Lf, Wf, Ls, hw]) x.reset(); L.set({ breath: 0.5 }); Lf.set({ breath: 0.7 }); W.set({ lit: 1 }); Wf.set({ lit: 1 }); dust.set({ k: 1 }); hw.set({ lit: 1, gain: 2.6 }); } },
-    set({ home, homeR = 11, homeK = 1, laugh = 0, t = 0, swing = 0 } = {}) { hs.set({ p: home, r: homeR, k: homeK, laugh, t }); hw.root.position.copy(home).add(V(0, -4 * homeR, 0)); hw.root.scale.setScalar(2.36 * homeR); sw.rotation.z = swing; sw.rotation.x = swing * 0.3; Ls.set({ breath: 0.2 }); },
+    set({ home, eye, homeR = 11, homeK = 1, laugh = 0, t = 0, swing = 0 } = {}) { hs.set({ p: home, r: homeR, k: homeK, laugh, t }); hw.root.position.copy(home).add(V(0, -4.5 * homeR, 0)); hw.root.scale.setScalar(2.05 * homeR); if (eye) hw.root.rotation.y = Math.atan2(eye[0] - home.x, eye[2] - home.z); /* 这座山的剪影是照着正面做的：始终面朝镜头 */ sw.rotation.z = swing; sw.rotation.x = swing * 0.3; Ls.set({ breath: 0.2 }); },
   };
 });
 
@@ -242,7 +242,7 @@ export function runEnd(t, u, c) {
   // 那颗星：平时稳稳亮着；最后“噗”地抖一下，憋着笑，亮一亮又装没事
   const g = giggle(t, END.pu), ge = giggle.env ? giggle.env(t, END.pu) : 0, ku = clamp(walked(T) / walked(1e3)), hp = inView(m, lerp(lerp(0.84, 0.80, ku), lerp(0.60, 0.66, ku), tall), lerp(-0.66, -0.68, tall), 900).add(V(g * 3.2, Math.abs(g) * 2.0, 0));
   const hitT = J + 0.36, sw = t > hitT ? 0.62 * Math.exp(-(t - hitT) * 0.32) * Math.sin((t - hitT) * 3.4) : 0.03 * wob(t * 0.4, 5);
-  const s = c.set('pianwei', { home: hp, homeR: lerp(11, 8.5, tall) * (1 + 0.07 * g), homeK: 1 + 0.6 * ge, t, swing: sw });
+  const s = c.set('pianwei', { home: hp, eye: m.p.toArray ? m.p.toArray() : m.p, homeR: lerp(11, 8.5, tall) * (1 + 0.07 * g), homeK: 1 + 0.6 * ge, t, swing: sw });
   // —— 三个人：悟空走在前头，师父提着灯，白马跟着
   const see = win(t, J + 0.15, J + 3.2, 0.3, 0.6), q = c.actor('tangseng').at(x, Y(x), 0.1).face(90).stroll(walked(t), { k }).lantern({ side: 'R', lit: 1, swing: 0.3 * k + 0.05 }); q.head({ pitch: -16 * see + 2 * wob(t * 0.3, 4), yaw: 4 * wob(t * 0.2, 8) }); q.lamp(c, 0, 10, 12); c.light(1, [x - 1.6, 3.4, 4.2], 0xaec4ff, 16, 9); c.light(2, [x + 2.6, 3.2, -3.0], 0xdbe6ff, 22, 9); // 跟着人走的一前一后两盏冷灯，免得人和马糊进夜色里
  

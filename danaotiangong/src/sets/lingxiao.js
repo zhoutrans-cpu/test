@@ -6,9 +6,10 @@ import { makeSky } from '../engine/sky.js';
 import { Kit } from './kit/arch.js';
 import { at, clamp, smooth, lerp, hash, rng, wob, TAU } from '../lib/util.js';
 import { D, LX, lxMats } from './kit/lx_mats.js';
-import { dais, throne, floor, tileGeo, columns, columnTops, shell, moon, shards, daisFront, exterior, farTree } from './kit/lx_hall.js';
+import { dais, throne, floor, tileGeo, tileBits, columns, columnTops, shell, moon, shards, daisFront, farTree } from './kit/lx_hall.js';
+import { exterior } from './kit/lx_wai.js';
 import { lamps, worlds } from './kit/lamp.js';
-import { branch } from './kit/branch.js';
+import { snag } from './kit/branch.js';
 import { tinyKid } from './kit/yinhe.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -21,12 +22,15 @@ export const HUI_A = { p: [-0.62, 1.02, 4.35], l: [-0.10, 1.22, 0], fov: 19 };
 export const huiA = (pos, yaw = 0, k = HUI_A) => { const s = Math.sin(yaw), c = Math.cos(yaw), R = ([x, y, z]) => [pos[0] + x * c + z * s, pos[1] + y, pos[2] - x * s + z * c]; return { p: R(k.p), l: R(k.l), fov: k.fov }; };
 /**
  * 被顶飞的地砖：t0 顶开，飞起、落地、像铜钱一样滴溜溜转，越转越急越低，tEnd 停住。返回 set 的 tile 参数。
- * to 落点 [x,z]；up 飞多高
+ * to 落点 [x,z]；up 飞多高（主片封顶八九十公分：再高就擦着玉帝的衣摆过了）
+ * 砖一顶开就裂成三片：sh[0] 最大的一片落在 to，滴溜溜转到 tEnd（声音对着它）；另外两片往左右翻出去，3-1 落在地上不动，使大劲的那次（up > 2，5-11）直接飞出画外
  */
 export function tileToss(t, t0, tEnd, { to = [1.9, 2.3], up = 1.7, air = 0.75 } = {}) {
-  if (t < t0) return { up: 0 }; const k = clamp((t - t0) / air), w = clamp((t - t0 - air) / Math.max(0.1, tEnd - t0 - air));
-  if (k < 1) return { x: to[0] * k, z: to[1] * k, up: 4 * up * k * (1 - k), tilt: 0.5 * Math.sin(k * Math.PI * 0.5) + k * Math.PI * 2, spin: 0.6 };
-  return { x: to[0], z: to[1], up: 0, tilt: 0.5 * Math.pow(1 - w, 0.75), spin: 0.6 + 34 * (1 - Math.pow(1 - w, 0.45)), yaw: 2.2 * w };
+  if (t < t0) return { up: 0 }; const x = t - t0, k = clamp(x / air), w = clamp((x - air) / Math.max(0.1, tEnd - t0 - air)), hard = up > 2, h = Math.min(up, 0.86), out3 = (v) => 1 - (1 - v) ** 1.5; // 横着走得先快后慢：趁还没升高就让开正中
+  const main = k < 1 ? { k: out3(k), x: to[0] * out3(k), z: to[1] * k, y: 4 * h * k * (1 - k), ax: 0.6, tilt: 0.5 * Math.sin(k * Math.PI * 0.5) + k * Math.PI * 2, yaw: 0 } : { k: 1, x: to[0], z: to[1], y: 0, ax: 0.6 + 34 * (1 - Math.pow(1 - w, 0.45)), tilt: 0.5 * Math.pow(1 - w, 0.75), yaw: 2.2 * w };
+  const fling = (p, T, H, turn, ax, yaw) => { const v = clamp(x / T), s = clamp((x - T) / 0.32), e = out3(v); return { k: e, x: p[0] * (e + 0.10 * (1 - (1 - s) ** 2)), z: p[1] * (e + 0.10 * (1 - (1 - s) ** 2)), y: 4 * H * v * (1 - v) + (s > 0 ? 0.16 * 4 * s * (1 - s) : 0), ax, tilt: v < 1 ? turn * Math.PI * 2 * v : 0.35 * Math.sin(s * Math.PI) * (1 - s), yaw: yaw * (e + 0.3 * s), out: hard && v >= 1 }; };
+  const sh = hard ? [main, fling([11.5, 7.5], 0.80, 3.1, 2, 1.1, 1.5), fling([-12, 6.0], 0.86, 3.3, -2, 2.2, -2)] : [main, fling([1.95, 0.75], 0.62, 1.05, 1, 1.2, 1.1), fling([1.35, -2.1], 0.70, 0.80, -1, 2.5, -1.6)];
+  return { up: 1, sh, crumb: x, force: hard ? 1.7 : 1 };
 }
 
 // —— 上千盏灯：先撒点，再按殿A的取景筛一遍：中央给圆窗和御座让出一个拱，两侧垂得低，聚成一条倒悬的光河
@@ -53,7 +57,7 @@ defineSet('lingxiao', function* (stage) {
   yield;
   const k = new Kit(mats); floor(k); dais(k); throne(k); shell(k); moon(k); yield; hall.add(k.done('lx')); yield; const drg = columns(hall);
   yield;
-  const tile = tileGeo(); hall.add(tile);
+  const tile = tileGeo(), bits = tileBits(); hall.add(tile, bits.root);
   const items = layout();
   yield;
   // 近看得见断枝的（河面最低的那一批）用中模，其余用远模：三角省下八成
@@ -64,12 +68,12 @@ defineSet('lingxiao', function* (stage) {
   const NEAR = V(-5.95, 7.35, 4.6), EYE = V(-4.17, 6.58, 2.28), AIM = V(-5.72, 7.55, 4.5).sub(EYE).normalize(), eyeTo = V(0, 0, 0);
   // 只挑镜头前的：同在一簇里的，加上镜头看得见、占画面超过两成高的那些。每颗都把桃沟转过来、歪一点，颜色换成真桃的淡色（白里透粉、青里透红），不再是一个个玻璃球
   const hero = items.map((_, i) => i).filter((i) => { eyeTo.set(...items[i].p).sub(EYE); const d = eyeTo.length(), a = Math.acos(eyeTo.dot(AIM) / d); return a < 0.47 && items[i].s / d > 0.0195; }), isHero = new Set(hero);
-  const HT = { 0xfff3dc: [0xffe8bc, 0xffe2c0, 0xfff0cc], 0xdceeee: [0xfff0c4, 0xf6ecc4], 0xffe3dc: [0xffd0cc, 0xffd8d2] }, Lh = lamps({ items: hero.map((i, j) => { const o = items[i], q = HT[o.tint]; return { ...o, tint: q[j % q.length], k: 1.42, face: EYE.toArray(), turn: (j % 2 ? 1 : -1) * (0.34 + 0.38 * hash(i * 1.3)), tilt: [(hash(i * 2.1) - 0.5) * 0.36, (hash(i * 3.7) - 0.5) * 0.36] }; }), twig: true, cone: false, detail: 2, lod: false }); hall.add(Lh.root); Ls.push(Lh); G.push(hero);
+  const HT = { 0xfff3dc: [0xffe8bc, 0xffe2c0, 0xfff0cc], 0xdceeee: [0xfff0c4, 0xf6ecc4], 0xffe3dc: [0xffd0cc, 0xffd8d2] }, Lh = lamps({ items: hero.map((i, j) => { const o = items[i], q = HT[o.tint]; return { ...o, tint: q[j % q.length], k: 1.42, face: EYE.toArray(), turn: (j % 2 ? 1 : -1) * (0.34 + 0.38 * hash(i * 1.3)), tilt: [(hash(i * 2.1) - 0.5) * 0.36, (hash(i * 3.7) - 0.5) * 0.36] }; }), twig: true, cone: false, detail: 2, lod: false }); Lh.mats.body.uniforms.uMu.value = 1; hall.add(Lh.root); Ls.push(Lh); G.push(hero);
   yield;
   // 座底下那盏最大的灯：平时垫在白玉里，6-7 里走在最前
   const big = lamps({ items: [{ p: [0, D.ht + 0.12, D.zt - 0.1], s: 0.46, tint: 'bai' }], twig: true, cone: false, detail: 2 }); hall.add(big.root);
   yield;
-  const kx = new Kit(mats); exterior(kx); const ext = kx.done('ext'); ext.visible = false; root.add(ext);
+  const wai = exterior(), ext = wai.root; ext.visible = false; root.add(ext); // 外形
   yield;
   // 倒影那一遍不画盘龙、近景灯和一半远灯：只挂在 1 号图层，主相机看得见，镜像相机看不见
   stage.camera.layers.enable(1);
@@ -82,7 +86,9 @@ defineSet('lingxiao', function* (stage) {
   for (const o of [...drg, Ls[0].root, Ls[2].root, Lh.root, big.root, tree.root]) o.traverse((x) => x.layers.set(1));
   yield;
   // 6-9 窗边：从窗外伸进来的断枝、他还回去的那颗桃、桃光尽头的小岛
-  const zhi = branch({ pts: [[9.1, 9.0, -31], [6.0, 7.3, -27.6], [3.5, 5.7, -24.8], [1.75, 4.70, -23.5], [0.60, 4.18, -22.84]], r0: 0.34, r1: 0.075, seed: 7, twigs: 7, twigLen: 0.2, droop: 0.35, broken: true, detail: 14 }); outside.add(zhi.root);
+  //   从右上方画外的大枝上折下来的一截：粗端一直伸出圆窗、伸出画外，细端撕开参差的木茬。桃柄挂在梢头往里两拃的地方（branchTip），茬口再往前探 0.24 米
+  const zhi = snag({ pts: [[12.6, 15.4, -33.4], [10.4, 11.7, -30.9], [8.1, 8.9, -28.4], [6.0, 7.75, -26.9], [4.45, 6.25, -25.5], [2.95, 5.62, -24.55], [2.05, 4.86, -23.85], [1.30, 4.62, -23.32], [0.60, 4.18, -22.84], [0.37, 4.13, -22.70]], radii: [0.50, 0.42, 0.33, 0.25, 0.195, 0.145, 0.115, 0.088, 0.062, 0.054], seed: 7, tao: [0.58, 3.98, -22.83],
+    forks: [{ u: 0.60, d: [-0.75, 0.50, 0.2], len: 2.3, r0: 0.070, bend: 0.35 }, { u: 0.745, d: [-0.10, -0.75, -0.45], len: 1.25, r0: 0.050, bend: 0.35 }, { u: 0.875, d: [-0.62, 0.62, 0.15], len: 0.85, r0: 0.036, bend: 0.30 }, { u: 0.945, d: [-0.25, 0.9, 0.2], len: 0.20, r0: 0.030, snap: true }] }); outside.add(zhi.root);
   const TAO = [0.0, 3.36, -22.80], tao = lamps({ items: [{ p: TAO, s: 0.085, tint: 0xffe6bc, len: 46, w: 3.6 }], twig: false, cone: true, detail: 2 }); outside.add(tao.root);
   const isle = worlds({ items: [{ p: [TAO[0], TAO[1] - 46.4, TAO[2]], kind: 'dao', s: 3.5, seed: 1, yaw: -0.35, tint: 'bai' }], detail: 1 }), kid = tinyKid(); kid.root.position.set(TAO[0] + 0.98, TAO[1] - 46.30, TAO[2] + 1.18); kid.root.scale.setScalar(0.46); outside.add(isle.root, kid.root);
   for (const x of [zhi, tao, isle]) { const f = { value: new THREE.Vector4(0, 0, 0, 1) }; x.root.traverse((q) => { if (q.material?.uniforms?.uFogK) q.material.uniforms.uFogK = f; else if (q.material?.userData?.u) q.material.userData.u.uFogK = f; }); }
@@ -92,7 +98,7 @@ defineSet('lingxiao', function* (stage) {
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), P = V(0, 0, 0), sc = V(1, 1, 1);
   const apply = (c) => {
     const t = c.T, br = clamp(st.broken), n = clamp(st.dark);
-    LX.uCrk.value = br > 0.001 ? 34 * (1 - (1 - clamp(br * 1.25)) ** 2) : 0; LX.uHole.value = br > 0.001 ? 5.6 * smooth(br / 0.22) : 0; LX.uNight.value = n; LX.uSeat.value = st.seatLamp; LX.uGlow.value = st.glow; LX.uLant.value = st.lantern; ext.visible = st.roof > 0; tree.set({ lit: st.tree, cut: st.cut, k: st.treeK, cone: st.cone });
+    LX.uCrk.value = br > 0.001 ? 34 * (1 - (1 - clamp(br * 1.25)) ** 2) : 0; LX.uHole.value = br > 0.001 ? 5.6 * smooth(br / 0.22) : 0; LX.uNight.value = n; LX.uSeat.value = st.seatLamp; LX.uGlow.value = st.glow; LX.uLant.value = st.lantern; ext.visible = st.roof > 0; wai.set({ gold: 1 - clamp(st.lantern) }); tree.set({ lit: st.tree, cut: st.cut, k: st.treeK, cone: st.cone });
     // 灯：摇、随风、熄走
     const keep = clamp(st.lamps), fl = clamp(st.flow), sway = st.sway, wd = st.wind;
     const gone = fl >= 1 ? st.home : 1; Ls.forEach((L, g) => { L.root.visible = gone > 0.004 && (L !== Lh || st.near > 0); if (!L.root.visible) return; L.set({ k: st.lampK * gone, breath: L === Lh ? 0.12 : 0.35, halo: L === Lh ? st.halo * 0.55 : st.halo, each: st.near > 0 && L !== Lh ? (j) => (isHero.has(G[g][j]) ? -1 : 1) : null, move: (j, o) => { const i = G[g][j];
@@ -110,7 +116,7 @@ defineSet('lingxiao', function* (stage) {
     // 碎片：从洞口炸开，随即悬住，慢慢转
     S.m.visible = br > 0.02 && st.shards > 0; if (S.m.visible) { const e = 1 - (1 - clamp((br - 0.03) / 0.8)) ** 3; S.list.forEach((o, i) => { const e2 = clamp(e * (1.12 - o.d)), r = lerp(o.r0, o.r1, e2), a = o.a + e2 * 0.25 + t * 0.008; P.set(Math.cos(a) * r, lerp(o.y0, o.y1, e2) + Math.sin(t * 0.4 + o.sd) * 0.09, D.dz + Math.sin(a) * r); q4.setFromAxisAngle(o.ax, o.w0 + o.w * e2 + t * 0.07 * Math.sign(o.w)); sc.set(...o.s).multiplyScalar(smooth(br / 0.06)); S.m.setMatrixAt(i, m4.compose(P, q4, sc)); }); S.m.instanceMatrix.needsUpdate = true; }
     // 地砖
-    const q = typeof st.tile === 'object' ? st.tile : { up: st.tile }; tile.position.set(q.x ?? 0, (q.up ?? 0), q.z ?? 0); tile.rotation.set(0, 0, 0); if (q.tilt || q.spin) { const a = q.spin ?? 0; tile.quaternion.setFromAxisAngle(V(Math.cos(a), 0, Math.sin(a)), q.tilt ?? 0); tile.quaternion.multiply(q4.setFromAxisAngle(V(0, 1, 0), q.yaw ?? 0)); tile.position.y += Math.abs(Math.sin(q.tilt ?? 0)) * D.tile * 0.55; } tile.position.y += q.up || q.tilt || q.x || q.z ? 0.16 : 0;
+    const q = typeof st.tile === 'object' ? st.tile : { up: st.tile }; bits.root.visible = !!q.sh; tile.visible = !q.sh; if (q.sh) bits.set(q); else tile.position.set(q.x ?? 0, (q.up ?? 0) + (q.up || q.x || q.z ? 0.16 : 0), q.z ?? 0); // 还没顶开时是完整的一块，只抬起一线；顶开了换成碎片
     // 座灯照亮台阶与人的下半身（占用 3 号点光）
     if (st.seatLamp > 0) c.light(3, [0, D.ht + 0.5, D.zt + 1.5], 0xffeccb, 9 * st.seatLamp, 9);
     // 光：白昼 → 夜

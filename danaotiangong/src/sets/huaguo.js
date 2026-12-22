@@ -158,7 +158,7 @@ defineSet('huaguo', function* (stage) {
     '8-1': { p: [-1.05, height(-1.05, 3.7) + 0.95, 3.7], l: [0.9, 3.3, -9], fov: 44 },
   };
   let st;
-  const S0 = { mode: 'day', sun: null, sunAt: null, sunR: 1.6, sweep: 0, frost: 0, thaw: 0, lamp: 0, years: 0.45, season: null, stars: 0, seeds: 0, seedAt: null, laugh: 0, crack: 0, burst: 99, heart: 0, pop: -1, eggUp: 0, rain: 0, rainT: 0, petals: 1, dust: 1, mist: 1, air: 1, key: true, orb: true, twig: 1, moteAt: null, wish: 0, wishAt: null, cast: true, bloom: 1 }; // cast false：近景里山石树木不投影子（照不进画面，省一成多的面）；bloom 0..1：近处桃树少画几朵、每朵放大（虚在背景里看不出）
+  const S0 = { mode: 'day', sun: null, sunAt: null, sunR: 1.6, sweep: 0, frost: 0, thaw: 0, lamp: 0, years: 0.45, season: null, stars: 0, seeds: 0, seedAt: null, laugh: 0, crack: 0, burst: 99, heart: 0, pop: -1, eggUp: 0, rain: 0, rainT: 0, petals: 1, petalNear: 0, dust: 1, mist: 1, air: 1, key: true, orb: true, twig: 1, moteAt: null, wish: 0, wishAt: null, cast: true, bloom: 1 }; // cast false：近景里山石树木不投影子（照不进画面，省一成多的面）；bloom 0..1：近处桃树少画几朵、每朵放大（虚在背景里看不出）
   const E = {
     root, height, anchors, egg, bridge: E0.bridge, cams, sky: air, SUN, nieA,
     look: LOOKS.day, LOOKS,
@@ -177,7 +177,7 @@ defineSet('huaguo', function* (stage) {
       if (st.season !== null) { const s = ((st.season % 4) + 4) % 4, w = (a) => { const d = Math.min(Math.abs(s - a), 4 - Math.abs(s - a)); return smooth(clamp(1.25 - d * 1.25)); }; bl = w(0.15) * 1.0; lf = clamp(w(1.1) + w(1.9) + 0.25 * w(0)); au = smooth((s - 1.5) / 0.6) * (s < 3.2 ? 1 : 0); sn = w(3); lf *= 1 - sn; }
       const th = st.thaw, fr = th > 0 ? 1 : frost; if (fr > 0) { bl = th > 0 ? 0.1 : bl; lf = th > 0 ? 0.62 : lf; }
       HG.uHgF.value.set(fr, th > 0 ? th * 118 : 0, sn, 0); HG.uHgL.value.set(bl, lf, au, y); HG.uHgC.value.copy(st.thawFrom ? V(...st.thawFrom) : V(5, 5, -9));
-       pt.root.visible = st.petals > 0 && fr < 0.5 && bl > 0.3; pt.root.position.set(0, -0.3, -1);
+       pt.root.visible = st.petals > 0 && fr < 0.5 && bl > 0.3; pt.root.position.set(0, -0.3, -1); pt.near(st.petalNear);
       // 瀑布：冻住时没有水；化冻时冰先从上往下崩，水跟着落下来
       const br = th > 0 ? clamp((th - 0.16) / 0.34) : 0, water = th > 0 ? smooth((th - 0.2) / 0.4) : 1 - fr; wf.sheet.visible = water > 0.01; wf.u.uAlp.value = th > 0 ? 1 : water; wm.uniforms.uGate.value = th > 0 ? 1.05 - water * 1.12 : -0.1; ice.root.visible = fr > 0.01 && br < 1; ice.u.uBrk.value = br;
       const amb = { day: 1, dusk: 0.7, night: 0.05, frost: 0.05, lamp: 0.22, stars: 0.3 }[m] ?? 1; const aL = wf.u.uAmbL.value, aH = wf.u.uAmbH.value; aL.setRGB(0.055, 0.12, 0.17).multiplyScalar(amb * 1.2); aH.setRGB(0.3, 0.42, 0.5).multiplyScalar(amb * 1.1);

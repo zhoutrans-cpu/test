@@ -97,6 +97,34 @@ export function floor(k) {
 /** 会飞的那块地砖：上面一朵宝相花，边包金 */
 export function tileGeo() { const k = new Kit(lxMats()), t = D.tile - 0.02; k.put('step', box(t, 0.16, t, 0.02), M4(0, -0.08, 0)); k.put('floor', quad(V(0, 0.001, 0), V(t / 2 - 0.02, 0, 0), V(0, 0, -t / 2 + 0.02), 2), null, { hs: [t * 0.44, t * 0.44] }); k.put('gold', sweep([[-0.012, -0.05], [0.012, -0.05], [0.012, 0.05], [-0.012, 0.05]], [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => V(a * t / 2, -0.08, b * t / 2)), { caps: false })); return k.done('tile'); }
 
+/**
+ * 地砖被顶开以后的样子：三块大小不一的石片，还带着宝相花、残着两段金边，断口是毛的；外加一把碎渣。
+ * 从前整块方砖飞起来，近乎一块白板；裂成石片，才看得出是“地面被捅破了”。返回 { root, set(q) }，q 是 tileToss 给的 sh 与 crumb
+ */
+export function tileBits() {
+  const t = (D.tile - 0.02) / 2, TH = 0.13, m = lxMats(), root = new THREE.Group(), PC = [
+    // 每片：外轮廓（x, z，逆着 z 看顺时针都行，prism 自己会理），断口多拐几下；gold 是还留着的砖边
+    { o: [[-0.13, -t], [-0.40, -t], [-0.44, -0.50], [-0.56, -0.44], [-t, -0.33], [-t, 0.22], [-0.47, 0.30], [-0.40, 0.45], [-0.27, 0.39], [-0.20, 0.24], [-0.05, 0.20], [0.05, 0.06], [-0.02, -0.12], [0.06, -0.26], [-0.06, -0.42]], gold: [[[-0.13, -t], [-0.40, -t]], [[-t, -0.33], [-t, 0.22]]] },
+    { o: [[-0.36, t], [-0.33, 0.47], [-0.21, 0.40], [-0.15, 0.27], [0.00, 0.22], [0.11, 0.07], [0.27, 0.12], [0.36, 0.03], [0.50, 0.08], [t, 0.01], [t, 0.34], [0.49, 0.40], [0.43, 0.55], [0.32, t]], gold: [[[-0.36, t], [0.32, t]], [[t, 0.01], [t, 0.34]]] },
+    { o: [[0.02, -t], [0.02, -0.43], [0.13, -0.27], [0.06, -0.12], [0.13, 0.00], [0.27, 0.05], [0.37, -0.05], [0.48, 0.00], [t, -0.09], [t, -0.36], [0.46, -0.41], [0.38, -0.54], [0.25, -t]], gold: [[[t, -0.09], [t, -0.36]]] },
+  ];
+  const parts = PC.map((q) => {
+    const n = q.o.length, cx = q.o.reduce((a, p) => a + p[0], 0) / n, cz = q.o.reduce((a, p) => a + p[1], 0) / n, k = new Kit(m), sc = 0.985, L = q.o.map(([x, z]) => [(x - cx) * sc, -(z - cz) * sc]);
+    const body = prism(L, TH, 0.016, { mode: 0, smoothDeg: 5 }).shade((x, y, z, a, b, c) => (c < -0.5 ? 0.42 : Math.abs(c) < 0.3 ? 0.62 : 1)); k.put('step', body, new THREE.Matrix4().makeRotationX(-PI / 2).setPosition(0, -TH / 2, 0)); // 断口与背面暗一层：翻起来一明一暗，才看得出厚薄
+    const g = new Geo(), V2 = L.map(([x, y]) => new THREE.Vector2(x * 0.955, y * 0.955)), id = V2.map((p) => g.v(p.x, 0.002, -p.y, 0, 1, 0, p.x + cx, p.y - cz, 1, 2, t * 0.88, t * 0.88)), ar = THREE.ShapeUtils.area(V2) > 0; for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(V2, [])) ar ? g.t(id[a], id[b], id[c]) : g.t(id[a], id[c], id[b]); k.put('floor', g);
+    for (const [[ax, az], [bx, bz]] of q.gold) { const l = Math.hypot(bx - ax, bz - az); k.put('gold', box(l, 0.10, 0.026, 0.005), new THREE.Matrix4().makeRotationY(-Math.atan2(bz - az, bx - ax)).setPosition((ax + bx) / 2 - cx, -TH / 2, (az + bz) / 2 - cz)); }
+    const o = k.done('tilebit'), w = new THREE.Group(); w.add(o); root.add(w); return { w, c: [cx, cz], r: Math.max(...L.map(([x, y]) => Math.hypot(x, y))) * 0.72 };
+  });
+  // 碎渣
+  const N = 26, R = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }, cg = new Kit(m); cg.put('step', prism([[-0.5, -0.3], [0.1, -0.5], [0.55, -0.05], [0.2, 0.45], [-0.35, 0.35]], 0.42, 0.05, { smoothDeg: 5 })); const cb = [...cg.bags.values()][0].build(), cr = mesh(cb, m.step, { count: N, name: 'tilecrumb' }), M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), ax = new THREE.Vector3(), Pn = new THREE.Vector3(), Sn = new THREE.Vector3(); cr.frustumCulled = false; root.add(cr);
+  const q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
+  return { root, parts, set(q) {
+    parts.forEach(({ w, c, r }, i) => { const s = q.sh[i]; w.visible = !!s && !s.out; if (!w.visible) return; w.quaternion.setFromAxisAngle(ax.set(Math.cos(s.ax), 0, Math.sin(s.ax)), s.tilt).multiply(q2.setFromAxisAngle(Y, s.yaw)); w.position.set(c[0] * (1 - s.k) + s.x, s.y + TH + Math.abs(Math.sin(s.tilt)) * r, c[1] * (1 - s.k) + s.z); });
+    // 碎渣是一把抛物线：落地就停。离御座远的方向多、正对玉帝的方向一颗没有
+    for (let i = 0; i < N; i++) { const sd = i % 2 ? 1 : -1, a = 0.15 + 1.1 * R(i), v = (1.2 + 3.4 * R(i + 40)) * q.force, vy = (1.8 + 2.6 * R(i + 80)) * Math.sqrt(q.force), G = 14, T = (2 * vy) / G, x = Math.min(q.crumb, T), z = sd * a * (R(i + 120) < 0.7 ? 1 : -1), s = 0.035 + 0.075 * R(i + 160) ** 2; Pn.set(sd * Math.cos(a) * (0.25 + v * x), Math.max(0, vy * x - 0.5 * G * x * x) + s * 0.25, Math.sin(z) * sd * (0.25 + v * x)); Qn.setFromAxisAngle(ax.set(R(i) - 0.5, R(i + 7) - 0.5, R(i + 9) + 0.1).normalize(), x * (8 + 14 * R(i + 200)) + i); cr.setMatrixAt(i, M.compose(Pn, Qn, Sn.setScalar(s))); } cr.instanceMatrix.needsUpdate = true;
+  } };
+}
+
 /** 盘龙玉柱一根（局部，y 从 0 起）。龙单独实例化 */
 function columnKit(k) {
   const r = D.cd / 2, H = D.hc - 2.6, G = (m, p, y, o = {}) => k.put(m, lathe(p, o.seg ?? 36, { mode: o.mode ?? 0, rep: o.rep ?? 1, sharp: o.sharp ?? 50 }), M4(0, y, 0));
@@ -169,17 +197,4 @@ export function shards(n = 230) {
     const big = i < n * 0.3, a = R() * 6.283, q = Math.sqrt(R()), r0 = q * 5.2, s = big ? 0.55 + R() * 1.15 : 0.08 + R() * R() * 0.42, r1 = 1.6 + q * 6.4 + R() * 1.5;
     return { a, r0, r1, y0: D.hc + 7 - q * q * 3, y1: big ? 12 + R() * 13 : 7 + R() * 19, s: [s * (0.7 + R() * 0.6), s * (0.7 + R() * 0.6), s * (0.6 + R() * 0.7)], ax: V(R() - 0.5, R() - 0.5, R() - 0.5).normalize(), w: (R() - 0.5) * 7, w0: R() * 6.28, d: R() * 0.25, sd: R() * 50 }; });
   return { m, list };
-}
-
-/** 外檐：两重收分的庑殿顶托着圆穹，玉台在下。只在镜头出殿时显示；bk.x=2 告诉材质这是外面 */
-export function exterior(k) {
-  const I = 'roofGold', zc = (D.zf + D.zw) / 2, hz = (D.zf - D.zw) / 2, mark = (g) => { for (let j = 0; j < g.count; j++) g.b[j * 4] = 2; return g; };
-  const slope = (X0, Z0, y0, X1, Z1, y1, zc0, zc1, up) => { for (let f = 0; f < 4; f++) { const s = f < 2 ? 1 : -1, ax = f % 2; k.put(I, mark(grid(24, 8, (a, b) => { const u = a * 2 - 1, X = X0 + (X1 - X0) * b, Z = Z0 + (Z1 - Z0) * b, zz = zc0 + (zc1 - zc0) * b, y = y0 + (y1 - y0) * (0.55 * b + 0.45 * b * b) + up * Math.pow(Math.abs(u), 5) * (1 - b) ** 2; const p = ax ? V(s * X, y, zz + u * Z * s * -1) : V(u * X * s, y, zz + s * Z); return { p, u: [ax ? u * Z : u * X, b * 12] }; }, { mode: 7 }))); } };
-  slope(21, hz + 6.5, 13.6, 11.4, hz - 2.5, 20.6, zc, zc, 1.8); slope(12.6, hz - 1.4, 20.4, 7.6, 9.2, 26.2, zc, D.dz + 1, 1.3);
-  k.put(I, mark(lathe([[8.2, 24.2], [8.2, 26.4], [8.7, 26.5], [8.7, 26.9]], 64, { mode: 0 })), M4(0, 0, D.dz)); k.put('gold', lathe([[8.7, 26.5], [8.85, 26.6], [8.85, 26.8], [8.6, 26.95]], 64), M4(0, 0, D.dz));
-  k.put(I, mark(grid(64, 14, (a, b) => { const t = (b * PI) / 2, r = Math.max(0.02, Math.cos(t)) * 8.3, th = -a * 2 * PI; return { p: V(Math.cos(th) * r, 26.8 + Math.sin(t) * 5.4, D.dz + Math.sin(th) * r), u: [a * 40, b * 10] }; }, { mode: 7 })));
-  // 殿身外墙：通长灯屏，像灯笼的绢面
-  const wall = (c, X, h) => { k.put(I, mark(quad(c, X, V(0, h, 0), 2))); }; for (let i = -3; i <= 3; i++) if (i) wall(V(i * 4.4, 6.9, D.zf + 1.2), V(2.0, 0, 0), 6.1); for (const s of [-1, 1]) for (let i = 0; i < 9; i++) wall(V(s * (D.wx + 1.2), 6.9, D.zf - 2.6 - i * 5.4), V(0, 0, -s * 2.45), 6.1);
-  const bx = (w, h, d, x, y, z, m = 'step') => k.put(m, box(w, h, d, 0.1), M4(x, y, z)); for (let i = -4; i <= 3; i++) bx(0.7, 14, 0.7, (i + 0.5) * 4.4, 7, D.zf + 1.5); for (const s of [-1, 1]) for (let i = 0; i <= 9; i++) bx(0.7, 14, 0.7, s * (D.wx + 1.5), 7, D.zf - i * 5.33);
-  bx(2 * D.wx + 3.4, 1.2, 0.8, 0, 13.6, D.zf + 1.3); bx(44, 3, hz * 2 + 18, 0, -1.6, zc); bx(52, 3.4, hz * 2 + 26, 0, -4.8, zc); bx(62, 4, hz * 2 + 36, 0, -8.5, zc);
 }

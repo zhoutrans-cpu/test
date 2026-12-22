@@ -53,6 +53,8 @@ export class Strand extends Soft {
    *      vmax, fall 人动得再快，它感到的相对风速也不超过这么多（米/秒，默认 4；往下掉另算，默认 2）, curl 一小段里最多卷过多少度 [近,远]（带子默认 [70,120]，绕不成圈；0 不管）,
    *      root 头几节钉死在领结上（带子默认 0）, crest 高过肩线就越来越沉，而且最多高出几厘米（0 不管；围巾 3）：甩得再狠也不许竖到头冠后面去, anchor [[骨,权重],…] 根部真正长在哪（领巾的皮上）,
    *      twist 带面沿长度的翻转, ripple 带面上的细浪, slant 梢头斜裁（0 齐头）, cross 带面横向几格,
+   *      fair 画出来的线相邻两节最多折多少度（只理画面，不动解算；带、羽默认 12，不足二十节的短带子按节数放宽；管子默认 0 不管，尾巴从来不管）, open 0..1 弧线正冲镜头时在画面上抹开尖角的力度（羽默认 1，其余默认 0；大过 1 就抹得更宽，弯更圆，龙须 1.7）,
+   *      face 带面侧对镜头时最多自己扭过来几度（带子默认 25，0 关；近处够宽的带子不扭）,
    *      kind:'tube'|'ribbon'|'feather'|null, r:[根半径,…,梢半径] 米 或 u=>r, width 同理（带/羽）, mat, seg 每节细分, skip:[不碰撞的骨], bones:[要驱动的骨], tail:true 听 w.tail() }
    */
   constructor(actor, d) {
@@ -121,7 +123,7 @@ export class Strand extends Soft {
     const cs = L[i * 2]; if (cs < -1) return; const c = o[0] * px + o[1] * py + o[2] * pz; if (c >= cs) return; let qx = o[0] - px * c, qy = o[1] - py * c, qz = o[2] - pz * c; const l = Math.sqrt(qx * qx + qy * qy + qz * qz); if (l < 1e-6) return; const s = L[i * 2 + 1] / l; o[0] = px * cs + qx * s; o[1] = py * cs + qy * s; o[2] = pz * cs + qz * s;
   }
   put(i, x, y, z, M) { const a = this.a, p = a.pos[this.bone]; vset(D, x, y, z); qrot(D, a.rot[this.bone], D); _p.set(D[0] + p[0], D[1] + p[1], D[2] + p[2]).applyMatrix4(M); const g = this.g; g[i * 3] = _p.x; g[i * 3 + 1] = _p.y; g[i * 3 + 2] = _p.z; }
-  simReset() { this.follow(); if (this.kind === 'feather') { this.tilt = 0; this.ax = null; const e = this.others(); if (e) { this.dodge(e, 0); this.sunk = true; } } this.x.set(this.g); this.g0.set(this.g); this.v.fill(0); this.root0 = this.root.slice(); this.has = true; for (let i = 0; i < 4; i++) this.simStep(1 / 30); if (!this.on && this.bones) this.drive(); } // 藏起来的尾巴不步进，骨头也得写一次：不然头一帧连着尾根的皮会被扯出几十米
+  simReset() { this.follow(); this.sv = null; if (this.kind === 'feather') { this.tilt = 0; this.ax = null; const e = this.others(); if (e) { this.dodge(e, 0); this.sunk = true; } } this.x.set(this.g); this.g0.set(this.g); this.v.fill(0); this.root0 = this.root.slice(); this.has = true; for (let i = 0; i < 4; i++) this.simStep(1 / 30); if (!this.on && this.bones) this.drive(); } // 藏起来的尾巴不步进，骨头也得写一次：不然头一帧连着尾根的皮会被扯出几十米
   simStep(dt) {
     if (!this.on) { this.g0.set(this.g); return; } this.heal(); const { x, v, xp, n, d, seg } = this, m = steps(dt), h = dt / m, t0 = U.uTime.value, z = d.zeta ?? (this.isTail ? 0.5 : 0.4), gr = (d.gravity ?? (this.isTail ? 0.25 : 1)) * G, drag = d.drag ?? (this.isTail ? 0.6 : 2.2), sc = this.sc, k = this.k * (this.ks ?? 1);
     this.capScale(); this.carry(dt); const W = windAt(E, x[0], x[2], t0), fl = this.a.floorY + 0.01, { lb, ld } = this, ext = this.others(), { lc, dh, m1, pinned } = this, m2 = m1 * 2, fr = 1 - (this.drop || 0), gv = gr * (0.1 + 0.9 * fr), cr = (d.crest ?? 0) * gr * fr, yN = d.crest ? this.neckY() : 0, ax = this.axis, an = d.crest ? smoothstep(-0.65, -0.15, ax[1]) : 0;
@@ -148,7 +150,7 @@ export class Strand extends Soft {
         const b = this.xb; let vv = 0, dd = 0; for (let q = j; q < j + 3; q++) { const w = (b[q] - xp[q]) / h, e = (x[q] - b[q]) / h; v[q] = w; vv += w * e; dd += e * e; }
         const f = vv < 0 ? Math.min(1, -vv / (dd || 1)) : 0; for (let q = j; q < j + 3; q++) v[q] = clamp(v[q] + (x[q] - b[q]) / h * f, -40, 40); }
     }
-    this.g0.set(this.g); if (this.bones) this.drive(); if (this.mesh) this.skin();
+    this.g0.set(this.g); if (this.bones) this.drive(); if (this.mesh) { this.dt = dt; this.skin(); }
   }
   /** 肩线的高度（世界）；顺手记下脊梁朝哪（axis：方向、领口的位置） */
   neckY() { const a = this.a, p = a.pos[INDEX.neck], M = a.root.matrixWorld, o = (this.axis ??= [0, 1, 0, 0, 0, 0]); qrot(A, a.rot[INDEX.chest], [0, 1, 0]); _p.set(A[0], A[1], A[2]).transformDirection(M); o[0] = _p.x; o[1] = _p.y; o[2] = _p.z; _p.set(p[0], p[1], p[2]).applyMatrix4(M); o[3] = _p.x; o[4] = _p.y; o[5] = _p.z; return _p.y; }
@@ -161,14 +163,46 @@ export class Strand extends Soft {
   build() {
     const d = this.d, kind = this.kind = d.kind || 'tube', sub = d.seg ?? 3, M = this.M = (this.n - 1) * sub + 1, K = this.K = kind === 'tube' ? (d.sides ?? 8) + 1 : kind === 'ribbon' ? (d.cross ?? 3) : 5, nv = M * K, f = (r, def) => (u) => { const q = r ?? def; if (typeof q === 'function') return q(u); if (typeof q === 'number') return q; const y = u * (q.length - 1), i = Math.min(q.length - 2, Math.floor(y)); return lerp(q[i], q[i + 1], y - i); };
     this.R = f(d.r, kind === 'tube' ? [0.02, 0.008] : [0.002, 0.001]); this.Wd = f(d.width, kind === 'feather' ? (u) => 0.03 * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.88)) : [0.05, 0.05]);
+    { const soft = kind !== 'tube'; this.fair = this.isTail ? 0 : (d.fair ?? (soft ? 12 * Math.max(1, 20 / (this.n - 1)) : 0)) * D2R; this.open = this.isTail ? 0 : d.open ?? (kind === 'feather' ? 1 : 0); this.face = kind === 'ribbon' ? (d.face ?? 25) * D2R : 0; }
     const g = this.geo = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(nv * 3), 3), nor = new THREE.BufferAttribute(new Float32Array(nv * 3), 3), uv = new Float32Array(nv * 2), rest = new Float32Array(nv * 3), idx = []; pos.usage = nor.usage = THREE.DynamicDrawUsage;
     for (let i = 0; i < M; i++) for (let j = 0; j < K; j++) { const k = i * K + j, u = i / (M - 1), a = j / (K - 1), an = a * Math.PI * 2, r = this.R(u); uv[k * 2] = a; uv[k * 2 + 1] = u; if (kind === 'tube') { rest[k * 3] = Math.cos(an) * r; rest[k * 3 + 1] = u * this.len; rest[k * 3 + 2] = Math.sin(an) * r; } else { rest[k * 3] = (a - 0.5) * 2 * this.Wd(u); rest[k * 3 + 1] = u * this.len; } if (i < M - 1 && j < K - 1) idx.push(k, k + K, k + 1, k + 1, k + K, k + K + 1); } // 绕向必须与 skin() 写的法线同侧：反了的话双面材质会把法线翻进里侧，整条被轮廓光点白
     g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('rest', new THREE.BufferAttribute(rest, 3)); g.setIndex(idx); g.userData.grid = { u: K, v: M, su: 0, sv: sub, cell: this.len / (this.n - 1) };
     const m = this.mesh = new THREE.Mesh(g, d.mat || mat({ color: d.color ?? 0xb0342a, roughness: 0.7, rest: true, side: kind === 'tube' ? THREE.FrontSide : THREE.DoubleSide }));
     m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.castShadow = d.cast ?? true; m.receiveShadow = true; m.name = d.name; m.userData.host = this.a; m.userData.r = this.len / 2; m.userData.thin = 2 * Math.max(...[0.1, 0.3, 0.5, 0.7].map((u) => (kind === 'tube' ? this.R(u) : this.Wd(u))));
   }
+  /**
+   * 蒙皮前把线理顺：x 是解算出来的，返回的这份只拿去画，解算和碰撞都不受影响。
+   * ① 相邻两节折过 fair 的地方往两头匀，折不出死角；
+   * ② 弧线正冲着镜头（或正背着）时，三维里再圆的弯投到画面上也是个尖角，翎子、龙须看着像打了死折：把那几节在画面平面里匀开，远近不动。
+   */
+  line(cam, dt = 0) {
+    const { x, n, fair, open } = this; if (!fair && !open) return x; const y = (this.y ??= new Float64Array(x.length)); y.set(x);
+    if (fair) for (let it = 0, bad = true; it < 14 && bad; it++) { bad = false; for (let o = 0; o < 2; o++) for (let i = 1 + o; i < n - 1; i += 2) {
+      const j = i * 3, ax = y[j] - y[j - 3], ay = y[j + 1] - y[j - 2], az = y[j + 2] - y[j - 1], bx = y[j + 3] - y[j], by = y[j + 4] - y[j + 1], bz = y[j + 5] - y[j + 2], a = Math.acos(clamp((ax * bx + ay * by + az * bz) / (Math.sqrt((ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz)) || 1e-9), -1, 1));
+      if (a > fair) { const k = 0.45 * (1 - fair / a); y[j] += (bx - ax) * k; y[j + 1] += (by - ay) * k; y[j + 2] += (bz - az) * k; if (a > fair * 1.05) bad = true; }
+    } }
+    if (open && cam) {
+      const w = (this.lw ??= new Float64Array(n)), q = (this.lq ??= new Float64Array(n)), e = cam.matrixWorld.elements, r = Math.max(1, Math.round(n * 0.12 * Math.max(1, open))), vw = (this.lv ??= new Float64Array(n * 3)); let any = 0;
+      for (let i = 0; i < n; i++) { const j = i * 3, a = Math.max(0, i - 1) * 3, b = Math.min(n - 1, i + 1) * 3; let vx = y[j] - e[12], vy = y[j + 1] - e[13], vz = y[j + 2] - e[14]; const l = Math.hypot(vx, vy, vz) || 1; vx /= l; vy /= l; vz /= l; vw[j] = vx; vw[j + 1] = vy; vw[j + 2] = vz; const tx = y[b] - y[a], ty = y[b + 1] - y[a + 1], tz = y[b + 2] - y[a + 2], c = Math.abs(tx * vx + ty * vy + tz * vz) / (Math.hypot(tx, ty, tz) || 1); q[i] = smoothstep(0.6, 0.95, c); any = Math.max(any, q[i]); } // c 近 1：这一节正对着镜头
+      if (this.kind === 'feather') { // 翎子的弧几乎正背着镜头：升到顶又贴着原路折回来，抹圆了也还是一道死褶。把它往已经偏过去的那一侧撑开，成一道拱；没有折回来的不动
+        const k = Math.round(n * 0.35) * 3, m = (n - 1) * 3, h = (n - 1 - Math.round(n * 0.25)) * 3, vx = vw[0], vy = vw[1], vz = vw[2], pr = (o, a, b) => { o[0] = y[b] - y[a]; o[1] = y[b + 1] - y[a + 1]; o[2] = y[b + 2] - y[a + 2]; const q = o[0] * vx + o[1] * vy + o[2] * vz; o[0] -= vx * q; o[1] -= vy * q; o[2] -= vz * q; return o; };
+        pr(A, 0, k); pr(B, h, m); const la = vlen(A), lb = vlen(B), back = la > 1e-6 && lb > 1e-6 ? -vdot(A, B) / (la * lb) : 0, g = smoothstep(-0.1, 0.45, back) * smoothstep(0.02, 0.12, la / (this.len * this.sc)) * open;
+        if (la > 1e-6) {
+          vnorm(A, A); const sx = A[1] * vz - A[2] * vy, sy = A[2] * vx - A[0] * vz, sz = A[0] * vy - A[1] * vx, L = this.len * this.sc; pr(D, 0, m); const T = (D[0] * sx + D[1] * sy + D[2] * sz) / L;
+          this.spread(g * L * 0.36 * (T / Math.sqrt(T * T + 0.0025)) * (1 - smoothstep(0.05, 0.5, Math.abs(T))), vx, vy, vz, dt); const f = this.sp; if (Math.abs(f) > 1e-5) for (let i = 1; i < n; i++) { const j = i * 3, q = f * Math.pow(i / (n - 1), 1.5); y[j] += sx * q; y[j + 1] += sy * q; y[j + 2] += sz * q; }
+        }
+      }
+      if (any > 0) {
+        for (let i = 0; i < n; i++) { let s = 0; for (let k = -r; k <= r; k++) s += q[clamp(i + k, 0, n - 1)]; w[i] = 0.5 * Math.min(1, open) * Math.min(1, s / (r + 1)) * smoothstep(0, 0.16, i / (n - 1)); }
+        const N = Math.round((n * 0.11 * Math.max(1, open)) ** 2 * 1.4) + 3; for (let it = 0; it < N; it++) for (let o = 0; o < 2; o++) for (let i = 1 + o; i < n - 1; i += 2) { const k = w[i]; if (k <= 0) continue; const j = i * 3, dx = (y[j - 3] + y[j + 3]) / 2 - y[j], dy = (y[j - 2] + y[j + 4]) / 2 - y[j + 1], dz = (y[j - 1] + y[j + 5]) / 2 - y[j + 2], m = dx * vw[j] + dy * vw[j + 1] + dz * vw[j + 2]; y[j] += (dx - vw[j] * m) * k; y[j + 1] += (dy - vw[j + 1] * m) * k; y[j + 2] += (dz - vw[j + 2] * m) * k; }
+      }
+    } return y;
+  }
+  /** 翎子撑开多少慢慢追过去：头一甩，拱要从这一侧换到那一侧，看着是翎子荡过去，不是一格跳过去。机位硬切、刚露面时直接到位 */
+  spread(f, vx, vy, vz, dt) { const o = this.sv; if (!o || o[0] * vx + o[1] * vy + o[2] * vz < 0.94) this.sp = f; else if (dt > 0) { const e = (f - this.sp) * Math.min(1, dt * 9), c = this.len * this.sc * 3 * dt; this.sp += clamp(e, -c, c); } if (dt > 0 || !o) this.sv = [vx, vy, vz]; }
   skin() {
-    const { x, n, M, K, kind } = this, P = this.geo.attributes.position.array, Nn = this.geo.attributes.normal.array, sc = this.sc, sub = (M - 1) / (n - 1), a = this.a;
+    const cam = this.a.stage?.camera, x = this.line(cam, this.dt), ce = cam?.matrixWorld.elements, px1 = cam ? 291 * cam.projectionMatrix.elements[5] : 0; // px1：按画面高 582 算，一米外的一米是多少像素
+    const { n, M, K, kind } = this, P = this.geo.attributes.position.array, Nn = this.geo.attributes.normal.array, sc = this.sc, sub = (M - 1) / (n - 1), a = this.a;
     // 起始侧向：跟着骨头，之后沿链平行移动，带子不会乱拧
     const rb = kind === 'ribbon', T = U.uTime.value, tw = rb ? this.d.twist ?? 0.3 : 0, rp = rb ? this.d.ripple ?? 0.12 : 0, sl = rb ? this.d.slant ?? 0 : 0, ph = this.phase, wk = this.len * sc * 9; // 细浪约每七十厘米一个来回
     qrot(A, a.rot[this.bone], this.d.sideDir || [1, 0, 0]); _p.set(A[0], A[1], A[2]).transformDirection(a.root.matrixWorld); let sx = _p.x, sy = _p.y, sz = _p.z; const c = [0, 0, 0], tg = [0, 0, 0];
@@ -178,13 +212,22 @@ export class Strand extends Soft {
       const dd = sx * tg[0] + sy * tg[1] + sz * tg[2]; sx -= tg[0] * dd; sy -= tg[1] * dd; sz -= tg[2] * dd; const l = Math.hypot(sx, sy, sz) || 1; sx /= l; sy /= l; sz /= l; let bx = tg[1] * sz - tg[2] * sy, by = tg[2] * sx - tg[0] * sz, bz = tg[0] * sy - tg[1] * sx, ox = sx, oy = sy, oz = sz; const u = i / (M - 1), r = this.R(u) * sc, wd = this.Wd(u) * sc;
       // 带面自己会翻：沿长度慢慢拧过去再拧回来，近处才看得出是绸子，不是一块板。拧的只是画出来的面，不影响下一格的平行移动
       if (tw) { const an = tw * (Math.sin(u * 5.1 + ph - T * 0.9) * Math.pow(u, 0.7) + 0.4 * Math.sin(u * 11 + ph * 2 - T * 2.3) * u), cs = Math.cos(an), sn = Math.sin(an); ox = sx * cs + bx * sn; oy = sy * cs + by * sn; oz = sz * cs + bz * sn; bx = bx * cs - sx * sn; by = by * cs - sy * sn; bz = bz * cs - sz * sn; }
+      let gx = 0, gy = 0, gz = 0; // 带子侧对着镜头会薄成一条断断续续的渣：先把带面往镜头这边扭一点，还不够两个多像素宽就在画面平面里撑到够
+      if (this.face && px1) {
+        let vx = c[0] - ce[12], vy = c[1] - ce[13], vz = c[2] - ce[14]; const L = Math.hypot(vx, vy, vz) || 1, pm = px1 / L, r0 = (ox * vx + oy * vy + oz * vz) / L, q0 = (bx * vx + by * vy + bz * vz) / L, m0 = Math.hypot(r0, q0), W = 2 * wd * pm;
+        if (m0 > 0.05) {
+          let s0 = q0 / m0, s1 = Math.abs(s0); const an = -Math.sign(r0) * this.face * (s0 / Math.sqrt(s0 * s0 + 0.004)) * (1 - smoothstep(0.1, 1, s1)) * (1 - smoothstep(7, 16, W * s1)) * smoothstep(0.05, 0.3, m0) * smoothstep(0, 0.1, u);
+          if (an) { const cs = Math.cos(an), sn = Math.sin(an), X = ox, Y = oy, Z = oz; ox = X * cs + bx * sn; oy = Y * cs + by * sn; oz = Z * cs + bz * sn; bx = bx * cs - X * sn; by = by * cs - Y * sn; bz = bz * cs - Z * sn; }
+          const r2 = (ox * vx + oy * vy + oz * vz) / L, q2 = (bx * vx + by * vy + bz * vz) / L, g = (1.3 / pm - wd * Math.abs(q2) / m0) * smoothstep(0.05, 0.3, m0); if (g > 0) { const s = (q2 < 0 ? -1 : 1) * g / m0; gx = (ox * q2 - bx * r2) * s; gy = (oy * q2 - by * r2) * s; gz = (oz * q2 - bz * r2) * s; }
+        }
+      }
       const cut = sl ? sl * wd * smoothstep(0.86, 1, u) : 0;
       for (let j = 0; j < K; j++) {
         const k = (i * K + j) * 3; let ca, sa, na, nb, nt = 0;
         if (kind === 'tube') { const an = (j / (K - 1)) * Math.PI * 2, end = i === 0 || i === M - 1 ? 0.15 : 1; na = Math.cos(an); nb = -Math.sin(an); ca = na * r * end; sa = nb * r * end; }
         else { const q = (j / (K - 1)) * 2 - 1; ca = q * wd; sa = kind === 'feather' ? (1 - Math.abs(q)) * wd * 0.7 : (1 - q * q) * wd * 0.12; na = q * (kind === 'feather' ? 0.6 : 0.24); nb = 1; const e = Math.hypot(na, nb); na /= e; nb /= e; if (rp) { const w0 = u * wk - T * 6.5 + ph + q * 0.7, A0 = rp * wd * (0.35 + 0.65 * Math.abs(q)) * Math.min(1, u * 2.5); sa += A0 * Math.sin(w0); nt = -A0 * Math.cos(w0) * 9 * nb; } }
         const al = cut * (kind === 'tube' ? 0 : (j / (K - 1)) * 2 - 1);
-        P[k] = c[0] + ox * ca + bx * sa + tg[0] * al; P[k + 1] = c[1] + oy * ca + by * sa + tg[1] * al; P[k + 2] = c[2] + oz * ca + bz * sa + tg[2] * al; Nn[k] = ox * na + bx * nb + tg[0] * nt; Nn[k + 1] = oy * na + by * nb + tg[1] * nt; Nn[k + 2] = oz * na + bz * nb + tg[2] * nt;
+        const ga = gx || gy || gz ? (j / (K - 1)) * 2 - 1 : 0; P[k] = c[0] + ox * ca + bx * sa + tg[0] * al + gx * ga; P[k + 1] = c[1] + oy * ca + by * sa + tg[1] * al + gy * ga; P[k + 2] = c[2] + oz * ca + bz * sa + tg[2] * al + gz * ga; Nn[k] = ox * na + bx * nb + tg[0] * nt; Nn[k + 1] = oy * na + by * nb + tg[1] * nt; Nn[k + 2] = oz * na + bz * nb + tg[2] * nt;
       }
     }
     this.geo.attributes.position.needsUpdate = true; this.geo.attributes.normal.needsUpdate = true;

@@ -27,7 +27,7 @@ export const LX = {
 };
 
 /** 破洞与裂纹：把墙面“摊平”到天花平面上，裂纹才能从穹顶一路爬下墙来 */
-const BREAK = /* glsl */`
+export const BREAK = /* glsl */`
 uniform float uCrk,uHole; uniform vec2 uHoleC;
 vec2 flat2(vec3 w, vec3 n){ vec2 q=w.xz; float d=max(${D.hc.toFixed(1)}-w.y,0.)*step(abs(n.y),.5); vec2 o=abs(n.x)>abs(n.z)?vec2(sign(w.x),0.):vec2(0.,sign(w.z)); return q+o*d; }
 /* 最近的碎块：xy 块心，z 到块边的距离，w 随机数 */
@@ -77,7 +77,7 @@ export function lxMats() {
   if (lib) return lib; const m = palette('heaven'), u = {}; for (const k of ['uCrk', 'uHole', 'uHoleC', 'uNight', 'uGlow', 'uLant', 'uAisle']) u[k] = LX[k];
   const ivory = (color, side = THREE.FrontSide) => mat({ color, bake: true, roughness: 0.5, side, uniforms: u, decl: 'uniform float uNight,uGlow,uLant,uAisle;' + BREAK, surf: IVORY });
   lib = {
-    ...m, ivory: ivory(0xf3ede1), ivoryDeep: ivory(0xeae0cf), roofGold: ivory(0xe2d4b4, THREE.DoubleSide),
+    ...m, ivory: ivory(0xf3ede1), ivoryDeep: ivory(0xeae0cf),
     jade: tint(m.jade, 0xe4ded0, { uVein: 0.42, uGlow: 0 }), step: tint(m.jade, 0xe9e3d6, { uVein: 0.6, uGlow: 0 }),
     gold: tint(m.gold, 0xe3bd72, {}), floor: tint(m.jadeFloor, 0xc9c1b2, { uInlay: C(0xb8a271), uTile: 1.9, uRough: 0.16, uBlur: 0.22, uMirA: 1 }),
     seat: mat({ color: 0xe9e4d6, bake: true, roughness: 0.25, sss: 0x6a6a58, uniforms: { uSeat: LX.uSeat, uHeart: LX.uHeart }, decl: 'uniform float uSeat; uniform vec4 uHeart;', surf: SEAT }),

@@ -98,7 +98,7 @@ export default {
   // 2.70–2.92　悟空从画面上沿倒着落下来，镜头同时钉死，冲过头三十厘米再弹回来　　两张脸
   // 2.95–3.5　 龙王眼珠一瞪，珠冠跳一下；半秒之内把脸端回去　　　　　　　　　　　龙王
   // 话1　　　　龙王“上仙，要点什么？”，“上仙”欠一欠身。悟空倒着荡，听着听着挠起了肚皮（镜头松一档，手和肚皮都在画里）　龙王，然后那只挠痒的手
-  // 话2　　　　荡回来，鼻尖对鼻尖：“杆子。”两只手一上一下比出一小截；“要长的。”下面那只一直拉到自己脑袋底下。龙王点点头　悟空的两只手
+  // 话2　　　　荡回来，鼻尖对鼻尖：“杆子。”两掌相对，一上一下比出一小截；“要长的。”随“长”字两头猛地拉开，拉过头一点再收回。龙王点点头　悟空的两只手
   // 话3　　　　龙王“多长？”眼珠自己往上估，估完收回来，笑僵在脸上　　　　　　　　龙王
   // 话4　　　　悟空先往头顶瞟一眼，一根手指朝画面上方竖起来，“天”字往上一顶　　　　手指
   // +0.15　　　龙王的眼珠跟着往上翻，头不动　　　　　　　　　　　　　　　　　　　　龙王的眼睛
@@ -138,15 +138,17 @@ export default {
     w.arm('R', { space: 'mid', p: [0.06 + 0.035 * rub, -0.40 + 0.09 * rub, 0.37], pole: [1, 0.35, -0.1], fingers: [-0.75, -0.62, 0.05], palm: [0.1, -0.1, -1], hand: 'claw' }, scr1);
     w.mood('坏笑').mood('得意', 0.75 * at(t, L[1].at, L[1].at + 0.2)).expr({ lid: 0.04 + 0.12 * scr1, squint: 0.08 + 0.4 * scr1, wide: 0.22 }, 0.9).u('uPu', 0.37).u('uSpark', 1.9);
     const le = lw.point('eye'), e0 = w.point('eye'), wx = 0.13 + 0.07 * gap - near; w.at(wx - e0.x + 1.6 * sin(sw * D), le.y - 0.05 - e0.y + 1.9 * (1 - drop) + 0.4 * (1 - cos(sw * D)), 30.08 - e0.z);
-    // —— “杆子”：两只手一上一下比出一小截；“要长的”：下面那只越拉越远，一直拉到自己脑袋底下
-    const ex = w.point('eye').x, MA = L[1].at - 0.10, pull = over(t, L[1].at + 0.80, 0.52, 0.05), up = V(ex + 0.42, le.y + 0.40, 30.44), lowY = lerp(up.y - 0.17, le.y - 0.27, pull) - 0.03 * hit(t, L[1].at + 0.12, 6), mR = at(t, MA, MA + 0.30), mL = mR * (1 - at(t, L[2].at + 0.05, L[2].at + 0.5));
-    if (mL > 0) w.arm('L', { space: 'world', p: up.clone().add(V(-0.10, 0, -0.02)), pole: [0.6, -0.8, 0.5], fingers: own(w, 'L', [1, 0.1, 0.35]), palm: own(w, 'L', [0.1, -1, 0]), hand: 'flat' }, mL);
-    const low = V(up.x + 0.12, lowY, 30.46); if (mR > 0) w.arm('R', { space: 'world', p: low, pole: [1, 0.1, 0.1], fingers: own(w, 'R', [-1, 0.1 - 0.3 * at(t, L[2].at, L[2].at + 0.5), 0.3]), palm: own(w, 'R', [0.1, 1, 0.1]), hand: 'flat' }, mR);
+    // —— “杆子”：两只手掌心对着掌心，一上一下，比出一头来宽；“要长的”：先往里一凑，再随“长”字向两头猛地拉开，拉过头一点又收回来
+    // 腕子跟着前臂走：先摆好胳膊，量出前臂此刻的朝向，手指再从那个朝向往“想指的方向”偏，最多偏 42 度——手永远不会折到前臂里去
+    const hang = (s, p, pole, want, palm, k) => { w.arm(s, { space: 'world', p, pole }, k); const e = w.point('fore' + s).clone(), f = p.clone().sub(e).normalize(), g = V(...want).normalize(), a = f.angleTo(g), m = 42 * D, x = a > m ? V().crossVectors(f, g).normalize() : null; const d = x ? f.applyAxisAngle(x, m) : g; w.arm(s, { fingers: own(w, s, d.toArray()), palm: own(w, s, palm), hand: 'flat' }, k); };
+    const ex = w.point('eye').x, MA = L[1].at - 0.10, PU = L[1].at + 0.68, pull = over(t, PU, 0.52, 0.12), near1 = win(t, PU - 0.24, PU + 0.10, 0.16, 0.12), mid = le.y + 0.24, up = V(ex + 0.42, mid + 0.135 - 0.03 * near1 + 0.24 * pull, 30.44), lowY = mid - 0.135 + 0.03 * near1 - 0.29 * pull, mR = at(t, MA, MA + 0.30), mL = mR * (1 - at(t, L[2].at + 0.05, L[2].at + 0.5));
+    if (mL > 0) hang('L', up.clone().add(V(-0.08, 0, -0.02)), [0.6, -0.8, 0.5], [1, 0.12, 0.3], [0.1, -1, 0.05], mL);
+    const low = V(up.x + 0.04 - 0.08 * at(t, 7.3, 8.1), lowY, 30.42); if (mR > 0) hang('R', low, [0.1 - 0.5 * pull, 1, 0.1], [1, 0.12, 0.3], [-0.1, 1, 0.1], mR);
     // —— 那根手指：在他脸的外侧、画面右边的空处竖起来，指着画面上方（他是倒着的，指的却是真的天）。肘在下、前臂竖着，手指和毛分得开
     const C = V(0.62, le.y + 0.13, 30.46), rise = lerp(-0.14, 0, pt), jab = 0.045 * hit(ta, SKY, 7) * at(ta, SKY - 0.05, SKY + 0.02), wr = V(C.x, C.y + rise + jab, C.z), tip = V(C.x, C.y + 0.23 + rise + jab, C.z);
-    if (pt > 0) w.arm('R', { space: 'world', p: low.clone().lerp(wr, pt).add(V(0.10 * sin(PI * clamp(pt)), 0, 0)) }, 1).arm('R', { pole: [0.35, 1, 0.15], fingers: own(w, 'R', [-0.04, 1, 0.06]), palm: own(w, 'R', [-0.55, 0, 0.8]), hand: 'point' }, min(1, pt));
+    if (pt > 0) w.arm('R', { space: 'world', p: low.clone().lerp(wr, pt).add(V(-0.02 * sin(PI * clamp(pt)), 0, 0)) }, 1).arm('R', { pole: [0.35, 1, 0.15], fingers: own(w, 'R', [-0.04, 1, 0.06]), palm: own(w, 'R', [-0.55, 0, 0.8]), hand: 'point' }, min(1, pt));
     // —— 眼神：先眼后头
-    const eye = w.point('eye'), glance = win(t, E0, F1 + 0.1, 0.10, 0.2), est = win(t, L[2].at + 0.10, L[2].end + 0.34, 0.16, 0.14), hR = V(up.x + 0.02, lowY, 30.46), foll = win(t, L[1].at + 0.92, L[2].at + 0.2, 0.16, 0.12);
+    const eye = w.point('eye'), glance = win(t, E0, F1 + 0.1, 0.10, 0.2), est = win(t, L[2].at + 0.10, L[2].end + 0.34, 0.16, 0.14), hR = V(up.x + 0.10, lowY, 30.46), foll = win(t, L[1].at + 0.92, L[2].at + 0.2, 0.16, 0.12);
     lw.gaze(eye, 1, { head: 0.2, chest: 0 }).gaze(hR, foll, { head: 0.22, chest: 0 }).gaze(V(le.x + 0.55, le.y + 0.62, le.z + 0.25), est, { head: 0.10, chest: 0 }).gaze(tip, at(t, F0 + 0.12, F0 + 0.26), { head: 0.10, chest: 0 }).gaze(V(le.x + 0.5, le.y + 1.3, le.z + 0.45), gu, { head: 0.06, chest: 0 });
     lw.head({ pitch: 5 * win(t, L[1].end - 0.12, L[1].end + 0.22, 0.12, 0.16) }); // 听懂了，点点头
     lw.eyes({ pitch: -7 * max(gu, 0.6 * est) }).expr({ smile: 0.8, squint: 0, brow: 0.75, lid: 0, wide: 0.35 }, max(stiff, 0.6 * est)).expr({ wide: 1, brow: 1 }, gu); lw.expr({ blink: max(blink(t, 3.44, 0.14), blink(t, L[1].at + 0.5, 0.15), blink(t, L[2].end + 0.30, 0.13)) });
@@ -155,7 +157,7 @@ export default {
     const upB = kf(t, [[3.0, 0.5], [3.5, 0.15], [5.7, 0.8, 'io'], [7.2, 0.2, 'io'], [9.0, 0.5, 'io']]); lw.strand('beardS').shape({ lift: -28 * upB, curl: -12 * upB, side: 8 * sin(ta * 1.7) * upB });
     c.say(lw, '龙王', 1.75); c.say(w, '悟空', 0.95);
     // —— 镜头
-    const push = at(t, 5.5, HOLD, 'io'), wide = 1 - at(t, 5.2, 7.7, 'io'), to = V(-0.02 + 0.06 * push, le.y + 0.10 - 0.02 * push, 33.2), dirp = V(7.3, 23.5, 27).normalize(), p = to.clone().addScaledVector(dirp, far), look = V(lerp(-6, -0.03 + 0.07 * push + 0.06 * wide, k), lerp(4, le.y + 0.035 + 0.02 * push + 0.135 * wide, k), lerp(20, 30.1, k)), fv = 16.8 - 1.2 * push + 4.6 * wide; // 先松一档，看得见他挠的那块肚皮；开口了再凑到两张鼻尖上
+    const push = at(t, 5.5, HOLD, 'io'), wide = 1 - at(t, 6.7, 8.1, 'io'), to = V(-0.02 + 0.06 * push, le.y + 0.10 - 0.02 * push, 33.2), dirp = V(7.3, 23.5, 27).normalize(), p = to.clone().addScaledVector(dirp, far), look = V(lerp(-6, -0.03 + 0.07 * push + 0.06 * wide, k), lerp(4, le.y + 0.035 + 0.02 * push + 0.135 * wide, k), lerp(20, 30.1, k)), fv = 16.8 - 1.2 * push + 4.6 * wide; // 先松一档，看得见他挠的那块肚皮、两只手拉开有多长；比划完了再凑到两张鼻尖上
     p.x += -5 * sin(k * PI) * (far > 0 ? 1 : 0); p.z -= ov; c.cam(p, look, t < STOP ? lerp(62, fv, k ** 1.5) : fv + 0.5 * boing(t, STOP, 15, 7), 0.24 * (1 - k)); c.clip(0.1, 900); c.shake(0.05 * hit(t, STOP, 7)); if (t > STOP) c.hand(0.008 * still);
     c.flash((1 - at(t, CUT, CUT + 0.26, 'out')) * 0.5, [0.45, 0.95, 1]); face21(c, le.y, gap);
     c.fx('bubbles', { key: 'way', pos: [0, 0.2, 27.9], area: 2.2, n: 40, k: 0.7 }); c.fx('bubbles', { key: 'rush', pos: [p.x * 0.6, p.y - 6, p.z - 7], area: 3.5, n: 160, speed: [3, 9], size: [0.03, 0.22], k: 1 - at(t, 2.6, 3.4) });
@@ -312,7 +314,7 @@ export default {
       t = t < GO ? 0.42 * (t / GO) : 0.42 + (t - GO) * (2.48 / (BR - GO)); // 冲天这一段按自己的钟走：起跳前多留一口气给新行头，后面照旧越窜越快
       const W = [1.62, -0.35, 1.1], X = [W[0] - 0.34, W[2] + 0.18], x = max(0, t - 0.42), y = 1.45 + 7 * x + 150 * x ** 2.6, sp = clamp((t - 0.42) / 1.5), e = sp * sp, rad = lerp(0.032, 0.17, at(t, 0.38, 1.7, 'io'));
       c.set('longgong', { near: true, at: [-46, 10, -400], pillar: 0, float: 1, treas: 1 - at(t, 1.2, 1.4), nearGo: 1, column: 1, columnAt: [X[0], 0, X[1]], climb: t > 0.7 ? { at: X, y, k: at(t, 0.7, 1.4), stretch: 1 + 60 * e, neb: 0.75 } : null, glowAt: [X[0], y, X[1], 0.6], heroes: [[W[0], W[1] - 0.58, W[2], 0.62]],
-        rush: { at: X, y0: W[1] - 0.3, y1: y, r: rad, scroll: -(1.5 * x + 26 * x ** 2.2), sp: at(t, 0.5, 1.8), k: at(t, 0.42, 0.9) }, lance: { a: [X[0] + 46, y - 8 - 10, X[1] + 400], b: [X[0] + 46, y - 10, X[1] + 400], w: rad * 0.8, k: 0.55 * at(t, 0.3, 0.6), halo: 6, fade: [0.95, 0], tip: 3, speed: 9 } });
+        rush: { at: X, y0: W[1] - 0.3, y1: y, r: rad, scroll: -(1.5 * x + 26 * x ** 2.2), sp: at(t, 0.5, 1.8), k: at(t, 0.42, 0.9) }, lance: { a: [X[0] + 46, y - 8 - 10, X[1] + 400], b: [X[0] + 46, y - 10, X[1] + 400], w: rad * 0.8, k: 0.62 * at(t, 0.26, 0.5), halo: lerp(1.7, 6, at(t, 0.40, 0.95)), fade: [0.95, 0], tip: 3, speed: 9, soft: lerp(1, 0.25, at(t, 0.8, 1.4)) } }); // 棍子刚亮时晕只有棍那么宽，窜起来才散开；末端是圆的，不露片子的直边
       const az = lerp(0.02, 1.9, at(t, 0, 3, 'lin')), op = 1 - at(t, 0.20, 0.44), d = kf(t, [[0, 2.15], [0.2, 2.12], [0.45, 2.4], [1.2, 1.9], [2.9, 2.3]]), lag = kf(t, [[0, 1.0], [0.5, 1.6], [1.5, 13], [2.9, 20]]), cy = max(y - lag, 0.35 + 0.5 * t);
       c.cam([X[0] + sin(az) * d + 0.12 * op, cy + 0.55 * op, X[1] + cos(az) * d], [X[0] - cos(az) * 0.5 * sp + 0.20 * op, cy + 0.10 * op + lerp(0.52 + 1.2 * at(t, 0.3, 0.7), 4.6, sp), X[1] + sin(az) * 0.5 * sp], lerp(44, 66, sp), lerp(0, 0.42, sp)); c.clip(0.1, 6000); c.shake(0.05 * hit(t, 0.44, 5) + 0.03 * sp); c.post({ radial: 0.05 * sp, mblur: lerp(0.6, 0, at(t, 0.8, 1.1)), bloom: 0.62 });
       if (t < 1.2) { // 龙宫给的这一身：低头瞧瞧，扯扯护腕，抬头

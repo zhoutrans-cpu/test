@@ -107,7 +107,7 @@ export default {
   '7-1': (t, u, c) => {
     const a = c.line(0), b = c.line(1), d = c.line(2), T1 = b.end + 0.38, T2 = c.dur - 1.3, OUT = T2 + 0.55, sh = t < T1 ? 0 : t < T2 ? 1 : 2, say = loud(c, '如来');
     const s = c.set('lingxiao', { broken: 1, flow: 1, seatLamp: 0, dark: 1, cut: 1, roof: sh === 2 ? 1 : 0, lantern: 0, shards: sh === 2 ? 1 : 0, tree: sh ? 0 : 1 - at(t, 0.3, a.end), treeK: sh ? 0 : 1 - at(t, 0.3, b.at), home: sh ? 0 : 1 - at(t, 0.3, b.at), skyRot: SKY[sh],
-      zhi: sh === 2 ? 0 : 1, zhiAt: sh === 1 ? { d: [SIT, 0, 0], yaw: -0.62 } : null, tao: sh === 2 ? null : { cone: sh ? 0.3 : 0.4 * (1 - at(t, 1.7, 2.9)), p: [0.58 + (sh ? SIT : 0), 3.98, -22.83] } }), A = s.anchors, W = A.sill;
+      zhi: sh === 2 ? 0 : 1, zhiAt: sh === 1 ? { d: [SIT, 0, 0], yaw: -0.62 } : null, tao: sh === 2 ? null : { cone: sh ? 0.3 : 0.4 * (1 - at(t, 1.7, 2.9)), p: [0.58 + (sh ? SIT : 0), 3.98, -22.83] } }), A = s.anchors, W = A.sill; c.post({ ca: 0 }); // 满画面的星：不要边缘色散，一颗就是一颗
     const swing = 1 - at(t, a.at + 0.05, a.at + 0.55) + 0.25 * at(t, b.end + 0.1, b.end + 0.7);
     if (sh < 2) {
       const w = sitSill(wu(c), W, W.x + (sh ? SIT : 0), { t, yaw: sh ? 10 : 0, bow: sh ? 1 : 0, hand: sh ? [0.25, 0.25] : [0.29, 0.30] }), up = at(t, d.at + 0.55, d.end + 0.1); // 两手撑着窗沿

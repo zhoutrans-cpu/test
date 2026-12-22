@@ -139,7 +139,7 @@ defineSet('xingzuo', function* (stage) {
   return {
     root, anchors, hull,
     cams: { '5-5': { p: SKY.EYE.toArray(), l: sky2w(0, 0).toArray(), fov: 45 }, '5-6': { a: { p: SKY.EYE.toArray(), l: sky2w(0, 0).toArray(), fov: 45 }, b: { p: SKY.EYE.toArray(), l: sky2w(HIDE[0] - 9, HIDE[1] - 5).toArray(), fov: 9 } } },
-    look: { key: { dir: [0.35, 0.5, -1], col: 0x8fb4ff, int: 1.6 }, fill: { dir: [-0.6, 0.2, 0.6], col: 0x2a4a80, int: 0.16 }, hemi: { sky: 0x2a4a86, gnd: 0x05070d, int: 0.28 }, env: { id: 'studio', k: 0.05 }, fog: { col: 0x0a1a38, sun: [0, 0, 0], dens: 0.0022, hk: 0, hy: 0, max: 0.82 }, rim: { col: 0x7fa8e8, int: 1.3, dir: [0, 0.55, -1], p: 3.2 }, bg: 0x01030a, post: { exposure: 1.05, bloom: 0.62, bloomThr: 0.85, bloomWide: 0.5, vig: 0.42, grain: 0.03, ca: 0.2, sat: 1.05, mblur: 0.3 } },
+    look: { key: { dir: [0.35, 0.5, -1], col: 0x8fb4ff, int: 1.6 }, fill: { dir: [-0.6, 0.2, 0.6], col: 0x2a4a80, int: 0.16 }, hemi: { sky: 0x2a4a86, gnd: 0x05070d, int: 0.28 }, env: { id: 'studio', k: 0.05 }, fog: { col: 0x0a1a38, sun: [0, 0, 0], dens: 0.0022, hk: 0, hy: 0, max: 0.82 }, rim: { col: 0x7fa8e8, int: 1.3, dir: [0, 0.55, -1], p: 3.2 }, bg: 0x01030a, post: { exposure: 1.05, bloom: 0.62, bloomThr: 0.85, bloomWide: 0.5, vig: 0.42, grain: 0.03, ca: 0.12, sat: 1.05, mblur: 0.3 } },
     reset() { o = {}; },
     /**
      * field 0..1 繁星亮度（1 = 满天一样亮）；ships 0..1 倒船船灯；hull 是否要脚下那截船底；

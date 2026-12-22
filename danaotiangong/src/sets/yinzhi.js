@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { defineSet } from '../engine/registry.js';
 import { makeSky } from '../engine/sky.js';
-import { mesh } from '../engine/mat.js';
+import { mesh, fx } from '../engine/mat.js';
 import { V, TAU, clamp, lerp, smooth, rng } from '../lib/util.js';
 import { lamps, worlds } from './kit/lamp.js';
 import { spine, twigsOf, branchGeo, auraGeo, branchMat, auraMat } from './kit/branch.js';
@@ -53,7 +53,11 @@ defineSet('yinzhi', function* (stage) {
 
   yield;
   // —— 家：一座小青山，头顶一盏橘红的小太阳
-  const SUN = { s: 1, at: V(0, 0, 0) }, hm = new THREE.Group(); add(hm); const hl = lamps({ items: [{ p: [0, -0.5, 0], s: 0.2, tint: 'home', len: 2.1, w: 1.5, seed: 0.4 }], detail: 2, twig: false }), hw = worlds({ items: [{ p: [0, -2.75, 0], s: 1.45, kind: 'shan', seed: 1, yaw: 0.3, tint: [1, 0.62, 0.36] }], detail: 1, smoke: false }); hm.add(hl.root, hw.root);
+  const SUN = { s: 1, at: V(0, 0, 0) }, hm = new THREE.Group(); add(hm); const hl = lamps({ items: [{ p: [0, -0.5, 0], s: 0.2, tint: 'home', len: 1.5, w: 1.0, seed: 0.4 }], detail: 2, twig: false }), hw = worlds({ items: [{ p: [0, -2.92, 0], s: 1.28, kind: 'jia', seed: 1, yaw: 0, tint: [1, 0.62, 0.36] }], detail: 1, smoke: false }); hm.add(hl.root, hw.root);
+  // 山脚一圈薄云：虚焦以后，托住这座山、让它看得出是“浮着”的，就是这一道横的亮
+  const cg = new THREE.BufferGeometry(), cl = { p: [], u: [], b: [], i: [] }; for (let i = 0; i < 11; i++) { const a = (i / 11) * TAU + 0.2, k = cl.p.length / 3, w = 0.62 + 0.5 * ((i * 37) % 10) / 10; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { cl.p.push(x * w, y * w * 0.30, 0); cl.u.push(x * 0.5 + 0.5, y * 0.5 + 0.5); cl.b.push(Math.sin(a) * 1.44, -3.10 + 0.12 * Math.sin(i * 2.4), Math.cos(a) * 0.80, i / 11); } cl.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+  cg.setAttribute('position', new THREE.Float32BufferAttribute(cl.p, 3)); cg.setAttribute('normal', new THREE.Float32BufferAttribute(cl.p.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(cl.u, 2)); cg.setAttribute('bake', new THREE.Float32BufferAttribute(cl.b, 4)); cg.setIndex(cl.i);
+  const hc = mesh(cg, fx({ add: false, fog: 0, bake: true, vs: 'float ms=length(modelMatrix[0].xyz); mat3 im=transpose(mat3(modelMatrix)); p=bake.xyz+im*(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*position.x+vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*position.y)/ms;', fs: 'vec2 q=(vUv-.5)*2.; float d=dot(q,q); if(d>1.) discard; float n1=vnoise(vec3(q.x*1.6+vBake.w*40.+uTime*.05,q.y*1.3,uTime*.03))*.62+vnoise(vec3(q.x*4.+vBake.w*70.,q.y*3.+uTime*.04,2.))*.38; a=(1.-d)*(1.-d)*smoothstep(.20,.72,n1)*.62; col=mix(vec3(.26,.32,.46),vec3(.86,.78,.72),smoothstep(-.5,.7,q.y+(n1-.5)))*.62;' }), { cast: false, receive: false, cull: false, order: 2 }); hm.add(hc);
 
   const W7 = onRoad(21), hui = huiA([W7.x, W7.y, W7.z], 0.35);
   const inCam = (k, d, sx, sy) => { const p = V(...k.p), f = V(...k.l).sub(p).normalize(), r = V().crossVectors(f, V(0, 1, 0)).normalize(), u = V().crossVectors(r, f), h = Math.tan((k.fov * Math.PI) / 360) * d; return p.addScaledVector(f, d).addScaledVector(r, sx * h * 2.2).addScaledVector(u, sy * h); };
@@ -69,11 +73,14 @@ defineSet('yinzhi', function* (stage) {
   let st; const S0 = { night: 0, sun: 1, sunAt: '8-5', sunR: 1, stars: 1, lamps: 1, gorge: false, stone: true, breath: 0.5 };
   console.log(`# 构建 yinzhi ${(performance.now() - t0).toFixed(0)} ms`);
   return {
+    // 家只有一个好看的正面（尖峰错开、白瀑朝外）：机位定了以后转过去朝着镜头
+    commit() { if (hm.visible) hm.rotation.y = Math.atan2(stage.camPos.x - hm.position.x, stage.camPos.z - hm.position.z); },
     root, look: LOOK, NIGHT, anchors, cams, sky, sp,
     reset() { st = { ...S0 }; L.reset(); W.reset(); hl.reset(); hw.reset(); const u = bm.userData.u; u.uGlow.value = 1; u.uStar.value = 1; am.uniforms.uAura.value = 1; },
     set(o = {}, c) {
       Object.assign(st, o); if (st.night > 0) c?.look(NIGHT, st.night); const k = lerp(1, 0.07, clamp(st.night)) * (st.glow ?? 1); bm.userData.u.uGlow.value = k; am.uniforms.uAura.value = k * 0.9; dustP.set({ k }); sky.u.uStarK.value = 1.25 * st.stars; sky.u.uNebK.value = lerp(0.5, 0.16, clamp(st.night)); sky.u.uGain.value = lerp(0.8, 0.4, clamp(st.night)); L.set({ k: st.lamps, breath: st.breath }); L.root.visible = W.root.visible = st.lamps > 0.01; W.set({ lit: st.lamps });
-      gu.visible = st.gorge; stone.root.visible = st.stone; const p = typeof st.sunAt === 'string' ? home[st.sunAt] : V(...(st.sunAt.isVector3 ? st.sunAt.toArray() : st.sunAt)); hm.visible = st.sun > 0; hm.position.copy(p); const q = (st.sunAt === '8-8' ? 26 : st.sunAt === '8-7' ? 4.2 : 3.4) * st.sunR; hm.scale.setScalar(q); hl.set({ k: st.sun * 2.4, breath: 0.15, halo: st.sunAt === '8-8' ? 1.5 : 1.0, grain: 1 }); hw.set({ lit: st.sun, gain: 1.5 }); void smooth;
+      gu.visible = st.gorge; stone.root.visible = st.stone; const p = typeof st.sunAt === 'string' ? home[st.sunAt] : V(...(st.sunAt.isVector3 ? st.sunAt.toArray() : st.sunAt)); hm.visible = st.sun > 0; hm.position.copy(p); const q = (st.sunAt === '8-8' ? 26 : st.sunAt === '8-7' ? 4.2 : 3.4) * st.sunR; hm.scale.setScalar(q); // 太阳：中心不动（山顶上空 y=-.5 那一点），直径放大一半；8-8 俯瞰那次光晕本来就够，只放一点点
+      const big = st.sunR > 4, ss = big ? 1.12 : 1.5; hl.root.scale.setScalar(ss); hl.root.position.y = 0.5 * (ss - 1); hl.set({ k: st.sun * 2.4, breath: 0.15, halo: big ? 1.0 : 1.35, cone: big ? 0.7 : 0.45, grain: 1 }); hw.set({ lit: st.sun, gain: 1.75, pool: 0.25 }); hc.material.uniforms.uK.value = st.sun; void smooth;
     },
   };
 });

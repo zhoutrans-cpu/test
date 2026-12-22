@@ -39,7 +39,7 @@ defineActor('tianma', (stage) => {
   w.flow = (k, dir) => { S.flow = k; S.vec = dir || null; return w; };
   w.gait = (n, dist, o, k = 1) => { S.flow = Math.max(S.flow, (n === 'gallop' ? 1 : n === 'trot' ? 0.6 : 0.2) * k); return gait(n, dist, o, k); };
   w.commit = () => {
-    const b = S.braid, bk = w.parts.braid, on = bk.visible; hair.userData.u.uShow.value = clamp(b * 1.05); if (on) { bk.visible = b > 0.02; w.parts.bow.visible = b > 0.6; }
+    const b = S.braid, bk = w.parts.braid, on = bk.visible; hair.userData.u.uShow.value = clamp(b * 1.05); if (on) { bk.visible = b > 0.02; w.parts.bow.visible &&= b > 0.6; /* 镜头里 hide('bow') 了就别再放出来 */ }
     commit(); const y = w.w.yaw, k = S.flow, m = 0.3 + 0.75 * k; S.vec ? _f.set(...S.vec).normalize().multiplyScalar(m) : _f.set(-Math.sin(y) * m, -0.2 + 0.24 * k, -Math.cos(y) * m); mane.u.uLh.value.y = 0.9; mane.commit(_f);
     const o = smooth((1 - b) / 0.8); tail.mesh.visible = o > 0.01; const q = tail.u.uLh.value; q.x = Math.max(0.05, S.len * o); q.y = S.amp; q.z = S.wide * (0.6 + 0.5 * o); if (!S.vec) _f.y = -0.5 * (1 - k) + 0.02; tail.commit(_f);
   };

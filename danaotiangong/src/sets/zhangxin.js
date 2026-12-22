@@ -78,7 +78,7 @@ defineSet('zhangxin', function* (stage) {
     /** 柱面上的点：deg 绕柱角度（32 正对悟空与镜头，越大越靠左近，越小越靠右远），y 高度 */
     wallAt: (deg, y = 3.7) => { const a = deg * Math.PI / 180; return V(PILLAR.x + 10.3 * Math.cos(a), y, PILLAR.z + 10.3 * Math.sin(a)); },
     cams: { '7-3': { a: { p: [6.2, 1.15, 15.5], l: [-2.9, 4.3, -2], fov: 40 }, b: { p: [1.8, 1.25, 6.2], l: [-1.9, 1.75, -1.6], fov: 36 }, c: { p: [-0.35, 1.00, 1.52], l: [0.98, 1.00, 0.02], fov: 30 } } },
-    look: { key: { dir: [0.5, 0.75, 0.35], col: 0xb8c4c0, int: 0.50 }, fill: { dir: [-0.6, 0.3, 0.5], col: 0x4a5c9a, int: 0.12 }, hemi: { sky: 0x2a3848, gnd: 0x0c1010, int: 0.16 }, env: { id: 'studio', k: 0.05 }, fog: { col: 0x030409, sun: [0, 0, 0], dens: 0.011, hk: 0, hy: 0, max: 0.985 }, rim: { col: 0x9fb4c0, int: 0.4, dir: [0.2, 0.8, -0.5], p: 3 }, bg: 0x010104, post: { exposure: 1.08, bloom: 0.6, bloomThr: 0.75, bloomWide: 0.55, vig: 0.42, grain: 0.034, ca: 0.2, sat: 1.02 } },
+    look: { key: { dir: [0.5, 0.75, 0.35], col: 0xb8c4c0, int: 0.50 }, fill: { dir: [-0.6, 0.3, 0.5], col: 0x4a5c9a, int: 0.12 }, hemi: { sky: 0x2a3848, gnd: 0x0c1010, int: 0.16 }, env: { id: 'studio', k: 0.05 }, fog: { col: 0x030409, sun: [0, 0, 0], dens: 0.011, hk: 0, hy: 0, max: 0.985 }, rim: { col: 0x9fb4c0, int: 0.4, dir: [0.2, 0.8, -0.5], p: 3 }, bg: 0x010104, post: { exposure: 1.08, bloom: 0.6, bloomThr: 0.75, bloomWide: 0.55, vig: 0.42, grain: 0.034, ca: 0.12, sat: 1.02 } },
     reset() { o = {}; EYE_U.uEyK.value.x = 0; },
     /** mode; cool 0..1（默认 .82）把镜头里写的暖主光压成冷青铜，0 = 主光写什么是什么；eyes: { from 两眼中间, to 看着的点, k 0..1 (捂眼=0), gap 瞳距, spread 光斑发散, beam 光丝亮度, len 光丝长(米), fall 衰减, dot 远看时两点的大小(弧度) 0 不画 } */
     set(q) { Object.assign(o, q); },

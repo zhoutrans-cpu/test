@@ -17,7 +17,7 @@ export const LOOK = {
   hemi: { sky: 0xcfe2ea, gnd: 0xf0e8d4, int: 0.34 }, env: { id: 'baiyu', k: 0.2 },
   fog: { col: 0xc3dbe2, sun: [0.75, 0.68, 0.5], dens: 0.0165, hk: 0, hy: 0, max: 0.94, dir: [0, 0.08, -1] },
   rim: { col: 0xfff4dc, int: 2.0, dir: [0, 0.35, -1], p: 2.6 }, bg: 0xd2e0e2,
-  post: { exposure: 1.0, bloom: 0.42, bloomThr: 1.7, bloomWide: 0.8, sat: 1.3, con: 1.2, power: 1.12, vig: 0.24, grain: 0.02, ca: 0.15 },
+  post: { exposure: 1.0, bloom: 0.42, bloomThr: 1.7, bloomWide: 0.8, sat: 1.3, con: 1.2, power: 1.12, vig: 0.24, grain: 0.02, ca: 0.12 },
 };
 export const TOP = 0.74, LEN = 23.4, SEATS = 17, GAP = 1.32, EMP = -25.6, HALF = 0.92;
 
@@ -60,7 +60,8 @@ defineSet('yaochi', function* (stage) {
   // —— 众仙：七种侧影，左右各一排；离镜头近的几位可以藏掉换真人（hide）
   const INK = mat({ color: 0xffffff, roughness: 0.8, bake: true, side: THREE.DoubleSide, sss: 0x2a3438, surf: `float m=bk.y, kd=uv.x; vec3 rb=kd<.5?vec3(.070,.105,.125):kd<1.5?vec3(.085,.040,.034):kd<2.5?vec3(.060,.115,.110):kd<3.5?vec3(.115,.092,.052):kd<4.5?vec3(.050,.082,.062):kd<5.5?vec3(.048,.062,.105):kd<6.5?vec3(.105,.075,.085):vec3(.075,.092,.105);
     float fd=vnoise(vec3(atan(p.x,p.z-.05)*6.,p.y*1.3,kd)); s.col=rb*(.55+.8*fd)*.85; s.rim=1.15; if(kd<6.5&&m<.5&&p.z>-.02){ float vx=abs(p.x)-(1.13-p.y)*.30-.018; float cl=smoothstep(.004,.0,abs(vx)-.013)*step(.72,p.y)+step(1.118,p.y); s.col=mix(s.col,vec3(.30,.31,.30),clamp(cl,0.,1.)*.75); }
-    if(m>.5){ if(m<1.5){ s.col=vec3(.185,.132,.108); s.sss=vec3(.13,.085,.065); s.rough=.5; float ax=abs(p.x); if(kd<6.5&&p.z>.04&&p.y<1.42){ float ey=smoothstep(.0032,.0012,abs(p.y-1.326+(ax-.032)*(ax-.032)*9.))*step(.014,ax)*step(ax,.055); float bw=smoothstep(.0050,.0022,abs(p.y-1.357-.2*(ax-.034)))*step(.012,ax)*step(ax,.060)*step(.5,abs(kd-3.)); s.col*=1.-.85*max(ey,bw); } } else if(m<2.5){ s.col=vec3(.30,.31,.31); s.sss=vec3(.45,.43,.38); s.rim=1.6; } else if(m<3.5){ s.col=vec3(.020,.022,.028); s.rough=.45; s.rim=1.1; } else if(m<4.5){ s.col=vec3(.42,.27,.09); s.metal=.8; s.rough=.35; } else if(m<5.5){ s.col=vec3(.065,.105,.060); s.sss=vec3(.16,.26,.10); } else { s.col=vec3(.26,.028,.018); s.sss=vec3(.4,.04,.02); s.rim=1.3; } }` });
+    if(m>.5){ if(m<1.5){ s.col=vec3(.185,.132,.108); s.sss=vec3(.13,.085,.065); s.rough=.5; float ax=abs(p.x); if(kd<6.5&&p.z>.04&&p.y<1.42){ float ey=smoothstep(.0032,.0012,abs(p.y-1.326+(ax-.032)*(ax-.032)*9.))*step(.014,ax)*step(ax,.055); float bw=smoothstep(.0050,.0022,abs(p.y-1.357-.2*(ax-.034)))*step(.012,ax)*step(ax,.060)*step(.5,abs(kd-3.)); s.col*=1.-.85*max(ey,bw); } } else if(m<2.5){ s.col=vec3(.30,.31,.31); s.sss=vec3(.45,.43,.38); s.rim=1.6; } else if(m<3.5){ s.col=vec3(.020,.022,.028); s.rough=.45; s.rim=1.1; } else if(m<4.5){ s.col=vec3(.42,.27,.09); s.metal=.8; s.rough=.35; } else if(m<5.5){ s.col=vec3(.065,.105,.060); s.sss=vec3(.16,.26,.10); } else { s.col=vec3(.26,.028,.018); s.sss=vec3(.4,.04,.02); s.rim=1.3; } }
+    /* 贴着镜头掠过的那两排压成真正的逆光剪影：正面的光收掉两档，只留帽子和肩头朝天的一线冷边。近看细节撑不住，剪影才撑得住 */ float nr=1.-smoothstep(3.2,6.4,distance(wp,cameraPosition)); s.col*=mix(1.,.24,nr); s.sss*=mix(1.,.12,nr); s.rough=mix(s.rough,.95,nr*.8); s.rim*=mix(1.,smoothstep(.2,.8,n.y)*1.3,nr);` });
   const guests = new THREE.Group(); root.add(guests); const NK = 7, kinds = Array.from({ length: NK }, (_, i) => i), who = seats.map((q) => +(q.s < 0 ? '03261450326145032' : '24516032451603245')[q.i]);
   const bods = kinds.map((q) => { const m = mesh(guest(q).build(), INK, { count: Math.max(1, who.filter((x) => x === q).length), cast: false, receive: false }); m.frustumCulled = false; guests.add(m); return m; }), part = (g, m) => { const x = mesh(g.build(), m, { count: seats.length, cast: false, receive: false }); x.frustumCulled = false; guests.add(x); return x; }, ups = part(upper(), INK), fores = part(fore(), INK);
   const STICK = mat({ color: 0xe8dcc0, roughness: 0.35, surf: 's.rim=1.8; s.emit+=vec3(.9,.85,.72)*.12;' }), sticks = part(chop(), STICK);
@@ -86,7 +87,9 @@ defineSet('yaochi', function* (stage) {
         eu.set(0.02 + 0.05 * dip - 0.05 * sav + fl, q.yaw, 0); m4.compose(P.set(q.x, 0, q.z), qt.setFromEuler(eu), S1.setScalar(sc)); bods[kd].setMatrixAt(n[kd]++, m4);
         // 两段手臂：肩 → 肘（朝外下方撇）→ 手
         SH.set(-0.175, 0.965, -0.02); X.copy(H).sub(SH); const d = Math.min(X.length(), L1 + L2 - 0.004); X.normalize(); const a = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))); Y.set(-0.62, -1, -0.1); Y.addScaledVector(X, -Y.dot(X)).normalize(); EL.copy(SH).addScaledVector(X, Math.cos(a) * L1).addScaledVector(Y, Math.sin(a) * L1);
-        aim(m5, SH, EL); ups.setMatrixAt(na, m5.premultiply(m4)); aim(m5, EL, H); fores.setMatrixAt(na, m5.premultiply(m4)); aim(m5, T0, X.copy(T0).multiplyScalar(2).sub(H)); sticks.setMatrixAt(na, m5.premultiply(m4)); na++; });
+        aim(m5, SH, EL); ups.setMatrixAt(na, m5.premultiply(m4)); aim(m5, EL, H); X.copy(PINCH).applyMatrix4(m5); fores.setMatrixAt(na, m5.premultiply(m4));
+        // 筷子从拇指与食指之间穿过去（不是从腕子），上头三分之一露在虎口外
+        Y.copy(T0).sub(X); const re = Math.max(0.236, Math.min(0.262, Y.length())); Y.normalize(); X.addScaledVector(Y, re); aim(m5, X, EL.copy(X).add(Y)); sticks.setMatrixAt(na, m5.premultiply(m4)); na++; });
       kinds.forEach((q) => { bods[q].count = n[q]; }); for (const x of [ups, fores, sticks]) x.count = na;
       for (const x of [...bods, ups, fores, sticks]) x.instanceMatrix.needsUpdate = true;
     },
@@ -100,7 +103,7 @@ defineSet('yaochi', function* (stage) {
  * 部件的颜色靠 bake 的第二格（0 袍 1 肉 2 白须 3 黑发黑冠 4 金 5 叶/扇），uv.x 记是第几种
  */
 function guest(kind) {
-  return memo('guest' + kind, () => {
+  return memo('guestC' + kind, () => {
     const G = new Geo(), F = kind === 2 || kind === 6, fat = [1, 1, 0.84, 1.08, 1.3, 1.12, 0.86][kind], uvf = (x, y) => [kind, y], N = (f, lo, hi, c, mode) => G.add(nets(f, lo, hi, c, { mode, uvf })), W = 0.185 * (F ? 0.86 : 1) * (0.7 + 0.3 * fat);
     // 袍：盘坐的下摆、挺直的背、溜肩、搭在桌沿的左袖；交领高高地护着脖子
     N((x, y, z) => { const a = Math.abs(x);
@@ -115,8 +118,10 @@ function guest(kind) {
       d = smin(d, sdCap(x, y, z, [0, 1.338, 0.094], [0, 1.298, 0.116], 0.008, 0.0135), 0.014); d = smin(d, sdEll(x, y, z, [0, 1.349, 0.080], [0.040, 0.012, 0.018]), 0.014); d = smin(d, sdEll(x, y, z, [0, 1.268, 0.096], [0.020, 0.0095, 0.012]), 0.008); d = smin(d, sdEll(x, y, z, [0, 1.252, 0.093], [0.017, 0.009, 0.011]), 0.007); // 鼻、眉骨、唇
       d = smin(d, sdEll(a, y, z, [0.077, 1.306, -0.016], [0.011, 0.034, 0.021]), 0.006); return d; }, [-0.12, 1.07, -0.15], [0.12, kind === 3 ? 1.60 : 1.47, 0.16], 0.0135, 1);
     // 须发
-    const beard = (len, w = 1) => N((x, y, z) => { let d = sdEll(x, y, z, [0, 1.238, 0.062], [0.052 * w, 0.040, 0.046]); d = smin(d, sdCap(x, y, z, [0, 1.215, 0.082], [0, 1.22 - len * 0.55, 0.118 + len * 0.06], 0.040 * w, 0.032 * w), 0.03); d = smin(d, sdCap(x, y, z, [0, 1.22 - len * 0.5, 0.115 + len * 0.05], [0, 1.22 - len, 0.128 + len * 0.10], 0.030 * w, 0.005), 0.03); d = smin(d, sdCap(Math.abs(x), y, z, [0.006, 1.279, 0.112], [0.040, 1.225, 0.108], 0.007, 0.004), 0.008); return d + 0.003 * Math.sin(x * 160) * Math.min(1, (1.25 - y) * 8); }, [-0.1, 1.2 - len, 0.0], [0.1, 1.3, 0.22 + len * 0.1], 0.015, kind === 4 || kind === 1 ? 3 : 2);
-    if (kind === 0) beard(0.36); if (kind === 1) beard(0.15, 0.6); if (kind === 3) beard(0.46, 1.25); if (kind === 4) beard(0.16, 1.2);
+    // 胡子：下巴上一把须，七绺，往下收成尖，贴着胸口垂；绺与绺之间留着竖沟，长短参差。从前是一根粗圆柱，近看像挂了个布袋
+    const beard = (len, w = 1) => { const T = Array.from({ length: 7 }, (_, i) => { const e = i - 3, q = [0.3, -1, 0.8, -0.2, 1, -0.7, 0.1][i], l = len * (1 - 0.055 * e * e + 0.05 * q); return [[e * 0.0125 * w, 1.236 + 0.004 * Math.abs(e), 0.078 + 0.011 * q], [e * 0.0110 * w, 1.236 - l * 0.45, 0.100 + 0.013 * q], [e * 0.0060 * w, 1.236 - l, 0.104 + len * 0.05 + 0.010 * q]]; });
+      N((x, y, z) => { let d = sdEll(x, y, z, [0, 1.240, 0.070], [0.047 * w, 0.030, 0.034]); for (const [a, b, c] of T) { d = smin(d, sdCap(x, y, z, a, b, 0.0150, 0.0122), 0.010); d = smin(d, sdCap(x, y, z, b, c, 0.0122, 0.0014), 0.009); } return smin(d, sdCap(Math.abs(x), y, z, [0.006, 1.279, 0.112], [0.040, 1.225, 0.108], 0.007, 0.003), 0.006); }, [-0.085, 1.225 - len, 0.02], [0.085, 1.3, 0.165 + len * 0.06], 0.0078, kind === 4 || kind === 1 ? 3 : 2); };
+    if (kind === 0) beard(0.26); if (kind === 1) beard(0.115, 0.6); if (kind === 3) beard(0.32, 1.15); if (kind === 4) beard(0.12, 1.1);
     const hair = (extra, hi = 1.5, lo = 1.24, back = -0.17) => N((x, y, z) => { let d = Math.max(sdEll(x, y, z, [0, 1.366, -0.020], [0.088, 0.100, 0.108]), -(y - 1.30 - Math.max(0, z + 0.02) * 1.1)); d = smin(d, sdEll(x, y, z, [0, 1.30, -0.075], [0.070, 0.052, 0.045]), 0.02); return extra ? Math.min(d, extra(x, y, z, d)) : d; }, [-0.16, lo, back], [0.16, hi, 0.14], 0.0145, 3);
     if (kind === 0) { hair((x, y, z) => sdEll(x, y, z, [0, 1.485, -0.020], [0.040, 0.034, 0.040]), 1.54); const pt = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pt.push([-0.066 + 0.132 * u, 1.496 + 0.036 * Math.abs(Math.sin(u * Math.PI * 2.5)) + 0.030 * Math.sin(u * Math.PI)]); } G.add(tint(prism([[0.05, 1.452], ...pt.reverse(), [-0.05, 1.452]], 0.078, 0.008, { smoothDeg: 40 }), 4, kind), M4(0, 0, -0.02, -Math.PI / 2)); G.add(tint(sweep(ring(0.0055, 6), [V(0, 1.488, -0.15), V(0, 1.490, 0), V(0, 1.496, 0.13)], { up: V(1, 0, 0) }), 4, kind)); }
     if (kind === 1) { N((x, y, z) => { let d = Math.max(sdEll(x, y, z, [0, 1.382, -0.012], [0.094, 0.082, 0.112]), -(y - 1.352)); d = smin(d, sdEll(x, y, z, [0, 1.485, -0.045], [0.074, 0.070, 0.060]), 0.018); return Math.min(d, sdEll(x, y, z, [0, 1.31, -0.08], [0.066, 0.055, 0.04])); }, [-0.13, 1.24, -0.16], [0.13, 1.58, 0.13], 0.0145, 3); for (const q of [1, -1]) G.add(tint(sweep([[0.004, -0.017], [0.004, 0.017], [-0.004, 0.017], [-0.004, -0.017]], [V(q * 0.04, 1.44, -0.105), V(q * 0.075, 1.49, -0.17), V(q * 0.085, 1.60, -0.205), V(q * 0.07, 1.72, -0.185), V(q * 0.045, 1.79, -0.135)], { up: V(0, 0, 1) }), 3, kind)); }
@@ -138,6 +143,7 @@ const ring = (r, m = 8) => Array.from({ length: m }, (_, i) => [Math.cos((i / m)
 /** 给一块现成的几何打上部件号与种类 */
 const tint = (g, mode, kind) => { for (let j = 0; j < g.count; j++) { g.b[j * 4 + 1] = mode; g.u[j * 2] = kind; } return g; };
 const L1 = 0.29, L2 = 0.27; // 上臂、前臂
+const PINCH = V(0.003, 0.013, L2 + 0.064); // 拇指与食指指腹之间，前臂坐标（与 fore() 里的指头对得上）
 /** 上臂的袖管，沿 +z；前臂带一幅垂下来的大袖，手捏着筷子 */
 function upper() { return memo('gup', () => nets((x, y, z) => sdCap(x, y, z, [0, 0, 0], [0, 0, L1], 0.082, 0.080), [-0.11, -0.11, -0.11], [0.11, 0.11, L1 + 0.11], 0.026, { uvf: () => [7, 0] }), true); }
 function fore() { return memo('gfo', () => { const G = new Geo(); G.add(nets((x, y, z) => { let d = sdCap(x, y, z, [0, 0, 0], [0, 0, L2 * 0.72], 0.078, 0.062); const hang = Math.max(0, 1 - Math.abs(z - 0.13) / 0.2); d = smin(d, sdCap(x * 2.1, y, z, [0, -0.02, 0.07], [0, -0.26, 0.10], 0.10, 0.085), 0.05); d = smin(d, sdCap(x * 2.1, y, z, [0, -0.02, 0.18], [0, -0.25, 0.17], 0.075, 0.07), 0.05); return d + 0.004 * Math.sin(z * 60) * hang; }, [-0.12, -0.38, -0.12], [0.12, 0.12, 0.32], 0.024, { uvf: () => [7, 0] }));

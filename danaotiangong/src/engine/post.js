@@ -12,7 +12,7 @@ export const postDefaults = () => ({
   mblur: 0.6,                                                         // 镜头运动模糊强度（0 关）
   radial: 0, radialC: [0.5, 0.5],                                     // 径向冲击模糊
   heat: 0,                                                            // 热浪扭曲
-  ca: 0.35, vig: 0.32, vigSoft: 0.62, grain: 0.028,
+  ca: 0.12, vig: 0.32, vigSoft: 0.62, grain: 0.028,
   sat: 1.12, con: 1.06, power: 1.18,                                  // 饱和、对比、AgX 的力度
   lift: [0, 0, 0], gain: [1, 1, 1], shTint: [0, 0, 0], hiTint: [0, 0, 0], // 暗部/亮部染色，±0.1 就很明显
   flash: 0, flashCol: [1, 0.97, 0.9], fade: 0, fadeCol: [0, 0, 0],
@@ -55,9 +55,13 @@ export class Post {
       merge: this.m(`uniform sampler2D t,tV,tZ; ${DEPTH} uniform vec2 vs; void main(){ vec4 c=vec4(safe(texture2D(t,vUv).rgb),1.); float d=texture2D(tDepth,vUv).r; float z=d>.99999?6e4:min(lin(d),4.9e4); vec2 p=vUv*vs-.5; vec2 b=floor(p),f=p-b; ivec2 m=ivec2(vs)-1; vec4 v=vec4(0.); float w=0.;
         for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ ivec2 q=clamp(ivec2(b)+ivec2(i,j),ivec2(0),m); vec2 e=abs(vec2(i,j)-f); float zq=texelFetch(tZ,q,0).r; float r=abs(zq-z)/min(zq,z); float g=exp(-dot(e,e)*1.9)/(1.+r*r*9e3)+1e-6*exp(-dot(e,e)); v+=texelFetch(tV,q,0)*g; w+=g; }
         v/=w; gl_FragColor=vec4(c.rgb*clamp(v.a,0.,1.)+safe(v.rgb),1.); }`, { t: T(), tV: T(), tZ: T(), tDepth: T(), uNF: V2(), vs: V2() }),
-      coc: this.m(`uniform sampler2D t; ${DEPTH} uniform float foc,ap,nr; uniform vec2 px; void main(){ vec3 c=safe(texture2D(t,vUv).rgb); float d=lin(texture2D(tDepth,vUv).r); float k=(d-foc)/max(d,.01); k=k<0.?k*nr:k; gl_FragColor=vec4(min(c,vec3(30.)),clamp(k*ap*14.,-14.,14.)); }`, { t: T(), tDepth: T(), uNF: V2(), foc: F(10), ap: F(1), nr: F(1), px: V2() }),
-      dof: this.m(`uniform sampler2D t; uniform vec2 px; uniform float maxR,rs; void main(){ vec4 c0=texture2D(t,vUv); float cs=abs(c0.a); vec3 col=c0.rgb; float tot=1.,nearA=max(-c0.a,0.); float r=.7; for(int i=0;i<96;i++){ if(r>maxR) break; float an=float(i)*2.39996323; vec4 s=texture2D(t,vUv+vec2(cos(an),sin(an))*px*r); float ss=abs(s.a); if(s.a>c0.a) ss=clamp(ss,0.,cs*2.); float m=smoothstep(r-.6,r+.6,ss); col+=mix(col/tot,s.rgb,m); tot+=1.; nearA=max(nearA,max(-s.a,0.)*step(r,-s.a+.6)); r+=rs/r; } gl_FragColor=vec4(col/tot,max(cs,nearA)); }`, { t: T(), px: V2(), maxR: F(14), rs: F(1.35) }),
-      dofMix: this.m(`uniform sampler2D t,tB; void main(){ vec4 b=texture2D(tB,vUv); vec3 s=safe(texture2D(t,vUv).rgb); gl_FragColor=vec4(mix(s,b.rgb,smoothstep(.5,2.2,b.a)),1.); }`, { t: T(), tB: T() }),
+      coc: this.m(`uniform sampler2D t; ${DEPTH} uniform float foc,ap,nr; uniform vec2 px; void main(){ vec3 c=safe(texture2D(t,vUv).rgb); float d=lin(texture2D(tDepth,vUv).r); float k=(d-foc)/max(d,.01); k=k<0.?k*nr:k; k=clamp(k*ap*14.,-14.,14.); float cap=mix(30.,9.,smoothstep(2.,5.,abs(k))); gl_FragColor=vec4(c*min(1.,cap/max(max(c.r,max(c.g,c.b)),1e-3)),k); }`, { t: T(), tDepth: T(), uNF: V2(), foc: F(10), ap: F(1), nr: F(1), px: V2() }),
+      // 虚焦前先抹开一点：散景只采几十个点，孤零零一颗亮星落在点与点之间，就会散成六七个小点。抹的半径跟着采样点的间距走，只抹已经虚掉的地方，而且只和虚得差不多的邻居抹（人物边上不串色）。孤零零的亮点摊成圆斑会暗下去，按它比四周亮多少补回一些，满天星还是亮的；虚得不多的地方只管亮点，别的原样，半虚的脸不会更糊
+      dofPre: this.m(`uniform sampler2D t; uniform vec2 px; uniform float rad; void main(){ vec4 c0=texture2D(t,vUv); float cs=abs(c0.a), sg=c0.a<0.?-1.:1., R=min(rad,cs*.75)*smoothstep(.9,2.3,cs); vec3 a=c0.rgb; float w=1., hi=max(a.r,max(a.g,a.b));
+        for(int i=0;i<12;i++){ bool q=i<4; float an=float(i)*(q?1.5707963:.7853982)+(q?.7853982:.3926991); vec4 s=texture2D(t,vUv+vec2(cos(an),sin(an))*px*R*(q?.5:1.)); float g=(q?.8:.42)*smoothstep(.3,.7,s.a*sg/max(cs,.01)); a+=s.rgb*g; w+=g; hi=max(hi,max(s.r,max(s.g,s.b))*min(g*3.,1.)); } a/=w; float lone=hi/max(max(a.r,max(a.g,a.b)),1e-3); a*=1.+1.4*smoothstep(3.,7.,lone)*smoothstep(1.5,3.,cs); gl_FragColor=vec4(mix(c0.rgb,a,max(smoothstep(1.35,2.2,lone),smoothstep(4.,7.,cs))),c0.a); }`, { t: T(), px: V2(), rad: F(2) }),
+      // 采样的螺旋逐像素转一个角度（固定的屏幕花纹，不随时间变，画面不闪），残余的规则花纹就化成细颗粒，再由 dofMix 轻抹一遍；对着焦的地方（cs 小）不转
+      dof: this.m(`uniform sampler2D t; uniform vec2 px; uniform float maxR,rs; void main(){ vec4 c0=texture2D(t,vUv); float cs=abs(c0.a), ro=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*smoothstep(4.,8.,cs); vec3 col=c0.rgb; float tot=1.,nearA=max(-c0.a,0.); float r=.7; for(int i=0;i<96;i++){ if(r>maxR) break; float an=float(i)*2.39996323+ro; vec4 s=texture2D(t,vUv+vec2(cos(an),sin(an))*px*r); float ss=abs(s.a); if(s.a>c0.a) ss=clamp(ss,0.,cs*2.); float m=smoothstep(r-.6,r+.6,ss); col+=mix(col/tot,s.rgb,m); tot+=1.; nearA=max(nearA,max(-s.a,0.)*step(r,-s.a+.6)); r+=rs/r; } gl_FragColor=vec4(col/tot,max(cs,nearA)); }`, { t: T(), px: V2(), maxR: F(14), rs: F(1.35) }),
+      dofMix: this.m(`uniform sampler2D t,tB; uniform vec2 px; void main(){ vec4 b=texture2D(tB,vUv); vec2 o=px*smoothstep(3.,6.,b.a); vec3 a=b.rgb; float w=1.; for(int i=0;i<4;i++){ vec2 e=i<2?vec2(float(i*2-1),.4*float(i*2-1)):vec2(.4*float(i*2-5),-float(i*2-5)); vec4 q=texture2D(tB,vUv+e*o); float g=smoothstep(.4,.8,q.a/max(b.a,.01)); a+=q.rgb*g; w+=g; } b.rgb=a/w; vec3 s=safe(texture2D(t,vUv).rgb); gl_FragColor=vec4(mix(s,b.rgb,smoothstep(.5,2.2,b.a)),1.); }`, { t: T(), tB: T(), px: V2() }),
       mb: this.m(`uniform sampler2D t; ${DEPTH} uniform mat4 inv,prev; uniform float k; uniform vec2 asp; uniform vec4 sc; uniform vec3 sd; void main(){ float d=texture2D(tDepth,vUv).r; vec4 w=inv*vec4(vUv*2.-1.,d*2.-1.,1.); w/=w.w; w.xyz-=sd*(1.-smoothstep(sc.w,sc.w*1.5,distance(w.xyz,sc.xyz))); vec4 q=prev*w; vec2 v=(vUv-(q.xy/q.w*.5+.5))*k; float L=length(v*asp); v*=min(1.,.05/max(L,1e-5)); vec3 c=vec3(0.); float j=h21(gl_FragCoord.xy)-.5; for(int i=0;i<9;i++){ c+=safe(texture2D(t,vUv+v*((float(i)+j)/8.-.5)).rgb); } gl_FragColor=vec4(c/9.,1.); }`, { t: T(), tDepth: T(), uNF: V2(), inv: { value: new THREE.Matrix4() }, prev: { value: new THREE.Matrix4() }, k: F(1), asp: { value: new THREE.Vector2(1.78, 1) }, sc: { value: new THREE.Vector4() }, sd: { value: new THREE.Vector3() } }),
       comp: this.m(COMPOSITE, {
         t: T(), tB: T(), tS: T(), tR: T(), tDepth: T(), uNF: V2(), px: V2(), time: F(), exposure: F(1), bloom: F(0.5), bloomTint: C(), streak: F(0), streakCol: C(), rays: F(0), raysCol: C(), radial: F(0), radialC: V2(), heat: F(0), ca: F(0), vig: F(0), vigSoft: F(0.6), grain: F(0), sat: F(1), con: F(1), power: F(1), lift: C(), gain: C(), shTint: C(), hiTint: C(), flash: F(0), flashCol: C(), fade: F(0), fadeCol: C(), bw: F(0), ink: F(0), asp: F(1.78), uSrgb: F(1),
@@ -116,8 +120,10 @@ export class Post {
     if (p.aperture > 0.001 && !this.off.coc && !this.off.dof && !this.off.dofMix) {
       const s = this.h / 720;
       this.pass(this.set(M.coc, { t: cur.texture, tDepth: depth, uNF: nf, foc: p.focus, ap: p.aperture, nr: p.near, px: [1 / this.w, 1 / this.h] }), R.h0);
-      this.pass(this.set(M.dof, { t: R.h0.texture, px: [s / R.h0.width, s / R.h0.height], maxR: 14, rs: Q.dofTaps >= 1 ? 1.35 : Q.dofTaps > 0.6 ? 1.9 : 2.8 }), R.h1); // 疏密走 uniform：放映中途降档立刻生效，不用重编译
-      const dst = swap(); this.pass(this.set(M.dofMix, { t: cur.texture, tB: R.h1.texture }), dst); cur = dst;
+      const rs = Q.dofTaps >= 1 ? 1.35 : Q.dofTaps > 0.6 ? 1.9 : 2.8, px = [s / R.h0.width, s / R.h0.height]; let a = R.h0, b = R.h1; // 疏密走 uniform：放映中途降档立刻生效，不用重编译
+      if (!this.off.dofPre) { this.pass(this.set(M.dofPre, { t: a.texture, px, rad: 0.62 * Math.sqrt(2 * Math.PI * rs) }), b); [a, b] = [b, a]; } // 相邻两个采样点隔 √(2π·rs)
+      this.pass(this.set(M.dof, { t: a.texture, px, maxR: 14, rs }), b);
+      const dst = swap(); this.pass(this.set(M.dofMix, { t: cur.texture, tB: b.texture, px: this.px(b) }), dst); cur = dst;
     }
     const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const mo = this.hasPrev && !this.prevVP.equals(vp) ? this.motion(vp, camera, p) : null;
@@ -180,7 +186,7 @@ void main(){
   vec2 d=uv-.5; float r2=dot(d*vec2(asp/1.78,1.),d*vec2(asp/1.78,1.));
   vec3 c;
   if(radial>.002){ vec2 q=radialC-uv; float j=h21(gl_FragCoord.xy+time); c=vec3(0.); for(int i=0;i<12;i++) c+=fetch(uv+q*radial*((float(i)+j)/12.)); c/=12.; }
-  else if(ca>.01){ vec2 o=d*r2*ca*.022; c=vec3(fetch(uv+o).r,fetch(uv).g,fetch(uv-o).b); }
+  else if(ca>.01){ vec2 o=d*smoothstep(.62,.8,sqrt(r2))*ca*.013; c=vec3(fetch(uv+o).r,fetch(uv).g,fetch(uv-o).b); }
   else c=fetch(uv);
   c+=texture2D(tB,uv).rgb*bloom*bloomTint;
   if(streak>.001) c+=texture2D(tS,uv).rgb*streak*streakCol*2.;

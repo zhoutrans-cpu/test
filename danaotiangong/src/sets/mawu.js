@@ -17,7 +17,7 @@ export const LOOK = {
   hemi: { sky: 0xcfe6f2, gnd: 0xfff0d6, int: 1.12 }, env: { id: 'baiyu', k: 0.4 },
   fog: { col: 0x9cc4d6, sun: [0.6, 0.52, 0.36], dens: 0.0046, hk: 0, hy: 0, max: 0.94, dir: [0.42, 0.12, -1] },
   rim: { col: 0xfff2d8, int: 1.3, dir: [0.3, 0.5, -1], p: 2.6 }, bg: 0xbcd0d8,
-  post: { exposure: 1.02, bloom: 0.42, bloomThr: 1.6, bloomWide: 0.72, sat: 1.34, con: 1.22, power: 1.1, vig: 0.22, grain: 0.02, ca: 0.15 },
+  post: { exposure: 1.02, bloom: 0.42, bloomThr: 1.6, bloomWide: 0.72, sat: 1.34, con: 1.22, power: 1.1, vig: 0.22, grain: 0.02, ca: 0.12 },
 };
 
 export const PITCH = 3.7, EDGE = 13.5, NF = 17;             // 栏距、云沿 x、近排栏数

@@ -46,7 +46,7 @@ defineSet('butian', function* (stage) {
   return {
     root, anchors: { lamp: V(0.1, 0.4, -9) },
     cams: { '0-1': { a: { p: [-0.5, 0.2, 48], l: [0.05, 0.3, 0], fov: 17 }, b: { p: [0.25, 0.3, 30], l: [0.1, 0.3, 0], fov: 17 } } },
-    look: { key: { dir: [0, 0.2, 1], col: 0x8fa6d8, int: 0.12 }, fill: { dir: [0, 0.3, 1], col: 0x6078b8, int: 0.05 }, hemi: { sky: 0x334468, gnd: 0x0a0a10, int: 0.6 }, env: { id: 'studio', k: 0.0 }, fog: { col: 0x000000, sun: [0, 0, 0], dens: 0, hk: 0, hy: 0, max: 0 }, rim: { col: 0x7088c0, int: 0, dir: [0, 1, 0], p: 3 }, bg: 0x000000, post: { exposure: 1, bloom: 0.75, bloomThr: 0.7, bloomWide: 0.7, vig: 0.35, grain: 0.034, ca: 0.25, sat: 1.05 } },
+    look: { key: { dir: [0, 0.2, 1], col: 0x8fa6d8, int: 0.12 }, fill: { dir: [0, 0.3, 1], col: 0x6078b8, int: 0.05 }, hemi: { sky: 0x334468, gnd: 0x0a0a10, int: 0.6 }, env: { id: 'studio', k: 0.0 }, fog: { col: 0x000000, sun: [0, 0, 0], dens: 0, hk: 0, hy: 0, max: 0 }, rim: { col: 0x7088c0, int: 0, dir: [0, 1, 0], p: 3 }, bg: 0x000000, post: { exposure: 1, bloom: 0.75, bloomThr: 0.7, bloomWide: 0.7, vig: 0.35, grain: 0.034, ca: 0.12, sat: 1.05 } },
     reset() { o = {}; },
     set(q) { Object.assign(o, q); },
     commit(t, c) {

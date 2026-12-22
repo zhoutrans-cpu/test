@@ -78,10 +78,10 @@ export function halos(items, color = 0xbfeee6) {
   const m = fx({ iid: true, uniforms: { uC: C(color), uI: F(1) }, vdecl: 'attribute vec4 aH;', decl: 'uniform vec3 uC; uniform float uI;', vs: 'vec3 f=cameraPosition-aH.xyz; f/=max(length(f),1e-3); vec3 X=normalize(cross(vec3(0.,1.,.01),f)),Y=cross(f,X); p=aH.xyz+f*aH.w*.25+(X*position.x+Y*position.y)*aH.w;', fs: 'float r=length(vUv*2.-1.); a=pow(max(1.-r,0.),2.6)*(.85+.15*sin(uTime*1.3+vId*40.)); col=uC*uI*a*smoothstep(.3,2.5,length(cameraPosition-vWPos));' });
   const root = new THREE.Mesh(g, m); root.frustumCulled = false; root.renderOrder = 7; return { root, u: m.uniforms };
 }
-/** 一批贝壳灯：两片张开的贝托一颗发光的珍珠。items [{p,s,yaw,tilt,open}] */
+/** 一批贝壳灯：两片张开的贝托一颗发光的珍珠。items [{p,s,yaw,tilt,open,glowZ}]，glowZ：光晕单独往 z 挪几米（灯底下有人时挪到人身后，免得面片切在身上） */
 export function shellLamps(items) {
   const root = new THREE.Group(), sg = shellGeo(), sm = shellMat(true), pm = pearlMat(false), A = [], B = [], Pp = [], H = [], m0 = new THREE.Matrix4();
-  for (const it of items) { const b = M4(it.p, [it.tilt || 0, it.yaw || 0, it.roll || 0], it.s), op = it.open ?? 0.85; A.push(b.clone().multiply(m0.makeRotationX(-op * 0.62))); B.push(b.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI)).multiply(new THREE.Matrix4().makeRotationX(-op * 0.62))); const q = V(0, 0.42, 0).applyMatrix4(b); Pp.push(b.clone().multiply(M4([0, 0.42, 0], [0, 0, 0], 0.27))); H.push([q.x, q.y, q.z, it.s * 3.4]); }
+  for (const it of items) { const b = M4(it.p, [it.tilt || 0, it.yaw || 0, it.roll || 0], it.s), op = it.open ?? 0.85; A.push(b.clone().multiply(m0.makeRotationX(-op * 0.62))); B.push(b.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI)).multiply(new THREE.Matrix4().makeRotationX(-op * 0.62))); const q = V(0, 0.42, 0).applyMatrix4(b); Pp.push(b.clone().multiply(M4([0, 0.42, 0], [0, 0, 0], 0.27))); H.push([q.x, q.y, q.z + (it.glowZ || 0), it.s * 3.4]); }
   root.add(instanced(sg, sm, [...A, ...B], { cast: false })); const pl = instanced(new THREE.IcosahedronGeometry(1, 3), pm, Pp, { cast: false, receive: false }); root.add(pl); const ha = halos(H); root.add(ha.root);
   return { root, set({ k = 1 }) { sm.userData.u.uLit.value = k; pm.uniforms.uLit.value = k; ha.u.uI.value = 0.9 * k; }, pearls: H };
 }

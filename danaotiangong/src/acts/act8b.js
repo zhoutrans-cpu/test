@@ -171,7 +171,7 @@ export default {
     const sp = (a, b) => scr(cm, a, b, 58), br = c.fx('huaguo_yinzhi', { key: '路', pts: [[-1.25, 0.20], [-0.82, 0.44], [-0.42, 0.50], [-0.02, 0.74], [0.22, 1.2]].map((q) => sp(...q).toArray()), k: 0.8, r: 0.10 }), go = lerp(0.24, 0.40, clamp(t / c.dur)), rack = at(t, RACK, RACK + 0.85, 'io'); c.fx('a8b_deng', { id: '8-6', list: sow(cm, 200, 150, 11, (a, b) => (a * a + (b - 0.2) ** 2 < 0.06 ? 0 : 0.35 + 0.65 * smooth(b + 0.6))), k: 1 }); c.fx('huaguo_dian', { key: '他', p: br.at(go).clone().addScaledVector(v, 0.42 + 0.26 * abs(sin(t * 5.2))).toArray(), r: 0.30, k: 1.9, col: [1, 0.62, 0.36] });
     c.fx('huaguo_dian', { key: '捏', p: W, r: 0.46, k: 2.6 * (1 - 0.35 * rack), col: [0.95, 0.97, 1] }); // 要捏的那颗：全天最亮，正在两指当中
     // 光：小手被右边那颗小太阳照暖，边上透红；老手在冷光里，一白一暖，分得开
-    c.shadow([A.seat.x, A.seat.y + 0.6, A.seat.z], 0.9); c.focus(lerp(0.30, 60, rack), lerp(0.24, 0.10, at(t, RACK, RACK + 0.5))); const kd = w3(0.75, 0.45, 0.35); c.key({ dir: kd.toArray(), int: 1.35 }); c.rim({ int: 0.22 }); c.light(0, V(...cm.p).addScaledVector(r, -0.10).addScaledVector(v, 0.16), 0xffd8b8, 0.100, 0); c.light(1, V(...cm.p).addScaledVector(r, 0.16).addScaledVector(v, 0.12).addScaledVector(f, 0.10), 0xbcd0ff, 0.030 * inn, 0); c.post({ mblur: 0.5 });
+    c.shadow([A.seat.x, A.seat.y + 0.6, A.seat.z], 0.9); c.focus(lerp(0.30, 60, rack), lerp(0.24, 0.10, at(t, RACK, RACK + 0.5))); c.post({ ca: 0 }); /* 星空不要边缘色散 */ const kd = w3(0.75, 0.45, 0.35); c.key({ dir: kd.toArray(), int: 1.35 }); c.rim({ int: 0.22 }); c.light(0, V(...cm.p).addScaledVector(r, -0.10).addScaledVector(v, 0.16), 0xffd8b8, 0.100, 0); c.light(1, V(...cm.p).addScaledVector(r, 0.16).addScaledVector(v, 0.12).addScaledVector(f, 0.10), 0xbcd0ff, 0.030 * inn, 0); c.post({ mblur: 0.5 });
   },
 
   // 8-7　挥完
@@ -293,6 +293,6 @@ export default {
 
     // —— 光：和 1-2 一样，黑里只有两道背光，把两个人的边描出来
     const dk = 1 - lit; c.rim({ col: 0x9fc0f0, int: 0.28, dir: dir([-0.55, 0.7, -0.7]), p: 2.2 }); c.key({ dir: dir([-0.75, 0.55, -0.6]), int: lerp(0.05, 0.8, lit) }); c.light(1, B0.clone().addScaledVector(Z, 1.15 * SC).add(V(0, 1.45 * SC, 0)), 0x9fc4ff, 10 * dk, 5); c.light(2, M1.clone().addScaledVector(Z, 0.95 * SC).addScaledVector(R, 0.35 * SC).add(V(0, 1.45 * SC, 0)), 0x9fc4ff, 7 * dk, 4.6);
-    c.fade(0.55 * (1 - at(t, -0.1, 0.7))); c.shadow([M1.x, M1.y + 0.9, M1.z], 2.6); if (k < 0.08) c.focus(tr(1.05, 1.2, 0.9), 0.10); c.post({ exposure: lerp(1.2, 1.0, lit) }); c.say(m, '唐僧'); c.say(w, '悟空');
+    c.fade(0.55 * (1 - at(t, -0.1, 0.7))); c.shadow([M1.x, M1.y + 0.9, M1.z], 2.6); if (k < 0.08) c.focus(tr(1.05, 1.2, 0.9), 0.10); c.post({ exposure: lerp(1.2, 1.0, lit), ca: 0 }); c.say(m, '唐僧'); c.say(w, '悟空');
   },
 };

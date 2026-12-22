@@ -41,7 +41,7 @@ const hashv = (p) => { const s = Math.sin(p.x * 12.9 + p.y * 78.2 + p.z * 37.7) 
  */
 export const branchMat = () => mat({
   color: 0xdfe6ee, roughness: 0.42, bake: true, ao: 0, rim: 0.7, sss: 0x9fb4cc, envMapIntensity: 0.5, side: THREE.DoubleSide,
-  uniforms: { uGlow: { value: 1 }, uStar: { value: 1 }, uGone: { value: 0 }, uTintB: { value: new THREE.Color(1, 0.985, 0.95) } }, decl: 'uniform float uGlow,uStar,uGone; uniform vec3 uTintB;',
+  uniforms: { uGlow: { value: 1 }, uStar: { value: 1 }, uGone: { value: 0 }, uTintB: { value: new THREE.Color(1, 0.985, 0.95) }, uWood: { value: 0 }, uTao: { value: new THREE.Vector4(0, 0, 0, 1) } }, decl: 'uniform float uGlow,uStar,uGone,uWood; uniform vec3 uTintB; uniform vec4 uTao;',
   surf: /* glsl */`float R=max(bk.w,1e-3); float brk=step(1.5,bk.x), dead=clamp((bk.x-brk*2.)*uGone,0.,1.); vec3 vw=normalize(cameraPosition-wp); float nv=clamp(abs(dot(n,vw)),0.,1.); float fw=length(fwidth(wp))/R;
     float sc=max(1.,floor(6.2831*R*1.1/max(R,.05)+.5)); float L=uv.y/R; float ang=uv.x*6.2831; vec2 ca=vec2(cos(ang),sin(ang));
     // 顺着枝走的星流：大块只有淡淡的浓淡，细的是一根根亮丝
@@ -56,7 +56,11 @@ export const branchMat = () => mat({
     e*=uGlow*bk.y; s.sss*=.6;
     if(brk>.5){ float g=pow(vnoise(vec3(wp*(9./R)*.35)),2.); s.col=mix(vec3(.55,.62,.75),vec3(1.),g); e=(vec3(.70,.82,1.)*(.10+1.1*g*g)+vec3(.05))*uGlow*bk.y; }
     if(bk.y<.999){ float dq=vnoise(wp*(2.6/R))*.6+vnoise(wp*(9./R))*.4; if(bk.y<dq*.98+.01) discard; e+=vec3(.8,.9,1.)*smoothstep(.18,.0,bk.y-dq)*.9; }
-    s.emit+=mix(e,vec3(.010,.013,.022)*(.5+s1),dead); s.col=mix(s.col,s.col*vec3(.16,.17,.22),dead); s.rim=mix(.5,.35,dead)*(1.-.3*groove);`,
+    s.emit+=mix(e,vec3(.010,.013,.022)*(.5+s1),dead); s.col=mix(s.col,s.col*vec3(.16,.17,.22),dead); s.rim=mix(.5,.35,dead)*(1.-.3*groove);
+    if(uWood>.5){ // 断枝：离了树，星流就熄了，剩一截真木头。暗褐的树皮，顺着枝裂开的长纹；断口露出浅色木芯；只有挨着桃的那一小段被照亮（uTao：桃的世界坐标，w 照多亮）
+      float g1=vnoise(vec3(ca*4.6+wv*.8,L*.11+id*13.)), g2=vnoise(vec3(ca*13.+g1*.9,L*.24+id*7.)), g3=vnoise(vec3(ca*2.2,L*.9+id*3.)); float w1=1.-smoothstep(.10,.35,fw), w2=1.-smoothstep(.04,.14,fw); float cr=smoothstep(.44,.28,g1)*w1, fi=(g2-.5)*w2; float lum=clamp(.44+.55*(g3-.5)+.75*fi,0.,1.);
+      vec3 bark=mix(vec3(.022,.0155,.012),vec3(.098,.068,.047),lum)*(1.-.70*cr); vec3 core=mix(vec3(.095,.066,.040),vec3(.235,.175,.110),vnoise(vec3(ca*8.*(.4+uv.x*0.),L*.8+3.))); float ck=brk*smoothstep(.2,.7,bk.y); s.col=mix(bark,core,ck); s.rough=.85; s.h=0.; s.sss=vec3(0.);
+      vec3 tv=uTao.xyz-wp; float td=length(tv); float tl=clamp(dot(n,tv/max(td,1e-3))*.6+.4,0.,1.)*uTao.w/(1.+pow(td/.26,2.)*(1.+td*2.)); s.emit=s.col*vec3(1.,.80,.52)*tl*.55+vec3(.055,.080,.135)*uGlow*(pow(1.-nv,2.2)*(1.-.5*cr)+.05)*(1.-ck*.6); s.rim=.30*(1.-.4*cr); }`,
 });
 /** 柔光带：永远朝着镜头的一条光晕，让枝的边缘化进黑里。aD: 方向xyz + 半宽 */
 export const auraMat = () => fx({ fog: 1, side: THREE.DoubleSide, uniforms: { uAura: { value: 1 }, uGone: { value: 0 } }, vdecl: 'attribute vec4 aD; attribute vec4 aE; varying vec4 vE;', decl: 'varying vec4 vE; uniform float uAura,uGone;',
@@ -78,4 +82,30 @@ export function branch({ pts, r0 = 0.3, r1 = 0.12, radii, seed = 1, twigs = 4, s
   const root = new THREE.Group(), sp = spine({ pts, r0, r1, seed, flat, gnarl, radii }), tw = twigs ? twigsOf(sp, { n: twigs, seed, len: twigLen, droop }) : [], list = [{ sp, rad: detail, broken, seg }, ...tw.map((s) => ({ sp: s, rad: Math.max(5, detail >> 1), k: 0.95 }))], m = branchMat(), am = auraMat();
   const body = mesh(branchGeo(list), m, { cast: shadow, receive: true, cull: false }), halo = new THREE.Mesh(auraGeo(list), am); halo.frustumCulled = false; halo.renderOrder = 3; root.add(body, halo); const u = m.userData.u;
   const api = { root, body, m, sp, at: sp.at, up: sp.up, dir: sp.dir, rad: sp.rad, len: sp.len, tips: tw.map((s) => s.at(1)), twigs: tw, reset() { u.uGlow.value = 1; u.uStar.value = stars; am.uniforms.uAura.value = aura; root.visible = true; }, set(o = {}) { if (o.k !== undefined) { u.uGlow.value = o.k; am.uniforms.uAura.value = aura * o.k; } if (o.stars !== undefined) u.uStar.value = o.stars * stars; if (o.aura !== undefined) am.uniforms.uAura.value = o.aura * aura; return api; } }; api.reset(); return api;
+}
+
+/**
+ * 折下来的一截真枝（6-9 窗边）。和银河的枝条同一个着色程序，只是把 uWood 打开：不发光、有树皮纹、断口参差。
+ * pts 从粗到细，粗端该伸出画外；radii 逐点半径；forks: [{ u 长在哪（0..1）, d 朝哪儿（世界方向）, len, r0, bend 往上翘多少, snap 梢头也是断的 }]；tao 桃的世界坐标，只照亮它旁边那一段
+ * 返回 { root, body, m, sp, set({ k 冷边的亮度, lit 桃光 0..1 }) }
+ */
+export function snag({ pts, radii, seed = 1, forks = [], tao = [0, 0, 0], detail = 24 }) {
+  const root = new THREE.Group(), P = [], T = [], B = [], I = [], N = [], rows = (X, W, k0) => { const a = V(), b = V(), c = V(), nr = X.length / W, at = (i, j) => X[clamp(j, 0, nr - 1) * W + ((i + W - 1) % (W - 1))]; for (let j = 0; j < nr; j++) for (let i = 0; i < W; i++) { a.subVectors(at(i + 1, j), at(i - 1, j)); b.subVectors(at(i, j + 1), at(i, j - 1)); c.crossVectors(b, a); if (c.lengthSq() < 1e-18) c.set(0, 1, 0); c.normalize(); const p = X[j * W + i]; P.push(p.x, p.y, p.z); N.push(c.x, c.y, c.z); } for (let j = 0; j < nr - 1; j++) for (let i = 0; i < W - 1; i++) { const k = k0 + j * W + i; I.push(k, k + W, k + 1, k + 1, k + W, k + W + 1); } };
+  // 粗细差着十倍：花纹和分段都按“走了几个半径”来量，梢头才和根上一样有节有棱
+  const limb = (sp, nu, sd, id, snap) => {
+    const M = 400, tb = [0]; for (let i = 1; i <= M; i++) tb.push(tb[i - 1] + sp.len / M / sp.rad((i - 0.5) / M)); const all = tb[M], nv = Math.round(clamp(all * 1.5, 14, 170)), W = nu + 1;
+    const uOf = (l) => { let i = 0, j = M; while (j - i > 1) { const m = (i + j) >> 1; tb[m] < l ? (i = m) : (j = m); } return (i + (l - tb[i]) / Math.max(1e-9, tb[j] - tb[i])) / M; };
+    const skin = (l, a) => { const s = Math.sin(a), c = Math.cos(a), tw = a + l * 0.07 + sd, node = Math.exp(-(((((l * 0.085 + sd * 0.37) % 1) - 0.5) / 0.055) ** 2)); return 1 + 0.42 * (fbm3(s * 0.8 + sd * 3.7, l * 0.16, c * 0.8, 3) - 0.5) + 0.07 * Math.sin(tw * 3) + 0.045 * Math.sin(tw * 7 + Math.sin(l * 0.3) * 1.5) + 0.13 * node * (0.7 + 0.6 * noise3(s + 3, l * 0.2, c)); };
+    const ring = (l, u, a, k = 1) => { const F = sp.frame(u), r = sp.rad(u) * skin(l, a) * k, w = Math.min(1, u * 8) * sp.rad(u) * 0.55; return F.p.clone().addScaledVector(F.S, Math.sin(a) * r + w * (noise3(l * 0.11, sd * 5, 1) - 0.5) * 2).addScaledVector(F.U, Math.cos(a) * r + w * (noise3(l * 0.11, sd * 5, 9) - 0.5) * 2); };
+    let X = [], k0 = P.length / 3; for (let j = 0; j <= nv; j++) { const l = (all * j) / nv, u = uOf(l), R = sp.rad(u); for (let i = 0; i <= nu; i++) { X.push(ring(l, u, (i / nu) * TAU, !snap && j === nv ? 0.05 : 1)); T.push(i / nu, l * R); B.push(0, 1, id, R); } } rows(X, W, k0);
+    if (!snap) return;
+    // 断口：一圈木茬，一侧撕得长、一侧齐根断，里头的木芯凹下去。bake.y 0 是外皮、1 是木芯
+    const F = sp.frame(1), r = sp.rad(1), n = 26, R = rng(sd * 37 + 5), H = Array.from({ length: n }, (_, i) => r * (0.15 + 3.6 * (0.5 + 0.5 * Math.cos((i / n) * TAU - 0.5)) ** 2.2 * (0.72 + 0.4 * R()) + (i % 3 === 1 ? 1.1 : 0.12) * (0.25 + 0.8 * R()))), mean = H.reduce((x, y) => x + y, 0) / n, C = ring(all, 1, 0).add(ring(all, 1, Math.PI)).multiplyScalar(0.5); X = []; k0 = P.length / 3;
+    for (const [w, h, core] of [[1, 0, 0], [0.97, 0.38, 0.05], [0.86, 0.80, 0.5], [0.74, 1, 1], [0.60, 0.62, 1], [0.34, 0.26, 1], [0, 0.14, 1]]) for (let i = 0; i <= n; i++) { const j = i % n; X.push(ring(all, 1, (j / n) * TAU).sub(C).multiplyScalar(w).add(C).addScaledVector(F.T, (w > 0.5 ? H[j] : mean * 1.2) * h)); T.push(i / n, (all + h * 3) * r); B.push(2, core, id, r); } rows(X, n + 1, k0);
+  };
+  const sp = spine({ pts, radii, seed }); limb(sp, detail, seed, 0.37, true);
+  forks.forEach((f, i) => { const F = sp.frame(f.u), d = vec(f.d).normalize(), R = rng(seed * 71 + i * 13), Q = [], n = 6, r0 = f.r0; for (let j = 0; j <= n; j++) { const v = j / n, w = Math.min(1, v * 3); Q.push(F.p.clone().addScaledVector(d, v * f.len).add(V((R() - 0.5) * 0.20 * f.len * w, (f.bend ?? 0.2) * v * v * f.len + (R() - 0.5) * 0.12 * f.len * w, (R() - 0.5) * 0.16 * f.len * w))); } limb(spine({ pts: Q, radii: [r0 * 1.9, r0 * 1.1, r0 * 0.9, r0 * 0.68, r0 * (f.snap ? 0.6 : 0.24)], seed: seed + 3 + i }), 9, seed + i + 1, 0.5 + i * 0.07, f.snap); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('bake', new THREE.Float32BufferAttribute(B, 4)); g.setIndex(I);
+  const m = branchMat(), body = mesh(g, m, { cast: true, receive: true, cull: false }), u = m.userData.u; root.add(body); u.uWood.value = 1; u.uTao.value.set(...tao, 1); body.userData.lod = false;
+  return { root, body, m, sp, set({ k = 1, lit = 1 } = {}) { u.uGlow.value = k; u.uTao.value.w = lit; } };
 }

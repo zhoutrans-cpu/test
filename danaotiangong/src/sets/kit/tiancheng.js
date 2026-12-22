@@ -61,12 +61,21 @@ const SURF = /* glsl */`
   else if(m<13.5){ s.col=mix(vec3(.035,.13,.08),vec3(.16,.34,.17),sm*.8+.35*n.y)*(.7+.6*vnoise(p*1.3)); s.sss=vec3(.10,.22,.08); s.rough=.9; }
   else if(m<14.5){ // 白玉栏杆：望柱、寻杖、镂空的栏板
     float R=length(p.xz), arc=atan(p.x,p.z)*R*.2; float k=lodw(.35); float x=abs(fract(arc)-.5)*2.; float y=uv.y/max(bk.w,.1); float post=smoothstep(.76,.80,x); float hole=(1.-post)*smoothstep(.46,.50,y)*(1.-smoothstep(.74,.78,y))*step(x,.70); if(hole*k>.5) discard; s.col=IV*(.95+.1*sm); s.col=mix(s.col,GD,post*smoothstep(.88,.9,y)*k); s.col*=1.-.35*(1.-k)*smoothstep(.4,.5,y)*(1.-smoothstep(.74,.8,y)); s.rough=.45; }
-  else { // 莲蓬身：一层层回廊与小窗，窗里亮着灯
+  else if(p.y>-60.&&length(p.xz)<299.){ // 全貌里看得见的台身：一层层回廊与小窗，窗里亮着灯
     float A=atan(p.x,p.z), R=max(length(p.xz),1.); float n1=floor(R*.55)+4.; float hh=p.y*.075; float row=floor(hh); float cu=A*.15915*n1*2.+.5*mod(row,2.); vec2 q=vec2(fract(cu)-.5,fract(hh)-.5); float k=lodw(.11); float rib=smoothstep(.40,.47,abs(q.y)); float w0=(1.-smoothstep(.17,.21,abs(q.x)))*(1.-smoothstep(.22,.26,abs(q.y)))*step(.35,h21(vec2(floor(cu),row)));
     s.col=IV*(.80+.25*sm); s.col=mix(s.col,GD*.95,rib*mix(.35,.8,k)); s.col=mix(s.col,vec3(.10,.09,.09),w0*k); s.emit+=vec3(1.,.84,.56)*w0*mix(.5,1.6,k)*uGlow; s.rough=.5; }
+  else { // 仰拍才看得见的：莲蓬下半截与各环的底面。棍尖就往这里顶，窗要整整齐齐：同一排窗的个数按这一排的半径定死（跟着每一点的半径走，窗会一格格错开成锯齿）；一扇窗不到三像素宽时，整排并成一条匀净的光带，不闪
+    float R=max(length(p.xz),1.), A=atan(p.x,p.z), fl=smoothstep(.80,.90,abs(n.y)); float v=mix(p.y,R*.8,step(.5,fl)), hh=v*.075, row=floor(hh); vec2 T=vec2(p.z,-p.x)/R;
+    float Rr=p.y<205.?podR((row+.5)/.075):exp2(floor(log2(R)*2.)*.5); if(fl>.5) Rr=exp2(floor(log2(R)*2.)*.5); float N=(floor(Rr*.55)+4.)*2., cu=A*.15915494*N+.5*mod(row,2.); vec2 q=vec2(fract(cu)-.5,fract(hh)-.5);
+    vec2 fw=vec2((abs(dot(dFdx(p.xz),T))+abs(dot(dFdy(p.xz),T)))/R*.15915494*N,.075*mix(fwidth(p.y),.8*fwidth(R),step(.5,fl)))+1e-4; vec2 cv=clamp((vec2(.19,.24)-abs(q))/max(fw,.03)+.5,0.,1.)*min(vec2(1.),vec2(.38,.48)/fw);
+    float far=smoothstep(.12,.24,fw.x), fy=smoothstep(.3,.7,fw.y); cv.x=mix(cv.x,.40,far); cv.y=mix(cv.y,1.15*exp(-q.y*q.y*16.),far*(1.-fy)); /* 光带中间亮、上下边软 */ cv.y=mix(cv.y,.40,fy); float one=.72+.28*h21(vec2(floor(cu),row)), w0=cv.x*cv.y*mix(one,.86,far); float rib=mix(smoothstep(.40,.47,abs(q.y)),.13,fy);
+    s.col=IV*(.80+.25*sm); s.col=mix(s.col,GD*.95,rib*.8); s.col=mix(s.col,vec3(.10,.09,.09),w0); s.emit+=mix(vec3(1.,.82,.52),vec3(1.,.74,.38),far)*w0*mix(1.15,.7,step(299.,R))*uGlow; s.rough=.5; }
   s.col=mix(s.col,s.col*vec3(.66,.84,1.12),.55*smoothstep(.25,-.5,dot(n,uKeyDir))); // 背光面往青里走
   float tq=uTap.x-max(length(wp.xz),length(wp-vec3(0.,-420.,0.))*.9)/uTap.z; s.emit+=vec3(1.,.80,.42)*exp(-abs(tq)*(tq>0.?15.:50.))*step(0.,uTap.x)*exp(-uTap.x*1.1)*1.5; // 被顶那一下：一圈金光从城底往外荡
 `;
+/** 莲蓬身的侧影 [半径, 高]。建模和窗格共用：着色器里要知道每一排窗所在的半径 */
+const POD = [[0.01, -236], [5, -233], [9, -224], [7, -215], [16, -205], [44, -186], [96, -146], [168, -92], [236, -34], [270, 20], [296, 120], [292, 224]].map(([r, y]) => [r, PY(y)]);
+const POD_R = `float podR(float y){ float r=${POD[0][0].toFixed(2)}; ${POD.slice(1).map(([r, y], i) => `r=mix(r,${r.toFixed(2)},clamp((y-(${POD[i][1].toFixed(2)}))/${(y - POD[i][1]).toFixed(2)},0.,1.));`).join(' ')} return r; }`;
 const VDECL = 'uniform vec4 uTap;';
 const VERT = `vec3 w0=wp0; float dy=0.; float tau=uTap.x-length(w0.xz)/uTap.z; if(tau>0.) dy=uTap.y*exp(-tau*2.6)*sin(tau*15.)*(1.-exp(-tau*20.));
 if(bk.y>9.5&&bk.y<12.5){ float wv=uv.y; p.z+=sin(uv.y*4.5-uTime*2.6+w0.x*.31)*wv*3.4+wv*wv*3.; p.x+=sin(uv.y*3.-uTime*1.7+w0.z*.2)*wv*1.2+wv*2.; }
@@ -79,7 +88,7 @@ p.y+=dy/max(length(vec3(modelMatrix[1])),1e-3)
 /** 返回 { root, u, boats, motes, falls, chips, commit(t, st) } */
 export function buildCity({ seed = 9 } = {}) {
   const city = new THREE.Group(), R = rng(seed), u = { uGlow: { value: 1 }, uTap: { value: new THREE.Vector4(-1, 0, 900, 0) } };
-  const mk = (extra = {}) => mat({ color: 0xffffff, bake: true, side: THREE.DoubleSide, decl: 'uniform float uGlow; uniform vec4 uTap;', vdecl: VDECL, vert: VERT, uniforms: { ...u, ...extra }, surf: SURF, rim: 0.6 }), mt = mk();
+  const mk = (extra = {}) => mat({ color: 0xffffff, bake: true, side: THREE.DoubleSide, decl: 'uniform float uGlow; uniform vec4 uTap;' + POD_R, vdecl: VDECL, vert: VERT, uniforms: { ...u, ...extra }, surf: SURF, rim: 0.6 }), mt = mk();
   const G = new Geo(), inst = {}, put = (k, m) => (inst[k] ??= []).push(m), falls = [];
   const place = (r, a, y, s, face = 1, sy = s) => M4(Math.sin(a) * r, y, Math.cos(a) * r, face > 0 ? a : a + Math.PI, s, sy, s);
   const rail = (r, y, h, seg) => G.add(lathe([[r, y], [r, y + h]], seg, { mode: M.rail }));
@@ -106,17 +115,27 @@ export function buildCity({ seed = 9 } = {}) {
   });
   G.add(hallLow(3, 14, 10), M4(0, 412, 0, 0, 3.3)); for (const s of [1, -1]) { G.add(towerLow(), M4(s * 60, 412, 6, 0, 2.1)); G.add(hallLow(2), M4(s * 44, 412, 34, 0, 0.9)); } G.add(gateLow(), M4(0, 412, 62, 0, 0.8));
   // —— 城底：倒垂的莲蓬，一层层回廊小窗收到一枚金脐
-  G.add(lathe([[0.01, -236], [5, -233], [9, -224], [7, -215], [16, -205], [44, -186], [96, -146], [168, -92], [236, -34], [270, 20], [296, 120], [292, 224]].map(([r, y]) => [r, PY(y)]), 128, { mode: M.body, sharp: 60 })); G.add(lathe([[0.01, -238], [6, -235], [10, -226], [7.5, -216], [12, -208]].map(([r, y]) => [r, PY(y)]), 32, { mode: M.gold }));
+  G.add(lathe(POD, 128, { mode: M.body, sharp: 60 })); G.add(lathe([[0.01, -238], [6, -235], [10, -226], [7.5, -216], [12, -208]].map(([r, y]) => [r, PY(y)]), 32, { mode: M.gold }));
   for (const [r, y] of [[96, -146], [168, -92], [236, -34], [271, 24], [290, 92], [297, 150]]) { G.add(lathe([[r * 0.96, PY(y) - 5], [r + 9, PY(y) - 2], [r + 9, PY(y) + 1], [r * 0.95, PY(y) + 1]], 128, { mode: M.jade, sharp: 30 })); rail(r + 8, PY(y) + 1, 6, 128); G.add(lathe([[r + 9, PY(y) - 2.4], [r + 10.6, PY(y) - 0.8], [r + 9, PY(y) + 0.8]], 128, { mode: M.gold })); }
   for (const [r, y, n, S, tl] of [[34, -186, 12, 62, 0.75], [92, -140, 20, 78, 0.62], [168, -86, 28, 92, 0.5], [236, -22, 36, 100, 0.4], [282, 74, 44, 96, 0.3], [292, 160, 48, 86, 0.25]]) for (let k = 0; k < n; k++) { const a = ((k + (n % 8 ? 0.5 : 0)) / n) * TAU; const mm = new THREE.Matrix4().makeRotationY(a).setPosition(Math.sin(a) * r * 0.8, PY(y), Math.cos(a) * r * 0.8).multiply(new THREE.Matrix4().makeRotationX(-tl * 0.6)).multiply(new THREE.Matrix4().makeScale(S * 0.66, S * 1.15, S * 1.1)); put('petalL', mm); }
   city.add(mesh(G.build(), mt));
   const lib = { petal: petalGeo(4, 6), petalL: petalGeo(6, 8), gate: gateLow(), tower: towerLow(), hall1: hallLow(1), hall2: hallLow(2, 8, 5.4), hall3: hallLow(3, 10, 7), flag0: flagGeo(0), flag1: flagGeo(1), flag2: flagGeo(2), tree: treeGeo() }, tri = {};
   for (const k in inst) { const im = mesh(lib[k].build(), mt, { count: inst[k].length, cast: !/tree|flag/.test(k), receive: true }); tri[k] = Math.round((lib[k].i.length / 3) * inst[k].length / 1000); inst[k].forEach((q, i) => im.setMatrixAt(i, q)); city.add(im); }
 
-  // —— 更远处的环城：同一朵莲座的小影子，被空气染成一层淡青
-  const FG = new THREE.Vector4(0.00026, 0, 0, 0.93), mf = mk(); mf.userData.u.uFogK = { value: FG };
-  { const g = new Geo(); RINGS.forEach(([r, w, y]) => g.add(lathe([[r - w, y - 14], [r + w, y - 14], [r + w * 1.6, y + 9], [r + w, y], [r - w, y], [r - w, y - 14]], 56, { mode: M.jade }))); top.forEach(([r, y]) => g.add(lathe([[r * 0.9, y - 60], [r * 1.05, y], [0.01, y]], 32, { mode: M.jade }))); g.add(lathe([[0.01, -330], [60, -230], [230, -20], [296, 140], [292, 230]], 32, { mode: M.jade })); g.add(hallLow(3, 14, 10), M4(0, 412, 0, 0, 3.6)); for (let k = 0; k < 150; k++) { const j = Math.floor(R() * 6), a = R() * TAU, [r, , y] = RINGS[j]; bx(g, 16, 14 + 34 * R() * R(), 16, Math.sin(a) * r, y + 10, Math.cos(a) * r, M.jade); }
-    const P = [[-3300, 420, -4700, 0.95, 0.10], [3100, 880, -5600, 1.0, -0.06], [5200, -80, -4100, 0.85, 0.05], [-6200, 1000, -6800, 1.3, 0.05], [900, 1500, -9200, 1.5, 0], [-5200, -260, -3000, 0.6, -0.1], [7600, 1300, -8000, 1.5, 0]], im = mesh(g.build(), mf, { count: P.length, cast: false, receive: false }), q = new THREE.Quaternion(); P.forEach(([x, y, z, s, t], i) => im.setMatrixAt(i, new THREE.Matrix4().compose(V(x, y, z), q.setFromEuler(new THREE.Euler(t, i, t * 0.6)), V(s, s, s)))); city.add(im); }
+  // —— 更远处的仙山：隔着几十里空气，只剩一个大形。不用真的几何体——远了边上全是锯齿和台阶，像剪纸；一座山一张片子，山脊直接在着色器里画，边是软的，越往下越化进天色里
+  for (let k = 0; k < 600; k++) R(); // 原先摆远城的房子用掉六百个随机数；照数空抽掉，后面的天舟才停在原来的位置上，全貌的构图一条船都不挪
+  { const P = [[-3300, 420, -4700, 0.95], [3100, 880, -5600, 1.0], [5200, -80, -4100, 0.85], [-6200, 1000, -6800, 1.3], [900, 1500, -9200, 1.5], [-5200, -260, -3000, 0.6], [7600, 1300, -8000, 1.5]];
+    const isle = mesh(new THREE.PlaneGeometry(2, 2), fx({ add: false, fog: 0, vdecl: 'varying float vS;', decl: `varying float vS;
+        float pk(float x,float c,float w,float h){ float d=(x-c)/w; d=d>0.?d*.86:-d*1.2; d=sqrt(d*d+.012)-.10; return h*exp(-d*(.62+.60*d)); }`,
+      vs: `vec3 o=instanceMatrix[3].xyz; float sc=length(instanceMatrix[0].xyz); vS=fract(o.x*.00137+o.z*.00071)*37.; vec3 vw=normalize(vec3(cameraPosition.x-o.x,0.,cameraPosition.z-o.z)); vec3 S=normalize(cross(vec3(0.,1.,0.),vw)); p=(S*position.x*1100.+vec3(0.,1.,0.)*(position.y*620.+60.))*sc; p=vec3(p.x,p.y,p.z)/sc;`,
+      fs: `vec2 q=vUv*2.-1.; q.y=q.y*.5636; float x=q.x, y=q.y, sd=vS, e=.022+1.5*fwidth(x); float fl=fract(sd*3.1)>.5?-1.:1.; x*=fl;
+        float rg=(vnoise2(vec2(x*8.+sd,sd))-.5)*.13+(vnoise2(vec2(x*21.+sd,2.))-.5)*.055, lim=1.-smoothstep(.42,.70,abs(x));
+        float j1=fract(sd*1.7)*.12, j2=fract(sd*2.9)*.12; float H1=(max(pk(x,-.05+j1,.15,.46),max(pk(x,-.30+j2,.13,.27),pk(x,.27-j1,.17,.31)))+rg)*lim, H2=(max(pk(x,-.17+j2,.17,.21),pk(x,.12+j1,.20,.18))+.03+rg*.8)*lim;
+        float U=-(.30*pow(max(1.-abs(x)/.62,0.),1.25)+(vnoise2(vec2(x*9.+sd,7.))-.5)*.08*lim);
+        float up=smoothstep(U-e*3.,U+e*3.,y), m1=smoothstep(H1+e,H1-e,y)*up*lim, m2=smoothstep(H2+e,H2-e,y)*up*lim;
+        float s1=clamp((y-.02)/.40,0.,1.), s2=clamp((y+.02)/.22,0.,1.); float lit=.5+.5*clamp((-q.x+.05*fl)*2.6+rg*6.,-1.,1.);
+        vec3 air=vec3(.30,.52,.78), sun=vec3(.66,.72,.78); float a1=m1*mix(.12,.34,s1), a2=m2*mix(.10,.30,s2); a2*=smoothstep(-.30,.04,y); a1*=smoothstep(-.16,.10,y); a=1.-(1.-a1)*(1.-a2); col=mix(air,sun,lit*mix(.35,.8,s1));`,
+    }), { count: P.length, cast: false, receive: false, order: 0 }); P.forEach(([x, y, z, s], i) => isle.setMatrixAt(i, new THREE.Matrix4().makeScale(s, s, s).setPosition(x, y, z))); city.add(isle); }
 
   // —— 瀑布：一幅幅白练，往下越散越薄，化进云里
   const fm = fx({ add: false, side: THREE.DoubleSide, fog: 0.8, uniforms: { uTap: u.uTap, uKeyDir0: { value: 0 } }, vs: `vec4 a0=instanceMatrix[3]; float v=uv.y; p.y=-v; p.x*=.55+.9*pow(v,.7); p.z=.10*sqrt(v)+.035*sin(uTime*1.7+a0.x+v*5.)*v; n=vec3(0.,0.,1.);`, fs: `float v=vUv.y, x=vUv.x; float L=length(vec3(vWPos-cameraPosition)); float s1=vnoise2(vec2(x*17.+vWPos.x*.003,v*5.-uTime*.85)), s2=vnoise2(vec2(x*43.,v*13.-uTime*1.7)); float st=s1*.65+s2*.45; float e=smoothstep(0.,.16,x)*smoothstep(1.,.84,x); a=e*smoothstep(0.,.012,v)*smoothstep(1.,.35,v)*smoothstep(.12+.45*v,.75,st+.18)*.95; col=mix(vec3(.46,.70,.95),vec3(1.9,1.8,1.6),smoothstep(.35,.9,st)*(1.-.4*v));` });

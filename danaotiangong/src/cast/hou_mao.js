@@ -3,6 +3,21 @@
 import * as THREE from 'three';
 import { clamp, smooth, lerp, rng, noise3 } from '../lib/util.js';
 
+/**
+ * 冷光下的毛色。引擎的轮廓光有一多半是不乘毛色、直接加上去的，蓝白的边一糊，金棕的毛就成了灰毛；冷主光再把剩下的棕滤成灰紫。放在 fin 里补这一笔：
+ * ① 冷轮廓光收到三分之一，再乘上毛自己的颜色（身上几乎没受光、只靠勾边认形的地方照旧，黑里的剪影不变）；② 受光的颜色往“同样亮度、毛的本色”拉回 k，光本身暖就不动；③ 暗部垫到主光的 fl 成。
+ * 只认冷光：暖灯、白天的镜头里各项都是 0。染成剪影的（uTint）不管。lk 是导演没法、也不必去调的内部倍数（霜、真毛特写时收掉）
+ */
+export const LENG = /* glsl */`
+const vec3 LW=vec3(.3,.55,.15);
+float lengOf(vec3 c){ return smoothstep(.05,.24,(c.b-c.r)/(c.r+c.g+c.b+1e-4)); }
+/* rr：引擎刚加上去的那份轮廓光（还没乘颜色的混合）；fo 1 = 没受光的地方也照收 */
+vec3 lengRim(vec3 lit, vec3 alb, vec3 rr, float lk, float fo){ vec3 m=mix(vec3(1.),alb*1.6,.45), old=rr*m; float q=lengOf(uRimCol)*(1.-uTint.a)*lk; q*=max(fo,smoothstep(.004,.05,dot(max(lit-old,0.),LW))); return max(lit+(rr*min(alb/max(dot(alb,LW),.05),vec3(2.2))*.3-old)*q,0.); }
+vec3 leng(vec3 lit, vec3 emit, vec3 alb, vec3 rr, float k, float fl, float lk){ lit=lengRim(lit,alb,rr,lk,0.); vec3 r=max(lit-emit,0.), L=r/max(alb,vec3(.02)); float g=(1.-uTint.a)*(1.-uYe)*lk, la=max(dot(alb,LW),.004), l=dot(r,LW), c=lengOf(L)*g;
+  float kc=lengOf(uKeyCol)*g, f0=la*dot(uKeyCol,LW)*fl; r=mix(r,alb*(l/la),k*c); r+=mix(alb/la,vec3(.78,.98,1.2),.3)*(max(f0-l,0.)*.85*kc); /* 垫的这点底光掺三成夜色：全用毛色，暗面会像点着了一样往外冒橘 */ return r+emit; }`;
+/** 写在 fin 开头：引擎刚加上去的那份轮廓光，照 engine/mat.js 的式子再算一遍（它的中间量到 fin 这儿已经出了作用域；那边改了这里要跟着改） */
+export const RR = /* glsl */`vec3 rr; { vec3 rv=normalize(vViewPosition), rn=normalize(mix(normal,nonPerturbedNormal,.8*smoothstep(.003,.015,length(fwidth(vWPos))))); rr=uRimCol*(pow(1.-saturate(dot(rn,rv)),uRimP)*smoothstep(-.35,.85,dot(inverseTransformDirection(rn,viewMatrix),uRimDir))*uRim*S.rim*(.3+.7*bAo)); } `;
+
 const CACHE = new WeakMap(), ss = (a, b, x) => smooth((x - a) / (b - a));
 /** 几何按雕刻数据缓存：同一只猴在片里有好几个分身（老手、远处的他），顶点只存一份；画多少根各管各的 */
 function share(pelt, key, make) { let m = CACHE.get(pelt); if (!m) CACHE.set(pelt, (m = {})); const g = (m[key] ??= make()), s = new THREE.BufferGeometry(); for (const k in g.attributes) s.setAttribute(k, g.attributes[k]); s.setIndex(g.index); s.boundingSphere = g.boundingSphere; s.userData.dyn = true; return s; }

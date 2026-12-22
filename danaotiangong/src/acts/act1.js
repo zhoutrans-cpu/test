@@ -33,6 +33,12 @@ defineFx('a1_ri', () => {
 /** 白天的天：石青，太阳跟前晕开一圈杏粉（总导演定的颜色，与 0-3、0-4 同一份）：花果山第一眼要像乐园，太阳仍是全天最浓的那一点。写在 c.set('huaguo', { orb: false }) 之后，每帧都写（布景自己每帧会还原）。air 天的亮度 */
 const daySky = (c, s, sunAt, { air = 1, r = 1.6, k = 1, fire = 0.22 } = {}) => { const a = s.sky.u; a.uAirW.value = 1.15; a.uAirS.value = 1.1; a.uAirT.value.setRGB(0.042, 0.175, 0.290); a.uAir.value = 2.1 * air; c.fx('a1_ri', { p: sunAt, r, k, fire, t: c.t }); };
 
+/** 只投影、不现身的一小片圆：捏太阳那一格，主光从背后擦着虎口漏进来，在拇指根上拉出一道白边；替它挡一挡，透光照旧（透光不认影子）。{ at 圆心, dir 朝光, r 半径 } */
+defineFx('a1_dang', () => {
+  const o = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide })); o.castShadow = true; o.frustumCulled = false; o.userData.lod = false; o.userData.keep = true;
+  return { root: o, set({ at: p, dir, r = 0.06 }) { o.position.copy(p); o.scale.setScalar(r); o.quaternion.setFromUnitVectors(V(0, 0, 1), dir); } };
+});
+
 /** 石桥底下垂着的几根藤。c.fx('a1_teng', { list: [{ a 上端, b 下端 }] })；猴子抓着下端荡 */
 defineFx('a1_teng', () => {
   const g = new THREE.CylinderGeometry(1, 0.7, 1, 6, 6), o = mesh(g, mat({ color: 0x4d6a34, roughness: 0.9, rim: 0.6 }), { count: 6, receive: false, cull: false }), M = new THREE.Matrix4(), q = new THREE.Quaternion(), UPv = V(0, 1, 0), d = V(), m = V(), sc = V(); o.frustumCulled = false; o.userData.cull = false; o.userData.lod = false;
@@ -84,7 +90,7 @@ export default {
   // 2.1–4.12  主观（捏A）：小手从右下探上来 → 2.45 停住，那颗太阳整个儿嵌在拇指和食指中间，屏住 0.7 秒 → 3.20 捏空，光从指头后面溢出来 → 3.55 松开，太阳还在那儿。“够不到。”说这句像汇报，不沮丧
   // 4.12–4.8  正面双人：低头看看自己空空的手，摊给悟空看   看：小猴的眼睛
   // 4.8–6.65  “那是灯。咱们山上，”悟空抬手一指          看：那根手指；小猴跟着看过去
-  // 6.8–7.76  “就这一盏。”手指竖起来，一                看：悟空像在介绍传家宝
+  // 6.73–7.46 “就这一盏。”手指竖一下，一；顺势收回来，接住那只荡着的脚丫，又攥稳了：推到底时画面左下角是干净的     看：悟空像在介绍传家宝
   // 6.9–8.4   小猴不看灯了，歪过身子看他，看住             看：小猴的脸。整部片子欠的那句话，从这一眼开始
   '1-1': (t, u, c) => {
     const s = c.set('huaguo', { orb: false, ...(t >= 1.1 ? { cast: false, bloom: 0.6 } : {}) }), A = s.anchors, L0 = c.line(0), L1 = c.line(1), cut1 = 1.1, cut2 = 2.1, cut3 = L0.end + 0.10, NIPT = L0.at - 0.20;
@@ -109,17 +115,26 @@ export default {
         const r = V().crossVectors(d, V(0, 1, 0)).normalize(), v = V().crossVectors(r, d), come = 1 - at(t, cut2 - 0.10, 2.48, 'out3'), shut = at(t, NIPT - 0.13, NIPT, 'in'), open = at(t, NIPT + 0.32, NIPT + 0.60, 'io'), slack = at(t, NIPT + 0.36, NIPT + 0.74, 'io'), wb = 1 - 0.9 * hold;
         kidNie(x, G, d, { D: lerp(lerp(0.031 + 0.005 * come, 0.002, shut), 0.032, open), slip: V().addScaledVector(r, 0.055 * come + 0.0010 * wb * wob(t * 2.1, 3) + 0.0140 * slack + 0.0048 * (1 - shut * (1 - open))).addScaledVector(v, -0.085 * come + 0.0010 * wb * wob(t * 1.8, 5) - 0.012 * slack + 0.0016 * hit(t, NIPT, 9) * at(t, NIPT - 0.03, NIPT)) });
         const cl = shut * (1 - open), K = nieA(G, A.sun); c.fx('lidian', { key: 'yi', p: V(...K.p).lerp(A.sun, 0.4), col: 0xff7a3c, px: 230, k: 0.30 * cl + 0.25 * hit(t, NIPT, 6) * cl }); // 捏空的那一下，光从两根指头后面溢出来
-        k.root.visible = false; x.hide(...FACE_PARTS.filter((q) => x.parts?.[q])); x.coat('R').hide('fur'); cv(c, K); c.clip(0.21, 3000); c.focus(G, 0.1); c.shadow([n.x, n.y + 0.2, n.z], 0.9); c.hand(0.0015); c.post({ exposure: 0.84, vig: 0.40, con: 1.1, sat: 1.16 }); c.fill({ int: 1.1 }); c.hemi({ int: 0.8 }); s.sky.u.uAirS.value = 0.5; s.sky.u.uAirW.value = 0.26; s.sky.u.uAirT.value.setRGB(0.095, 0.165, 0.215); for (const n of Object.keys(x.strands ?? {})) x.hide(n); c.key({ int: 2.3 }); x.tint(0x8a7360, 0.3); c.fog({ dens: 0.003 }); }
+        k.root.visible = false; x.hide(...FACE_PARTS.filter((q) => x.parts?.[q])); x.coat('R').hide('fur'); cv(c, K); c.clip(0.21, 3000); c.focus(G, 0.1); c.shadow([n.x, n.y + 0.2, n.z], 0.9); c.hand(0.0015); c.post({ exposure: 0.84, vig: 0.40, con: 1.1, sat: 1.16 }); c.fill({ int: 1.1 }); c.hemi({ int: 0.8 }); s.sky.u.uAirS.value = 0.5; s.sky.u.uAirW.value = 0.26; s.sky.u.uAirT.value.setRGB(0.095, 0.165, 0.215); for (const n of Object.keys(x.strands ?? {})) x.hide(n); c.key({ int: 2.3 }); x.tint(0x8a7360, 0.3); c.fog({ dens: 0.003 }); 
+        // 主光擦着虎口漏进来，拇指根和食指根各亮一道白边：各挡一小片，手背透出来的红不受影响（6-3 的闪回借的就是这一格，一起干净）
+        const Lk = c.film.stage.keyDir.clone().normalize(), t2 = x.point('thumbR2').clone(), i1 = x.point('indexR1').clone(); c.fx('a1_dang', { key: 'a', at: t2.addScaledVector(Lk, 0.05), dir: Lk, r: 0.014 }); c.fx('a1_dang', { key: 'b', at: i1.addScaledVector(v, 0.019).addScaledVector(Lk, 0.05), dir: Lk, r: 0.012 }); }
       else { if (kUp > 0) nieHand(x, A.sun, { k: kUp, nip: 0.1, fwd: 0.29, out: 0.07 }); brow(k, x, 'L'); const q = at(t, cut1 - 0.2, cut2 + 0.1, 'inOut'), m = e0.clone().lerp(G, 0.35); c.orbit([m.x, m.y - lerp(0.16, 0.05, q), m.z], lerp(1.75, 1.25, q), lerp(-2.42, -2.12, q), lerp(-0.05, -0.02, q), lerp(29, 25, q)); c.clip(0.06, 900); c.focus(x.point('eye'), 0.45); c.shadow([n.x, n.y - 0.3, n.z], 2.2); }
     } else {
-      const show = at(t, T3 + 0.08, T3 + 0.42), open = at(t, T3 + 0.40, T3 + 0.56, 'back'), back = at(t, L1.at + 0.34, L1.at + 1.06, 'inOut'), one = at(t, L1.at + 1.98, L1.at + 2.22, 'back'), pt = kf(t, [[L1.at - 0.22, 0], [L1.at - 0.05, -0.12, 'out'], [L1.at + 0.32, 1.06, 'io'], [L1.at + 0.52, 1]]), look = at(t, L1.at + 2.05, L1.at + 2.55);
-      // 悟空：眯着眼看灯 → 眼珠往上翻，看小猴摊开的空手 → 抬头，伸手一指 → 指头竖起来，“一盏”
+      const show = at(t, T3 + 0.08, T3 + 0.42), open = at(t, T3 + 0.40, T3 + 0.56, 'back'), back = at(t, L1.at + 0.34, L1.at + 1.06, 'inOut'), one = at(t, L1.at + 1.93, L1.at + 2.16, 'io'), take = at(t, L1.at + 2.02, L1.at + 2.54, 'inOut'), pt = kf(t, [[L1.at - 0.22, 0], [L1.at - 0.05, -0.12, 'out'], [L1.at + 0.32, 1.06, 'io'], [L1.at + 0.52, 1]]), look = at(t, L1.at + 2.05, L1.at + 2.55);
+      // 悟空：眯着眼看灯 → 眼珠往上翻，看小猴摊开的空手 → 抬头，伸手一指 → 指头竖一下，“一盏”，手就回去把脚丫攥住
       k.spine([-5 * max(0, pt), 3, 0]).hips([0.02, 0, 0]).mood('平静').expr({ squint: 0.35, smile: 0.35, brow: 0.35 }).mood('得意', 0.9 * at(t, L1.at + 1.7, L1.at + 2.1)); idle(k, t, 0.8, 2);
       k.gaze(EL, 1, { head: 0.8 });
       const n = sitOn(k, x), kf0 = k.dir('head', [0, 0, 1]), fe = k.point('eye').clone();
       const near = fe.clone().addScaledVector(kf0, 0.5).addScaledVector(k.dir('head', [1, 0, 0]), -0.42).add(V(0, 0.10, 0)); k.gaze(near, at(t, T3 + 0.30, T3 + 0.45) * (1 - at(t, L1.at - 0.32, L1.at - 0.1)), { head: 0.15 });
+      // 小猴的两条腿：被攥着的脚踝停在他锁骨外侧，脚尖往下耷拉；右手一松开去指灯，那只脚自己荡下去晃两下，手回来再把它接住
+      const off = at(t, L1.at - 0.16, L1.at + 0.14, 'io') * (1 - at(t, L1.at + 2.38, L1.at + 2.66, 'io')), tau = max(0, t - L1.at + 0.02), sway = 0.13 * exp(-2.3 * tau) * sin(tau * 8.6);
+      for (const S of ['L', 'R']) { const o = S === 'R' ? off : 0; x.leg(S, { p: [0.50 - 0.06 * o, 0.27 - 0.13 * o, 0.62 - 0.16 * o + sway * o], pole: [0.7, 0.5, 1], foot: [58 + 8 * o - 60 * sway * o, 6], air: 1 }); }
       k.arm('R', { p: [0.30, 0.36, 0.78], pole: [1, -0.6, 0], fingers: [0, 0.55, 0.85], palm: [-0.5, -0.8, 0.2], hand: 'point' }, 1).arm('R', { p: [0.30, 0.16, 0.56], pole: [1, -0.8, 0], fingers: [0, 1, 0.12], palm: [-0.2, 0, 1], hand: 'point' }, one);
-      for (const S of ['L', 'R']) k.arm(S, { p: x.point('foot' + S).clone().add(V(0, -0.02, 0)).addScaledVector(k.dir('chest', [0, 0, 1]), 0.045), space: 'world', pole: [0.45, -1, 0.1], fingers: [-0.45, 0.85, 0.1], palm: [-0.5, -0.1, -0.85], hand: 'grip' }, S === 'L' ? 1 : 1 - clamp(pt, 0, 1)); // 两手攥着他的脚脖子，怕他掉下去
+      // 两手一边一只攥住他的脚脖子，怕他掉下去：手从外前方握上来，手背朝外，四指从里侧绕到后头
+      for (const S of ['L', 'R']) { const q = S === 'L' ? 1 : max(1 - clamp(pt, 0, 1), take); if (q <= 0) continue; const m = S === 'L' ? 1 : -1, an = x.point('foot' + S).clone(), ax = x.point('shin' + S).clone().sub(an).normalize(), out = k.dir('chest', [m, 0, 0]), fw = k.dir('chest', [0, 0, 1]), pal = fw.clone().multiplyScalar(-1).addScaledVector(out, S === 'L' ? -0.8 : -0.35); pal.addScaledVector(ax, -pal.dot(ax)).normalize(); const fin = V().crossVectors(ax, pal).multiplyScalar(m).normalize(); if (fin.dot(out) > 0) fin.negate(); fin.addScaledVector(ax, 0.30).normalize();
+        const over = S === 'L' ? 1 : 0; /* 左手正对镜头：掌心往外、往里各挪一点，四指横过小腿正面才绕到里侧，看得出是握住，不是指尖戳在毛上 */
+        k.arm(S, { p: an.addScaledVector(ax, 0.030 + 0.012 * over).addScaledVector(pal, -0.010 * over).addScaledVector(out, -0.010 * over), grip: true, space: 'world', pole: [S === 'L' ? 0.75 : 0.45, -1, 0.1], fingers: loc(k, fin, S), palm: loc(k, pal, S) }, q).hand(S, S === 'L' ? [40, 30, 50, 42, 62, 52, 70, 0] : [40, 30, 44, 38, 50, 50, 58, 1], S === 'L' ? 1 : max(1 - clamp(pt, 0, 1), at(t, L1.at + 2.34, L1.at + 2.58))); }
+      k.parts.hand?.material.userData.u.uTint?.value.set(0.80, 0.33, 0.18, 0.5); // 手和脸得是一个人的肉色
       // 小猴：先看自己的指头，再把空手摊给他看；他一指灯，跟着看灯；“就这一盏”的时候不看灯了，看他
       x.mood('好奇').gaze(EL, at(t, L1.at + 0.1, L1.at + 0.4));
       const lean = at(t, L1.at + 2.05, L1.at + 2.9); x.spine([14 + 10 * lean, 0, -20 * lean]).lean([6 + 2 * lean, 0, -12 * lean]).head({ roll: -6 * lean });
@@ -267,7 +282,7 @@ export default {
     c.fx('dust', { key: 'd', pos: mk(B, 0.2, 0, 0.1), at: LAND - 0.08, n: 60, area: 0.9, speed: [0.6, 2.4], size: [0.35, 0.8], colors: [0xb09a7a, 0x9a8a72, 0x8a8074], k: 0.6 });
     if (ask) {
       x.arm('L', { p: [0.34, -0.86, 0.10], pole: [1, -0.2, -0.4], hand: 'relax' }); // 这只手垂着，让出肩头那位的脚丫
-      c.fx('houqun', { list: [{ pos: mk(xe, 0.07, 0.325, -0.13), yaw: -104, clip: 'dengLian', scale: 0.80, phase: t / 1.6 }] });
+      c.fx('houqun', { list: [{ pos: mk(xe, -0.18, 0.325, -0.17), yaw: -104, tint: 0xd2b496, clip: 'dengLian', scale: 0.80, phase: t / 1.6 }] });
       k.root.visible = false; const w = 0.01 * sin(t * 9); cv(c, { p: mk(xe, 1.42, -0.06 + w, 0.06), l: mk(xe, 0, 0.10 + w, 0.05), fov: 30 });
     } else if (!wide) {
       if (t < 2.4) k.hide(...['f_head', 'f_trunk', 'f_tuft', 'f_tail', 'f_hand'].filter((n) => k.parts?.[n] || k.strands?.[n])); // 他还在画外：毛先不画，身子留着投影

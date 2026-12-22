@@ -78,7 +78,7 @@ export function seaIsle(at, { len = 15, s = 2.1 } = {}) {
 }
 
 // ———————————————————————————————————————————— 导演手边的小件：c.fx('tao'|'lidian'|'heliu', {...})
-/** 手里、嘴边的一颗桃。{ p 世界点, s 半径, tint 或颜色, k 亮度, halo 光晕, cone 0..1 是否投光锥, len, w, twig 带一截断枝, dent 被手指按出的窝：[{ at 世界点, d 深(占半径的几分，默认 .09), w 宽(默认 .42) }] }
+/** 手里、嘴边的一颗桃。{ p 世界点, s 半径, tint 或颜色, k 亮度, halo 光晕, cone 0..1 是否投光锥, len, w, twig 带一截断枝, dent 被手指按出的窝：[{ at 世界点, d 深(占半径的几分，默认 .09), w 宽(默认 .42) }], stem 0..1 刚掰断的蒂：细一半、灰褐 }
  *  s ≥ .3 时默认带断枝、光晕收小：那就是御座底下拔出来、领着灯河的那一盏（lingxiao.js 的 big），种子、灯色都一样 */
 defineFx('tao', () => {
   const bigSeed = (() => { const r = rng(1 * 7 + 3); r(); return r(); })(); // 与 lamps 给单独一盏、没写 seed 的灯分到的数相同
@@ -91,7 +91,7 @@ defineFx('tao', () => {
     const P = l.dent1 ??= new THREE.BufferAttribute(new Float32Array(l.dent0.p.count * 3), 3), N = l.dent2 ??= new THREE.BufferAttribute(new Float32Array(l.dent0.p.count * 3), 3), A = l.dent0.p, B = l.dent0.n; for (let i = 0; i < A.count; i++) { P.setXYZ(i, A.getX(i), A.getY(i), A.getZ(i)); N.setXYZ(i, B.getX(i), B.getY(i), B.getZ(i)); }
     Q.setFromEuler(l.root.rotation).invert(); for (const o of list) { const d = o.d ?? 0.09, w = o.w ?? 0.42; dc.copy(o.at).sub(l.root.position).applyQuaternion(Q).normalize(); for (let i = 0; i < A.count; i++) { const x = A.getX(i), y = A.getY(i), z = A.getZ(i), r = Math.hypot(x, y, z) || 1, cs = (x * dc.x + y * dc.y + z * dc.z) / r; if (cs < 0.2) continue; const a = Math.acos(Math.min(1, cs)) / w, e = Math.exp(-a * a), h = d * (e - 0.34 * a * a * e), sl = (d * 2 * a * e * (1.34 - 0.34 * a * a)) / w, sn = Math.sqrt(Math.max(1e-6, 1 - cs * cs)); P.setXYZ(i, P.getX(i) - (x / r) * h, P.getY(i) - (y / r) * h, P.getZ(i) - (z / r) * h); N.setXYZ(i, N.getX(i) - ((x / r) * cs - dc.x) / sn * -sl, N.getY(i) - ((y / r) * cs - dc.y) / sn * -sl, N.getZ(i) - ((z / r) * cs - dc.z) / sn * -sl); } }
     P.needsUpdate = N.needsUpdate = true; g.setAttribute('position', P); g.setAttribute('normal', N); };
-  return { root, reset() { for (const k in it) it[k].root.visible = false; }, set({ p, s = 0.09, tint = 'bai', k = 1, halo = 0.8, cone = 0, rot, twig = s >= 0.3, dent = null }, c) { const l = make(tint, twig); l.root.visible = k > 0.004; l.root.position.set(...(p.isVector3 ? p.toArray() : p)); l.root.scale.setScalar(s); if (rot || !twig || !c?.stage?.camPos) l.root.rotation.set(...(rot || [0, 0, 0])); else side(l.root, c.stage.camPos); if (dent || l.dent1) press(l, dent); l.set({ k, breath: 0.1, halo: twig ? Math.min(halo, 0.7) : halo, cone }); } };
+  return { root, reset() { for (const k in it) it[k].root.visible = false; }, set({ p, s = 0.09, tint = 'bai', k = 1, halo = 0.8, cone = 0, rot, twig = s >= 0.3, dent = null, stem = 0 }, c) { const l = make(tint, twig); l.root.visible = k > 0.004; l.root.position.set(...(p.isVector3 ? p.toArray() : p)); l.root.scale.setScalar(s); if (rot || !twig || !c?.stage?.camPos) l.root.rotation.set(...(rot || [0, 0, 0])); else side(l.root, c.stage.camPos); if (dent || l.dent1) press(l, dent); l.set({ k, breath: 0.1, halo: twig ? Math.min(halo, 0.7) : halo, cone, stem }); } };
 });
 /** 极远处针尖大的一粒光。{ p, col, k, px 720p 下的像素大小, top 不被挡住 } */
 defineFx('lidian', () => {

@@ -104,4 +104,4 @@ console.log('app.js', mb(join(dist, 'app.js')), '| index.html', mb(join(dist, 'i
 console.log(`网格 ${count.n} 份：原样 ${MB(count.raw)}（写成 base64 要 ${MB(count.raw * 4 / 3)}）→ 压后 ${MB(count.slim)} → 写成文本 ${MB(count.text)}`);
 if (have.length < audio.length) console.warn(`注意：没有音轨 ${audio.filter(([n]) => !has(n)).map(([n]) => n + '.mp3').join('、')}，这一版${has('score') || has('voice') ? '声音不全' : '是无声的'}，不要发布。放进 src/assets/audio 再打一次包`);
 const labs = Object.keys(metafile.inputs).filter((k) => /(^|\/)labs\//.test(k)); if (labs.length) console.warn('注意：实验台的文件混进了正片：' + labs.map((k) => basename(k)).join(' '));
-for (const [p, m, lim] of [[join(dist, 'app.js'), 'app.js', 12], [join(dist, 'index.html'), 'index.html', 16], [single, '单文件', 32]]) if (statSync(p).size > lim * 1048576) console.warn(`注意：${m} ${mb(p)}，超过 ${lim} MB`);
+for (const [p, m, lim] of [[join(dist, 'app.js'), 'app.js', 18], [join(dist, 'index.html'), 'index.html', 1], [single, '单文件', 40]]) if (statSync(p).size > lim * 1048576) console.warn(`注意：${m} ${mb(p)}，超过 ${lim} MB`);

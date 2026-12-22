@@ -13,7 +13,7 @@ export const LOOK = {
   hemi: { sky: 0xb9d6e8, gnd: 0xf0e6d0, int: 0.62 }, env: { id: 'baiyu', k: 0.4 },
   fog: { col: 0x98cbe0, sun: [0.85, 0.74, 0.52], dens: 0.0042, hk: 0.0, hy: 0, max: 0.93, dir: [0, 0.2, -1] },
   rim: { col: 0xfff6e2, int: 2.2, dir: [-0.15, 0.5, -1], p: 2.6 }, bg: 0xc4d0d4,
-  post: { exposure: 1.06, bloom: 0.32, bloomThr: 1.7, bloomWide: 0.5, sat: 1.28, con: 1.26, power: 1.14, vig: 0.2, ca: 0.15, grain: 0.02 },
+  post: { exposure: 1.06, bloom: 0.32, bloomThr: 1.7, bloomWide: 0.5, sat: 1.28, con: 1.26, power: 1.14, vig: 0.2, ca: 0.12, grain: 0.02 },
 };
 export const ENV_BAIYU = { top: 0xd8e6ee, mid: 0xf2ece0, bot: 0xb7b0a0, soft: [{ dir: [-0.6, 0.7, 0.3], col: 0xfff4e0, int: 7, size: 0.4 }, { dir: [0.8, 0.3, 0.3], col: 0xcfe4f2, int: 3, size: 0.45 }, { dir: [0, 0.25, -1], col: 0xffffff, int: 5, size: 0.35 }] };
 

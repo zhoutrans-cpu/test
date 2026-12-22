@@ -8,7 +8,7 @@ import { longshou } from './longshou.js';
 import { Geo, box, lathe, sweep, grid, M4, M4e, memo } from './arch/prim.js';
 
 // 纹样编号（写进 bake.y）
-export const SM = { hull: 0, trim: 1, sail: 2, head: 3, lamp: 4, deck: 5, roof: 6, flag: 7, win: 8, rope: 9, silk: 10, tassel: 11, stump: 12, drum: 12, neck: 13, eye: 14, tooth: 15, mane: 16 };
+export const SM = { hull: 0, trim: 1, sail: 2, head: 3, lamp: 4, deck: 5, roof: 6, flag: 7, win: 8, rope: 9, silk: 10, tassel: 11, stump: 12, drum: 12, neck: 13, eye: 14, tooth: 15, mane: 16, fan: 17 }; // sail 是 5-4 塌下来的那面，fan 是兜着风的
 /** 颔下铜锥的尖（旧称喙尖）与船灯在船自身坐标里的位置：手指就抵在锥尖上 */
 export const BEAK = [0, 10.02, 16.95], LAMP = [0, 8.55, 15.3];
 
@@ -17,12 +17,15 @@ const beam = (t) => 2.35 * (1 - Math.pow(clamp((t - 0.42) / 0.58), 2.3)) * (0.7 
 const keel = (t) => 4.9 * Math.pow(clamp((t - 0.7) / 0.3), 2) + 1.7 * Math.pow(clamp((0.22 - t) / 0.22), 1.8);
 const gun = (t) => 3.0 + 3.9 * Math.pow(clamp((t - 0.6) / 0.4), 2.0) + 2.0 * Math.pow(clamp((0.34 - t) / 0.34), 1.6);
 
-/** 一面硬帆：立着的长方，微微鼓起；ys 为横竹数 */
+/** 一面兜满风的帆：上窄下宽、两边略收，朝船头鼓出去，底边往上弯成弧。方方平平的一片，叠多了就成了纸箱。
+ *  fine 2 特写 / 1 近处 / 0 中远 / -1 极远（八个面，只留收腰、弧底和鼓肚子三样）。横桁的暗线画在材质里，近处两档再加实物 */
 function sail(G, z, y0, w, h, fine) {
-  const nu = fine > 1 ? 14 : fine ? 5 : 1, nv = fine > 1 ? 18 : fine ? 5 : 1, bow = fine ? 0.9 : 0.3;
-  G.add(grid(nu, nv, (u, v) => { const x = (u - 0.5) * w * (1 - 0.1 * v), a = Math.sin(u * Math.PI), b = Math.sin(v * Math.PI); return { p: V(x, y0 + v * h + (fine ? 0.35 * Math.abs(u - 0.5) * v : 0), z + bow * a * (0.4 + 0.6 * b)), u: [x, (v - 0.5) * h], ao: 0.75 + 0.25 * v }; }, { mode: SM.sail, hs: [w / 2, h / 2] }));
-  if (!fine) return;
-  const n = fine > 1 ? 7 : 3; for (let i = 0; i <= n; i++) { const v = i / n, ww = w * (1 - 0.1 * v) * 1.04, pts = []; const s = fine > 1 ? 10 : 2; for (let k = 0; k <= s; k++) { const u = k / s; pts.push(V((u - 0.5) * ww, y0 + v * h + 0.35 * Math.abs(u - 0.5) * v, z + bow * Math.sin(u * Math.PI) * (0.4 + 0.6 * Math.sin(v * Math.PI)) + 0.06)); } G.add(sweep(ring(0.09, fine > 1 ? 6 : 3), pts, { mode: SM.trim, caps: false })); }
+  const [nu, nv] = fine > 1 ? [20, 20] : fine > 0 ? [8, 7] : fine === 0 ? [4, 4] : [2, 2], bow = 0.26 * w;
+  const at = (u, v, off = 0) => { const x = u * 2 - 1, q = 1 - x * x, hw = (w / 2) * (1 - 0.20 * Math.pow(v, 1.3)) * (0.95 + 0.06 * Math.sin(v * Math.PI)); return V(x * hw, y0 + v * h + (1.35 * q - 0.25) * (h / 12) * (1 - v) ** 2 + 0.3 * q * v ** 3, z + bow * Math.pow(Math.max(0, q), 0.8) * (0.10 + 0.90 * Math.sin((0.16 + 0.80 * v) * Math.PI)) + off); };
+  G.add(grid(nu, nv, (u, v) => ({ p: at(u, v), u: [(u - 0.5) * w, (v - 0.5) * h], ao: 0.75 + 0.25 * v }), { mode: SM.fan, hs: [w / 2, h / 2] }));
+  if (fine < 1) return;
+  const s = fine > 1 ? 14 : 4, n = fine > 1 ? 6 : 3, bar = (v, r, over, mode) => { const pts = []; for (let k = 0; k <= s; k++) { const p = at(k / s, v, r * 0.7); p.x *= over; pts.push(p); } G.add(sweep(ring(r, n), pts, { mode, caps: false })); };
+  for (const v of [0.26, 0.5, 0.74]) bar(v, 0.075, 1.02, SM.rope); bar(1, 0.12, 1.08, SM.trim); if (fine > 1) bar(0, 0.045, 1, SM.rope);
 }
 const ring = (r, n, ry = r) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * TAU) * r, Math.sin((i / n) * TAU) * ry]);
 
@@ -35,7 +38,7 @@ const hullAt = (t, w, s, off = 0) => { const a = (clamp(w / NS) * Math.PI) / 2, 
 /** 前帆：wreck=false 完好；true 倒了一半——帆索断了，竹骨像折扇一样塌下来、斜斜地散开，断绳垂着。绳子和布按船被抵住（前倾 35 度）时的“朝下”来垂 */
 export const foreRig = (wreck = false) => memo('fore|' + wreck, () => {
   const G = new Geo(), DN = V(0, -0.819, 0.574);
-  if (!wreck) { G.add(lathe([[0.18, 0], [0.12, 11]], 10, { mode: SM.rope }), M4(0, 3, 6)); sail(G, 6.4, 6.4, 5.2, 6.8, 2); for (const s of [1, -1]) G.add(cord(V(0, 12.8, 6), V(s * 1.0, 5, 8.8), 0.3)); return G; }
+  if (!wreck) { G.add(lathe([[0.18, 0], [0.12, 11]], 10, { mode: SM.rope }), M4(0, 3, 6)); sail(G, 6.4, 6.4, 5.2, 6.2, 2); for (const s of [1, -1]) G.add(cord(V(s * 2.45, 6.2, 6.5), V(s * 1.0, 4.5, 9.4), 0.15)); return G; } // 帆脚索：从两个帆角拉到船头
   // 断桅：下半截还立着，断口劈开；上半截挂着帆往右前方歪
   G.add(lathe([[0.2, 0], [0.16, 6.6], [0.13, 6.9], [0.05, 7.5], [0.001, 7.9]], 10, { mode: SM.rope }), M4(0, 3, 6)); const top = V(2.6, 14.6, 8.4), brk = V(0.1, 9.4, 6.1); G.add(sweep(ring(0.13, 8), [brk, brk.clone().lerp(top, 0.5), top], { mode: SM.rope }));
   for (let i = 0; i < 5; i++) { const a = i * 1.3; G.add(sweep(ring(0.035, 4), [V(Math.cos(a) * 0.09, 9.3, 6 + Math.sin(a) * 0.09), V(Math.cos(a) * 0.16, 10.0 + 0.12 * i, 6 + Math.sin(a) * 0.18)], { mode: SM.rope, scale: (k) => 1 - 0.8 * k })); }
@@ -58,7 +61,7 @@ export function shipGeo(detail = 1, { deng = true, fore = true } = {}) {
     if (D < 0) { // 剪影：两片船舷 + 一面帆 + 船首一片
       const P = [[0, 0, 0], [2.3, 3.2, -2], [-2.3, 3.2, -2], [1.6, 4.6, -11], [-1.6, 4.6, -11], [0, 9.6, 14.5]].map(([x, y, z]) => G.v(x, y, z, Math.sign(x) * 0.9, x ? 0.35 : -0.4, 0.2, z, y, 0.8, SM.hull));
       G.t(P[0], P[1], P[5]); G.t(P[0], P[5], P[2]); G.t(P[0], P[3], P[1]); G.t(P[0], P[2], P[4]); G.t(P[0], P[4], P[3]); G.t(P[1], P[3], P[4]); G.q(P[1], P[4], P[2], P[5]);
-      sail(G, 0.4, 6.4, 8.2, 12, 0); sail(G, 6.4, 6.4, 5.2, 6.8, 0); return G;
+      sail(G, 0.4, 6.4, 8.2, 12, -1); sail(G, 6.4, 6.4, 5.2, 6.2, -1); return G;
     }
     // 船壳：两舷一张网。特写档按搭接船板起棱：上一道的下沿压在下一道外面，侧光一打就是一道道影子
     const nu = [10, 24, 80][D], nv = [4, 12, NS * 6][D], FR = [0, 0.07, 0.52];
@@ -85,7 +88,7 @@ export function shipGeo(detail = 1, { deng = true, fore = true } = {}) {
     G.add(longshou(D, { head: SM.head, trim: SM.trim, tooth: SM.tooth, eye: SM.eye, tongue: SM.tassel, mane: SM.mane }), M4(HC[0], HC[1], HC[2], 0, HS));
     // 桅、帆
     G.add(lathe([[0.26, 0], [0.2, 16.6], [0.1, 18]], [3, 6, 12][D], { mode: SM.rope }), M4(0, 2.4, 0)); if (D) G.add(lathe([[0.001, 0], [0.32, 0.25], [0.18, 0.6], [0.3, 0.95], [0.001, 1.6]], D > 1 ? 14 : 6, { mode: SM.trim }), M4(0, 20.2, 0));
-    sail(G, 0.45, 6.4, 8.2, 12, D); if (D < 2) { G.add(lathe([[0.18, 0], [0.12, 11]], [3, 5][D], { mode: SM.rope }), M4(0, 3, 6)); sail(G, 6.4, 6.4, 5.2, 6.8, D); } else if (fore) G.add(foreRig(false));
+    sail(G, 0.45, 6.4, 8.2, 12, D); if (D < 2) { G.add(lathe([[0.18, 0], [0.12, 11]], [3, 5][D], { mode: SM.rope }), M4(0, 3, 6)); sail(G, 6.4, 6.4, 5.2, 6.2, D); } else if (fore) G.add(foreRig(false));
     // 尾楼
     const bx = (w, h, d, x, y, z, mm, b = 0.05) => G.add(box(w, h, d, D ? b : 0, mm), M4(x, y, z));
     bx(3.3, 2.3, 4.2, 0, 5.0, -7.9, SM.win); 
@@ -102,7 +105,7 @@ export function shipGeo(detail = 1, { deng = true, fore = true } = {}) {
     // 舷侧：一排圆盾
     const n = D > 1 ? 11 : 6; for (const s of [1, -1]) for (let i = 0; i < n; i++) { const t = 0.2 + (0.46 * i) / (n - 1); G.add(lathe([[0.001, 0.13], [0.12, 0.1], [0.16, 0.03], [0.36, 0.05], [0.42, 0]], D > 1 ? 18 : 6, { mode: SM.trim }), M4e([s * beam(t) * 1.03, gun(t) - 0.42, Z(t)], [0, 0, -s * Math.PI / 2])); }
     if (D > 1) { // 斜拉的缆索、绞盘、甲板箱
-      for (const s of [1, -1]) for (const [a, b] of [[[0, 18.5, 0], [s * 2.1, 3.1, -5]], [[0, 18.5, 0], [s * 2.0, 3.3, 4]], [[0, 18.5, 0], [s * 0.35, 9.3, 13.0]]]) G.add(cord(V(...a), V(...b), 0.3));
+      for (const s of [1, -1]) for (const [a, b] of [[[0, 18.5, 0], [s * 2.1, 3.1, -5]], [[0, 18.5, 0], [s * 2.3, 3.3, -1.6]], [[0, 18.5, 0], [s * 0.35, 9.3, 13.0]]]) G.add(cord(V(...a), V(...b), 0.3));
       G.add(lathe([[0.34, 0], [0.3, 0.15], [0.2, 0.3], [0.2, 0.6], [0.36, 0.72], [0.001, 0.76]], 16, { mode: SM.rope }), M4(0, 2.6, 3.2));
     }
     return G;
@@ -111,7 +114,7 @@ export function shipGeo(detail = 1, { deng = true, fore = true } = {}) {
 
 /** 船身材质。同一份着色源码：单艘与方阵只差 uniform，共用一个程序。 */
 const SURF = /* glsl */`
-  float m=bk.y; float lampK=uLampK*mix(1.,mix(.26,1.,smoothstep(18.,75.,length(cameraPosition-wp))),uNear.x); /* 方阵里贴着镜头的灯压到看得出灯罩 */ float n1=vnoise(p*vec3(1.3,1.3,.5)+3.); float up=clamp(n.y*.5+.5,0.,1.); s.ao=mix(1.,.55+.45*up,.5);
+  float m=bk.y; float fan=step(16.5,m); m=mix(m,2.,fan); float lampK=uLampK*mix(1.,mix(.26,1.,smoothstep(18.,75.,length(cameraPosition-wp))),uNear.x); /* 方阵里贴着镜头的灯压到看得出灯罩 */ float n1=vnoise(p*vec3(1.3,1.3,.5)+3.); float up=clamp(n.y*.5+.5,0.,1.); s.ao=mix(1.,.55+.45*up,.5);
   vec3 iron=vec3(.105,.125,.150); vec3 sil=vec3(.50,.53,.56);
   if(m<.5){ // 船壳：一道道长船板，对接缝错开，板头板边钉着铁钉；水线下包铜皮；上沿一排透光的小窗——窗越小，船越大
     float row=floor(bk.z), fr=bk.z-row, k=lod(2.2), kd=lod(6.); float bx=uv.x*.30+h11(row+2.)*7.; float bi=floor(bx), bf=fract(bx); float id2=h21(vec2(bi,row)); 
@@ -126,7 +129,9 @@ const SURF = /* glsl */`
   } else if(m<1.5){ vec3 cu=mix(vec3(.60,.44,.23),sil,.22); float pt=vnoise(p*9.)*.45+vnoise(p*31.)*.35+vnoise(p*87.)*.2*lod(12.); s.col=cu*(.66+.42*n1)*(1.-.14*smoothstep(.4,.8,pt)); s.metal=.92; s.rough=.33+.16*pt; s.rim=1.2; } /* 铜件：老铜，磨亮的边 */
   else if(m<2.5){ // 硬帆：灰白的帆布，横竹、补缀的长条、一团祥云
     float v=uv.y/max(bk.w,.1); float h=uv.x/max(bk.z,.1); float k=lod(3.); float st=abs(fract(uv.x*.9)-.5); s.col=mix(vec3(.17,.19,.215),vec3(.30,.325,.35),.5+.5*v)*(.74+.42*vnoise(vec3(uv*vec2(.8,.35),3.))); s.col*=1.-.18*smoothstep(.46,.5,st)*k;
-    float cl=yunwen(vec2(h*1.3+.5,v*1.55+.42)*1.); s.col=mix(s.col,vec3(.10,.12,.15),cl*.30*lod(.9)); s.col=mix(s.col,sil*.5,smoothstep(.90,.93,max(abs(h),abs(v)))*.7); s.metal=0.; s.rough=.8; s.sss=vec3(.20,.25,.31); s.h=(vnoise(vec3(uv*vec2(.7,2.6),7.))-.5)*.10; s.col*=1.+1.1*uHaze.w; s.sss*=1.+1.2*uHaze.w; /* 贴脸看的那艘，帆要比龙头亮一截，龙头才剪得出来 */
+    float cl=yunwen(vec2(h*1.3+.5,v*1.55+.42)*1.); s.col=mix(s.col,vec3(.10,.12,.15),cl*.30*lod(.9)); s.col=mix(s.col,sil*.5,smoothstep(.90,.93,max(abs(h),abs(v)))*.7); s.metal=0.; s.rough=.8; s.sss=vec3(.20,.25,.31); s.h=(vnoise(vec3(uv*vec2(.7,2.6),7.))-.5)*.10;
+    if(fan>.5){ /* 兜着风的帆：三道横桁的暗线，桁下兜出一道影；迎月的一侧亮、背月的一侧沉，边上一线冷光。远得只剩几个像素也认得出是鼓着的帆 */ float q=(v*.5+.5)*4.1667-.0833, f=abs(fract(q+.5)-.5), fw=max(fwidth(q),1e-4), in3=step(.5,q)*step(q,3.5); float ln=(1.-smoothstep(.030,.030+fw*1.2,f))*min(1.,.10/fw)*in3; float bel=smoothstep(.0,.45,fract(q))*smoothstep(1.,.75,fract(q));
+      s.col*=mix(.44,1.30,smoothstep(.95,-.85,h))*(.86+.20*bel); s.col*=1.-.80*ln; s.col*=1.-.45*smoothstep(-.80,-1.,v); s.emit+=vec3(.50,.68,1.)*smoothstep(.86,.985,-h)*(.095+.07*(v*.5+.5)); } s.col*=1.+1.1*uHaze.w; s.sss*=1.+1.2*uHaze.w; /* 贴脸看的那艘，帆要比龙头亮一截，龙头才剪得出来 */
   } else if(m<3.5){ // 龙头：深蓝漆木上刻鳞，颌下一节节横板，凹处黑、凸处露出底下的灰蓝
     /* uv=(前后,上下)，龙头自己的单位。颌下：一片压一片的腹甲，弯成人字，唇口包一道铜边、边上一排小钉；两侧披鳞，越往鼻尖鳞越浅，吻侧刻一带卷云描金 */
     float w=vnoise(p*vec3(5.,5.,2.)), gn=vnoise(vec3(p.x*14.,p.y*14.,p.z*3.)), wn=vnoise(p*vec3(34.,34.,5.)); float k=lod(5.), k2=lod(16.); float side=smoothstep(.25,.7,abs(n.x)); float jaw=smoothstep(-.38,-.50,uv.y)*step(-.35,uv.x)*(1.-smoothstep(.80,.95,abs(n.x))), nose=smoothstep(1.12,1.34,uv.x), sc=(1.-jaw)*(1.-nose)*mix(.55,1.,smoothstep(.75,.2,uv.x))*mix(.35,1.,side);

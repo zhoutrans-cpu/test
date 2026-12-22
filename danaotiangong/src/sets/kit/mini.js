@@ -69,6 +69,19 @@ const BUILD = {
     const F = [-0.12, 0.62, 0.10]; m.grid(4, [4, 10, 22][q], (u, v) => { const w = 0.028 + 0.03 * v, y = F[1] - v * 0.86; return [F[0] + (u - 0.5) * 2 * w + 0.03 * Math.sin(v * 5), Math.max(y, -0.25 - v * 0.2), F[2] + 0.13 + 0.42 * Math.sqrt(v)]; }, hex(0xdfeef2), PART.water, { ao: () => 1 });
     return m;
   },
+  // 家：第八幕里他一路回望的那座浮山。只从远处平着看，常常还虚着，所以全靠剪影：五座高低不一的尖峰挤在一处、中间一线白瀑、底下是压扁的乱岩根（不能收成一个倒锥，那样就成了一颗菱形宝石）。正面朝 +z
+  jia(seed, d) {
+    const m = new Mini(), r = rng(seed * 61 + 8), q = Math.max(1, Q(d)), pk = [[-0.24, -0.16, 0.34, 1.34], [0.38, -0.12, 0.27, 0.92], [-0.68, -0.02, 0.25, 0.66], [0.82, 0.04, 0.20, 0.44], [-1.00, 0.06, 0.15, 0.26], [0.56, 0.26, 0.17, 0.32], [-0.40, 0.28, 0.20, 0.42]], ed = (a) => (1 / Math.hypot(Math.sin(a) / 1.24, Math.cos(a) / 0.66)) * (0.86 + 0.30 * fbm3(Math.sin(a) * 2.1 + seed, 3.3, Math.cos(a) * 2.1, 3));
+    const H = (x, z) => { const R2 = (x * x) / 1.5 + z * z * 3; let y = -0.05 + 0.16 * Math.exp(-R2 * 2.2) + 0.05 * fbm3(x * 4, seed, z * 4, 2); for (const [a, b, w, h] of pk) { const dx = x - a, dz = z - b, an = Math.atan2(dx, dz), rd = 0.5 + 0.5 * Math.sin(an * 5 + a * 20 + 3 * noise3(x * 3, z * 3, seed)), e = (Math.hypot(dx, dz) / w) * (0.82 + 0.36 * rd * rd); let t = h * Math.pow(Math.max(0, 1 - e * 0.56), 1.5) * (0.88 + 0.24 * fbm3(x * 7 + a * 9, z * 7, seed, 3)); const st = 0.09, k = Math.floor(t / st), f = t / st - k; t = lerp(t, (k + smooth(clamp((f - 0.25) / 0.5))) * st, 0.35); y = Math.max(y, t + 0.05); } return y; };
+    m.terrain(H, (x, z, y, n) => { const s = smooth((0.72 - n.y) * 3), c = mixc(mixc(hex(0x3f7a62), hex(0x86a878), noise3(x * 9, z * 9, 2)), mixc(hex(0x2f5a68), hex(0x7391a0), noise3(x * 5, y * 16, z * 5)), s); return mixc(c, hex(0xe8dcc0), 0.55 * smooth((y - 0.42) / 0.7)); }, { rings: [8, 34, 66][q], segs: [18, 90, 150][q], edge: ed, root: 0, seed });
+    // 岩根：薄薄一层，左右各垂下几块长短不齐的石头，最深的一块偏在左边
+    const LB = [[-0.44, 0.30, 0.66], [0.16, 0.22, 0.34], [0.64, 0.22, 0.46], [-0.90, 0.15, 0.26]], dp = (x, z) => { let y = 0.10 + 0.10 * fbm3(x * 5, 7.7, z * 5, 3); for (const [a, w, h] of LB) y = Math.max(y, h * Math.pow(Math.max(0, 1 - Math.hypot(x - a, z * 0.8) / (w * 2)), 0.8) * (0.7 + 0.6 * fbm3(x * 6, a, z * 6, 2))); return y; };
+    m.grid([18, 90, 150][q], [4, 12, 20][q], (u, v) => { const a = u * TAU, e = ed(a), k = 1 - v, x = Math.sin(a) * e * k, z = Math.cos(a) * e * k; return [x, v === 0 ? H(x, z) : H(Math.sin(a) * e, Math.cos(a) * e) - 0.04 - dp(x, z) * smooth(v * 3.2), z]; }, (u, v, p) => mixc(hex(0x5a5148), hex(0x35353f), smooth(-p[1] * 2.4)), PART.stone, { flip: true, ao: (u, v) => 0.8 - 0.35 * v });
+    for (let i = 0; i < [5, 46, 120][q]; i++) { const a = r() * TAU, e = Math.sqrt(r()) * 0.86 * ed(a), x = Math.sin(a) * e, z = Math.cos(a) * e; if (H(x, z) > 0.34) continue; m.tree(x, H(x, z) - 0.01, z, 0.04 + r() * 0.045, { q: 1, seed: seed + i, kind: i % 7 === 0 ? 1 : 0, col: r() < 0.3 ? C.blossom : r() < 0.5 ? C.tree : C.tree2 }); }
+    // 白瀑：从两座主峰中间的豁口挂下来，过了岸沿还要往下落一截
+    const X = (v) => 0.095 + 0.030 * Math.sin(v * 6.5), Z1 = ed(0.13) + 0.01; m.grid(4, [6, 26, 40][q], (u, v) => { const w = 0.009 + 0.030 * v ** 1.4 + 0.004 * Math.sin(v * 23) /* 上头细、贴着山坳起头，别像一根竖在山前的白板条 */, x = X(v), k = Math.min(1, v / 0.74), z = lerp(-0.10, Z1, k), y = Math.max(0.40 * Math.pow(1 - k, 1.5) + 0.03, H(x, z) + 0.02); return [x + (u - 0.5) * 2 * w, v > 0.74 ? H(x, Z1) + 0.02 - (v - 0.74) * 0.62 : y, z + 0.03 + 0.012 * Math.sin(u * 3.14)]; }, (u, v) => mixc(hex(0xe4eef4), hex(0x6d7f92), smooth((v - 0.35) / 0.65)), PART.cloth, { ao: () => 1.0, r: 0.2, w: () => 0 });
+    return m;
+  },
   // 石上一只独坐的鸟，仰头晒着
   niao(seed, d, bare = false) {
     const m = new Mini(), r = rng(seed * 11 + 2), q = Q(d), hi = q > 1, H = (x, z) => -0.12 + 0.16 * fbm3(x * 2 + seed, 0, z * 2, 3) - 0.16 * Math.hypot(x, z) ** 3;
