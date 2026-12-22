@@ -37,7 +37,7 @@ const work = join(tmpdir(), `dntg-${process.pid}`); mkdirSync(work, { recursive:
 let entry;
 if (opt.lab) entry = `import lab from ${JSON.stringify(join(root, 'labs', opt.lab + '.js'))}; import { boot } from ${JSON.stringify(join(root, 'src/engine/boot.js'))}; window.__go = boot(lab.shots, lab);`;
 else {
-  const files = readdirSync(join(root, 'src/acts')).filter((f) => f.endsWith('.js'));
+  const files = readdirSync(join(root, 'src/acts')).filter((f) => /^act\w+\.js$/.test(f));
   const wantActs = new Set(ids.map((x) => (x.startsWith('act:') ? x.slice(4) : x.split('@')[0].split(':')[0].split('-')[0])));
   const use = files.filter((f) => !ids.length || wantActs.has(f.replace(/^act|\.js$/g, '')));
   entry = `import { SHOTS } from ${JSON.stringify(join(root, 'src/script.js'))}; import { boot } from ${JSON.stringify(join(root, 'src/engine/boot.js'))};
@@ -46,7 +46,7 @@ const R = Object.assign({}, ${use.map((_, i) => 'a' + i).join(', ') || '{}'}); w
 }
 const t0 = Date.now(), lap = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s ${s}`);
 await build({ stdin: { contents: entry, resolveDir: root, loader: 'js' }, bundle: true, format: 'iife', outfile: join(work, 'app.js'), loader: { '.bin': 'binary', '.mp3': 'empty', '.woff2': 'empty' }, logLevel: 'error', sourcemap: 'inline', minify: false });
-writeFileSync(join(work, 'index.html'), `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style><canvas id="view"></canvas><script>window.__TOOL={q:${JSON.stringify(q)}}</script><script src="app.js"></script>`);
+writeFileSync(join(work, 'index.html'), `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style><canvas id="view"></canvas><script>window.__TOOL={q:${JSON.stringify(q)}};onerror=onunhandledrejection=()=>{window.__fail=window.__fail||'脚本出错'}</script><script src="app.js"></script>`);
 await acquire(); lap('轮到');
 let browser, bad = 0;
 try {
@@ -56,7 +56,8 @@ try {
   const seen = new Set();
   page.on('console', (m) => { const s = m.text(); if (/GPU stall|swiftshader/i.test(s)) return; if (m.type() === 'error' || m.type() === 'warning') { const k = s.slice(0, 160); if (seen.has(k)) return; seen.add(k); if (m.type() === 'error') bad++; console.log(`[${m.type()}]`, s.slice(0, 2600)); } else if (s.startsWith('#')) console.log(s); });
   page.on('pageerror', (e) => { bad++; console.log('[pageerror]', String(e.stack || e).slice(0, 1500)); });
-  await page.goto('file://' + join(work, 'index.html')); await page.waitForFunction('window.__film||window.__fail', null, { timeout: 60000 });
+  await page.goto('file://' + join(work, 'index.html')); await page.waitForFunction('window.__film||window.__fail', null, { timeout: 25000 });
+  if (!(await page.evaluate('!!window.__film'))) { await new Promise((r) => setTimeout(r, 300)); throw new Error('页面没启动起来：' + (await page.evaluate('window.__fail'))); }
   const list = await page.evaluate(() => window.__film.shots.map((s) => ({ id: s.id, start: s.start, dur: s.dur, missing: s.missing })));
   lap('载入');
   let jobs = [];

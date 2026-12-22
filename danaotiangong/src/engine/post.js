@@ -49,7 +49,10 @@ export class Post {
       streak: this.m(`uniform sampler2D t; uniform vec2 px; uniform float d; uniform float thr; void main(){ vec3 c=vec3(0.); float w=0.; for(int i=-6;i<=6;i++){ float g=exp(-float(i*i)*.055); vec3 q=texture2D(t,vUv+vec2(float(i)*d*px.x,0.)).rgb; q=max(q-thr,0.); c+=q*g; w+=g; } gl_FragColor=vec4(c/w,1.); }`, { t: T(), px: V2(), d: F(1), thr: F(0) }),
       mask: this.m(`uniform sampler2D t; ${DEPTH} uniform float thr; uniform vec2 c; uniform float asp; void main(){ float d=texture2D(tDepth,vUv).r; vec3 q=safe(texture2D(t,vUv).rgb); float l=max(q.r,max(q.g,q.b)); float far=smoothstep(.9985,.9999,d); float r=length((vUv-c)*vec2(asp,1.)); gl_FragColor=vec4(min(q,vec3(6.))*max(far,smoothstep(3.,9.,l))*smoothstep(thr*.5,thr*1.5,l)*(1.-smoothstep(.35,1.1,r)),1.); }`, { t: T(), tDepth: T(), uNF: V2(), thr: F(1), c: V2(), asp: F(1.78) }),
       rays: this.m(`uniform sampler2D t; uniform vec2 c; uniform float len; uniform float jit; void main(){ vec2 d=(c-vUv)*len/14.; vec2 p=vUv+d*(h21(gl_FragCoord.xy)*jit); vec3 a=vec3(0.); float w=1.,s=0.; for(int i=0;i<14;i++){ a+=texture2D(t,p).rgb*w; s+=w; w*=.94; p+=d; } gl_FragColor=vec4(a/s,1.); }`, { t: T(), c: V2(), len: F(1), jit: F(1) }),
-      merge: this.m(`uniform sampler2D t,tV; uniform vec2 vp; void main(){ vec4 c=vec4(safe(texture2D(t,vUv).rgb),1.); vec4 v=vec4(0.); float w=0.; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ float g=(i==0?2.:1.)*(j==0?2.:1.); v+=texture2D(tV,vUv+vec2(i,j)*vp)*g; w+=g; } v/=w; gl_FragColor=vec4(c.rgb*clamp(v.a,0.,1.)+safe(v.rgb),1.); }`, { t: T(), tV: T(), vp: V2() }),
+      // 体积合成：低分辨率体积按深度挑邻居上采样，人物边缘不会漏出一圈云
+      merge: this.m(`uniform sampler2D t,tV,tZ; ${DEPTH} uniform vec2 vs; void main(){ vec4 c=vec4(safe(texture2D(t,vUv).rgb),1.); float d=texture2D(tDepth,vUv).r; float z=d>.99999?6e4:min(lin(d),4.9e4); vec2 p=vUv*vs-.5; vec2 b=floor(p),f=p-b; ivec2 m=ivec2(vs)-1; vec4 v=vec4(0.); float w=0.;
+        for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ ivec2 q=clamp(ivec2(b)+ivec2(i,j),ivec2(0),m); vec2 e=abs(vec2(i,j)-f); float zq=texelFetch(tZ,q,0).r; float r=abs(zq-z)/min(zq,z); float g=exp(-dot(e,e)*1.9)/(1.+r*r*9e3)+1e-6*exp(-dot(e,e)); v+=texelFetch(tV,q,0)*g; w+=g; }
+        v/=w; gl_FragColor=vec4(c.rgb*clamp(v.a,0.,1.)+safe(v.rgb),1.); }`, { t: T(), tV: T(), tZ: T(), tDepth: T(), uNF: V2(), vs: V2() }),
       coc: this.m(`uniform sampler2D t; ${DEPTH} uniform float foc,ap,nr; uniform vec2 px; void main(){ vec3 c=safe(texture2D(t,vUv).rgb); float d=lin(texture2D(tDepth,vUv).r); float k=(d-foc)/max(d,.01); k=k<0.?k*nr:k; gl_FragColor=vec4(min(c,vec3(30.)),clamp(k*ap*14.,-14.,14.)); }`, { t: T(), tDepth: T(), uNF: V2(), foc: F(10), ap: F(1), nr: F(1), px: V2() }),
       dof: this.m(`uniform sampler2D t; uniform vec2 px; uniform float maxR; void main(){ vec4 c0=texture2D(t,vUv); float cs=abs(c0.a); vec3 col=c0.rgb; float tot=1.,nearA=max(-c0.a,0.); float r=.7; float rs=STEP; for(int i=0;i<96;i++){ if(r>maxR) break; float an=float(i)*2.39996323; vec4 s=texture2D(t,vUv+vec2(cos(an),sin(an))*px*r); float ss=abs(s.a); if(s.a>c0.a) ss=clamp(ss,0.,cs*2.); float m=smoothstep(r-.6,r+.6,ss); col+=mix(col/tot,s.rgb,m); tot+=1.; nearA=max(nearA,max(-s.a,0.)*step(r,-s.a+.6)); r+=rs/r; } gl_FragColor=vec4(col/tot,max(cs,nearA)); }`, { t: T(), px: V2(), maxR: F(14) }, { STEP: '1.35' }),
       dofMix: this.m(`uniform sampler2D t,tB; void main(){ vec4 b=texture2D(tB,vUv); vec3 s=safe(texture2D(t,vUv).rgb); gl_FragColor=vec4(mix(s,b.rgb,smoothstep(.5,2.2,b.a)),1.); }`, { t: T(), tB: T() }),
@@ -85,7 +88,7 @@ export class Post {
     let cur = R.main; const swap = () => (cur === R.a ? R.b : R.a);
     if (this.vol?.active) {
       const v = this.vol.render(this, camera, depth);
-      const dst = swap(); this.pass(this.set(M.merge, { t: cur.texture, tV: v.texture, vp: this.px(v) }), dst); cur = dst;
+      const dst = swap(); this.pass(this.set(M.merge, { t: cur.texture, tV: v.texture, tZ: v.z, tDepth: depth, uNF: nf, vs: [v.width, v.height] }), dst); cur = dst;
     }
     if (p.aperture > 0.001) {
       const s = this.h / 720; M.dof.defines.STEP = Q.dofTaps >= 1 ? '1.35' : Q.dofTaps > 0.6 ? '1.9' : '2.8';
