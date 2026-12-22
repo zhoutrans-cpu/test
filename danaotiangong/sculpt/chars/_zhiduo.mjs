@@ -11,7 +11,7 @@ import { serialize, deserialize } from 'node:v8';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BONE, POSES } from './_zhiduo_poses.mjs';
+import { BONE, POSES, SQUATS } from './_zhiduo_poses.mjs';
 import { dualQ, mixQ, feat } from '../../src/cast/zhiduo.js';
 import { rng } from '../lib/sdf.mjs';
 
@@ -23,11 +23,11 @@ const slerp = (a, b, t) => { let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = (a) => Math.hypot(...a), nrm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
 
 // —————————————————————————————— 纸样（米）。X 向他的左手，Y 是衣片的高低；穿上以后肩线自然落下来
-export const PAT = { h: 0.0138, top: 1.186, bot: 0.728, wT: 0.25, xs: 0.7, neck: 0.066, apex: [0.012, 1.012], waist: [-0.15, 0.80] };
+export const PAT = { h: 0.0138, top: 1.186, bot: 0.728, wT: 0.25, xs: 0.74, neck: 0.066, apex: [0.012, 1.012], waist: [-0.15, 0.80] };
 const slvLow = (x) => PAT.top - lerp(0.19, 0.205, clamp((x - PAT.wT) / (PAT.xs - PAT.wT))); // 袖底线：越往袖口越宽
 /** 裁片：返回顶点（纸样坐标、前片还是后片）、三角、各种约束 */
 function cut() {
-  const { h, top, bot, wT, xs, neck, apex } = PAT, nT = Math.round(wT / h), nS = Math.round((xs - wT) / (h * 1.12)), X = []; for (let i = -nT - nS; i <= nT + nS; i++) X.push(Math.abs(i) <= nT ? (i / nT) * wT : Math.sign(i) * (wT + ((Math.abs(i) - nT) / nS) * (xs - wT)));
+  const { h, top, bot, wT, xs, neck, apex } = PAT, nT = Math.round(wT / h), nS = Math.round((xs - wT) / (h * 1.22)), X = []; for (let i = -nT - nS; i <= nT + nS; i++) X.push(Math.abs(i) <= nT ? (i / nT) * wT : Math.sign(i) * (wT + ((Math.abs(i) - nT) / nS) * (xs - wT)));
   const mS = 14, mT = Math.round((slvLow(wT) - bot) / h), NX = X.length - 1, NY = mS + mT, yOf = (i, j) => { const ax = Math.abs(X[i]); return j <= mS ? lerp(top, slvLow(Math.max(ax, wT)), j / mS) : lerp(slvLow(wT), bot, (j - mS) / mT); }; // j 从上往下
   const inT = (i, j) => (j < mS || (Math.abs(X[i] + X[i + 1]) / 2 < wT)); // 格子在不在十字形里
   const isC = (i, j) => i >= 0 && j >= 0 && i < NX && j < NY && inT(i, j);
@@ -71,13 +71,13 @@ export function wear(rest, J, pose, { seed = 1, log } = {}) {
   const C = cut(), { V, E } = C, n = V.length, r = rng(seed), P = new Float64Array(n * 3), O = new Float64Array(n * 3), t0 = performance.now(), body = bodyOf(J);
   const LT = [], L0 = []; BONES.forEach((b, i) => { const p = PARENT[b] ? INDEX[PARENT[b]] : -1; LT[i] = p < 0 ? pose.rot[i] : qmul(qinv(pose.rot[p]), pose.rot[i]); L0[i] = [0, 0, 0, 1]; });
   for (const [s, m] of [['L', 1], ['R', -1]]) { const a = J['arm' + s], f = J['fore' + s], d = sub(f, a); L0[INDEX['arm' + s]] = qax([0, 0, 1], (m * Math.atan2(-d[1], Math.abs(d[0])) * 180) / Math.PI); }
-  const w = new Float64Array(n).fill(1), pin = new Int8Array(n); V.forEach((v, k) => { const side = v.s === 0 ? 1 : v.s === 1 ? -1 : 0, bulge = 0.135 * Math.sqrt(Math.max(0, 1 - (Math.abs(v.x) / 0.72) ** 2)); P.set([v.x, v.y, side * bulge * (Math.abs(v.x) > 0.2 ? 0.75 : 1) + (r() - 0.5) * 0.002 - 0.008], k * 3); if (v.hem < 2) { w[k] = 0; pin[k] = 1; } }); O.set(P);
-  const nE = E.length, ea = new Int32Array(nE), eb = new Int32Array(nE), el = new Float64Array(nE), ek = new Float64Array(nE), K = (process.env.KK || '0.95,0.1,0.012').split(',').map(Number); E.forEach(([a, b, l, k], i) => { ea[i] = a; eb[i] = b; el[i] = l; ek[i] = K[k]; }); // 粗布：不肯拉长，斜向也不大肯错，折起来有点筋骨
+  const w = new Float64Array(n).fill(1), pin = new Int8Array(n); V.forEach((v, k) => { const side = v.s === 0 ? 1 : v.s === 1 ? -1 : 0, bulge = 0.135 * Math.sqrt(Math.max(0, 1 - (Math.abs(v.x) / 0.76) ** 2)); P.set([v.x, v.y, side * bulge * (Math.abs(v.x) > 0.2 ? 0.75 : 1) + (r() - 0.5) * 0.002 - 0.008], k * 3); if (v.hem < 2) { w[k] = 0; pin[k] = 1; } }); O.set(P);
+  const nE = E.length, ea = new Int32Array(nE), eb = new Int32Array(nE), el = new Float64Array(nE), ek = new Float64Array(nE), K = [0.95, 0.15, 0.12]; E.forEach(([a, b, l, k], i) => { ea[i] = a; eb[i] = b; el[i] = l; ek[i] = K[k]; }); // 粗布：不肯拉长，斜向也不大肯错，折起来有点筋骨
   // 约束的次序打乱：顺着编号解，布会往一边偏
   for (let i = nE - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); for (const A of [ea, eb, el, ek]) { const t = A[i]; A[i] = A[j]; A[j] = t; } }
   // 腰上那一圈：抽褶。系绳子的人是随手往结那边一勒的：布往绳结（他左前）那儿归拢，结边上密、别处疏，再加上一撮一撮的不匀。匀着抽就成了条纹布
-  const KNOT = 0.42, HP = Math.PI / 2, gather = (th, back) => { if (!back) { const d = th - KNOT, m = d > 0 ? HP - KNOT : HP + KNOT, q = Math.abs(d) / m; th = KNOT + Math.sign(d) * m * (0.42 * q + 0.58 * q * q); } const e = Math.max(0, Math.cos(th)) ** 0.5; return th + e * (0.075 * Math.sin(5.1 * th + (back ? 0.4 : 1.9)) + 0.05 * Math.sin(9.7 * th + (back ? 2.2 : 0.3))); };
-  const ring = V.map((v) => { if (v.hem >= 2) return null; const u = v.x / PAT.wT, th = (Math.sign(u) * Math.pow(Math.abs(u), 0.92) * Math.PI) / 2, ga = gather(th, v.s === 1), a = v.s === 1 ? Math.PI - ga : ga, z = 0.0045 * Math.sin(v.i * 1.05 + 1.7 * Math.sin(v.i * 0.31) + v.s) * (v.s === 2 ? 0 : 1); return { a: [Math.sin(a) * (0.112 + z), 0.776 + v.hem * 0.012, Math.cos(a) * (0.101 + z) - 0.002] }; });
+  const KNOT = 0.42, HP = Math.PI / 2, gather = (th, back) => { if (!back) { const d = th - KNOT, m = d > 0 ? HP - KNOT : HP + KNOT, q = Math.abs(d) / m; th = KNOT + Math.sign(d) * m * (0.42 * q + 0.58 * q * q); } const e = Math.max(0, Math.cos(th)) ** 0.5, NZ = 0.1; return th + NZ * e * (0.075 * Math.sin(5.1 * th + (back ? 0.4 : 1.9)) + 0.05 * Math.sin(9.7 * th + (back ? 2.2 : 0.3))); };
+  const ring = V.map((v) => { if (v.hem >= 2) return null; const u = v.x / PAT.wT, th = (Math.sign(u) * Math.pow(Math.abs(u), 0.92) * Math.PI) / 2, ga = gather(th, v.s === 1), a = v.s === 1 ? Math.PI - ga : ga, kz = v.s === 0 ? 1.9 * Math.exp(-(((th - KNOT) / 0.33) ** 2)) + 0.25 : 0.7, z = 0.0045 * kz * Math.sin(v.i * 1.05 + 1.7 * Math.sin(v.i * 0.31) + v.s) * (v.s === 2 ? 0 : 1); return { a: [Math.sin(a) * (0.112 + z), 0.776 + v.hem * 0.012, Math.cos(a) * (0.101 + z) - 0.002] }; });
   const SUB = 12, DT = 1 / 60 / SUB, T1 = 0.5, T2 = 2.2, T3 = 3.9, N = Math.round(T3 * 60), hipR = rest[0]; let M0 = null; const TH = 0.0035, hash = new Map(), CELL = 0.0165, D0 = 0.0122, ngb = new Set(); E.forEach(([a, b]) => ngb.add(a < b ? a * 1e5 + b : b * 1e5 + a));
   const bone = (t) => { const k = smooth(t / T1) * 0, q = smooth((t - T1) / (T2 - T1)); void k; const L = L0.map((a, i) => slerp(a, LT[i], q)); const hp = add(hipR, sub(pose.pos[0], hipR), q); return fk(rest, hp, L); };
   let prev = bone(0); const cols = body.map((c) => ({ ...c, i: INDEX[c.b] })), sN = Math.floor(n * 1);
@@ -127,10 +127,35 @@ function collarPath() {
   const { top, neck, apex, waist } = PAT, P = [], seg = (a, b, n, s, o0, o1) => { for (let i = 0; i < n; i++) { const t = i / n; P.push({ x: lerp(a[0], b[0], t), y: lerp(a[1], b[1], t), s, out: lerp(o0, o1, t) }); } };
   seg([waist[0] - 0.012, waist[1] - 0.045], waist, 4, 0, 0.002, 0.002); seg(waist, apex, 17, 0, 0.002, 0.002); seg(apex, [neck, top], 15, 0, 0.003, 0.007); const nb = 11; for (let i = 0; i <= nb; i++) { const x = lerp(neck, -neck, i / nb); P.push({ x, y: top - 0.012 * smooth(1.6 * Math.min(i, nb - i) / 3) - 0.0002, s: 1, out: 0.007 + 0.013 * smooth(Math.min(i, nb - i) / 3) }); } seg([-neck, top], [apex[0] + 0.004, apex[1] - 0.012], 15, 0, 0.007, 0.002); P.push({ x: apex[0] + 0.006, y: apex[1] - 0.02, s: 0, out: 0.002 }); return P;
 }
+/** 领口两边那一片离胸口再远几毫米：毛是活的，布贴着皮就一撮撮从领子旁边扎出来 */
+function clear(rest, V, P, fin, far) {
+  const J = Object.fromEntries(BONES.map((b, i) => [b, rest[i]])), B = bodyOf(J).filter((c) => c.b === 'chest' || c.b === 'neck' || c.b.startsWith('clav')).map((c) => ({ ...c, i: INDEX[c.b] })); V.forEach((v, k) => { if (v.hem < 2 || v.s === 1) return; const m = far * (1 - smooth((Math.abs(v.x) - 0.14) / 0.08)) * smooth((v.y - 0.9) / 0.06); if (m < 1e-4) return; let p = g3(P, k);
+    for (const c of B) { const q = fin.Q[c.i], l = add(qrot(qinv(q), sub(p, fin.P[c.i])), rest[c.i]); let o; if (c.e) { const u = qrot(qinv(c.q), sub(l, c.c)), r = c.r.map((x) => x + m), f = Math.hypot(u[0] / r[0], u[1] / r[1], u[2] / r[2]); if (f >= 1 || f < 0.3) continue; o = add(c.c, qrot(c.q, u.map((x) => x / f))); } else { const ab = sub(c.c, c.a), t = clamp(dot(sub(l, c.a), ab) / dot(ab, ab)), a = add(c.a, ab, t), d = sub(l, a), L = len(d), r = lerp(c.ra, c.rb, t) + m * (c.b === 'neck' ? 2.4 : 1.4); /* 颈根那一圈的毛最长 */ if (L >= r || L < 1e-3) continue; o = add(a, d, r / L); } p = add(qrot(q, sub(o, rest[c.i])), fin.P[c.i]); }
+    for (let d = 0; d < 3; d++) P[k * 3 + d] = p[d]; });
+}
+/**
+ * 举起胳膊的那几个姿势：解出来的胸口是七八道一样宽、一样密的竖褶（料子宽出来的那些匀着堆），远看是一件条纹布衫。真布不会这么匀——
+ * 胳膊一举，料子从肩窝斜着绷向腰上的结，只有拉紧的那一道最深，旁边一道半路断掉、一道分叉，另一边是平的。
+ * 所以：先把胸背上的细褶抹平成一张松松的面（大的鼓塌留着），再沿那几道线把褶堆上去。力气跟着胳膊举多高走，垂手的姿势不堆，只去掉一点碎褶。
+ */
+function taut(V, P, fin, nb, F) {
+  const at = (b) => fin.P[INDEX[b]], cq = qinv(fin.Q[INDEX.chest]), n = V.length, up = ['L', 'R'].map((s) => smooth((nrm(qrot(cq, sub(at('fore' + s), at('arm' + s))))[1] + 0.05) / 0.6)), k = Math.max(...up); const sg = up[0] > up[1] ? 1 : -1;
+  const w = V.map((v) => (v.hem < 1 ? 0 : (1 - smooth((Math.abs(v.x) - 0.19) / 0.08)) * smooth((v.y - 0.785) / 0.045))), O = P.slice(); const K = Math.max(k, 0.6); /* 别的姿势也轻轻过一遍：只去掉腰窝上一两厘米宽的死褶，那种褶一进暗处就是一道黑口子 */ for (let e = 0; e < 200; e++) { const l = e & 1 ? -0.52 : 0.5, Q = P.slice(); for (let i = 0; i < n; i++) { if (!w[i]) continue; const m = [0, 0, 0]; for (const j of nb[i]) for (let d = 0; d < 3; d++) m[d] += Q[j * 3 + d]; for (let d = 0; d < 3; d++) P[i * 3 + d] += (m[d] / nb[i].length - Q[i * 3 + d]) * l * w[i] * K; } }
+  for (let i = 0; i < n; i++) if (w[i]) for (let d = 0; d < 3; d++) P[i * 3 + d] += (O[i * 3 + d] - P[i * 3 + d]) * lerp(0.35, 0.08, k);
+  // 褶：纸样前片上的折线（x 按举起来的是右胳膊写，左边镜过来；结总在左腰），高，半宽，两头各淡多长
+  const m = (x) => (sg < 0 ? x : -x), L = [
+    [[[m(-0.215), 1.125], [m(-0.13), 1.02], [m(-0.045), 0.93], [0.055, 0.8]], 0.021, 0.0205, 0.15, 0.08], // 主褶：肩窝 → 左腰的结
+    [[[m(-0.185), 1.16], [m(-0.105), 1.075], [m(-0.065), 0.99]], 0.0085, 0.0135, 0.25, 0.55], // 旁边一道，走到半路就断
+    [[[m(-0.25), 1.01], [m(-0.17), 0.93], [m(-0.075), 0.865], [0.03, 0.8]], 0.0125, 0.0195, 0.3, 0.2], // 从胳肢窝下头兜过来的一道，又宽又缓
+    [[[m(-0.06), 0.95], [m(-0.045), 0.895], [m(-0.055), 0.82]], 0.006, 0.0125, 0.35, 0.3], // 主褶中段分出去的岔
+  ];
+  return k < 0.02 ? null : () => { const N = fnorm(P, F); for (let i = 0; i < n; i++) { if (!w[i] || V[i].s === 1) continue; const { x, y } = V[i]; let h = 0; for (const [q, H, W, a, b] of L) { let S = 0, bd = 1e9, bs = 0, bg = 1; const T = q.slice(1).reduce((t, p, j) => t + Math.hypot(p[0] - q[j][0], p[1] - q[j][1]), 0); for (let j = 1; j < q.length; j++) { const [ax, ay] = q[j - 1], dx = q[j][0] - ax, dy = q[j][1] - ay, l = Math.hypot(dx, dy), t = clamp(((x - ax) * dx + (y - ay) * dy) / (l * l)), ex = x - ax - dx * t, ey = y - ay - dy * t, d = Math.hypot(ex, ey); if (d < bd) { bd = d; bs = (S + t * l) / T; bg = Math.sign(ex * dy - ey * dx) || 1; } S += l; } const f = smooth(bs / a) * smooth((1 - bs) / b), d = bd * bg * sg, wv = W * (1 + 0.25 * Math.sin(bs * 9)); h += H * f * (Math.exp(-((d / wv) ** 2)) - 0.42 * Math.exp(-(((d - 2.1 * wv) / (1.15 * wv)) ** 2)) - 0.2 * Math.exp(-(((d + 2.4 * wv) / (1.4 * wv)) ** 2))); } for (let d = 0; d < 3; d++) P[i * 3 + d] += N[i * 3 + d] * h * w[i] * k; } };
+}
 export function dress(rest, r, { ribs = 40, W = 0.034 } = {}) {
   const { C, P, fin } = r, { V, F } = C, n = V.length;
   // 磨一遍极细的抖动（只抹单格的锯齿，褶不动）
-  { const nb = V.map(() => []); for (const q of C.Q) for (let i = 0; i < 4; i++) { const a = q.v[i], b = q.v[(i + 1) % 4]; nb[a].push(b); nb[b].push(a); } r.nb = nb; for (const k of [0.3, -0.31]) { const Q = P.slice(); for (let i = 0; i < n; i++) { if (V[i].cuff || V[i].lip || V[i].hem < 1) continue; const l = nb[i]; for (let d = 0; d < 3; d++) { let m = 0; for (const j of l) m += Q[j * 3 + d]; P[i * 3 + d] += (m / l.length - Q[i * 3 + d]) * k; } } } }
+  { const nb = V.map(() => []); for (const q of C.Q) for (let i = 0; i < 4; i++) { const a = q.v[i], b = q.v[(i + 1) % 4]; nb[a].push(b); nb[b].push(a); } r.nb = nb; for (let e = 0; e < 16; e++) { const k = e & 1 ? -0.47 : 0.45; const Q = P.slice(); for (let i = 0; i < n; i++) { if (V[i].cuff || V[i].lip || V[i].hem < 1) continue; const l = nb[i]; for (let d = 0; d < 3; d++) { let m = 0; for (const j of l) m += Q[j * 3 + d]; P[i * 3 + d] += (m / l.length - Q[i * 3 + d]) * k; } } } }
+  { const heap = taut(V, P, fin, r.nb, F); clear(rest, V, P, fin, 0.008); if (heap) { heap(); clear(rest, V, P, fin, 0.004); } } // 先抹平、让开胸口，再堆褶
   const N = fnorm(P, F);
   // —— 纸样坐标 → 空间：找最近的那片三角，出了边就顺着它往外推
   const TR = [0, 1].map((s) => F.filter((f) => f[3] === s && Math.abs(V[f[0]].x) < 0.3).map((f) => { const [a, b, c] = f.map((i) => V[i]), D = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y); return { f, a, b, c, D }; }).filter((t) => Math.abs(t.D) > 2e-5));
@@ -141,7 +166,7 @@ export function dress(rest, r, { ribs = 40, W = 0.034 } = {}) {
   for (let k = 0; k < 3; k++) { const o = base.map((q) => q.d); base.forEach((q, i) => { if (!i || i === M - 1) return; const m = [0, 1].map((j) => o[i - 1][j] + 2 * o[i][j] + o[i + 1][j]), l = Math.hypot(...m) || 1; q.d = m.map((v) => v / l); }); }
   const raw = base.map((q) => cols.map((t) => { const dd = t < 0 ? -q.out : t; return surf(q.x + q.d[0] * dd, q.y + q.d[1] * dd, q.s); })), G = raw.map((row, i) => row.map((_, j) => { let p = [0, 0, 0], m = [0, 0, 0], w = 0; for (let k = -4; k <= 4; k++) { const q = raw[i + k]; if (!q) continue; const g = Math.exp((-k * k) / 6); p = add(p, q[j].p, g); m = add(m, q[j].n, g); w += g; } p = p.map((v) => v / w); return { p, n: nrm(m) }; }));
   // 抬到衣面以上：哪里的布拱得高，领子就让开多少
-  const up = G.map((row, i) => row.map((g, j) => Math.max(0, dot(sub(raw[i][j].p, g.p), g.n)))); for (let i = 0; i < M; i++) { const h = Math.max(...[-2, -1, 0, 1, 2].map((k) => Math.max(...(up[i + k] || [0])))); G[i].forEach((g) => { g.h = 0.55 * h; }); }
+  const up = G.map((row, i) => row.map((g, j) => Math.max(0, dot(sub(raw[i][j].p, g.p), g.n)))); for (let i = 0; i < M; i++) { const h = Math.max(...[-2, -1, 0, 1, 2].map((k) => Math.max(...(up[i + k] || [0])))); G[i].forEach((g) => { g.h = 0.8 * h; }); }
   const pos = [], uv = [], m2 = [], idx = [], own = [], prof = [[0, 0, -0.001], [0, -0.0014, 0.0034], [0.08, 0, 0.0052], [0.5, 0, 0.0056], [0.93, 0, 0.0056], [1.0, 0.0012, 0.0036], [1.0, 0.0008, 0.0002], [0.86, 0, -0.0016]], K = prof.length; // [从里边 0 到颈边 1, 往外多出, 离衣面]
   let S = 0; for (let i = 0; i < M; i++) { if (i) S += Math.hypot(...sub(G[i][1].p, G[i - 1][1].p)); const lay = i > M * 0.5 ? 0 : 1; for (let k = 0; k < K; k++) { const [u, ex, h] = prof[k], g = u < 0.5 ? [G[i][0], G[i][1], u * 2] : u < 0.93 ? [G[i][1], G[i][2], (u - 0.5) / 0.43] : [G[i][2], G[i][3], (u - 0.93) / 0.07], a = g[0], b = g[1], t = g[2], p = a.p.map((v, d) => lerp(v, b.p[d], t)), nn = nrm(a.n.map((v, d) => lerp(v, b.n[d], t))), across = nrm(sub(G[i][2].p, G[i][0].p)); const o = add(add(p, nn, h + a.h + 0.0016 * lay), across, ex); pos.push(...o); uv.push(1.2 + S, u * W); m2.push(0); const pw = W * (1 - u); own.push([base[i].x + base[i].d[0] * pw, base[i].y + base[i].d[1] * pw]); } }
   for (let i = 0; i < M - 1; i++) for (let k = 0; k < K - 1; k++) { const a = i * K + k, b = a + 1, c = a + K, d = c + 1; idx.push(a, c, b, b, c, d); }
@@ -173,11 +198,11 @@ function occl(m, list, rays) {
 }
 
 // —————————————————————————————— 一次全做：每个姿势一条线程，结果存进临时目录（纸样、布料脾气、姿势都没改就不重算）
-const HERE = fileURLToPath(import.meta.url), one = (rest, J, p, log) => { const L = BONES.map(() => null); BONE.forEach((b, i) => { const q = p.rot[i], l = Math.hypot(...q); L[INDEX[b]] = q.map((v) => v / l); }); const rot = []; BONES.forEach((b, i) => { rot[i] = L[i] || (PARENT[b] ? rot[INDEX[PARENT[b]]] : [0, 0, 0, 1]); }); const pos = []; BONES.forEach((b, i) => { const pa = PARENT[b] ? INDEX[PARENT[b]] : -1; pos[i] = pa < 0 ? p.hips : add(pos[pa], qrot(rot[pa], sub(rest[i], rest[pa]))); }); const pose = { name: p.name, pos, rot }, r = wear(rest, J, pose, { log }), d = dress(rest, r); d.key = [feat(pos, rot, p.up, 'L'), feat(pos, rot, p.up, 'R')].map((f) => f.map((v) => +v.toFixed(4))); return d; };
-/** → { parts: { bu, ling, bu1… }, keys } 直接并进 wukong_gear 的部件表 */
+const HERE = fileURLToPath(import.meta.url), poseOf = (rest, p) => { const L = BONES.map(() => null); BONE.forEach((b, i) => { const q = p.rot[i], l = Math.hypot(...q); L[INDEX[b]] = q.map((v) => v / l); }); const rot = []; BONES.forEach((b, i) => { rot[i] = L[i] || (PARENT[b] ? rot[INDEX[PARENT[b]]] : [0, 0, 0, 1]); }); const pos = []; BONES.forEach((b, i) => { const pa = PARENT[b] ? INDEX[PARENT[b]] : -1; pos[i] = pa < 0 ? p.hips : add(pos[pa], qrot(rot[pa], sub(rest[i], rest[pa]))); }); return { name: p.name, pos, rot }; }, one = (rest, J, p, log) => { const pose = poseOf(rest, p), { pos, rot } = pose, r = wear(rest, J, pose, { log }), d = dress(rest, r); d.key = [feat(pos, rot, p.up, 'L'), feat(pos, rot, p.up, 'R')].map((f) => f.map((v) => +v.toFixed(4))); return d; };
+/** → { parts: { bu, ling, bu1… }, keys, qun 蹲姿衣摆 } 直接并进 wukong_gear 的部件表 */
 export async function zhiduo(J, { log = console.log } = {}) {
   const rest = BONES.map((b) => J[b] || [0, 0, 0]), src = createHash('md5').update(readFileSync(HERE)).update(readFileSync(HERE.replace('.mjs', '_poses.mjs'))).update(JSON.stringify(rest)).digest('hex').slice(0, 14), dir = join(tmpdir(), 'dntg-sculpt'); mkdirSync(dir, { recursive: true });
   const out = [], todo = POSES.map((_, i) => i), job = async () => { while (todo.length) { const i = todo.shift(), f = join(dir, `zhiduo_${src}_${i}.v8`); if (!existsSync(f)) await new Promise((ok, no) => { const w = new Worker(HERE, { workerData: { zhiduo: i, J, rest, f } }); w.on('message', (m) => log(m)); w.on('error', no); w.on('exit', ok); }); out[i] = deserialize(readFileSync(f)); } }; await Promise.all([job(), job(), job()]);
-  const parts = {}; out.forEach((d, k) => { for (const [n, m, z] of [['bu', d.body, 0], ['ling', d.col, 1]]) parts[n + (k || '')] = { ...m, nrm: m.rn, pos: m.rp, uv: Float32Array.from(m.uv), idx: Uint32Array.from(m.idx), m1: z, m2: 0 }; }); return { parts, keys: out.map((d) => d.key) };
+  const parts = {}; out.forEach((d, k) => { for (const [n, m, z] of [['bu', d.body, 0], ['ling', d.col, 1]]) parts[n + (k || '')] = { ...m, nrm: m.rn, pos: m.rp, uv: Float32Array.from(m.uv), idx: Uint32Array.from(m.idx), m1: z, m2: 0 }; }); const { squat, pack } = await import('./_zhiduo_qun.mjs'), qun = SQUATS.map((p) => { const q = squat(rest, J, poseOf(rest, p)); return { key: q.key, buT: pack(q.buT), hupi: pack(q.hupi), dai: pack(q.dai.flat()) }; }); return { parts, keys: out.map((d) => d.key), qun };
 }
 if (!isMainThread && workerData?.zhiduo !== undefined) { const { zhiduo: i, J, rest, f } = workerData, d = one(rest, J, POSES[i], (m) => parentPort.postMessage(m)); for (const m of [d.body, d.col]) { delete m.own; delete m.rep; delete m.pos; delete m.nrm; } writeFileSync(f, serialize(d)); }

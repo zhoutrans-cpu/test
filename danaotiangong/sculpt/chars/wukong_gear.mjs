@@ -188,7 +188,7 @@ export default async ({ fast }) => {
     ye: { mesh: skirtL, skin: hangSkin(0.77, 0.63, 0.8), ao: { occluder: R.body, dist: 0.06 } },
     cao: { mesh: cao, skin: skinOf, ao: { occluder: R.body, dist: 0.04 } },
   });
-  let zhi; if (!process.env.ONLY || /bu|ling/.test(process.env.ONLY)) { const z = await zhiduo(J); zhi = { keys: z.keys }; for (const k in z.parts) { const m = z.parts[k]; let i = 0; parts[k] = { mesh: { ...m, aoK: m.ao, foldK: m.curv }, m1: m.m1, m2: m.m2, skin: () => { const o = {}; for (let e = 0; e < 4; e++) if (m.sw[i * 4 + e]) o[sk.BONES[m.si[i * 4 + e]]] = m.sw[i * 4 + e] / 255; i++; return o; } }; } } // 遮蔽、褶谷、蒙皮都在解算那边算好了；蒙皮按顶点次序一个个取
+  let zhi; if (!process.env.ONLY || /bu|ling/.test(process.env.ONLY)) { const z = await zhiduo(J); zhi = { keys: z.keys, qun: z.qun }; for (const k in z.parts) { const m = z.parts[k]; let i = 0; parts[k] = { mesh: { ...m, aoK: m.ao, foldK: m.curv }, m1: m.m1, m2: m.m2, skin: () => { const o = {}; for (let e = 0; e < 4; e++) if (m.sw[i * 4 + e]) o[sk.BONES[m.si[i * 4 + e]]] = m.sw[i * 4 + e] / 255; i++; return o; } }; } } // 遮蔽、褶谷、蒙皮都在解算那边算好了；蒙皮按顶点次序一个个取
   const only = process.env.ONLY && process.env.ONLY.split(','); if (only) for (const k in parts) if (!only.includes(k)) delete parts[k];
   return { H, joints: J, meta: { pipe: v3.add(pipeB, pipeD, 0.03), pipeD, pearl, ...(zhi && { zhi }) }, parts };
 };
