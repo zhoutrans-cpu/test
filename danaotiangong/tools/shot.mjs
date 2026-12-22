@@ -18,7 +18,7 @@ const w = +(opt.w || 960), h = +(opt.h || Math.round(w / 2.2)), q = opt.q || 'dr
 mkdirSync(out, { recursive: true });
 
 // —— 排队：同时最多 SLOTS 个 Chromium
-const SLOTS = +(process.env.SHOT_SLOTS || 3), lockDir = join(tmpdir(), 'dntg-slots'); mkdirSync(lockDir, { recursive: true });
+const SLOTS = +(process.env.SHOT_SLOTS || 4), lockDir = join(tmpdir(), 'dntg-slots'); mkdirSync(lockDir, { recursive: true });
 let lock = null;
 async function acquire() {
   for (;;) {

@@ -1,6 +1,6 @@
 // 剧本数据：全片唯一的时间表。镜头时长、台词起点都在这里，画面、配音、配乐、字幕都以它为准。
 // 台词的 dur 由配音实测写进 src/voice.json（audio/voice.py 产出），没有配音时按字数估。
-import VOICE from './voice.json';
+import VOICE from './voice.json' with { type: 'json' };
 
 const L = (who, text, at, o = {}) => ({ who, text, at, ...o });
 const S = (id, dur, desc, lines = [], o = {}) => ({ id, act: +id.split('-')[0], dur, desc, lines, ...o });

@@ -58,7 +58,7 @@ export class Stage {
     this.camPos = new THREE.Vector3(0, 1.6, 6); this.camLook = new THREE.Vector3(0, 1.2, 0); this.camUp = new THREE.Vector3(0, 1, 0);
     this.fov = 35; this.roll = 0; this.jit = new THREE.Vector3(); this.jitR = 0; this.clip = [0.1, 6000]; this.focusAt = null;
     for (const p of this.pts) { p.intensity = 0; p.position.set(0, -999, 0); p.distance = 0; p.decay = 2; }
-    U.uWind.value.set(1, 0, 0.3, 1); this.rimCam = [0, 0.4, -1]; this.mir = null;
+    U.uWind.value.set(1, 0, 0.3, 1); U.uLidK.value.set(0, 1, 0.03, 0); this.rimCam = [0, 0.4, -1]; this.mir = null;
     this.applyLook(LOOK0);
   }
   applyLook(look, k = 1) {

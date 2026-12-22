@@ -1,6 +1,6 @@
 // 雕刻构建：node danaotiangong/sculpt/build.mjs <名…> [--fast] [--no-cache]
 //   sculpt/chars/<名>.mjs → src/assets/mesh/<名>.bin
-import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, existsSync, openSync, closeSync, unlinkSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { serialize, deserialize } from 'node:v8';
 import { tmpdir } from 'node:os';
@@ -12,7 +12,23 @@ import * as M from './lib/mesh.mjs';
 const here = dirname(fileURLToPath(import.meta.url)), OUT = resolve(here, '../src/assets/mesh'), CACHE = join(tmpdir(), 'dntg-sculpt'); mkdirSync(OUT, { recursive: true }); mkdirSync(CACHE, { recursive: true });
 const sec = (t) => ((performance.now() - t) / 1000).toFixed(1) + 's', h = (s) => createHash('md5').update(s).digest('hex').slice(0, 16), LIB = h(readFileSync(join(here, 'lib/sdf.mjs')) + readFileSync(join(here, 'lib/mesh.mjs')));
 
-export async function build(name, { fast = false, cache = true, log = console.log } = {}) {
+// —— 排队：全剧组同时最多 4 个雕刻进程，免得内存吃紧（与 tools/shot.mjs 同样的做法）
+const SLOTS = join(tmpdir(), 'dntg-slots'); mkdirSync(SLOTS, { recursive: true }); let slot = null;
+async function acquire() {
+  for (;;) {
+    for (let i = 0; i < 4; i++) {
+      const f = join(SLOTS, 'sculpt' + i);
+      try { closeSync(openSync(f, 'wx')); writeFileSync(f, String(process.pid)); slot = f; return; } catch { /* 被占 */ }
+      try { const pid = +readFileSync(f, 'utf8'); let alive = true; try { process.kill(pid, 0); } catch { alive = false; } if ((pid && !alive) || Date.now() - statSync(f).mtimeMs > 900000) unlinkSync(f); } catch { /* 别的进程刚处理过 */ }
+    }
+    await new Promise((r) => setTimeout(r, 300 + (process.pid % 7) * 40));
+  }
+}
+const release = () => { if (slot) { try { unlinkSync(slot); } catch { /* 已删 */ } slot = null; } };
+process.on('exit', release); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { release(); process.exit(1); });
+
+export async function build(name, o = {}) { if (slot) return build1(name, o); await acquire(); try { return await build1(name, o); } finally { release(); } }
+async function build1(name, { fast = false, cache = true, log = console.log } = {}) {
   await M.ready; const T = performance.now(), file = join(here, 'chars', name + '.mjs'); if (!existsSync(file)) throw new Error('没有 ' + file);
   const mod = await import(pathToFileURL(file)), def = typeof mod.default === 'function' ? await mod.default({ fast }) : mod.default, src = readFileSync(file, 'utf8'), J = def.joints, parts = {};
   log(`【${name}】${fast ? ' 快速档（定稿前请去掉 --fast 再跑一次）' : ''}`);
@@ -28,8 +44,8 @@ export async function build(name, { fast = false, cache = true, log = console.lo
       }
     } else if (p.mesh) { const q = typeof p.mesh === 'function' ? p.mesh() : p.mesh; raw = q.idx.length / 3; m = p.tris ? M.simplify(q, tris, { dense, nw: p.nw }) : { ...q }; } else throw new Error(`部件「${pn}」要有 sdf 或 mesh`);
     const n = m.pos.length / 3, P = m.pos, ao = p.ao === false ? null : p.ao || {}, H = def.H || def.meta?.H || 1.5, t1 = performance.now();
-    m.ao = ao ? M.bakeAO(m, ao.occluder || (ao.self ? p.sdf : occAll), { dist: ao.dist || H * 0.07, rays: fast ? 10 : ao.rays || 20, bias: ao.bias || (p.sdf ? 0.0006 : 0.002) }) : new Float32Array(n).fill(1);
-    m.curv = M.bakeCurv(m, p.sdf, p.curv || vox * 2); for (const k of ['m1', 'm2']) { const fn = p[k], old = m[k]; m[k] = new Float32Array(n); for (let i = 0; i < n; i++) m[k][i] = typeof fn === 'function' ? fn(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], [m.nrm[i * 3], m.nrm[i * 3 + 1], m.nrm[i * 3 + 2]]) : fn ?? (old ? old[i] : 0); }
+    m.ao = m.aoK ? m.aoK : ao ? M.bakeAO(m, ao.occluder || (ao.self ? p.sdf : occAll), { dist: ao.dist || H * 0.07, rays: fast ? 10 : ao.rays || 20, bias: ao.bias || (p.sdf ? 0.0006 : 0.002) }) : new Float32Array(n).fill(1);
+    m.curv = m.foldK || M.bakeCurv(m, p.sdf, p.curv || vox * 2); for (const k of ['m1', 'm2']) { const fn = p[k], old = m[k]; m[k] = new Float32Array(n); for (let i = 0; i < n; i++) m[k][i] = typeof fn === 'function' ? fn(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], [m.nrm[i * 3], m.nrm[i * 3 + 1], m.nrm[i * 3 + 2]]) : fn ?? (old ? old[i] : 0); }
     if (p.uv && !m.uv) { m.uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) m.uv.set(p.uv(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), i * 2); }
     const t2 = performance.now(); M.skinPart(m, p.skin, J, p.sdf, parts); parts[pn] = m; tv += n; tt += m.idx.length / 3;
     m.note = `${hit ? '缓存' : raw ? (raw / 1000).toFixed(0) + 'k→' : ''} 网格${((t1 - t0) / 1000).toFixed(1)} 烘焙${((t2 - t1) / 1000).toFixed(1)} 蒙皮${((performance.now() - t2) / 1000).toFixed(1)}s`;

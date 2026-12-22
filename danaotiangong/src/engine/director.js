@@ -33,6 +33,8 @@ export class Ctx {
 
   // —— 摄影机
   cam(pos, look, fov = 35, roll = 0) { const s = this.stage; s.camPos.copy(v3(pos)); s.camLook.copy(v3(look)); s.fov = fov; s.roll = roll; return this; }
+  /** 用现成机位（布景返回的 cams、复用机位）：{ p:[x,y,z], l:[看向], fov, roll }。给两个机位和进度 k 就从 A 推到 B */
+  view(a, b, k = 0) { const A = v3(a.p), L = v3(a.l), m = b && k ? k : 0, f = a.fov ?? 35, r = a.roll ?? 0; if (!m) return this.cam(A, L, f, r); return this.cam(A.clone().lerp(v3(b.p), m), L.clone().lerp(v3(b.l), m), f + ((b.fov ?? f) - f) * m, r + ((b.roll ?? 0) - r) * m); }
   /** 围绕 center 的球坐标机位：az 方位角(0=正前方 +z)、el 仰角，弧度 */
   orbit(center, r, az, el, fov = 35, roll = 0) { const c = v3(center); return this.cam(V(c.x + Math.sin(az) * Math.cos(el) * r, c.y + Math.sin(el) * r, c.z + Math.cos(az) * Math.cos(el) * r), c, fov, roll); }
   /** 手持/漂浮：k≈0.02 很稳的呼吸感，0.15 明显手持 */
@@ -108,13 +110,20 @@ export class Film {
     if (render) { this.stage.r.info.reset(); this.stage.render(out); }
   }
   lineAt(T) { const s = this.at(T), t = T - s.start; for (const l of s.lines) if (t >= l.at && t < l.at + l.dur) return l; return null; }
-  /** 开场准备：① 把每个镜头用到的角色布景都建出来 ② 并行编译全部着色器（Windows 上逐个编译会很慢） ③ 每镜渲一帧，让贴图与缓冲进显存 */
+  /**
+   * 开场准备：① 先把片头画面备好，观众立刻有东西看 ② 把每个镜头用到的角色布景都建出来 ③ 并行编译全部着色器（Windows 上逐个编译会很慢） ④ 每镜在幕后渲一帧，让贴图与缓冲进显存。
+   * 过程中画布上始终是片头画面，不会闪出后面的镜头。
+   */
   async warm(on) {
-    const all = [...this.shots, ...Object.entries(this.extras).map(([id, s]) => Object.assign(s, { id, start: s.start ?? 20000 }))], n = all.length, breath = () => new Promise((r) => setTimeout(r)), st = this.stage;
-    for (let i = 0; i < n; i++) { for (const k of [0.02, 0.35, 0.7, 0.98]) this.pose(all[i], all[i].dur * k); on?.((0.55 * (i + 1)) / n); await breath(); }
-    st.commit(); await Promise.race([st.r.compileAsync(st.scene, st.camera).catch(() => {}), new Promise((r) => setTimeout(r, 30000))]); on?.(0.75);
-    for (let i = 0; i < n; i++) { this.frame(all[i], all[i].dur * 0.55); on?.(0.75 + (0.25 * (i + 1)) / n); await breath(); }
-    this.T = -1; this.cur = null;
+    const st = this.stage, breath = () => new Promise((r) => setTimeout(r)), t0 = performance.now(), back = new THREE.WebGLRenderTarget(320, 146, { depthBuffer: false });
+    let last = 0; const front = (force) => { const now = performance.now(); if (!this.extras.title || (!force && now - last < 180)) return; const c0 = performance.now(); this.extra('title', (now - t0) / 1000); last = performance.now(); if (last - c0 > 120) last += (last - c0) * 6; }; // 画一帧片头太慢的机器就少画几次
+    const compile = async () => { st.commit(); await Promise.race([st.r.compileAsync(st.scene, st.camera).catch(() => {}), new Promise((r) => setTimeout(r, 30000))]); };
+    if (this.extras.title) { this.extra('title', 0, { render: false }); await compile(); front(true); on?.(0.04); await breath(); }
+    const all = [...this.shots, ...Object.entries(this.extras).filter(([id]) => id !== 'title').map(([id, s]) => Object.assign(s, { id, start: s.start ?? 20000, lines: s.lines || [] }))], n = all.length, cost = [];
+    for (let i = 0; i < n; i++) { const a = performance.now(); for (const k of [0.02, 0.35, 0.7, 0.98]) this.pose(all[i], all[i].dur * k); cost.push([all[i].id, Math.round(performance.now() - a)]); on?.(0.04 + (0.56 * (i + 1)) / n); front(); await breath(); }
+    const b = performance.now(); await compile(); this.warmLog = { build: cost.sort((x, y) => y[1] - x[1]), compile: Math.round(performance.now() - b) }; on?.(0.78); front();
+    for (let i = 0; i < n; i++) { this.frame(all[i], all[i].dur * 0.55, { out: back }); on?.(0.78 + (0.22 * (i + 1)) / n); front(); await breath(); }
+    back.dispose(); this.T = -1; this.cur = null; this.warmLog.total = Math.round(performance.now() - t0);
   }
 }
 export { THREE, V, polar, Q };

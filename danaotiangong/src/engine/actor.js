@@ -94,6 +94,13 @@ const T1 = v3(), T2 = v3(), T3 = v3(), T4 = v3(), Q1 = qt(), Q2 = qt(), Q3 = qt(
 let SEED = 1;
 const w0 = (a) => a.root.matrixWorld.elements[13];
 
+/** 通用神态。各角色脸型不同，请在自己的 def.moods 里按样子微调 */
+export const MOODS = {
+  平静: {}, 得意: { smile: 0.75, squint: 0.35, brow: 0.2, browIn: -0.15 }, 坏笑: { smile: 0.7, squint: 0.5, brow: -0.25, browIn: -0.2 }, 大笑: { smile: 1, open: 0.75, squint: 0.8, brow: 0.35 }, 憋笑: { smile: 0.55, squint: 0.75, brow: 0.45, pucker: 0.3 },
+  愣: { brow: 0.55, wide: 0.5, open: 0.12, smile: 0 }, 惊: { brow: 0.9, wide: 1, open: 0.5 }, 疑惑: { brow: 0.25, browIn: 0.35, squint: 0.25, smile: -0.12 }, 好奇: { brow: 0.5, wide: 0.45, open: 0.08, smile: 0.15 }, 馋: { brow: 0.4, wide: 0.3, smile: 0.45, open: 0.12 },
+  心疼: { brow: 0.75, browIn: 0.6, lid: 0.18, smile: -0.2 }, 强笑: { brow: 0.6, browIn: 0.45, smile: 0.4, squint: 0.2 }, 怕: { brow: 0.85, browIn: 0.6, wide: 0.6, smile: -0.35, open: 0.08 }, 盼: { brow: 0.6, browIn: 0.35, wide: 0.35, open: 0.1, smile: 0.1 },
+  怒: { brow: -0.95, browIn: -0.4, squint: 0.45, smile: -0.45 }, 冷: { brow: -0.4, squint: 0.3, smile: -0.15, lid: 0.12 }, 困: { lid: 0.6, brow: 0.2, smile: 0.1 }, 睡: { lid: 1, brow: 0.1, smile: 0.15, blink: false }, 安心: { smile: 0.4, squint: 0.25, brow: 0.3, browIn: 0.15 }, 疲倦: { lid: 0.35, brow: 0.35, browIn: 0.4, smile: -0.2 }, 体面: { smile: 0.45, squint: 0.4, brow: 0.3 },
+};
 export class Actor {
   constructor(stage, def) {
     this.stage = stage; this.def = def; const J = this.J = def.joints; this.root = new THREE.Group(); this.root.matrixAutoUpdate = false; this.root.name = def.name || 'actor';
@@ -244,6 +251,8 @@ export class Actor {
   /** 眼神单独偏移（角度）：看左 yaw>0，看下 pitch>0 */
   eyes({ yaw = 0, pitch = 0 }) { this.eyeAdd = [pitch, yaw]; this.dirty = true; return this; }
   expr(o, k = 1) { if (o.blink === false) this.life.blink = 0; if (typeof o.blink === 'number') this.shut = o.blink; return this.one(() => putAll({ expr: o }, false), k); }
+  /** 整张脸的神态（一组表情参数）。角色可在 def.moods 里改写或新增；k 可做过渡：mood('愣').mood('心疼', at(t,1,2)) */
+  mood(name, k = 1) { const m = this.def.moods?.[name] || MOODS[name]; if (m) this.expr(m, k); else if (!this.moodWarn) { this.moodWarn = 1; console.error(`没有神态「${name}」，可用：${Object.keys({ ...MOODS, ...this.def.moods }).join(' ')}`); } return this; }
   /** 尾巴目标形状：{ lift 尾根仰角(0 平伸, 90 竖起, -60 垂), curl 总卷曲角, side 侧摆, wave 摆动幅度, stiff 听话程度 0..2 } */
   tail(o, k = 1) { return this.one(() => putAll({ tail: o }, false), k); }
   strand(name) { return this.strands[name]; }
@@ -504,4 +513,4 @@ export class Actor {
   simStep(dt) { for (const k in this.strands) this.strands[k].simStep(dt); for (const k in this.cloths) this.cloths[k].simStep(dt); }
 }
 const _c = new THREE.Color();
-export { POSES, ACTS, HANDS };
+export { POSES, ACTS, HANDS, CH };

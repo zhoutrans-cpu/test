@@ -4,7 +4,7 @@
   --ease: cubic-bezier(.22, .8, .24, 1); }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; background: var(--ink); color: var(--shell); overflow: hidden; -webkit-tap-highlight-color: transparent; }
-body { font-family: var(--text); font-size: 16px; line-height: 1.6; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+body { position: fixed; inset: 0; font-family: var(--text); font-size: 16px; line-height: 1.6; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 svg { display: block; width: 100%; height: 100%; fill: currentColor; }
 .ln, .wave, .slash { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -17,9 +17,10 @@ body.is-paused #view { cursor: grab; } body.is-paused #view:active { cursor: gra
 body.is-quiet, body.is-quiet #view { cursor: none; }
 
 /* 幕名：左下竖排，不挡主体 */
-#card { position: absolute; left: clamp(20px, 5vw, 96px); top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; display: flex; gap: .5em; pointer-events: none; opacity: 0; font-family: var(--head); }
-#card b { font-family: var(--brush); font-weight: 400; font-size: clamp(40px, 6.4vw, 104px); line-height: 1.05; letter-spacing: .06em; color: var(--gold-hi); text-shadow: 0 0 34px rgba(226, 150, 50, .55), 0 2px 10px rgba(0, 0, 0, .7); }
-#card span { font-size: clamp(14px, 1.45vw, 22px); letter-spacing: .42em; color: var(--shell); padding-top: .5em; text-shadow: 0 1px 8px #000; }
+#card { --s: min(6.4vw, calc(var(--fh, 100vh) * .118)); white-space: nowrap; position: absolute; left: clamp(20px, 5vw, 96px); top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; display: flex; gap: .5em; pointer-events: none; opacity: 0; font-family: var(--head); }
+#card b { font-family: var(--brush); font-weight: 400; font-size: var(--s); line-height: 1.05; letter-spacing: .06em; color: var(--gold-hi); text-shadow: 0 0 34px rgba(226, 150, 50, .55), 0 2px 10px rgba(0, 0, 0, .7); }
+body.is-title #card, body.is-end #card { visibility: hidden; }
+#card span { font-size: max(13px, calc(var(--s) * .235)); letter-spacing: .42em; color: var(--shell); padding-top: .5em; text-shadow: 0 1px 8px #000; }
 
 /* 字幕 */
 #sub { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; pointer-events: none; padding: 0 5vw; text-align: center; font-size: clamp(17px, 2.05vw, 32px); line-height: 1.45; letter-spacing: .04em; text-shadow: 0 1px 3px #000, 0 0 12px rgba(0, 0, 0, .75); }

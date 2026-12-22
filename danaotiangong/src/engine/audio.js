@@ -11,11 +11,12 @@ const playable = (u) => {
 
 export class Sound {
   /**
+   * new Sound({ score, voice }, total)
    * @param {{score?:string, voice?:string, total?:number, volume?:number, muted?:boolean, voiceOn?:boolean, onState?:(s)=>void}} o
    * score/voice 可为相对路径、http(s)、blob: 或 data:；缺哪条就只放另一条，都缺就是无声放映。
    */
-  constructor({ score, voice, total = Infinity, volume = 1, muted = false, voiceOn = true, onState } = {}) {
-    this.total = total; this.volume = volume; this.muted = muted; this.voiceOn = voiceOn; this.onState = onState;
+  constructor({ score, voice, total = Infinity, volume = 1, muted = false, voiceOn = true, onState } = {}, len) {
+    this.total = len ?? total; this.volume = volume; this.muted = muted; this.voiceOn = voiceOn; this.onState = onState;
     this.playing = false; this.clock = 'system'; this.blocked = false; this.pos = 0; this.w = wall(); this.seekW = -9; this.fixW = 0; this.stallW = 0;
     this.gain = 0; this.goal = 0; this.score = this._track(score); this.voice = this._track(voice); this.tracks = [this.score, this.voice].filter(Boolean);
     // 两条轨都能播（或确定不能播、或等太久）就放行，绝不无限等声音
@@ -34,6 +35,8 @@ export class Sound {
     try { el.src = playable(url); el.load(); } catch { t.bad = true; }
     return t;
   }
+  /** 等两条轨能播（最多 9 秒，失败也算完成，绝不抛错） */
+  load() { return this.ready; }
   _emit() { this.onState?.(this.state); }
   /** 给界面用的状态：{ playing, clock, blocked, muted, voiceOn, hasScore, hasVoice } */
   get state() { return { playing: this.playing, clock: this.clock, blocked: this.blocked, muted: this.muted, voiceOn: this.voiceOn, hasScore: !!this.score && !this.score.bad, hasVoice: !!this.voice && !this.voice.bad }; }
@@ -96,7 +99,9 @@ export class Sound {
   /** 跳到 T 秒。拖动进度条时可以每次 pointermove 都调：声音先静下来，手停 0.15 秒后才重新响起。 */
   seek(T) {
     T = clamp(T, 0, this.total); this.pos = T; this.w = this.seekW = wall(); this.ended = false; this.stallW = 0; this.goal = 0; this.gain = 0; this._apply(); this.clock = 'system';
-    clearTimeout(this.seekT); this.seekT = setTimeout(() => { for (const t of this.tracks) if (!t.bad) { t.el.playbackRate = 1; this._jump(t, this.pos); } if (this.playing) this._start(); }, 150);
+    clearTimeout(this.seekT); this.seekT = 0;
+    if (!this.playing) { for (const t of this.tracks) if (!t.bad) { t.el.playbackRate = 1; t.el.pause(); this._jump(t, T); } return; } // 停着的时候立刻定位，接着按播放就不会再跳一次
+    this.seekT = setTimeout(() => { for (const t of this.tracks) if (!t.bad) { t.el.playbackRate = 1; this._jump(t, this.pos); } if (this.playing) this._start(); }, 150);
   }
   _jump(t, T) { try { if (T < (t.el.duration || Infinity)) t.el.currentTime = Math.max(0, T); } catch { /* 元数据还没到：playing 事件里会再对一次 */ } }
   _start() {

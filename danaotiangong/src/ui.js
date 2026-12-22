@@ -14,13 +14,13 @@ export class UI {
   }
   // —— 画面布局：2.2:1 画幅，黑边里放字幕；竖屏改成高一些的画框
   layout() {
-    const W = innerWidth, H = innerHeight, a = W / H; let w = W, h, top;
+    const W = B.clientWidth || innerWidth, H = B.clientHeight || innerHeight, a = W / H; let w = W, h, top;
     if (a >= 1.5) { h = Math.min(W / 2.2, H - Math.max(96, H * 0.13)); w = Math.min(W, h * 2.4); top = (H - h) * 0.3; }
     else if (a >= 0.85) { h = Math.min(W / 1.55, H * 0.8); top = (H - h) * 0.42; }
     else { h = Math.min(W / 0.86, H * 0.66); top = (H - h) * 0.3; }
     if (this.mode === 'title' || this.mode === 'end') { w = W; h = H; top = 0; }
     w = Math.round(w); h = Math.round(h); top = Math.round(top); const f = $('film').style, left = Math.round((W - w) / 2);
-    f.left = left + 'px'; f.top = top + 'px'; f.width = w + 'px'; f.height = h + 'px';
+    f.left = left + 'px'; f.top = top + 'px'; f.width = w + 'px'; f.height = h + 'px'; f.setProperty('--fh', h + 'px');
     const s = $('sub').style, bar = H - top - h, barH = a < 1 ? 62 : 46;
     if (bar > 78) { s.top = `${top + h}px`; s.bottom = `${Math.min(barH * 0.8, bar * 0.34)}px`; } else { s.top = 'auto'; s.bottom = `${Math.max(bar, barH) + 8}px`; }
     this.box = [w, h]; this.applySize();
