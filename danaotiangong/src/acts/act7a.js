@@ -15,14 +15,6 @@ import '../cast/rulai.js';
 import '../cast/haizi.js';
 import { wk, idle, blink, cv, mixCam, bareHands } from './common.js';
 
-/** 小村屋顶上的一缕炊烟：越往上越散、越歪。{ p 烟囱口, h 高, w 顶上的宽, k, seed } */
-defineFx('a7_yan', () => {
-  const m = fx({ add: false, side: THREE.DoubleSide, uniforms: { uA: { value: new THREE.Vector4() }, uW: { value: new THREE.Vector2() } }, vdecl: 'uniform vec4 uA; uniform vec2 uW; varying float vY;', decl: 'uniform vec2 uW; varying float vY;',
-    vs: '{ float y=uv.y; vY=y; vec3 q=uA.xyz+vec3(uA.w*(.16*sin(y*5.-uTime*.5+uW.y)*y+.22*y*y),uA.w*y,0.); vec3 v=cameraPosition-q; vec3 sd=normalize(vec3(v.z,0.,-v.x)+vec3(1e-5,0.,0.)); p=q+sd*(uv.x-.5)*2.*uW.x*(.18+.82*y); }',
-    fs: 'float x=(vUv.x-.5)*2.; float n=fbm3(vec3(x*1.6+uW.y,vY*4.-uTime*.35,uW.y)); float e=1.-x*x; a=smoothstep(.0,.8,e*(.45+n))*smoothstep(0.,.05,vY)*pow(1.-vY,1.3)*.75; col=mix(vec3(.95,.86,.70),vec3(.42,.50,.66),vY);' }), q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 30), m); q.frustumCulled = false; q.renderOrder = 7;
-  return { root: q, set({ p, h = 0.5, w = 0.06, k = 1, seed = 0 }) { m.uniforms.uA.value.set(p.x, p.y, p.z, h); m.uniforms.uW.value.set(w, seed * 7.3); m.uniforms.uK.value = k; } };
-});
-
 const FLY = new THREE.CatmullRomCurve3([[0, 22, -5.5], [2, 38, -9], [22, 56, -20], [80, 78, -45], [190, 118, -90]].map((p) => V(...p)));
 /** 破顶里漏出来的光：一团从洞口往上散的柔光，没有丝、不像火。{ p 洞口, h 高, w:[底宽, 顶宽], k } */
 defineFx('a7_guang', () => {
@@ -46,7 +38,7 @@ const birdGeo = () => {
 
 /** 7-2 的三站。每一站一盏灯、一户主人；越走越空：枝繁星密 → 一根细枝 → 什么都没有。 */
 const ZHAN = [
-  { len: 2.25, w: 1.2, kind: 'cun', s: 1.15, seed: 2, yaw: 0.5, tint: 'bai' },
+  { len: 2.25, w: 1.2, kind: 'cun', s: 1.15, seed: 2, yaw: 2.0, tint: 'bai' },
   { len: 1.62, w: 0.62, kind: 'niao', s: 0.8, seed: 1, yaw: 0.2, tint: 'qing' },
   { len: 3.2, w: 0.72, kind: 'cao', s: 1.35, seed: 1, yaw: 0.3, tint: 'bai' },
 ];
@@ -61,7 +53,7 @@ defineFx('a7_zhan', () => {
   const b0 = [br(0, { pts: [[6.5, 2.7, -3.0], [3.4, 1.45, -1.5], [1.3, 0.72, -0.4], [0.0, 0.17, 0]], r0: 0.17, r1: 0.026, seed: 3, twigs: 5, twigLen: 0.16, droop: 0.6 }), br(0, { pts: [[13, 1.6, -9], [8.5, 0.6, -8.4], [5.2, 1.0, -8], [2.4, 0.5, -7.6]], r0: 0.34, r1: 0.05, seed: 5, twigs: 9, twigLen: 0.3, droop: 0.7 }), br(0, { pts: [[-15, 5.4, -9.5], [-9.4, 3.2, -8.6], [-6.0, 2.5, -8], [-3.4, 1.4, -7.6]], r0: 0.34, r1: 0.05, seed: 8, twigs: 9, twigLen: 0.3, droop: 0.7 })];
   const it = b0.flatMap((b, j) => (j ? b.tips : b.tips.filter((p) => p.x > 0.9)).map((p) => ({ p: p.clone().add(V(0, -0.1, 0)), s: j ? 0.10 + 0.04 * R() : 0.05, tint: ['bai', 'bai', 'qing', 'bai', 'fen'][Math.floor(R() * 5)], len: (j ? 2.4 : 1.2) * (1 + R()), w: (j ? 0.26 : 0.13) + 0.08 * R(), seed: R(), k: 0.7 }))), X = lamps({ items: it, twig: true, detail: 1 }); G[0].X = X; const lai = new THREE.Group(); lai.add(b0[1].root, b0[2].root, X.root); root.add(lai); // 远处这两根枝和上面的灯单成一组：到了后两站，它就落在身后很远的地方
   br(1, { pts: [[3.4, 1.05, -0.9], [2.0, 0.66, -0.5], [0.9, 0.44, -0.2], [0.0, 0.16, 0]], r0: 0.036, r1: 0.012, seed: 4, twigs: 1, twigLen: 0.18, droop: 0.4, aura: 0.8 });
-  return { root, set({ i = 0, at = O, lit = 1, cone = 1.5, k = 1, gain = 1.7, far = null }) { lai.visible = i === 0 || !!far; b0[1].root.visible = b0[2].root.visible = i < 2; if (far) lai.position.set(...far); else lai.position.set(0, 0, 0); if (i) { const q = i === 1 ? 1 : 0.42; X.set({ k: 1.3 * q, cone: 1.6 * q, breath: 0.4 }); b0[1].set({ k: q }); b0[2].set({ k: q }); } G.forEach((z, j) => { z.g.visible = i === j; }); const z = G[i]; root.position.copy(at); z.L.set({ k, cone: cone * k, breath: 0.12 }); z.W.set({ lit, gain, frost: 0, smoke: 0 }); z.B.forEach((b) => b.set({ k: 1 })); z.X?.set({ k: 1, cone: 1.2, breath: 0.4 }); } };
+  return { root, set({ i = 0, at = O, lit = 1, cone = 1.5, k = 1, gain = 1.7, far = null }) { lai.visible = i === 0 || !!far; b0[1].root.visible = b0[2].root.visible = i < 2; if (far) lai.position.set(...far); else lai.position.set(0, 0, 0); if (i) { const q = i === 1 ? 1 : 0.42; X.set({ k: 1.3 * q, cone: 1.6 * q, breath: 0.4 }); b0[1].set({ k: q }); b0[2].set({ k: q }); } G.forEach((z, j) => { z.g.visible = i === j; }); const z = G[i]; root.position.copy(at); z.L.set({ k, cone: cone * k, breath: 0.12 }); z.W.set({ lit, gain, frost: 0, cold: 4, win: i ? -1 : Math.max(lit, 0.5), smoke: i ? 0 : 1 }); /* 桃灯一拢，村子暗了，窗里自家的灯还亮着：看得出那儿住着人 */ z.B.forEach((b) => b.set({ k: 1 })); z.X?.set({ k: 1, cone: 1.2, breath: 0.4 }); } };
 });
 
 /** 石头上那只鸟。朝 +x，站高约 1（乘 scale）。{ p 脚, yaw, s, head 1 埋着头打盹 → 0 抬起来, turn 头往旁边转, puff 蓬毛 0..1, shake 抖 0..1 } */
@@ -165,9 +157,9 @@ export default {
     if (i === 0) { // 手一把拢住，灯底下就黑；主人抬头；缩手
       const r = at(x, -0.30, 0.02, 'out') * (1 - at(x, 0.46, 0.70)), shut = at(x, -0.06, 0.12) * (1 - at(x, 0.44, 0.58)), look = at(x, 0.16, 0.34); lamp.lit = 1 - 0.9 * shut; lamp.cone = 1.5 * (1 - 0.8 * shut);
       w.arm('L', { p: Z.clone().add(V(-0.13, -0.05, 0.10)), space: 'world', pole: [1, -0.8, 0], fingers: [0.5, 0.35, 1], palm: [-1, 0, 0.1], hand: 'claw' }, r); w.gaze(Z, 1 - look); 
-      const F = G.clone().add(V(KID[0], gy(z, ...KID), KID[1])), up = at(x, 0.20, 0.44), k = c.actor('haizi').scale(0.32).at(F).floor(F.y).face([F.x - 1, 0, F.z + 0.35]).pose('haiStand').pose('haiYang', up);
+      const F = G.clone().add(V(KID[0], gy(z, ...KID), KID[1])), up = at(x, 0.20, 0.44), k = c.actor('haizi').scale(0.265).at(F).floor(F.y).face([F.x - 1, 0, F.z + 0.35]).pose('haiStand').pose('haiYang', up);
       k.gaze(V(F.x - 0.5, F.y + 0.05, F.z + 0.4), 1 - up).gaze(Z, up, { head: 0.55 }).mood('平静').mood('好奇', up); w.gaze(F, look, { head: 0.6 }); if (leave > 0) k.gaze(w.point('head').clone(), at(leave, 0.05, 0.4), { head: 0.7 }); /* 目送他 */ w.expr({ brow: 0.5 * look, wide: 0.35 * win(x, 0.24, 0.7, 0.12), blink: blink(x, 0.24, 0.14) });
-      c.light(3, F.clone().add(V(-0.16, 0.55, 0.16)), WARM, 1.3 * lamp.lit * (1 - spd), 1.3); [[-0.22, 0.10, 0.12], [0.16, 0.14, -0.10], [0.42, 0.09, 0.16]].forEach((o, j) => c.fx('a7_yan', { key: 'yan' + j, p: G.clone().add(V(...o)), h: 0.62 + 0.14 * j, w: 0.07, seed: j, k: (1 - spd) * (0.3 + 0.7 * lamp.lit) })); // 有人在做饭
+      c.light(3, F.clone().add(V(-0.16, 0.55, 0.16)), WARM, 1.3 * lamp.lit * (1 - spd), 1.3);
     }
     if (i === 1) { // 手伸到一半；鸟抬头，抖一下羽毛；手慢慢收回来
       const r = kf(x, [[0.10, 0], [0.58, 1, 'io'], [1.02, 0.94], [1.52, 0, 'io']]), up = at(x, 0.48, 0.78), sh = win(x, 0.92, 1.36, 0.10, 0.22), top = V(G.x + 0.0, G.y + 0.435 * z.s, G.z + 0.02);
