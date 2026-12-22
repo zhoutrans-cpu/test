@@ -10,7 +10,7 @@
 //   w.ears({L,R}|数, {spread})     转耳朵，角度，正=往后贴，负=往前竖
 //   w.crescent(k)                 弯弯的笑眼：下睑拱上来，1 时只剩一道月牙
 //   w.tremble(t, k)               憋笑：尾巴尖发抖
-//   w.tailTo([世界点…], k)         尾巴沿折线走（钩树枝、盖鼻子）；w.tailNose(k) 蜷睡时盖住鼻子；w.tailHook(世界点, k) 倒挂时勾住横枝
+//   w.tailTo([世界点…], k, long)   尾巴沿折线走，long 临时抻长（默认 1）（钩树枝、盖鼻子）；w.tailNose(k) 蜷睡时盖住鼻子；w.tailHook(世界点, k) 倒挂时勾住横枝
 //   w.toes(角度|{L,R})             脚趾翘起（抖脚尖）
 //   w.chew(t, k)                  嚼东西：腮帮鼓、下颌错动
 import * as THREE from 'three';
@@ -101,7 +101,7 @@ export function wukongSkills(w) {
   for (const b of EXTRA) { let r; if (b.startsWith('ear')) r = M3(meta.ear, sd(b[3])); else if (b.startsWith('jian')) r = rest[I['arm' + b[4]]].slice(); else if (b.startsWith('zhou')) r = rest[I['fore' + b[4]]].slice(); else if (b.startsWith('xiu')) { const a = rest[I['fore' + b[3]]], h = rest[I['hand' + b[3]]]; r = a.map((q, j) => q + (h[j] - q) * 0.5); } else r = M3(meta.FG[b.startsWith('ring') ? 2 : 3][+b[5] - 1], sd(b[4])); rest.push(r); P.push(v3()); Q.push(qt()); ring.push(b); }
   const X = { wink: { L: 0, R: 0 }, side: { L: {}, R: {} }, ear: { L: 0, R: 0, sp: 0 }, trem: 0, tt: 0, path: null, pk: 1, toe: { L: 0, R: 0 }, chew: 0, innerUp: 0, lidSlant: 0, crescent: 0 }; w.X = X;
   const base = { reset: w.reset, commit: w.commit, mood: w.mood };
-  w.reset = function () { base.reset.call(w); if (X) { X.wink.L = X.wink.R = 0; X.side.L = {}; X.side.R = {}; X.ear.L = X.ear.R = X.ear.sp = 0; X.trem = 0; X.path = null; X.pk = 1; X.toe.L = X.toe.R = 0; X.chew = X.innerUp = X.lidSlant = X.crescent = 0; } return w; };
+  w.reset = function () { base.reset.call(w); if (X) { X.wink.L = X.wink.R = 0; X.side.L = {}; X.side.R = {}; X.ear.L = X.ear.R = X.ear.sp = 0; X.trem = 0; X.path = null; X.pk = 1; X.long = 1; X.toe.L = X.toe.R = 0; X.chew = X.innerUp = X.lidSlant = X.crescent = 0; } return w; };
   w.wink = (s, k = 1) => { X.wink[s] = k; return w; };
   w.side = (s, o, k = 1) => { for (const a in o) X.side[s][a] = (X.side[s][a] || 0) * (1 - k) + o[a] * k; return w; };
   w.mood = function (n, k = 1) { base.mood.call(w, n, k); const m = w.def.moods?.[n]; for (const a of ['innerUp', 'lidSlant', 'crescent']) X[a] += ((m?.[a] || 0) - X[a]) * k; for (const s of 'LR') { const o = m?.[s] || {}; for (const a of ['brow', 'lid', 'smile']) if (o[a] || X.side[s][a]) w.side(s, { [a]: o[a] || 0 }, k); } return w; };
@@ -111,7 +111,8 @@ export function wukongSkills(w) {
   w.toes = (a) => { if (typeof a === 'number') a = { L: a, R: a }; X.toe.L = a.L || 0; X.toe.R = a.R || 0; return w; };
   w.chew = (t, k = 1) => { const c = Math.sin(t * 13); w.expr({ open: 0.05 + 0.09 * Math.max(0, c) * k, pucker: 0.25 * k }); X.chew = k * (0.6 + 0.4 * Math.sin(t * 6.5)); return w; };
   // —— 尾巴走指定的线：替换尾巴链的目标形状
-  const ts = w.strands.tail, follow = ts.follow; w.tailTo = (pts, k = 1) => { X.path = pts.map((p) => w.pt(p).clone()); X.pk = k; return w; };
+  const ts = w.strands.tail, follow = ts.follow; let sc0 = ts.sc || 1; Object.defineProperty(ts, 'sc', { get: () => sc0 * (X.long || 1), set: (v) => { sc0 = v; } }); // long：尾巴临时抻长几成（8-8 梢头要从鞋底另一边露出来），每帧复位
+  w.tailTo = (pts, k = 1, long = 1) => { X.path = pts.map((p) => w.pt(p).clone()); X.pk = k; X.long = long; return w; };
   const c0 = new THREE.Vector3(), C = new THREE.CatmullRomCurve3([], false, 'centripetal');
   ts.follow = function () {
     follow.call(ts); if (!X.path) return; let pts = typeof X.path === 'function' ? X.path() : X.path; const g = ts.g; c0.set(g[0], g[1], g[2]); C.points = [c0.clone(), ...pts]; C.arcLengthDivisions = 60; C.updateArcLengths(); const L = C.getLength(); let s = 0; ts.ks = 1.6;

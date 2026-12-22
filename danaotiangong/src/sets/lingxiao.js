@@ -64,7 +64,7 @@ defineSet('lingxiao', function* (stage) {
   const NEAR = V(-5.95, 7.35, 4.6), EYE = V(-4.17, 6.58, 2.28), AIM = V(-5.72, 7.55, 4.5).sub(EYE).normalize(), eyeTo = V(0, 0, 0);
   // 只挑镜头前的：同在一簇里的，加上镜头看得见、占画面超过两成高的那些。每颗都把桃沟转过来、歪一点，颜色换成真桃的淡色（白里透粉、青里透红），不再是一个个玻璃球
   const hero = items.map((_, i) => i).filter((i) => { eyeTo.set(...items[i].p).sub(EYE); const d = eyeTo.length(), a = Math.acos(eyeTo.dot(AIM) / d); return a < 0.47 && items[i].s / d > 0.0195; }), isHero = new Set(hero);
-  const HT = { 0xfff3dc: [0xffe8bc, 0xffe2c0, 0xfff0cc], 0xdceeee: [0xfff0c4, 0xeef2cc], 0xffe3dc: [0xffd0cc, 0xffd8d2] }, Lh = lamps({ items: hero.map((i, j) => { const o = items[i], q = HT[o.tint]; return { ...o, tint: q[j % q.length], k: 1.42, face: EYE.toArray(), turn: (j % 2 ? 1 : -1) * (0.34 + 0.38 * hash(i * 1.3)), tilt: [(hash(i * 2.1) - 0.5) * 0.36, (hash(i * 3.7) - 0.5) * 0.36] }; }), twig: true, cone: false, detail: 2, lod: false }); hall.add(Lh.root); Ls.push(Lh); G.push(hero);
+  const HT = { 0xfff3dc: [0xffe8bc, 0xffe2c0, 0xfff0cc], 0xdceeee: [0xfff0c4, 0xf6ecc4], 0xffe3dc: [0xffd0cc, 0xffd8d2] }, Lh = lamps({ items: hero.map((i, j) => { const o = items[i], q = HT[o.tint]; return { ...o, tint: q[j % q.length], k: 1.42, face: EYE.toArray(), turn: (j % 2 ? 1 : -1) * (0.34 + 0.38 * hash(i * 1.3)), tilt: [(hash(i * 2.1) - 0.5) * 0.36, (hash(i * 3.7) - 0.5) * 0.36] }; }), twig: true, cone: false, detail: 2, lod: false }); hall.add(Lh.root); Ls.push(Lh); G.push(hero);
   yield;
   // 座底下那盏最大的灯：平时垫在白玉里，6-7 里走在最前
   const big = lamps({ items: [{ p: [0, D.ht + 0.12, D.zt - 0.1], s: 0.46, tint: 'bai' }], twig: true, cone: false, detail: 2 }); hall.add(big.root);

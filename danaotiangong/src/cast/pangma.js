@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { defineActor } from '../engine/registry.js';
 import { decodeMesh } from '../lib/meshbin.js';
-import { clamp, smooth, hash } from '../lib/util.js';
+import { clamp, smooth, hash, lerp } from '../lib/util.js';
 import { INDEX } from '../lib/skeleton.js';
 import bytes from '../assets/mesh/pangma.bin';
 import bytesZi from '../assets/mesh/pangma_zi.bin';
@@ -26,21 +26,21 @@ function bare(geo) {
   const P = geo.attributes.position, N = geo.attributes.normal, a = new Float32Array(P.array); for (let i = 0; i < P.count; i++) { const k = 0.005 * smooth((B.array[i * 4 + 2] / 255 - 0.06) / 0.22); a[i * 3] -= N.getX(i) * k; a[i * 3 + 1] -= N.getY(i) * k; a[i * 3 + 2] -= N.getZ(i) * k; } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); // 裸皮与毛交界处往里收半分，毛梢盖过来才没有锯齿边
   g.setIndex(new THREE.BufferAttribute(new I.constructor(out), 1)); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; g.userData.shadow = g.userData.mirror = geo; return g;
 }
-/** 眼皮的短绒：光皮的眼皮一合就像颗玻璃球，得长上和脸一样的毛。只取朝外的一面，再抬高一毫米多，与底下的眼皮才不打架 */
+/** 眼皮的短绒：光皮的眼皮一合就像颗玻璃球，得长上和脸一样的毛。只取朝外的一面，再抬高三毫米：离远了毛的底网会减面，抬少了底下的光皮就从正中戳出来，像眼皮底下透着瞳仁 */
 function lidCoat(g, C) {
   const r = new THREE.BufferGeometry(), I = g.index.array, P = g.attributes.position, N = g.attributes.normal, a = new Float32Array(P.array), idx = []; for (const k in g.attributes) r.setAttribute(k, g.attributes[k]); r.name = 'lidFur';
   const out = (i) => (P.getX(i) - Math.sign(P.getX(i)) * C[0]) * N.getX(i) + (P.getY(i) - C[1]) * N.getY(i) + (P.getZ(i) - C[2]) * N.getZ(i) > 0;
-  for (let i = 0; i < P.count; i++) { a[i * 3] += N.getX(i) * 1.2e-3; a[i * 3 + 1] += N.getY(i) * 1.2e-3; a[i * 3 + 2] += N.getZ(i) * 1.2e-3; } for (let t = 0; t < I.length; t += 3) if (out(I[t]) && out(I[t + 1]) && out(I[t + 2])) idx.push(I[t], I[t + 1], I[t + 2]);
+  for (let i = 0; i < P.count; i++) { a[i * 3] += N.getX(i) * 3e-3; a[i * 3 + 1] += N.getY(i) * 3e-3; a[i * 3 + 2] += N.getZ(i) * 3e-3; } for (let t = 0; t < I.length; t += 3) if (out(I[t]) && out(I[t + 1]) && out(I[t + 2])) idx.push(I[t], I[t + 1], I[t + 2]);
   r.setAttribute('position', new THREE.BufferAttribute(a, 3)); r.setIndex(idx); r.boundingSphere = g.boundingSphere; return r;
 }
 defineActor('pangma', (stage) => {
   const uBelly = { value: 1 }; // 肚皮比别处再亮几倍：夜里只剩身子自己的光时开大，背同时沉下去
   const d = decodeMesh(bytes), z = { ...decodeMesh(bytesZi).geos, ...decodeMesh(bytesZi2).geos }, J = d.joints, CORE = [0, 0.38, -0.02, 0.42], body = iceMat({ glow: 0.5, color: 0x86b2e6, core: CORE, vein: [3.2, 0.1] }), lid = iceMat({ color: 0x1a2850, bare: 0x6f9ce0, ice: 0x0e1830, deep: 0x0a1226, glow: 0.25, thick: 0.2, rough: 0.95, rim: 0.15 }), mane = iceMat({ color: 0xdcefff, ice: 0xe6f6ff, deep: 0x5aa0f0, glow: 0.95, rough: 0.4, thick: 1.3, core: [0, 1.1, 0.4, 0.6] }), hoof = iceMat({ color: 0x3a64a8, glow: 0.35, core: [0, 0, 0, 1], rough: 0.25, thick: 0.5 }), eye = K.eyeMat({ iris: 0x5aa6f0, r: 0.84, pupil: 0.46, sclera: 0xdce8f4, scleraRim: [0.6, 0.75, 1] });
-  const { pelt, lidPelt, ...geos } = d.geos, coat = (g) => iceFur(g, body, { length: 0.019, density: 270, dark: 0.72, clump: 0.3, after: GLOW, decl: 'uniform float uBelly;', uniforms: { uBelly } }); geos.body = bare(geos.body);
+  const { pelt, lidPelt, ...geos } = d.geos, coat = (g, bright = 0) => iceFur(g, body, { length: 0.019, density: 270, dark: lerp(0.72, 1.05, bright), clump: 0.3, after: GLOW + 's.ao=mix(s.ao,1.,uGen);', decl: 'uniform float uBelly, uGen;', uniforms: { uBelly, uGen: { value: bright } } }); geos.body = bare(geos.body);
   for (const f of ['lie', 'sit', 'ball', 'side']) Object.assign(geos, { [f]: bare(z[f]), [f + 'Fur']: coat(z[f + 'Fur']), [f + 'Hoof']: z[f + 'Hoof'] });
   const w = new Quad(stage, {
     joints: J, name: 'pangma', height: 1.24, headH: d.meta.headH, eyeYaw: d.meta.eyeYaw, seed: 5, breath: 0.022, glowAt: ['spine', [0, 0.5, -0.05]],
-    geos: { ...geos, fur: coat(pelt), lidFur: coat(lidCoat(lidPelt, J.eyeL)) }, mats: { body, lie: body, sit: body, ball: body, side: body, hooves: hoof, lieHoof: hoof, sitHoof: hoof, ballHoof: hoof, sideHoof: hoof, mane, braid: mane, bow: K.clothMat({ color: 0x1f5f8b, trim: 0xefe6d2, silk: 0.9, pat: K.PAT.none }), eyeL: eye, eyeR: eye, lidUL: lid, lidUR: lid, lidDL: lid, lidDR: lid },
+    geos: { ...geos, fur: coat(pelt), lidFur: coat(lidCoat(lidPelt, J.eyeL), 0.85) /* 眼皮正中的毛直冲镜头，离远了层数一减就看见发黑的毛根，像眼皮底下透出瞳仁：毛根提亮 */ }, mats: { body, lie: body, sit: body, ball: body, side: body, hooves: hoof, lieHoof: hoof, sitHoof: hoof, ballHoof: hoof, sideHoof: hoof, mane, braid: mane, bow: K.clothMat({ color: 0x1f5f8b, trim: 0xefe6d2, silk: 0.9, pat: K.PAT.none }), eyeL: eye, eyeR: eye, lidUL: lid, lidUR: lid, lidDL: lid, lidDR: lid },
     face: { lidClose: 66, lidCloseD: 16, brow: 10, jaw: 16, eyeMax: 22 }, ball: { c: [0, 0.6, 0], r: [0.44, 0.47, 0.56] }, legK: { F: [0.7, 1.2], H: [1, 1.1] },
     strands: { tail: { bones: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => 'tail' + i), stiff: [20, 8], gravity: 0.3 } }, defaultLook: 'loose',
     looks: { loose: ['tail', 'body', 'fur', 'hooves', 'mane', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'lidFur'], braided: ['tail', 'body', 'fur', 'hooves', 'mane', 'braid', 'bow', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'lidFur'] },

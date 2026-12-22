@@ -194,7 +194,27 @@ defineActor('tangseng', (stage) => {
     const Q = R[INDEX.head], L = R[INDEX.lidUL], k = Math.max(c, this.S[CH.expr + 2], smooth((Math.acos(Math.min(1, Math.abs(Q[0] * L[0] + Q[1] * L[1] + Q[2] * L[2] + Q[3] * L[3]))) * 2 / D - 16) / 18));
     for (const s of 'LR') for (const [b, z] of [['lidU' + s, 0.015], ['lidD' + s, -0.004]]) { V1.set(0, 0, z * k * hd).applyQuaternion(Q1.set(Q[0], Q[1], Q[2], Q[3])); const p = this.pos[INDEX[b]]; p[0] += V1.x; p[1] += V1.y; p[2] += V1.z; }
   };
-  w.reset = function () { P0.reset.call(this); init(); P0.pose.call(this, 'sengStand'); this.mood('温和'); this.hold('gan', 'R'); return this; };
+  /**
+   * 蹲下以后整片垂到地面的袍摆：从腰出来，搭过两个膝头，直直落到地上，边上堆一圈。布料解算在两条折起来的腿之间只会团成几个疙瘩，这里直接给形。
+   * k 0..1，蹲到哪儿就给到哪儿；写在 pose() 与 floor(地面y) 之后，每帧点名。不写就还是老样子
+   */
+  const sk = w.cloths.skirt, step0 = sk.simStep.bind(sk); sk.dr = 0;
+  const drape = (k) => {
+    const { nu, nv, x, v, g } = sk, M = w.root.matrixWorld, at = (n) => { const p = w.pos[INDEX[n]]; return new THREE.Vector3(p[0], p[1], p[2]).applyMatrix4(M); }, y = w.w.yaw, sc = w.w.sc, fl = (w.floorY > -1e8 ? w.floorY : w.w.p.y) + 0.012, sn = Math.sin(y), cs = Math.cos(y);
+    const KN = [at('shinL'), at('shinR')], P = [[KN[0], 0.085], [KN[1], 0.085], [at('legL'), 0.125], [at('legR'), 0.125], [at('footL'), 0.075], [at('footR'), 0.075]], C = new THREE.Vector3(); for (const [q] of P) C.addScaledVector(q, 1 / P.length); const ka = KN.map((q) => Math.atan2((q.x - C.x) * cs - (q.z - C.z) * sn, (q.x - C.x) * sn + (q.z - C.z) * cs));
+    for (let i = 0; i < nu; i++) {
+      const a = (i / nu) * Math.PI * 2, X = Math.sin(a), Z = Math.cos(a), dx = X * cs + Z * sn, dz = -X * sn + Z * cs, W = [g[i * 3], g[i * 3 + 1], g[i * 3 + 2]]; let R = 0; for (const [q, r] of P) { const h = Math.max(0.01, (q.x - C.x) * dx + (q.z - C.z) * dz + r * sc); R += h ** 9; } R = R ** (1 / 9) * 0.94;
+      let ys = fl + 0.50 * (W[1] - fl), top = ys; KN.forEach((q, j) => { const e = Math.abs(Math.atan2(Math.sin(a - ka[j]), Math.cos(a - ka[j]))) / 0.55; top = Math.max(top, ys + (q.y + 0.085 * sc - ys) * Math.exp(-e * e)); }); ys = top; const f = fold(a, 11, 0.7), f2 = fold(a, 5, 2.1);
+      for (let j = 1; j < nv; j++) {
+        const s = j / (nv - 1), q = Math.min(1, s / 0.42), h = Math.sin(q * Math.PI / 2), d = clamp((s - 0.42) / 0.44), e = clamp((s - 0.86) / 0.14), r = R + (0.030 * d * d + 0.045 * e + (0.005 + 0.024 * Math.sqrt(d) * (1 - 0.35 * e)) * f + (0.006 + 0.026 * d) * f2) * sc, o = (j * nu + i) * 3;
+        const px = lerp(W[0], C.x + dx * r, h), pz = lerp(W[2], C.z + dz * r, h), py = d <= 0 ? lerp(W[1], ys, 1 - Math.cos(q * Math.PI / 2)) : lerp(ys, fl, d) + 0.012 * e * (1 + f2) * sc; const kk = k * Math.min(1, j / 1.5); for (const [c, t] of [[0, px], [1, py], [2, pz]]) { x[o + c] += (t - x[o + c]) * kk; v[o + c] *= 1 - kk; }
+      }
+    }
+    sk.skin();
+  };
+  sk.simStep = (dt) => { step0(dt); if (sk.on && sk.dr > 0) drape(sk.dr); };
+  w.drape = function (k = 1) { sk.dr = clamp(k); return this; };
+  w.reset = function () { P0.reset.call(this); init(); sk.dr = 0; P0.pose.call(this, 'sengStand'); this.mood('温和'); this.hold('gan', 'R'); return this; };
   w.pose = function (p, k) { return P0.pose.call(this, p === 'stand' ? 'sengStand' : p, k); };
   w.commit = function () {
     hatH.visible = cordH.visible = S.hat === 'wear'; hatB.visible = S.hat === 'back'; if (S.at || !S.on) this.drop(); this.place(); eye.userData.u.uPu.value = X.pu || PU; P0.commit.call(this); const l = S.on ? lum() : 0; LN.lit.value = l; LN.sm.value = S.smoke; LN.smoke.visible = S.on && S.smoke > 0.01 && S.smoke < 0.99;

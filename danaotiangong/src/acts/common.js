@@ -92,9 +92,8 @@ export const nieTao = (w, g, d, { r = 0.009, open = 0, roll = 0, slip = null, k 
  */
 export const WAVE_STOP = 0.35;
 /** 左手拢在嘴边喊话的样子，全片只有这一份（6-1、8-7 都用它：w.arm('L', CUP, 进度)）。
- * 肘朝外、朝下撑开：肩到肘、肘到腕各占一段，两段之间看得见一个折角，一眼就是一条弯着的胳膊（肘尖有自己的骨头，见 wukong.js 的 zhou）。
- * 手停在嘴角外侧一拳远，拇指在下、四指依次散开，合成半个喇叭；指尖不过颧骨 */
-export const CUP = { space: 'head', p: [0.90, -1.34, 1.20], pole: [1, -0.8, 0.1], fingers: [-0.22, 0.9, 0.42], palm: [-0.85, -0.05, 0.5], hand: [2, 2, 8, 6, 14, 12, 24, 12] };
+ * 四指并拢微弯，掌心朝着嘴，虎口贴近嘴角，合成半个喇叭；肘比肩低、往里收，从手到肘一条线斜着下来，一眼就是一条弯着的胳膊（肘尖有自己的骨头，见 wukong.js 的 zhou） */
+export const CUP = { space: 'head', p: [0.80, -1.20, 1.08], pole: [0.62, -1, 0.1], fingers: [-0.18, 0.92, 0.36], palm: [-1, -0.1, -0.12], hand: [10, 8, 20, 16, 20, 16, 22, 0] };
 export const wave = (w, { cup = 1, up = 1, a = 0 } = {}) => {
   if (cup > 0) w.arm('L', CUP, cup);
   if (up > 0) { const s = a * 0.30; w.arm('R', { p: [0.40 - s, 0.86 - 0.05 * Math.abs(a), 0.18], pole: [1, -0.1, 0], fingers: [-a * 0.42, 1, 0.08], palm: [0, 0.08, 1], hand: 'wave' }, up); }

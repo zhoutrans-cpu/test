@@ -238,8 +238,11 @@ export function gear(stage, base = {}) {
   if (G.guan) { geos.guanw = turned(G.guan, tilt); mats.guanw = guanM; geos.zhuw = turned(G.zhu, tilt); mats.zhuw = pearl; }
   hei.sheen = 0.15; hei.sheenColor.set(0x3a3a46); hong.sheen = 0.25; hong.sheenColor.set(0xa03020);
   put('ye', K.clothMat({ color: 0x4d6b2a, trim: 0x5e4a26, lining: 0x8a7a2e, silk: 0.3, hemGold: 0, sss: 0x33480e, rim: 0.7, ...st })); mats.ye.sheen = 0.25; if (G.cao) { geos.cao = G.cao; mats.cao = mats.ye; }
-  put('bu', K.clothMat({ color: 0x7a6248, trim: 0x3f3226, silk: 0, hemGold: 0, ...st }));
-  if (G.ling) { geos.ling = G.ling; mats.ling = K.clothMat({ color: 0xa8946f, trim: 0xa8946f, silk: 0, hemGold: 0, ...st }); }
+  // 直裰是和尚的旧粗麻：一根根粗细不匀的纱、衣料自己的横褶竖褶、肩缝。褶子压过身上的肌肉起伏，近看才是衣裳，不是光膀子
+  const MA = `{ float fw=length(fwidth(p)), k=1.-smoothstep(.25,.9,fw*340.); float a=vnoise(vec3(p.x*340.,p.y*22.,p.z*340.)), b=vnoise(vec3(p.x*24.,p.y*360.,p.z*24.)); float yarn=(a*.5+b*.5-.5)*k; vec3 q=vec3(p.x*8.,p.y*11.+abs(p.x)*9.,p.z*8.); float w=vnoise(p*15.)*1.1, r1=1.-abs(vnoise(q+w)*2.-1.), r2=1.-abs(vnoise(q*2.3+w*1.7+7.)*2.-1.); float zh=r1*r1*.65+r2*r2*.35; float fd=smoothstep(.95,.5,bk.z)*(1.-smoothstep(.4,.6,bk.z));
+    float sm=exp(-pow((abs(p.x)-.152-.02*sin(p.y*40.))/.0022,2.))*fd; s.col=mix(s.col,vec3(dot(s.col,vec3(.33)))*vec3(1.02,.96,.88),.35)*(1.+1.15*yarn)*mix(.66,1.22,zh)*(1.-.55*sm); s.h+=.0062*zh*fd+yarn*.0009-.0016*sm; s.rough=.97; s.sss*=.25; s.rim*=.55; }`;
+  put('bu', K.clothMat({ color: 0x7c7264, trim: 0x3f3a34, silk: 0, hemGold: 0, tail: MA, ...st })); mats.bu.sheen = 0.2;
+  if (G.ling) { geos.ling = G.ling; mats.ling = K.clothMat({ color: 0x9c8b6e, trim: 0x9c8b6e, silk: 0, hemGold: 0, tail: MA, ...st }); mats.ling.sheen = 0.2; }
   if (G.dai) { geos.budai = G.dai; mats.budai = K.clothMat({ color: 0x9a8c76, silk: 0, hemGold: 0, ...st }); geos.kulu = G.ku; mats.kulu = K.clothMat({ color: 0x4a4238, lining: 0x8f8270, silk: 0, hemGold: 0, ...st }); }
   // —— 翎子
   const strands = {}, cloths = {}, pipe = d.meta.pipe, mir = (p, m) => [p[0] * m, p[1], p[2]], plume = [pipe, [0.085, 1.79, -0.085], [0.165, 2.02, -0.24], [0.25, 2.11, -0.48], [0.33, 2.03, -0.74], [0.39, 1.83, -0.96]];
@@ -260,7 +263,7 @@ export function gear(stage, base = {}) {
   const A0 = 0.42, SPAN = Math.PI * 2 + 0.16, hem = (u) => { const e = Math.min(u, 1 - u); return 0.232 + 0.075 * Math.exp(-e * e * 260) + 0.014 * Math.sin(u * 23) + 0.012 * Math.sin(u * 41 + 1); };
   const hupi = (R0, len, rOut) => ({ nu: 41, nv: 9, iter: 4, sub: 2, at: (u, v) => { const a = A0 + u * SPAN, k = 0.018 * (u - 0.5), ov = Math.min(u, 1 - u) < 0.06 ? (u > 0.5 ? 0.009 : -0.004) : 0, r = lerp(R0, rOut, Math.pow(v, 0.8)) + ov + k * 0.2 + 0.011 * v * Math.cos(a * 7 + 1.2), y = 0.792 - v * len(u); return [Math.sin(a) * r, y, Math.cos(a) * r * lerp(0.94, 0.9, v) - 0.004]; }, bone: (u, v) => { const x = Math.sin(A0 + u * SPAN), k = 0.62 * Math.pow(v, 0.8); return [['hips', 1 - k], ['legL', k * (0.5 + 0.5 * clamp(x * 1.6, -1, 1))], ['legR', k * (0.5 - 0.5 * clamp(x * 1.6, -1, 1))]]; }, hold: [28, 16], dev: [34, 52], vmax: 2.6, fall: 1.4, gravity: 0.8, drag: 1.1, pad: 0.036, bend: 0.3, skip: ['chest', 'spine', 'hips', 'armL', 'armR', 'foreL', 'foreR', 'head', 'neck'], mat: huMat() });
   cloths.hupi = hupi(0.112, hem, 0.158);
-  cloths.buT = { ...hupi(0.105, (u) => 0.37 + 0.012 * Math.sin(u * 19), 0.152), nu: 37, nv: 11, hold: [22, 3], pad: 0.01, gravity: 0.9, bend: 0.16, mat: chouMat({ color: 0x775f46, hem: 0, fray: 0.07, sheen: 0x5a5048, sss: 0x120e0a }) };
+  cloths.buT = { ...hupi(0.105, (u) => 0.37 + 0.012 * Math.sin(u * 19), 0.152), nu: 37, nv: 11, hold: [22, 3], pad: 0.01, gravity: 0.9, bend: 0.16, mat: chouMat({ color: 0x776d60, hem: 0, fray: 0.07, sheen: 0x5a5048, sss: 0x120e0a }) };
   const buD = chouMat({ color: 0x94866f, hem: 0, fray: 0.1, sheen: 0x5a5048, sss: 0x120e0a }); strands.buA = { ...strands.taoA, width: (u) => 0.012 + 0.003 * u, mat: buD }; strands.buB = { ...strands.taoB, width: (u) => 0.012 + 0.003 * u, mat: buD };
   // 甲下、护腕下的皮毛一律剪掉：只留肘弯那一段，免得毛从金甲里扎出来
   const along = (a, b) => (x, y) => ((Math.abs(x) - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), tA = along(J.armL, J.foreL), tF = along(J.foreL, J.handL), elbow = [];

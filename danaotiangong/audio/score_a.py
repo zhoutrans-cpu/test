@@ -235,7 +235,7 @@ def M6(c):
 @cue('M7', '2-4', end=('2-4', None))
 def M7(c):
     """一根棍子把画面从深蓝顶成雪白。三秒里一直往上提着一口气；冲出云海，天庭主题大合奏，辉煌得有点过头。棍尖轻轻一顶：上半个乐队齐齐高了半音，下半个没有。静。定音鼓没看指挥"""
-    X0 = H(c, '2-4', '冲出|出云', c.at('2-4', 3.0)); Y = max(X0 + 1., H(c, '2-4', '顶上|一顶|顶', c.at('2-4', 4.4))); n = Y + .8; M = Tai(n, 'palace'); nb, bpm = fit(.05, X0, 132, 2); b = 60 / bpm; q = lambda x: .05 + x * b; ln = M.n / SR; c.mark(X0, '冲出云海'); c.mark(Y, '错了一个音')
+    X0 = H(c, '2-4', '冲出|出云', c.at('2-4', 3.0)); Y = max(X0 + 1., H(c, '2-4', '顶：|顶上|一顶', c.end('2-4', -.9))); n = Y + .8; M = Tai(n, 'palace'); nb, bpm = fit(.05, X0, 132, 2); b = 60 / bpm; q = lambda x: .05 + x * b; ln = M.n / SR; c.mark(X0, '冲出云海'); c.mark(Y, '错了一个音')
     seg = nb / 3; CH = [('D2', 'A2', 'D3', 'A3', 'D4'), ('A#1', 'F2', 'A#2', 'F3', 'D4'), ('C2', 'G2', 'C3', 'G3', 'E4')]; cr = [(0, .2), (q(nb * .5), .5), (X0 - .08, 1.)]; Z = X0 - .07   # 出云前收掉 70 毫秒：吸一口气
     lo_, saw, vi = [], [], []; 
     for i in range(nb * 4):
@@ -289,9 +289,9 @@ def M9(c):
     ev.append(dict(t=K, d=.5, m=midi('D3'), v=.8, fl='.', g=None))
     ev += [dict(t=lk, d=.3, m=midi('A3'), v=.6, fl='/', g=None), dict(t=rk - .13, d=.1, m=midi('F#3'), v=.5, fl='.', g=None), dict(t=rk, d=.3, m=midi('A3'), v=.62, fl='/', g=None)]; c.mark(lk, '往左找'); c.mark(rk, '往右找'); c.mark(Q, '扒开·亮一半')   # 左转转，右转转
     ask = "6,:1. 0:1 3:1. 0:1.2 2:1. 0:.6"
-    if Q > L[4].t + .5: say(ask, L[4].t + .12, Q - .06, .46); say("5,:.5. 1:.5. 5:1.4/", Q, min(Q + .62, L[4].end), .56)      # 他解释他的，帽子里头听着；一扒开，悟空那半句「往上够」正好露出来
+    if Q > L[4].t + .5: say(ask, L[4].t + .12, Q - .06, .46); say("5,:.5. 1:.5. 5:1.4/", Q, min(Q + .62, c.len - .02), .56)      # 以镜尾为限，不以台词尾为限：扒帽檐可以比太白说完还晚，拿台词尾去减会得出负时长。他解释他的，帽子里头听着；一扒开，悟空那半句「往上够」正好露出来
     else: say("5,:.5. 1:.5. 5:1/ ", Q, L[4].t + .1, .6); say("0:.5 " + ask, L[4].t, L[4].end, .4)
-    ev += [dict(t=L[4].end + .14, d=.12, m=midi('F#3'), v=.6, fl='.', g=None), dict(t=L[4].end + .36, d=.5, m=midi('E3'), v=.66, fl='', g=None)]   # 是您小了。——嗯
+    if Q < L[4].end - .1: ev += [dict(t=L[4].end + .14, d=.12, m=midi('F#3'), v=.6, fl='.', g=None), dict(t=L[4].end + .36, d=.5, m=midi('E3'), v=.66, fl='', g=None)]   # 是您小了。——嗯。扒开若在话音之后，那半句「往上够」就是回答，两个人不能抢同一口气，“嗯”便不要了
     x = sanxian(hum(sorted(ev, key=lambda e: e['t']), 3, .005, .1), 2, n); t = T(len(x)); p = np.interp(t, [0, K, lk - .06, lk + .06, rk + .06, Q, Q + .3], [0, 0, 0, -.75, .75, .2, 0]); x = X.panmove(x.mean(1), 0, 0, p.astype(np.float32)) * 1.2
     x = lpf(x, [(0, 15000), (K - .012, 15000), (K + .008, 330), (Q, 360), (Q + .10, 1500), (n, 1500)], .9); x = x * np.interp(t, [0, K - .01, K + .01, Q, Q + .1, n], [1, 1, 1.5, 1.5, 1.15, 1.15])[:, None]   # 毡子里头
     M = Tai(n, 'studio'); M.add('三弦', x.astype(np.float32), 0, -24, .12); M.add('门廊', x.astype(np.float32), 0, -36, .6, room='hall'); return master(fog(M.wet(), spans(c, '3-2'), -2.), -25)
