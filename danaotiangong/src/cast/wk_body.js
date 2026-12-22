@@ -65,9 +65,9 @@ vec3 sway(vec3 p, vec3 t, vec3 o, vec3 wp0, float L, float v, float k){
 #endif
   float sc=max(length(M[0]),1e-3); vec3 gr=(vec3(0.,-1.,0.)*M)/sc; float gt=dot(gr,t);
   vec3 W=lagAt(p)*9.; float g0=vnoise(wp0*2.6+vec3(uTime*1.1,0.,uTime*.7)), g1=vnoise(wp0*11.+vec3(uTime*2.3,uTime*.6,uTime*1.9)), g2=vnoise(wp0*11.+vec3(uTime*1.7+9.,uTime*.9,uTime*2.1+4.)); W+=uWind.xyz*uWind.w*(.45+.55*uWind.w)*(.06+.8*g0*g0)+vec3(g1-.5,(g2-.5)*.6+.08,g1-g2)*uWind.w*.26;
-  float up=max(0.,-gt)*(1.-.93*wTail(p)); if(wTail(p)>.5) k*=.62; vec3 d=(W*M)/sc*k+(gr-t*gt)*.42*k+((gr-t)*.95*up*up+o*.55*up)*k; float ind=dot(d,o); d-=o*min(ind,0.)*.92; d/=1.+length(d)*mix(.75,.12,up); return d; }`;
+  float up=max(0.,-gt)*(1.-.93*wTail(p)); if(wTail(p)>.5) k*=.62; vec3 d=(W*M)/sc*k+(gr-t*gt)*.42*k+((gr-t)*.95*up*up+o*.65*up)*k; float ind=dot(d,o); d-=o*min(ind,0.)*.92; d/=1.+length(d)*mix(.75,.12,up); return d; }`;
 const HAIR_VERT = `vec2 oq=bk.zw*2.-1.; vec3 ht=vec3(oq,1.-abs(oq.x)-abs(oq.y)); if(ht.z<0.) ht.xy=(1.-abs(ht.yx))*vec2(ht.x<0.?-1.:1.,ht.y<0.?-1.:1.); ht=normalize(ht+1e-5);
-  float v=uv.y, L=floor(uv.x/16.)*.02+.012, k=uLimp*(.35+.65*smoothstep(.02,.15,L))*(.8+.4*bk.y); vec3 d=sway(p,ht,n,wp0,L,v,k); float e=v*v*(1.4-.4*v), l2=dot(d,d); p+=L*e*(d-ht*min(l2*.5,.45)); ht=normalize(ht+d*1.5*v); n=normalize(n-ht*dot(n,ht)*.8+1e-4);
+  float v=uv.y, L=floor(uv.x/16.)*.02+.012, k=uLimp*(.35+.65*smoothstep(.02,.15,L))*(.8+.4*bk.y); vec3 d=sway(p,ht,n,wp0,L,v,k); float e=v*v*(1.4-.4*v), l2=dot(d,d); p+=L*e*(d-ht*min(l2*.5,.45)); { /* 倒挂时腰侧的短绺会折成一截一截的白屑，让它们缩回绒里 */ float fk=smoothstep(.15,.7,dot(d,-ht))*(1.-smoothstep(.94,1.02,p.y))*step(.66,p.y)*step(abs(p.x),.2)*smoothstep(-.06,.0,p.z)*(1.-wTail(p)); p-=(ht*L*v*.8+n*.012)*fk; } ht=normalize(ht+d*1.5*v); n=normalize(n-ht*dot(n,ht)*.8+1e-4);
 #ifdef USE_SKINNING
   { mat4 fb=getBoneMatrix(skinIndex.x)*skinWeight.x+getBoneMatrix(skinIndex.y)*skinWeight.y+getBoneMatrix(skinIndex.z)*skinWeight.z+getBoneMatrix(skinIndex.w)*skinWeight.w; ht=mat3(fb)*ht; }
 #endif
@@ -86,8 +86,8 @@ const leafM = (share, lag) => mat({
   surf: `if(bk.z<.5){ float x=(uv.x-.5)*2., ax=abs(x), v=uv.y, a=bk.w; float rag=(vnoise2(vec2(v*34.+a*91.,x>0.?3.:9.))-.5); if(ax>1.-.16*max(0.,rag)*smoothstep(.05,.2,v)||(a>.8&&vnoise2(uv*vec2(5.,9.)+a*70.)<.2*smoothstep(.2,.8,v))) discard;
       float mid=1.-smoothstep(.015,.06,ax*(1.2-.5*v)), ph=(v+ax*.2)*9., vf=abs(fract(ph)-.5)*2., sv=(1.-smoothstep(.0,.2,1.-vf))*(1.-smoothstep(.75,1.,ax))*lod(90.), net=smoothstep(.35,.75,vnoise2(uv*vec2(26.,44.)+a*50.));
       vec3 fresh=vec3(.17,.33,.035), old=vec3(.052,.135,.026), dry=vec3(.36,.2,.045), brn=vec3(.13,.055,.018); vec3 c=mix(fresh,old,smoothstep(.12,.42,a)); c=mix(c,dry,smoothstep(.72,.86,a)); float rot=smoothstep(.55,1.,vnoise2(vec2(v*4.+a*37.,x*2.))*.5+v*.35+ax*.3+(a-.5)*.25); c=mix(c,mix(dry,brn,smoothstep(.8,1.,ax)),rot*.85);
-      c*=.74+.4*net; c*=1.-.24*(1.-smoothstep(0.,.5,1.-vf))*lod(90.); c=mix(c,c*1.5+vec3(.045,.05,.012),max(mid,sv*.5)); bool bf=!gl_FrontFacing; if(bf) c=mix(c,vec3(dot(c,vec3(.4)))*vec3(1.,1.15,.7),.35)*.85; c=mix(c,c*1.55+vec3(.03,.032,.006),smoothstep(.86,.97,ax)*.6);
-      s.col=c*mix(.35,1.,smoothstep(0.,.8,bk.x)); s.rough=mix(.42,.8,smoothstep(.6,.9,a)); s.h=(mid*.0009-sv*.0005+net*.0002+(1.-vf)*.0003); s.sss=c*vec3(1.6,1.7,.5); s.rim=.45; }
+      c*=.74+.4*net; c*=1.-.24*(1.-smoothstep(0.,.5,1.-vf))*lod(90.); c=mix(c,c*1.5+vec3(.045,.05,.012),max(mid,sv*.5)); bool bf=!gl_FrontFacing; if(bf) c=mix(c,vec3(dot(c,vec3(.4)))*vec3(1.,1.2,.55),.2)*.75; c=mix(c,c*1.55+vec3(.03,.032,.006),smoothstep(.86,.97,ax)*.6);
+      s.col=c*mix(.35,1.,smoothstep(0.,.8,bk.x)); s.rough=bf?.85:mix(.48,.8,smoothstep(.6,.9,a)); s.h=(mid*.0009-sv*.0005+net*.0002+(1.-vf)*.0003); s.sss=c*vec3(1.6,1.7,.5); s.rim=bf?.2:.45; }
     else { float w=vnoise(p*vec3(240.,240.,240.))*.5+vnoise(p*vec3(60.,420.,60.))*.5; s.col=mix(vec3(.085,.05,.02),vec3(.33,.22,.085),w)*mix(.35,1.,smoothstep(.1,.9,bk.x))*mix(.6,1.25,smoothstep(.3,.7,bk.y)); s.rough=.86; s.h=w*.0005; s.rim=.5; s.sss=vec3(.02,.01,0.); }
     bk=vec4(bk.x,.5,0.,0.); bodyState(s,p,wp,n,bk,.2);`,
 });

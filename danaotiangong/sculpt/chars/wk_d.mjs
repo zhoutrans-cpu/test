@@ -37,7 +37,7 @@ export default ({ fast } = {}) => {
   const TILT = 0.17, LZ = 0.42, lipT = fast ? 0.0062 : 0.0043, thick = (x) => lipT * Math.sqrt(Math.max(0, 1 - Math.abs(x / W) ** 14)) /* 嘴角处也要够宽：窄过体素就会连着丝，一笑拉成一根根白线 */, cav = [0.128, 0.078, 0.142], CV = [0, -0.286, 0.238]; // TILT：每往里 1，缝往上 0.17
   head = head.stroke([h(0, -0.185, 0.45), h(0, -0.228, 0.45), h(0, -0.27, 0.44)], 0.018 * u, -0.003 * u, { taper: 0.4 }); // 人中
   const lipTab = []; for (let i = 0; i <= 20; i++) { const x = (i * W) / 20, p = head.hit(h(x, seamY(x) + 0.012, 0.8), [0, 0, -1]); lipTab.push(p ? (p[2] - HC[2]) / u : 0.35); } const lipZ0 = (X) => lipTab[clamp(Math.round((Math.abs(X) / W) * 20), 0, 20)];
-  const slit = S.custom((x, y, z) => { const [X, Y, Z] = HL(x, y, z), a = Math.abs(X), dp = clamp(lipZ0(X) - 0.014 - Z, 0, 0.09), t = thick(X) + 0.13 * dp * (1 - sstep(W * 0.8, W, a)); return Math.max((Math.abs(Y - seamY(X) - (LZ - Z) * TILT) - t) * 0.95, a - W, 0.2 - Z) * u; }, [h(-W, -0.42, 0.18), h(W, -0.16, 0.56)]);
+  const slit = S.custom((x, y, z) => { const [X, Y, Z] = HL(x, y, z), a = Math.abs(X), dp = clamp(lipZ0(X) - 0.014 - Z, 0, 0.09), t = thick(X) + 0.13 * dp * (1 - sstep(W * 0.8, W, a)); return Math.max((Math.abs(Y - seamY(X) - (LZ - Z) * TILT) - t) * 0.95, a - W, 0.2 - Z, (lipZ0(X) - 0.2 + 0.15 * sstep(W * 0.72, W, a) - Z) * 0.5) * u; } /* 越近嘴角缝越浅：里头的壁薄，咧嘴时会从腮上顶出来 */, [h(-W, -0.42, 0.18), h(W, -0.16, 0.56)]);
   const headSolid = head;
   head = head.sub(slit, 0.008 * u).sub(S.ellipsoid(r3(...cav), h(...CV)).inter(headSolid.round(-0.022 * u), 0.004 * u), 0);
   head = head.push2(h(0.196, -0.238, 0.29), r3(0.026, 0.034, 0.05), -0.003 * u); // 嘴角的小涡

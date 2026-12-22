@@ -86,7 +86,7 @@ export default {
     // 静下来以后：吸一口气，说话，呼出去；远处亮一颗，眼睛就动一下；最后转过脸去看那粒走来的光
     const br = win(t, L1.at - 0.45, L1.at + 0.5, 0.4, 0.5), out = win(t, L1.end, L1.end + 1.3, 0.35, 0.9), see = at(t, 7.45, 8.25), LT = V(K.x - 1.0, K.y + 1.75, K.z + 1.3); x.breathe?.(1 + 2.2 * br); x.spine([-4 * br + 3 * out, 0, 0]).expr({ blink: Math.max(blink(t, L1.at - 0.12, 0.2), blink(t, L1.end + 0.25, 0.26), blink(t, 7.42, 0.2)), smile: 0.35 * at(t, L1.end - 0.4, L1.end + 0.3), brow: 0.30 * see });
     if (t > stop) c.say(x, '旁白'); x.gaze(LT, see).head({ yaw: 0, roll: -5 * win(t, 7.4, 8.4, 0.3) });
-    c.focus(e0, 0.10); c.post({ sat: lerp(0.95, 0.82, calm) }); c.light(2, [K.x + 1.3, K.y + 1.6, K.z - 1.6], 0xffb888, 1.6, 0); c.light(1, [e0.x + 0.55, e0.y + 0.35, e0.z + 0.55], 0xffa870, 0.75 + 0.5 * calm, 0);
+    c.focus(e0, 0.10); c.post({ sat: lerp(0.95, 0.82, calm) }); c.light(2, [K.x + 1.3, K.y + 1.6, K.z - 1.6], 0xffb888, 1.6, 0); c.light(1, [e0.x + lerp(0.55, -0.10, see), e0.y + lerp(0.35, -0.12, see), e0.z + lerp(0.55, 0.85, see)], 0xffa870, 0.75 + 0.5 * calm - 0.25 * see, 0);
     // —— 马：趴在老地方，一年比一年圆
     c.actor('pangma').scale(0.70).at(K.x + 2.45, s.height(K.x + 2.45, K.z - 3.1), K.z - 3.1).face(-56).pose('lie').mood(t > 5 ? '睡' : '平静').fat(y).pulse(t, 0.2, 0.25);
     // —— 三茬小猴子：跑进来，闹一阵，又跑出去。跑得快，是因为日子过得快
@@ -100,7 +100,7 @@ export default {
     // —— 远处的核：亮的那一下先冲过头，再稳下来
     c.fx('a8_he', { items: HE_AT.map((q2) => scr(cam, ...q2)), k: HE.map((a0) => at(t, a0, a0 + 0.10, 'out') * (1 + 1.1 * hit(t, a0 + 0.08, 4))) }); HE.forEach((a0, i) => { const g = hit(t, a0, 3.2); if (g > 0.01) c.fx('lidian', { key: 'he' + i, p: scr(cam, HE_AT[i][0], HE_AT[i][1], HE_AT[i][2] - 6), col: [0xffefc4, 0xb9e6df, 0xffc3d0][i % 3], k: 1.3 * g, px: 15 }); });
     // —— 左上：银枝弯向五行山，一粒米黄的灯笼光一颠一颠走来
-    const g = at(t, 6.3, 7.5), w = at(t, 6.4, 9.9, 'lin'); if (g > 0) { const B = c.fx('huaguo_yinzhi', { pts: [[-1.12, 0.98, 420], [-0.86, 0.86, 400], [-0.60, 0.72, 370], [-0.36, 0.64, 340], [-0.10, 0.62, 310]].map((q2) => scr(cam, ...q2).toArray()), k: 0.8 * g }), P = B.at(lerp(0.12, 0.42, w)).add(V(0, 2.2 + 0.35 * Math.abs(Math.sin(t * 5)), 0)); c.fx('huaguo_dian', { p: P, r: 4.2, k: 1.7 * at(t, 6.7, 7.4), col: [1, 0.84, 0.50] }); }
+    const g = at(t, 6.3, 7.5), w = at(t, 6.4, 9.9, 'lin'); if (g > 0) { const B = c.fx('huaguo_yinzhi', { pts: [[-1.12, 0.98, 420], [-0.86, 0.86, 400], [-0.60, 0.72, 370], [-0.36, 0.64, 340], [-0.10, 0.62, 310]].map((q2) => scr(cam, ...q2).toArray()), k: 0.8 * g }), P = B.at(lerp(0.12, 0.42, w)).add(V(0, 2.2 + 0.35 * Math.abs(Math.sin(t * 5)), 0)); c.fx('huaguo_dian', { p: P, r: 4.2, k: 1.7 * at(t, 6.7, 7.4), col: [1, 0.76, 0.38] }); }
   },
 
   // 8-2　和尚敲了一扇热的门。先给山有多大、人有多小；之后全在石缝前，像邻居隔着门说话
@@ -128,12 +128,12 @@ export default {
     const rub = win(t, L2.end + 0.1, L3.at + 0.7, 0.35, 0.5), up = win(t, L3.end + 0.12, c.dur - 0.05, 0.25, 0.3); if (rub > 0) { m.arm('R', { space: 'mid', p: [0.05, -0.42, 0.42], pole: [1, -0.6, 0], fingers: [-0.5, 0.2, 0.8], palm: [-0.2, 0.9, 0.1], hand: 'relax' }, rub).arm('L', { space: 'mid', p: [0.05 + 0.03 * Math.sin(t * 8), -0.36, 0.46], pole: [1, -0.6, 0], fingers: [-0.8, 0, 0.5], palm: [0.1, -0.95, 0], hand: 'relax' }, rub); }
     m.gaze(GE, at(t, L1.at + 0.18, L1.at + 0.55)).gaze([E.x - 0.2, 3.4, A.monk.z + 1.3], up); m.mood('愣', at(t, L1.at + 0.1, L1.at + 0.3) * (1 - at(t, L1.end, L1.end + 0.5))).mood('问', win(t, L2.at - 0.2, L2.end + 0.5, 0.2, 0.4)).mood('温和', at(t, L2.end + 0.2, L2.end + 0.8)).expr({ blink: Math.max(blink(t, L1.at + 0.3), blink(t, L2.end + 0.5), blink(t, L3.at + 1.1), blink(t, L3.end + 0.1, 0.2)), brow: 0.3 * at(t, L3.at + 1, L3.end) }); c.say(m, '唐僧');
     // —— 马：先看见的是它
-    const hx = 2.62; hm.at(hx, 0.4 * s.GY(hx * 1.3 + 9, 0.4) - 0.02, 0.28).face(-96).pose('stand').pose('follow', 0.5).mood('温顺').mood('留神', at(t, L1.at - 0.25, L1.at) * (1 - at(t, L2.end, L2.end + 1))).gaze(E, 0.5 * at(t, L1.at - 0.3, L1.at + 0.1)).head({ pitch: -7 * at(t, L1.at - 0.28, L1.at + 0.05) * (1 - near) + 4 * near + wob(t * 0.6, 5) * 2.5, yaw: wob(t * 0.5, 8) * 3 }); hm.rein(m.point(t > put ? 'handR' : 'handR'), 0.16);
+    const hx = 2.82; hm.at(hx, 0.4 * s.GY(hx * 1.3 + 9, 0.4) - 0.02, 0.28).face(-96).pose('stand').pose('follow', 0.5).mood('温顺').mood('留神', at(t, L1.at - 0.25, L1.at) * (1 - at(t, L2.end, L2.end + 1))).gaze(E, 0.5 * at(t, L1.at - 0.3, L1.at + 0.1)).head({ pitch: -7 * at(t, L1.at - 0.28, L1.at + 0.05) * (1 - near) + 4 * near + wob(t * 0.6, 5) * 2.5, yaw: wob(t * 0.5, 8) * 3 }); hm.rein(m.point(t > put ? 'handR' : 'handR'), 0.16);
     // —— 他的眼睛：睁得慢，像屋里有人应门；说话时跟着字轻轻动
     const st = c.stress('悟空'), op = 0.18 * at(t, L1.at - 0.5, L1.at - 0.2) + 0.34 * at(t, L1.at - 0.15, L1.at + 0.1) + 0.40 * at(t, L1.at + 0.15, L1.at + 0.5), bl = Math.max(hit(t, L1.end + 0.25, 13), hit(t, L2.at + 0.9, 13), hit(t, L3.at + 0.85, 12), hit(t, L3.end + 0.35, 9)), home = win(t, L3.at + 0.95, L3.end + 0.3, 0.3, 0.35);
     c.fx('fengyan', { pos: V(E.x + 0.02, E.y - 0.13 * near + 0.010 * c.mouth('悟空') - 0.01 * st, E.z + 0.12), dir: [0.45, 0.02, 1], gap: 0.160, r: 0.072, open: Math.max(0, op * (1 - bl) * (1 + 0.10 * st) * (1 - 0.18 * home)), look: [lerp(lerp(0.2, 0.5, at(t, L1.at, L1.at + 0.3)), 0.75, home), lerp(lerp(0.35, 0.05, near), -0.75, home)], k: 0.95 });
     // —— 光：灯笼从下往上照着他和石头；他眼里那点光只够照亮缝口
-    m.lamp(c, 0, lerp(1.15, 1.0, near)); c.light(1, [E.x, E.y - 0.13 * near, E.z + 0.25], 0xff8a4c, 0.05 * op).light(2, [-2.2, 1.6, 1.6], 0x7fa4e0, 0.55); c.key({ dir: [-0.40, 0.50, 0.75], col: 0x9ab4e6, int: 0.95 }); c.light(3, [-0.05, lerp(1.35, 0.85, near), 1.5], LANTERN, 0.85, 0); c.post({ exposure: 1.22 }); c.shadow([0.6, 0.9, 0.4], 2.6); c.focus(m.point('eye'), 0.10);
+    m.lamp(c, 0, lerp(0.55, 0.85, near)); c.light(1, [E.x, E.y - 0.13 * near, E.z + 0.25], 0xff8a4c, 0.05 * op).light(2, [-2.2, 1.6, 1.6], 0x7fa4e0, 0.55); c.key({ dir: [-0.40, 0.50, 0.75], col: 0x9ab4e6, int: 0.95 }); c.light(3, [-0.05, lerp(1.35, 0.85, near), 1.5], LANTERN, 0.85, 0); c.post({ exposure: 1.22 }); c.shadow([0.6, 0.9, 0.4], 2.6); c.focus(m.point('eye'), 0.10);
     c.fx('motes', { pos: [0.2, 1, 1], area: [2.4, 1.6, 1.4], n: 70, colors: [0xffe8c0, 0xb0a890, 0x403830], int: 0.35, size: [0.003, 0.008] });
   },
 
@@ -206,9 +206,9 @@ function bloom(t, c, a, pull, cC) {
   w.lean([lerp(14 * (1 - up), -10, st), 0, 5 * st + 2.5 * jr * st]).spine([-12 * st, 6 * st, 6 * st * Math.sin((t - 2.4) * 7)]).head({ pitch: lerp(30, -16, up) * (1 - 0.3 * st), roll: -10 * st, yaw: 0 }).hips([0.05 * st, 0.02 * jr, 0]).mood('困', 1 - st).mood('用力', st * 0.6).expr({ blink: st > 0.3 ? 1 : 0, open: 0.55 * st, smile: 0.3 * st }).tail({ lift: 40 * st, curl: 60, side: 20 });
   // 五百年的石屑和青苔：站起来时落一层，每响一节再落一把
   const g = w.point('chest'), hd = w.point('handL'); [[2.0, g, 150], ...J.map((q, i) => [q, [hd, g, w.point('handR')][i], 90])].forEach(([q, p, n], i) => c.fx('emitter', { key: '石屑' + i, pos: p, shape: 'ball', area: 0.10 * S, at: q, over: 0.35, until: q + 0.4, n, dir: [0, 0.4, 0.3], cone: 90, speed: [3, 20], drag: 0.5, life: [0.8, 1.8], size: [0.25, 1.0], colors: [0xa8a48c, 0x8c8470, 0x6f8458], sprite: 'flake', add: 0, lit: 1, grav: 30 }));
-  const N = NEAR(pm, S), far = at(t, pull - 0.12, cC + 0.02, 'in3'); c.fx('huaguo_yinzhi', { pts: [[1.15, 0.10, 700], [0.75, 0.42, 760], [0.30, 0.62, 820], [-0.35, 0.66, 880], [-1.15, 0.30, 940]].map((q) => scr(N, ...q).toArray()), k: 0.35 + 0.65 * open }); const N0 = { ...N, l: [N.l[0], N.l[1] - 0.42 * S, N.l[2]] };
+  const N = NEAR(pm, S), far = at(t, pull - 0.12, cC + 0.02, 'in3'); const N0 = { ...N, l: [N.l[0], N.l[1] - 0.42 * S, N.l[2]] };
   cv(c, mixCam(mixCam(N0, N, at(t, a - 0.02, a + 0.42, 'out3')), { p: [-150, 90, 1250], l: [LP.x, LP.y - 10, LP.z], fov: 44 }, far)); c.clip(4, 4500); c.fog({ dens: 0.00045 }); c.shadow(pm.clone().add(V(0, 20, 0)), 95); c.key({ dir: [-0.78, 0.52, 0.34], col: 0xf4e6dc, int: lerp(1.4, 4.4, open) }); c.fill({ dir: [0.6, 0.3, 0.7], col: 0x4f86c8, int: 0.7 }); c.hemi({ int: lerp(0.4, 0.6, open) });
-  const e = w.point('eye'); c.light(1, [e.x - 14, e.y + 6, e.z + 32], 0xffc090, 6000 * (0.4 + 0.6 * up), 130); c.fx('galaxy', { dir: [0.40, 0.17, -1], size: 0.21, int: 0.08 + 0.30 * open }); c.rays(LP, 0.09 + 0.04 * open, [1, 0.45, 0.18], 0.95, 1.3); c.post({ mblur: 0.7 });
+  const e = w.point('eye'); c.light(1, [e.x - 14, e.y + 6, e.z + 32], 0xffc090, 6000 * (0.4 + 0.6 * up), 130); c.fx('galaxy', { dir: [0.10, 0.16, -1], size: 1.25, axis: [0.42, 0.88, 0.14], int: 0.05 + 0.24 * open, halo: 0.2 }); c.rays(LP, 0.09 + 0.04 * open, [1, 0.45, 0.18], 0.95, 1.3); c.post({ mblur: 0.7 });
 }
 
 /** 8-4 丙：全片最大、最满的一格 */
@@ -223,7 +223,7 @@ function full(t, c, a, cut, end) {
 /** 8-4 丁：x = 进东海以来的秒数。金线抽走，海晃一晃，自己圆住 */
 export const HAI = { pull: 0.12, round: 0.98 };
 function sea(x, c, dur) {
-  const sp = at(x, 0.05, 1.15, 'in') * 1.45, PT = (q) => { q = clamp(q, 0, 1); const a = (1 - q) ** 2, b = 2 * q * (1 - q), d = q * q; return [420 * d, -95 * a + 330 * b + 120 * d, 420 * d]; }, wb = x > 0.22 ? Math.exp(-(x - 0.22) * 3.0) * Math.min(1, (x - 0.22) * 7) : 0;
+  const sp = at(x, 0.05, 1.15, 'in') * 1.45, PT = (q) => { q = clamp(q, 0, 1); const a = (1 - q) ** 2, b = 2 * q * (1 - q), d = q * q; return [90 * b + 640 * d, -95 * a + 320 * b + 330 * d, 60 * d]; }, wb = x > 0.22 ? Math.exp(-(x - 0.22) * 3.0) * Math.min(1, (x - 0.22) * 7) : 0;
   c.set('longgong', { pillar: 1 - at(x, 0.05, 0.42), jig: 0.13 * wb * Math.cos((x - 0.22) * 11), wave: 1 + 1.8 * wb, lance: x > 0.08 ? { a: PT(sp - 0.38), b: PT(sp), w: 1.7, k: 1.7, halo: 6, fade: [0.7, 0], tip: 2.5, speed: 6 } : null });
   const inn = 1 - at(x, -0.05, 0.28, 'out3'), go = at(x, dur - 0.22, dur + 0.02, 'in3'); cv(c, { p: [52, 118, 360], l: [22 - 260 * inn + 330 * go, 86 + 60 * go, 0], fov: 37 }); c.clip(0.5, 6000); c.post({ mblur: 0.7 });
   const top = 100 * (1 + 0.05 * wb * Math.cos((x - 0.22) * 11)), lw = c.actor('longwang').at(-22, top * 0.95, 24).scale(40).face(28).trail({ len: 3.4 }).mood('吃惊', 1 - at(x, 0.7, 0.95)).mood('松快', at(x, 0.7, 0.95)).lean([0, 0, 9 * wb * Math.sin((x - 0.2) * 11)]).crown({ tilt: 16 * wb, lift: 0.05 * wb }).press(1).wave(x * 1.5, at(x, 0.72, 0.95)); lw.gaze([420, 220, 420], at(x, 0.4, 0.8));
@@ -240,7 +240,7 @@ function ear(x, c) {
   // 小指伸进右耳，转两下
   if (dig > 0) w.arm('R', { space: 'head', p: [1.32, -0.42 + 0.03 * Math.sin(x * 24), 0.02], pole: [1, -0.5, -0.2], fingers: [-0.8, 0.55, 0.1 + 0.25 * Math.sin(x * 24)], palm: [-0.3, -0.2, 0.9], hand: 'point' }, dig); if (look > 0) w.arm('R', { p: [0.12, 0.02, 0.62], pole: [1, -0.7, 0], fingers: [-0.2, 0.95, 0.2], palm: [-0.3, 0, -0.9], hand: 'point' }, look).gaze(w.point('handR'), look);
   const E = w.point('earR').clone(), q = clamp((x + 0.05) / (ER + 0.05)), path = (k) => { k = clamp(k); const a = V(-5.5, 3.4, 3.2), b = V(-1.9, 1.0, 0.9), i = 1 - k; return a.multiplyScalar(i * i).addScaledVector(b.add(E), 2 * i * k).addScaledVector(E, k * k); }, hd = q ** 1.2 * 1.0;
-  if (x < ER + 0.12) c.fx('a8_jinxian', { a: path(hd - 0.22 * (1 - 0.8 * q) + at(x, ER, ER + 0.12) * 0.2).toArray(), b: path(hd).toArray(), w: lerp(0.030, 0.006, q), k: 1.7, halo: 6, fade: [0.8, 0], tip: 2.4, speed: 6 }); if (n > 0.02) c.fx('lidian', { key: '叮', p: E, col: 0xffe2a0, k: 1.6 * n, px: 16 * (0.4 + n) });
+  if (x < ER + 0.12) c.fx('a8_jinxian', { a: path(hd - 0.42 * (1 - 0.8 * q) + at(x, ER, ER + 0.12) * 0.2).toArray(), b: path(hd).toArray(), w: lerp(0.013, 0.005, q), k: 1.7, halo: 6, fade: [0.8, 0], tip: 2.4, speed: 6 }); if (n > 0.02) c.fx('lidian', { key: '叮', p: E, col: 0xffe2a0, k: 1.6 * n, px: 16 * (0.4 + n) });
   c.light(0, path(hd).add(V(0, 0, 0.3)), 0xffd890, 1.2 * (1 - at(x, ER, ER + 0.3)), 4); const M = s.cams['8-4c'], inn = 1 - at(x, -0.05, 0.34, 'out3'); cv(c, { p: [2.05, 1.36, 2.75], l: [0.05 - 1.6 * inn, 1.25 + 0.5 * inn, 0], fov: 24 }); void M; c.hand(0.004); c.shadow([0, 0.8, 0], 2.2); c.focus(w.point('head'), 0.4); c.clip(0.1, 3000); c.key({ dir: [0.75, 0.45, 0.55], int: 2.3 }); c.fill({ int: 0.5 }); c.rim({ int: 1.4 }); c.post({ mblur: 0.6 });
 }
 void smooth; void wob; void ORANGE_LIT;

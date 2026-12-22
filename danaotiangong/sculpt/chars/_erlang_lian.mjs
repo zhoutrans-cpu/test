@@ -97,7 +97,7 @@ export function erlangHead({ J, H, heads, fast }) {
     lash: { mesh: merge(lashOne(1), lashOne(-1)), skin: lashSkin, ao: false, occlude: false },
     teethU: { sdf: arch(M.y + .016, .009, 0), voxel: .005 * u, tris: 160, skin: 'head' }, teethD: { sdf: arch(M.y - .022, .0075, -.008), voxel: .005 * u, tris: 120, skin: 'jaw' }, tongue: { sdf: S.ellipsoid(r3(W * .5, .016, .06), h(0, M.y - .03, M.z - .085)), voxel: .006 * u, tris: 90, skin: 'jaw' },
     brows: { sdf: brows, voxel: .00085, tris: 1700, crease: 180, skin: browSkin, occlude: false },
-    eye3: { mesh: eye3, skin: 'head', ao: false, uv: (x, y) => [x / (e3w * 1.5 * u), (y - cy - E3[1] * u) / (e3h * 1.25 * u)] },
+    eye3: { mesh: eye3, skin: 'head', ao: false }, // uv 是曲面自带的 0..1，着色器里换算成以眼心为原点
   };
   const faceBox = (x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = (z - cz) / u; return Z > .1 && X < .27 && Y > -.42 && Y < .16 ? 1 : 0; }, eyeBox = (x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = (z - cz) / u; return Z > .1 && (Math.hypot(X - EY[0], (Y - EY[1]) * 1.2) < .13 || (X < W * 1.1 && Math.abs(Y - M.y) < .05)) ? 1 : 0; };
   return { sdf: s, h, r3, u, cy, cz, er, m1, m2, skinNeck, faceBox, eyeBox, parts, eye3: { c: onFace(0, E3[1]), w: e3w * u, h: e3h * u } };
@@ -142,7 +142,7 @@ export function erlangCrown({ h, r3, u, cy, cz }) {
   const studs = S.union(0, ...Array.from({ length: 22 }, (_, i) => { const a = ((i + .5) / 22) * Math.PI * 2; return S.sphere(.011 * u, h(Math.sin(a) * RX * 1.046, ringY(a), Z0 + Math.cos(a) * RZ * 1.046)); }));
   // 翎：五片长刃，由前向后一片压一片，贴着头掠出去；正面看只是两道往上的刃。直接出网格：薄刃用距离场成网会断成渣
   const quill = (m, L, w, a, i) => { const pts = [], N = 7, a0 = a * Math.PI / 180, x0 = .4 - i * .006, y0 = CY + .035 - i * .013, z0 = .045 - i * .012; for (let k = 0; k <= N; k++) { const v = k / N, b = a0 + .42 * v * v, r = L * v; pts.push(h(m * (x0 + .075 * v - .05 * v * v), y0 + r * Math.sin(b), z0 - r * Math.cos(b))); }
-    return tubeMesh(pts, [[w * .45 * u, .007 * u], [w * .95 * u, .009 * u], [w * u, .0085 * u], [w * .86 * u, .0075 * u], [w * .55 * u, .005 * u], [.0012 * u, .001 * u]], { seg: 14, rad: 8, up: [m, 0, 0], roll: 90 }); };
+    return tubeMesh(pts, [[w * .45 * u, .007 * u], [w * .95 * u, .009 * u], [w * u, .0085 * u], [w * .86 * u, .0075 * u], [w * .55 * u, .005 * u], [.0012 * u, .001 * u]], { seg: 14, rad: 8, up: [m, 0, 0], roll: 38 * m }); };
   const quills = [1, -1].flatMap((m) => [[.74, .032, 47, 0], [.7, .034, 34, 1], [.6, .033, 22, 2], [.47, .03, 11, 3], [.32, .026, 1, 4]].map(([L, w, a, i]) => quill(m, L, w, a, i)));
   // 靛带：单独一条曲面嵌在两道珠棱之间，颜色的边界就是几何的边界，不会糊
   const inset = sheet((a, v) => { const q = a * Math.PI * 2, y = (v - .5) * .048; return h(Math.sin(q) * RX * 1.043, ringY(q) + y, Z0 + Math.cos(q) * RZ * 1.043); }, { nu: 72, nv: 2, closeU: true }); inset.m2 = new Float32Array(inset.pos.length / 3).fill(1); for (const q of quills) q.m2 = new Float32Array(q.pos.length / 3);

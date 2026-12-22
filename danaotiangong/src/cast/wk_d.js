@@ -160,13 +160,14 @@ export function rigD(w) {
     for (const s of 'LR') {
       const m = s === 'L' ? 1 : -1, close = clamp(Math.max(lid, FS.bl, wk[s])); move('brow' + s, -browIn * 0.02 * m, clamp(brow, -1.5, 1.5) * 0.012, 0, 0, 0, 0);
       move('eye' + s, 0, 0, -Lid.sink(close) * er / HD, ep + jp, ey + jy, 0);
-      move('mouth' + s, m * (up * 0.03 * (1 - 0.35 * op) + dn * 0.004 - puck * 0.105 - press * 0.012), up * 0.046 - dn * 0.078 + my * 0.03 + op * (up * 0.012 - 0.018) - puff * 0.004, puck * 0.03 - up * 0.01, 0, 0, m * smile * 8);
+      move('mouth' + s, m * (up * 0.03 * (1 - 0.35 * op) + dn * 0.004 - puck * 0.09 - press * 0.012), up * 0.046 - dn * 0.078 + my * 0.03 + op * (up * 0.012 - 0.018) - puff * 0.004, puck * 0.03 - up * 0.01, 0, 0, m * smile * 8);
       move('lidU' + s, m * puff * 0.06, 0, puff * 0.05, 0, 0, 0);
     }
-    move('jaw', 0, 0, 0, open * fc.jaw - 1.2 * up * clamp(1 - op / 0.12) - 2.2 * teeth * clamp(1 - op / 0.2), 0, 0);
+    const O = op * clamp(puck, 0, 1.2); // 圆嘴：下颌少张，开口交给上下唇正中，嘴角才不会裂开
+    move('jaw', 0, 0, 0, open * fc.jaw * (1 - 0.6 * clamp(puck)) - 1.2 * up * clamp(1 - op / 0.12) - 2.2 * teeth * clamp(1 - op / 0.2), 0, 0);
     // 上下唇正中：上唇跟着笑提起来露牙；下唇跟下颌，再自己抿、撅、垮
     const jaw = (b, y, z, rx) => { vsub(T1, this.rest[I[b]], this.rest[I.jaw]); T1[1] += y * hd; T1[2] += z * hd; qrot(T1, Q[I.jaw], T1); vadd(P[I[b]], P[I.jaw], T1); qeul(Q1, rx, 0, 0); qmul(Q[I[b]], Q[I.jaw], Q1); };
-    move('lidDL', 0, op * 0.012 * (1 - Math.min(1, puck)) + up * op * 0.02 + teeth * 0.026 + dn * 0.02 + puck * op * 0.045 + my * 0.02 - press * 0.004, puck * 0.028 - press * 0.012, 0, 0, 0); jaw('lidDR', up * op * -0.012 - teeth * 0.03 + dn * 0.016 - puck * op * 0.04 + my * 0.02 + press * 0.004, puck * 0.024 - press * 0.012, 0);
+    move('lidDL', 0, op * 0.012 * (1 - Math.min(1, puck)) + up * op * 0.02 + teeth * 0.026 + dn * 0.02 + O * 0.08 + my * 0.02 - press * 0.004, puck * 0.028 - press * 0.012, 0, 0, 0); jaw('lidDR', up * op * -0.012 - teeth * 0.03 + dn * 0.016 - O * 0.2 + my * 0.02 + press * 0.004, puck * 0.024 - press * 0.012, 0);
   };
   const near = (a, b) => Math.abs(a - b) < 1e-4;
   function lids(s) {

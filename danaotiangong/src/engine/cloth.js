@@ -144,6 +144,7 @@ export class Cloth extends Soft {
     this.root[0] = M.elements[12]; this.root[1] = M.elements[13]; this.root[2] = M.elements[14]; this.sc = a.w.sc;
   }
   simReset() {
+    this.cn = null; // 上一段戏留下的法线不能带进来，否则同一时刻跳播与连播的衣摆不一样
     this.follow(); const x = this.x, fl = this.a.floorY + 0.012, h = this.a.pos[INDEX.hips]; x.set(this.g); this.g0.set(this.g); this.v.fill(0); this.root0 = this.root.slice(); this.has = true;
     // 坐下、跪下时下摆会落在地面以下：先沿离开身体的方向摊到地上，再开始模拟，免得从肚子里穿出来
     _p.set(h[0], h[1], h[2]).applyMatrix4(this.a.root.matrixWorld); const cx = _p.x, cz = _p.z; for (let i = 0; i < x.length; i += 3) if (x[i + 1] < fl) { const e = fl - x[i + 1], dx = x[i] - cx, dz = x[i + 2] - cz, l = Math.hypot(dx, dz) || 1; x[i] += dx / l * e; x[i + 2] += dz / l * e; x[i + 1] = fl; }

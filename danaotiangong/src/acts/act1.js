@@ -33,7 +33,7 @@ const loc = (w, v, side) => { const m = side === 'L' ? 1 : -1; return [m * v.dot
 const hush = (w, side, q, off = 0) => { if (q <= 0) return; const f = w.dir('head', [0, 0, 1]), l = w.dir('head', [side === 'L' ? -1 : 1, 0, 0]), h = w.dir('head', [0, 1, 0]), fin = l.clone().multiplyScalar(0.80).addScaledVector(h, 0.55).addScaledVector(f, 0.10), mouth = w.point('eye').clone().addScaledVector(h, -0.085).addScaledVector(f, 0.075 + off); w.arm(side, { p: mouth.addScaledVector(fin, -0.095), space: 'world', pole: [1, -0.9, 0.1], fingers: loc(w, fin, side), palm: loc(w, f.clone().negate(), side), hand: 'relax' }, q); };
 export const DARK = {
   cam: { p: [2.03, 1.05, 4.4], l: [0.985, 0.77, 1.18], fov: 25.5 }, // 看向画深处偏左 18 度：瀑布、石卵在左，桃树在右
-  big: [0.68, 1.39], bigYaw: 36, small0: [2.04, 0.95], small: [1.263, 1.179], seat: [1.19, 1.14], smallYaw: -50,
+  big: [0.68, 1.39], bigYaw: 36, small0: [2.04, 0.95], small: [1.263, 1.179], seat: [1.06, 1.10], smallYaw: -50,
   right: [0.951, 0, -0.309], deep: [-0.309, 0, -0.951], // 画面右、画面深处（世界坐标，好在两人之间摆尾巴、摆光）
 };
 
@@ -111,7 +111,7 @@ x.hand('R', 'palm', open).arm('R', { p: [0.30, 0.02, 0.62], pole: [0.8, -1, 0], 
     const cov = at(t, 7.5, 7.95), ouch = hit(t, TREAD, 6) * at(t, TREAD, TREAD + 0.05);
     k.gaze(V(...SUNP), 0.5 * (1 - at(t, 1.2, 1.8)), { chest: 0 }); k.gaze(eyeX, at(t, 2.35, 2.85)); k.mood('平静').mood('愣', win(t, TREAD, TREAD + 0.35, 0.05, 0.2)).mood('憋笑', at(t, 6.9, 7.5));
     k.ears(-6 + 30 * ouch).lean([6 + 5 * at(t, Q3.at - 0.1, Q3.at + 0.4) - 12 * ouch + 16 * puff, 0, -3 * at(t, 2.4, 3.0)]).spine([22 - 10 * ouch + 10 * cov + 12 * puff, 0, 3 * gg * cov]).head({ pitch: 9 * cov + 14 * puff - 8 * ouch });
-    k.hips([0.008 * gg * cov, -0.84 + 0.03 * ouch + 0.012 * Math.abs(gg) * cov, -0.22]); hush(k, 'R', cov * (1 - 0.8 * puff));
+    k.hips([0.008 * gg * cov, -0.84 + 0.03 * ouch + 0.012 * Math.abs(gg) * cov, -0.22]); k.arm('L', { p: k.point('kneeL').clone().add(V(0, 0.05, 0)), space: 'world', pole: [1, -0.2, -0.3], fingers: [-0.35, -0.5, 0.8], palm: [0, -0.9, -0.4], hand: 'relax' }, at(t, 6.3, 6.9)); hush(k, 'R', cov * (1 - 0.8 * puff));
     if (still < 0.5) for (const [w, i] of [[k, 1], [x, 4]]) w.head({ yaw: 1.2 * wob(t * 0.5, i), pitch: 0.9 * wob(t * 0.42, i + 3), roll: 1.0 * wob(t * 0.36, i + 6) }); else { k.alive(0); x.alive(0); } // 坐着的人不能用 idle()：它会把重心抬回站姿
     // 尾巴抽走时带起一小撮沙；他憋不住那一下，也喷起一点
     c.fx('dust', { key: 'a', pos: gnd(A1, 0.05), at: YANK, n: 26, area: 0.10, speed: [0.5, 1.9], size: [0.08, 0.20], colors: [0x5a5f66, 0x4a5058, 0x3a4048], k: 0.55 });
@@ -120,7 +120,7 @@ x.hand('R', 'palm', open).arm('R', { p: [0.30, 0.02, 0.62], pole: [0.8, -1, 0], 
       c.shadow([1, 0.8, 1.2], 2.2); c.fade(0.88 * (1 - at(t, DAY, 2.25))); c.rim({ col: 0x9fc0f0, int: 0.5, dir: [-0.55, 0.7, -0.7], p: 2.2 }); c.key({ dir: [-0.75, 0.55, -0.6], int: 0.3 });
       c.light(1, B.clone().addScaledVector(Z, 1.15).addScaledVector(R, 0.05).add(V(0, 1.45, 0)), 0x9fc4ff, 8, 7); c.light(2, A1.clone().addScaledVector(Z, 0.95).addScaledVector(R, 0.35).add(V(0, 1.15, 0)), 0x9fc4ff, 4.5, 5); c.light(0, [1.32, B.y + 0.62, 1.62], 0x9fc4ff, 0.20, 2.5);
     }
-    c.focus(V(1.05, 0.9, 1.2), 0.10); if (!day) c.post({ exposure: 1.7 });; /*DBG*/
+    c.focus(V(1.05, 0.9, 1.2), 0.10); if (!day) c.post({ exposure: 1.7 }); if (!day) { c.post({ exposure: 4 }); if (t % 0.1 < 0.03 ) cv(c, { p: [1.7, 1.6, 2.6], l: [0.95, 0.35, 1.2], fov: 30 }); } /*CU*/
   },
   '1-3': (t, u, c) => { c.set('huaguo', {}); },
 };

@@ -12,7 +12,7 @@ const D2 = Math.PI / 180;
 
 export default ({ fast } = {}) => {
   const H = 2.05, heads = 7.2, u = H / heads, J = humanoid({ H, heads, leg: .505, shoulder: .122, hip: .05, arm: .372 });
-  // —— 头、发、冠：见 _erlang_lian.mjs（那边改了，把这行末尾的数加一：构建缓存只认本文件的全文）。这里只接上脖子　#9
+  // —— 头、发、冠：见 _erlang_lian.mjs（那边改了，把这行末尾的数加一：构建缓存只认本文件的全文）。这里只接上脖子　#10
   const F = erlangHead({ J, H, heads, fast }), h = F.h, hu = F.u, Hr = erlangHair(F), C = erlangCrown(F);
   const neck = S.tube([[0, J.neck[1] - .07, -.024], [0, J.neck[1] + .02, -.016], [0, F.cy - .3 * hu, -.004]], [.07, .053, .05]), neckCut = J.neck[1] - .045;
   const head = F.sdf.add(neck, .028).add(S.tube([h(.16, -.3, -.06), [.035, J.neck[1] - .03, .03]], [.013, .011]).mirrorX(), .025), nz = S.noise; // 后一条是胸锁乳突肌

@@ -103,15 +103,15 @@ export default {
       // —— 东海。冻成一圈灰白的冰环；龙王盘成一团，手心里护着最后一捧水。水里还映着家，那粒灯在他眼前灭了
       const P = V(0, 7, 152), lw = c.actor('longwang').at(P.x, P.y - 0.55, P.z - 0.05).face(24).huddle(1).mood('护着'), sc = lw.point('scoop'); lw.gaze(sc, 0.25).head({ pitch: -9, yaw: 4, roll: 5 }); c.set('longgong', { ring: 1, pillar: 0, perch: true });
       const lamp = 1 - at(t, 0.72, 0.88) + 0.35 * win(t, 0.91, 0.97, 0.03), wk1 = lerp(1, 0.30, at(t, 0.78, 1.0)), ps = c.fx('pengshui', { pos: [sc.x, sc.y + 0.02, sc.z + 0.06], r: 0.20, up: [0.1, 1, 0.85], t, lamp, k: wk1, slosh: 0.5 }), gl = ps.glow(t, wk1);
-      const k = kf(t, [[-1, -0.1], [0, 0.10, 'lin'], [0.46, 0.44, 'out'], [1.0, 0.56, 'lin'], [X1 + 0.02, 1, 'in']]), A = V(-34, 62, 384), B = V(P.x - 0.35, P.y + 0.92, P.z + 2.75), C = V(P.x + 0.55, P.y + 0.80, P.z + 2.6), D = V(330, -70, 330), M = V(46, 9, 236);
+      const k = kf(t, [[-1, -0.1], [0, 0.10, 'lin'], [0.46, 0.44, 'out'], [1.0, 0.56, 'lin'], [X1 + 0.02, 1, 'in']]), A = V(-34, 62, 384), B = V(P.x - 0.35, P.y + 0.92, P.z + 2.75), C = V(P.x + 0.55, P.y + 0.80, P.z + 2.6), D = V(330, -90, -160), M = V(38, 9, 118);
       const q = k < 0.44 ? A.lerp(B, k / 0.44) : k < 0.56 ? B.lerp(C, (k - 0.44) / 0.12) : C.multiplyScalar((1 - (k - 0.56) / 0.44) ** 2).addScaledVector(M, 2 * ((k - 0.56) / 0.44) * (1 - (k - 0.56) / 0.44)).addScaledVector(D, ((k - 0.56) / 0.44) ** 2);
-      const LK = turnTo(q, V(sc.x, sc.y + 0.24, sc.z), V(620, -160, 260), at(t, 0.92, 1.36, 'io')); c.cam(q, LK, lerp(50, 38, at(t, 0, 0.5)), -0.12 * at(t, 0.9, 1.3)); c.clip(0.1, 6000);
+      const LK = turnTo(q, V(sc.x, sc.y + 0.24, sc.z), V(620, -180, -420), at(t, 0.92, 1.36, 'io')); c.cam(q, LK, lerp(50, 38, at(t, 0, 0.5)), -0.12 * at(t, 0.9, 1.3)); c.clip(0.1, 6000);
       c.key({ dir: [-0.62, 0.42, -0.55], col: 0xcfe0ee, int: 2.6 }).fill({ dir: [0.6, 0.2, 0.8], col: 0x2c4a60, int: 0.35 }).hemi({ sky: 0x4a6478, gnd: 0x0c1218, int: 0.35 }).rim({ col: 0xcfe8f8, int: 1.3, p: 2.6 });
       c.light(0, [sc.x + 0.03 * Math.sin(t * 4.1), sc.y + 0.20, sc.z + 0.16], 0x5fe6ea, 0.8 * gl).light(1, [P.x + 1.6, P.y + 1.6, P.z + 1.6], 0xb8d8ea, 3.5); c.shadow([P.x, P.y + 0.8, P.z], 3); if (t > 0.35 && t < 1.12) c.focus(sc, 0.16);
       c.post({ sat: 0.9, exposure: 0.95 * lerp(1, 0.35, at(t, 1.1, X1)), mblur: 0.8, radial: 0.05 * rush, radialC: [0.56, 0.44] }); c.fx('motes', { pos: [P.x, P.y + 1, P.z + 1], area: [8, 5, 8], n: 140, k: 0.6 * (1 - rush), col: 0xcfe4f0 });
     } else if (t < X2) {
       // —— 他吐掉的核。黑里一颗一颗飘着，每颗底下一户黑掉的人家，屋顶结着霜。目光在两户跟前各顿了一下，没有停
-      c.set('taohe'); const x = kf(t, [[X1 - 0.02, 8, 'lin'], [1.60, -13.2, 'out'], [1.96, -15.4, 'lin'], [2.10, -38, 'io'], [2.36, -39.6, 'lin'], [X2 + 0.02, -78, 'in']]), h1 = win(t, 1.44, 2.10, 0.18, 0.22), h2 = win(t, 1.94, 2.54, 0.22, 0.2);
+      c.set('taohe'); const x = kf(t, [[X1 - 0.02, 8, 'lin'], [1.60, -13.2, 'out'], [1.96, -15.4, 'lin'], [2.10, -38, 'io'], [2.36, -39.6, 'lin'], [X2 + 0.02, -78, 'in']]), h1 = win(t, 1.44, 1.98, 0.18, 0.20), h2 = win(t, 1.78, 2.44, 0.24, 0.16);
       const J1 = [-2.0, 1.55, -19.2], J2 = [1.55, 1.35, -43.6]; c.fx('a6_hejia', { list: [J1, J2], t });
       const eye = V(0.15, 1.45, x); let look = turnTo(eye, V(3, -1.2, x - 24), V(J1[0] + 1.0, J1[1] - 1.15, J1[2]), 0.92 * h1); look = turnTo(eye, look, V(J2[0] - 0.7, J2[1] - 1.15, J2[2]), 0.92 * h2); c.cam(eye, look, lerp(56, 44, Math.max(h1, h2)), -0.05 * h1 + 0.05 * h2); c.clip(0.1, 900);
       c.post({ mblur: 0.7, radial: 0.05 * rush, radialC: [0.56, 0.44], exposure: 3.0 }); c.shake(0.012);
@@ -170,7 +170,7 @@ export default {
     c.fx('tanzi', { over: { c: P.toArray(), r: [0.64, 1.0, 0.84], yaw: YW }, size: [1.35, 1.5], shift: [lerp(-0.12, -0.42, at(t, 0.05, 0.95, 'io')) + 0.012 * pat, 0.12], lift: lerp(0.12, 0.06, at(t, 0.3, 1.05)), k: 1, frost: 0.45 });
     // —— 镜头：贴着雪地，极慢地靠过去。最后一格里既有他的脸，也有他的脚
     const F = V(K1.x, s.height(K1.x, K1.z), K1.z), q = at(t, -0.5, 5.6, 'io'); c.cam(V(F.x - 1.35, F.y + 1.05, F.z + 3.7).lerp(V(F.x - 0.75, F.y + 0.40, F.z + 2.45), q), V(F.x + 0.55, F.y + 0.44, F.z).lerp(V(F.x + 0.22, F.y + 0.40, F.z + 0.05), q), lerp(27, 24, q)); c.clip(0.72, 900); c.focus(x.point('eye'), 0.35); c.shadow([P.x - 0.7, P.y + 0.4, P.z + 0.1], 1.7);
-    c.light(1, [F.x + 0.55, F.y + 0.42, F.z + 0.55], 0x9fd0ff, 0.75 * g + 0.04, 2.4); c.light(2, [F.x - 0.7, F.y + 0.35, F.z + 1.3], 0xbcd4f4, 0.24 + 0.14 * g, 2.6);
+    c.light(1, [F.x + 0.55, F.y + 0.42, F.z + 0.55], 0x9fd0ff, 0.75 * g + 0.04, 2.4); c.light(2, [F.x - 0.7, F.y + 0.35, F.z + 1.3], 0xbcd4f4, 0.32 + 0.14 * g, 2.6);
   },
   // 6-5 动作单（10.5 秒，五个机位）
   // 0.00 悟空站在殿中央，低机位仰拍；0.28 眼睛先起、头跟着抬，说“这些灯”

@@ -15,9 +15,9 @@ const SILVER = 0xd2dae4, TRIM = 0xeef1f4, AZURE = 0x1d4e78, INK = 0x0d1118;
 export const fixStrands = (w) => { for (const k in w.strands) { const g = w.strands[k].mesh?.geometry, a = g?.index?.array; if (!a || a[1] !== 1) continue; for (let i = 0; i < a.length; i += 3) { const x = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = x; } } return w; };
 
 /** 天眼：额头上贴着的一片曲面，开合全在着色器里画。闭着只有一道极细的银线；睁开时两道银边让开，里面是冷光。
- *  uv 以眼心为原点（雕刻时给的）；uO 张开 0..1，uEye 发光。线宽用屏幕导数兜底：远景里也不断不闪 */
+ *  uv 0..1 铺满那一片，先换算成以眼心为原点；uO 张开 0..1，uEye 发光。线宽用屏幕导数兜底：远景里也不断不闪 */
 const eye3Mat = () => mat({ color: 0xd5deea, roughness: .22, metalness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, rim: 0, uniforms: { uO: { value: 0 }, uEye: { value: 0 } }, decl: 'uniform float uO, uEye;', surf: /* glsl */`
-  float X=uv.x*1.5, Y=uv.y*1.25, aX=fwidth(X)*.75+.012, y1=clamp(1.-pow(abs(Y)+1e-4,1.8),0.,1.), w=uO*pow(y1+1e-4,.85);
+  float X=(uv.x*2.-1.)*1.5, Y=(uv.y*2.-1.)*1.25, aX=fwidth(X)*.75+.012, y1=clamp(1.-pow(abs(Y)+1e-4,1.8),0.,1.), w=uO*pow(y1+1e-4,.85);
   float lw=(.05+.075*uO)*sqrt(y1+1e-4)+.004, ln=(1.-smoothstep(lw-aX*.3,lw+aX,abs(abs(X)-w)))*smoothstep(0.,.1,y1), ins=1.-smoothstep(-aX,aX,abs(X)-w);
   vec2 q=vec2(X*.46,Y); float r=length(q), ir=1.-smoothstep(.36,.4,r), pu=1.-smoothstep(.0,.045,abs(q.x)-.035*sqrt(clamp(1.-abs(q.y)*2.9,0.,1.)+1e-4)+.01);
   vec3 in3=mix(vec3(.05,.09,.16),vec3(.36,.6,.95)*(.5+.8*smoothstep(.12,.36,r)),ir); in3*=mix(1.,.04,pu*ir);
@@ -62,10 +62,10 @@ export function makeErlang(stage) {
   const F0 = w.faceUp.bind(w), iH = INDEX.head, q3 = new THREE.Quaternion(), v3 = new THREE.Vector3(); w.faceUp = (...a) => { F0(...a); const sm = w.S[CH.expr + 5]; for (const [b, k] of [['mouthL', .016 + .03 * Math.max(0, sm)], ['mouthR', -.003 - .014 * Math.max(0, sm)]]) { const P = w.pos[INDEX[b]], Q = w.rot[iH]; v3.set(b === 'mouthL' ? k * .35 : 0, k, -k * .2).multiplyScalar(hd).applyQuaternion(q3.set(Q[0], Q[1], Q[2], Q[3])); P[0] += v3.x; P[1] += v3.y; P[2] += v3.z; } };
   // —— 天眼：冷光从竖缝里透出来
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), fx({ side: THREE.DoubleSide, fs: 'vec2 q=vUv*2.-1.; float r=length(q*vec2(2.2,1.)); float e=1.-smoothstep(.6,1.,length(q)); col=vec3(.5,.74,1.)*(exp(-r*4.2)*.9+exp(-abs(q.x)*46.)*exp(-abs(q.y)*3.2)*1.4+exp(-abs(q.y)*60.)*exp(-abs(q.x)*5.)*.5)*e; a=1.;' }));
-  halo.scale.set(hd * 1.4, hd * 1.6, 1); halo.position.set(e.c[0], e.c[1], e.c[2] + .012); halo.renderOrder = 12; w.attach('head', halo);
+  halo.scale.set(hd * .8, hd * 1.05, 1); halo.position.set(e.c[0], e.c[1], e.c[2] + .012); halo.renderOrder = 12; w.attach('head', halo);
   const e3u = eye3.userData.u; w.k3 = 0;
   /** 睁天眼：k 0 闭（一道极细的银线）..1 全睁；glow 光强倍率 */
-  w.eye3 = (k = 1, glow = 1) => { k = clamp(k); w.k3 = k; e3u.uO.value = k; e3u.uEye.value = smooth(k * 2) * glow; halo.visible = k * glow > .004; halo.material.uniforms.uK.value = smooth(k * 1.6) * glow * .7; return w; };
+  w.eye3 = (k = 1, glow = 1) => { k = clamp(k); w.k3 = k; e3u.uO.value = k; e3u.uEye.value = smooth(k * 2) * glow; halo.visible = k * glow > .004; halo.material.uniforms.uK.value = smooth(k * 1.6) * glow * .6; return w; };
   fixStrands(w);
   const all = [...Object.keys(w.parts), ...Object.keys(w.strands), ...Object.keys(w.cloths)]; w.def.looks = { 披挂: all, 卸披风: all.filter((k) => k !== 'cape') };
   const R0 = w.reset.bind(w); w.reset = () => { R0(); w.expr({ lid: .42, brow: .16 }); w.eye3(0); return w; }; w.eye3(0);
