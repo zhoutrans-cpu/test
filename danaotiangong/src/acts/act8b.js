@@ -12,9 +12,9 @@ import '../cast/wukong.js';
 import '../cast/tangseng.js';
 import '../cast/baima.js';
 import '../cast/xiaohou.js';
-import { wk, wave, WAVE_STOP, giggle, idle, blink, cv, mixCam, bareHands, pov, nieHand, nieA, huiA, ORANGE, ORANGE_LIT } from './common.js';
+import { wk, wave, WAVE_STOP, giggle, idle, blink, cv, mixCam, bareHands, nieA, FACE_PARTS, huiA, ORANGE, ORANGE_LIT } from './common.js';
 import { CUP } from './act6a.js';
-import { DARK } from './act1.js';
+import { DARK, kidNie } from './act1.js';
 
 /** 满天的灯：一次绘制的一群光点，每盏底下拖一小截光锥。list [{ p, s 像素(720p), c 颜色, k }]，k 总亮度。只给米白、淡粉、淡青，橘红留给家和他 */
 const LC = [[1, 0.90, 0.74], [1, 0.80, 0.80], [0.74, 0.90, 1], [0.80, 1, 0.86], [1, 0.95, 0.86]].map((q) => new THREE.Color(...q));
@@ -44,6 +44,10 @@ const T5 = (c) => { const [A, B] = [c.line(0), c.line(1)]; return { A, B, OUT: 0
 /** 插在马背上的灯笼：竿子斜插进行囊，灯笼挑在马的左后侧。8-5 插上去以后，每一镜都在这儿。k 从手里到马背 */
 const hang = (m, h, k) => { const S = h.point('saddle').clone(), q = h.w.yaw, F = V(sin(q), 0, cos(q)), L = V(cos(q), 0, -sin(q)), y0 = h.w.p.y, B = S.clone().addScaledVector(F, -0.13).addScaledVector(L, 0.33), E = S.clone().addScaledVector(F, 0.04).addScaledVector(L, 0.64); B.y = y0 + 1.36; E.y = y0 + 1.86; let hb = B, he = E; if (k < 1) { hb = m.tip(0).clone().lerp(B, k); he = m.tip(1).clone().lerp(E, k).add(V(0, 0.16 * sin(k * Math.PI), 0)); } const dir = he.clone().sub(hb).normalize(); m.hold('gan', 'R', { mode: 'free', pos: hb, dir }); if (k >= 1 && h.S) m.lantern({ lit: 0, smoke: 0, swing: 0.5 }); return hb.clone().addScaledVector(dir, 0.16); };
 
+/** 镜 8-6 的几个时刻：NIP NIP2 两次捏空 IN 老手进画 TOUCH 两指搭上 PRESS 按下 OPEN 摊开 LIFT 举高 WAVE 摇 RACK 焦点交给天 */
+const T6 = (c) => { const q = c.line(1); return { NIP: 0.42, NIP2: 0.98, IN: q.at - 0.86, TOUCH: q.at - 0.36, PRESS: q.at - 0.02, OPEN: q.at + 0.42, LIFT: q.at + 0.80, WAVE: q.at + 1.24, RACK: q.end - 0.04 }; };
+/** 老手的三种手形：两根指头搭着、整只手盖上去、托着手腕 */
+const LAO2 = [16, 22, 34, 6, 14, 46, 62, 2], LAO4 = [8, 12, 18, 10, 18, 14, 22, 3], LAO5 = [2, 8, 16, 26, 26, 28, 30, 3];
 /** 镜 8-7 的几个时刻：STOP 停（与 6-1 第 6 秒同一格）IN 吸气 N1 N2 两下大挥各起于竹笛的一个音 END 挥到头 DROP 放手 TURN 转身 RUN 小跑 */
 const T7 = { STOP: 2.4, IN: 3.4, N1: 3.74, N2: 4.30, END: 4.80, DROP: 5.16, TURN: 5.80, RUN: 6.38 };
 /** 脚钉在地上转身：一步一步写，步与步之间脚不动。list [左右, 落脚朝向（离 base 多少度）, 站位, 起, 落]，没写起落的是一开始就站在那儿；now 身子此刻转到多少度，wd 半步宽，k 权重 */
@@ -118,30 +122,37 @@ export default {
   },
 
   // 8-6　不用够
-  // 0.00　又是那根手指头：小手举着，两指之间夹着最亮的那颗星。这一回满天都是
-  // 0.42　捏拢——捏了个空。0.60 “够不到。”手指松开，再往前伸一伸，还差得远；1.5 蔫下来一点
-  // 1.55　右边伸进来一只毛都白了的老手，不着急，覆在小手背上，2.35 轻轻按下去（“不用够。”）
-  // 2.85　把几根小手指一根一根抹开；3.25 托着手腕举高，越过地平线、举进星星里
-  // 3.60　“挥挥手。”两只手一起，慢慢摇了三个来回，越摇越轻
-  // 4.45　焦点从手上松开，移到天上：满天星一颗颗清楚起来，左上那根银枝上，有一颗正一颠一颠地走
+  // 0.00　又是那根手指头，又是那个机位（捏A，1-1、4-3 之后第三次）：两根小手指之间夹着最亮的那颗白星。这一回满天都是；橘红的小太阳挂在手掌外头，右边
+  // 0.42　捏拢，捏了个空。松开，不服气，往前一够，又捏一下（0.98），还是空的。1.30 手蔫下来
+  // 1.62　右边伸进来一只毛都白了的老手，不着急：2.02 先拿两根指头搭在小手背上，停一拍；2.42 才轻轻按下去（“不用够。”）
+  // 2.85　小手被按得摊开了；3.20 老手托着手腕把它举高，举进星星里
+  // 3.62　“挥挥手。”慢慢摇了三个来回，越摇越轻
+  // 4.45　焦点从手上松开，移到天上：满天星一颗颗清楚起来；两只手慢慢放下去，把天让出来。左上那根银枝上，有一颗正一颠一颠地走
   '8-6': (t, u, c) => {
-    const Q0 = c.line(0), Q1 = c.line(1), NIP = 0.42, IN = Q0.end + 0.22, TOUCH = 2.18, WAVE = Q1.at + 1.12, s = c.set('huaguo', { mode: 'stars', stars: 3, seeds: 1, wish: 2.4, years: 1, air: 0.22, sunR: 1.15 }), A = s.anchors, W = A.wish;
-    const mixA = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), x = c.actor('xiaomaohou').scale(1.6).at(A.seat.x, A.seat.y + 0.15, A.seat.z).face([W.x, 0, W.z]).pose('houSit').gaze(W).wink('L', 1).alive({ breathe: 0.3, drift: 0 });
-    const hold0 = at(t, NIP - 0.10, NIP) * (1 - at(t, Q0.at + 0.05, Q0.at + 0.35)), E = nieHand(x, W, { fwd: 0.33, out: 0.24, nip: 0.95 * hold0 }); pov(c, x, W, E); const cm = nieA(E, W), f = V(...cm.l).sub(V(...cm.p)).normalize(), r = V().crossVectors(f, UP).normalize(), v = V().crossVectors(r, f), H0 = x.point('handR').clone();
-    const w3 = (a, b, d) => V().addScaledVector(r, a).addScaledVector(v, b).addScaledVector(f, d), fh = V(f.x, 0, f.z).normalize(), loc = (q) => [-q.dot(r), q.y, q.dot(fh)], locR = (q) => [q.dot(r), q.y, q.dot(fh)]; // 指向与掌向按身体坐标给：左臂 x 朝左为正，右臂朝右为正
-    const pr = at(t, TOUCH, TOUCH + 0.55), op = at(t, 2.78, 3.35), up = at(t, 3.12, 3.86, 'io'), wx = t - WAVE, wv = sin(wx * 5.4) * at(t, WAVE - 0.05, WAVE + 0.3) * exp(-max(0, wx) * 0.55), rch = win(t, Q0.at + 0.12, Q0.end + 0.25, 0.3, 0.3), sad = at(t, Q0.end + 0.1, Q0.end + 0.6) * (1 - op);
-    // 小手：捏空 → 伸长 → 蔫 → 被按下 → 摊开 → 举高、摇
-    const hx = H0.clone().addScaledVector(v, 0.013 * up - 0.016 * at(t, 4.7, 5.7)).addScaledVector(f, 0.030 * up).addScaledVector(r, -0.010 * up + 0.022 * wv), D0 = V().addScaledVector(v, 0.012 * rch - 0.012 * sad - 0.022 * pr * (1 - up)).addScaledVector(f, 0.014 * rch).addScaledVector(r, 0.0012 * wob(t * 2.1, 3)), e0 = Math.asin(f.y), q0 = { pole: [0.5, -1, 0], fingers: [sin(0.5), cos(0.5) * cos(e0), -cos(0.5) * sin(e0) + 0.12], palm: [-cos(0.5), sin(0.5) * cos(e0), -sin(0.5) * sin(e0)] };
-    x.arm('R', { p: H0.clone().add(D0).lerp(hx, op), space: 'world', pole: mixA(q0.pole, locR(w3(0.35, -1, 0.5)), op), fingers: mixA(q0.fingers, locR(w3(-0.42 * wv, 1, 0.5 * (1 - up))), max(op, 0.35 * pr)), palm: mixA(q0.palm, locR(w3(0, 0, 1)), op) }, 1); if (op > 0) x.hand('R', 'palm', op);
-    // 老手：另请一位只出一条胳膊的老猴，身子坐在画外；长须长眉收掉，免得戳进画面。毛腕离镜头太近，壳层毛会露出鳞片，两只手都换真毛（coat；小手的在 pov 里换）
-    c.rim({ int: 0.22 });
-    const inn = at(t, IN, TOUCH + 0.12, 'io'), hd = at(t, 2.86, 3.7, 'io'), Hk = x.point('handR').clone(), lz = c.actor('xiaohou', '老手').age(1).alive(0).pose('houSit').hide('tuft', 'tail', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue');
-    const T = Hk.clone().addScaledVector(r, lerp(0.062, 0.070, hd) + 0.34 * (1 - inn)).addScaledVector(v, lerp(0.036, -0.022, hd) + 0.012 * (1 - pr) - 0.10 * (1 - inn) + 0.004 * wob(t * 0.6, 2)).addScaledVector(f, lerp(-0.034, -0.020, hd));
-    lz.at(A.seat).face(V(...cm.p).addScaledVector(f, 9)); const arm = { p: T, space: 'world', pole: loc(w3(0.6, -1, -0.2)), fingers: loc(w3(-1, lerp(0.42, 0.75, hd) + 0.12 * wv, lerp(0.35, 0.2, hd))), palm: loc(w3(0.25, -0.12, 1)), hand: 'relax' }; for (let i = 0; i < 2; i++) { const sh = lz.point('armL').clone(); lz.at(lz.w.p.clone().add(T.clone().add(w3(0.22, -0.16, -0.05)).sub(sh))); }
-    lz.coat('L').hide('fur'); lz.arm('L', arm, 1); for (let i = 0; i < 2; i++) lz.at(lz.w.p.clone().add(T).sub(lz.point('handL')));
+    const { NIP, NIP2, IN, TOUCH, PRESS, OPEN, LIFT, WAVE, RACK } = T6(c), Q0 = c.line(0), s = c.set('huaguo', { mode: 'stars', stars: 3, seeds: 1, wish: 0, years: 1, air: 0.22, sunR: 1.15 }), A = s.anchors, W = A.wish, SC = 0.74;
+    // 小手：和 1-1 是同一只手、同一个捏法，只是更小
+    const x = c.actor('xiaohou', '小手').scale(SC).at(A.seat.x, A.seat.y + 0.30, A.seat.z).face([W.x, 0, W.z]).pose('houSit').gaze(W).alive({ breathe: 0.3, drift: 0 }), sh = x.point('armR').clone(), d = W.clone().sub(sh).normalize(), r0 = V().crossVectors(d, UP).normalize(), G = sh.addScaledVector(d, 0.20 * SC / 0.86).addScaledVector(r0, 0.09 * SC / 0.86).addScaledVector(V().crossVectors(r0, d), 0.10 * SC / 0.86);
+    const cm = nieA(G, W), f = V(...cm.l).sub(V(...cm.p)).normalize(), r = V().crossVectors(f, UP).normalize(), v = V().crossVectors(r, f), w3 = (a, b, e) => V().addScaledVector(r, a).addScaledVector(v, b).addScaledVector(f, e), body = (w, q, side) => { const m = side === 'L' ? 1 : -1; return [m * q.dot(w.dir('chest', [1, 0, 0])), q.dot(w.dir('chest', [0, 1, 0])), q.dot(w.dir('chest', [0, 0, 1]))]; };
+    x.hide(...FACE_PARTS.filter((q) => x.parts?.[q])); x.coat('R').hide('fur'); cv(c, cm); c.clip(0.17, 3000); s.set({ sunAt: scr(cm, 0.66, 0.30, 62), sunR: 1.15, twig: 0 }, c);
+    const n1 = at(t, NIP - 0.10, NIP, 'in') * (1 - at(t, NIP + 0.12, NIP + 0.28)), n2 = at(t, NIP2 - 0.08, NIP2, 'in') * (1 - at(t, NIP2 + 0.14, NIP2 + 0.36)), shut = max(n1, n2), rch = at(t, NIP + 0.22, NIP2 - 0.10, 'out') * (1 - at(t, NIP2 + 0.2, NIP2 + 0.5)), sad = at(t, NIP2 + 0.22, NIP2 + 0.62), come = 1 - at(t, -0.35, 0.16, 'out3'), jab = 0.0016 * (hit(t, NIP, 9) * at(t, NIP - 0.03, NIP) + hit(t, NIP2, 9) * at(t, NIP2 - 0.03, NIP2));
+    kidNie(x, G, d, { D: lerp(lerp(0.031, 0.002, shut), 0.034, sad), slip: w3(0.020 * come + 0.0010 * wob(t * 2.1, 3) + 0.0048 * (1 - shut) - 0.004 * rch + 0.008 * sad, -0.030 * come + 0.0010 * wob(t * 1.8, 5) + 0.005 * rch - 0.026 * sad + jab, 0.016 * rch - 0.004 * sad) });
+    // 被按下、摊开、举高、摇、放下
+    const tap = hit(t, TOUCH, 7) * at(t, TOUCH - 0.03, TOUCH + 0.03), pr = at(t, PRESS, PRESS + 0.42, 'io'), op = at(t, OPEN, OPEN + 0.50, 'io'), up = at(t, LIFT, LIFT + 0.62, 'io'), wx = t - WAVE, wv = sin(max(0, wx) * 5.6) * at(t, WAVE, WAVE + 0.25) * exp(-max(0, wx) * 0.42), down = at(t, RACK + 0.10, c.dur + 0.1, 'io'), H0 = x.point('handR').clone();
+    const lay = V(...cm.p).add(w3(0.030, -0.060, 0.300)), high = V(...cm.p).add(w3(0.008 + 0.028 * wv, -0.052 - 0.125 * down, 0.385)), Pw = H0.clone().addScaledVector(v, -0.003 * tap).lerp(lay, pr).lerp(high, up);
+    x.at(x.w.p.clone().addScaledVector(f, 0.13 * up).addScaledVector(v, 0.02 * up)); if (pr > 0) { const lean = lerp(-0.30, -0.02, up) - 0.42 * wv * up; x.hand('R', 'palm', op); x.arm('R', { p: Pw, space: 'world', pole: body(x, w3(0.4, -1, -0.2), 'R'), fingers: body(x, w3(lean, lerp(0.55, 1, up), lerp(0.75, 0.12, up)), 'R'), palm: body(x, w3(0.06, -lerp(0.75, 0.12, up), lerp(0.55, 1, up)), 'R') }, max(0.55 * pr, op)); } x.arm('R', { p: Pw, space: 'world' }, 1);
+    // 老手：另请一位只出一条胳膊的老猴，身子坐在画外；长须长眉收掉。毛腕离镜头太近，壳层毛会露出鳞片，换真毛
+    const Hk = x.point('handR').clone(), hd = at(t, LIFT - 0.20, LIFT + 0.42, 'io'), inn = at(t, IN, TOUCH, 'io'), lz = c.actor('xiaohou', '老手').age(1).alive(0).pose('houSit').hide('tuft', 'tail', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue');
+    // 他坐在孩子右边，伸过来的是左手。腕子停在哪儿：先在右边，指头正好够到手背；按的时候整只手跟上来盖住手背；举的时候滑到手腕底下托着
+    const over = w3(0.100, 0.004, -0.018), press = w3(0.082, 0.016, -0.026), hold = w3(0.076, -0.046, -0.004), off = over.lerp(press, pr).lerp(hold, hd).addScaledVector(r, 0.26 * (1 - inn)).addScaledVector(v, -0.05 * (1 - inn) + 0.010 * (1 - at(t, TOUCH - 0.14, TOUCH + 0.02))), Tw = Hk.clone().add(off);
+    lz.at(A.seat).face(V(...cm.p).addScaledVector(f, 9)); const arm = { space: 'world', pole: body(lz, w3(0.6, -1, -0.2), 'L'), fingers: body(lz, w3(-1, lerp(lerp(0.16, 0.10, pr), 0.42, hd) + 0.10 * wv, lerp(lerp(0.12, 0.30, pr), 0.10, hd)), 'L'), palm: body(lz, w3(lerp(0.15, 0, hd), lerp(-0.20, 0.1, hd), 1), 'L') };
+    for (let i = 0; i < 2; i++) lz.at(lz.w.p.clone().add(Tw).add(w3(0.22, -0.16, -0.05)).sub(lz.point('armL')));
+    lz.hide(...FACE_PARTS.filter((q) => lz.parts?.[q])).coat('L').hide('fur').hand('L', LAO2.map((q, i) => lerp(lerp(q, LAO4[i], pr), LAO5[i], hd))).tint(0x8d95ad, 0.42); lz.arm('L', { ...arm, p: Tw }, 1); for (let i = 0; i < 2; i++) lz.at(lz.w.p.clone().add(Tw).sub(lz.point('handL')));
+    lz.root.visible = t > IN - 0.05;
     // 银枝上走着的那颗：米白里带一点点橘，一步一颠
-    const sp = (a, b) => scr(cm, a, b, 58), br = c.fx('huaguo_yinzhi', { key: '路', pts: [[-1.25, 0.20], [-0.82, 0.44], [-0.42, 0.50], [-0.02, 0.74], [0.22, 1.2]].map((q) => sp(...q).toArray()), k: 0.8, r: 0.10 }), go = lerp(0.24, 0.40, clamp(t / c.dur)), rack = at(t, 4.40, 5.25, 'io'); c.fx('a8b_deng', { id: '8-6', list: sow(cm, 110, 150, 11, (a, b) => (a * a + (b - 0.05) ** 2 < 0.05 ? 0 : 0.35 + 0.65 * smooth(b + 0.6))), k: 1 }); c.fx('huaguo_dian', { key: '他', p: br.at(go).clone().addScaledVector(v, 0.42 + 0.26 * abs(sin(t * 5.2))).toArray(), r: 0.30, k: 1.9, col: [1, 0.62, 0.36] });
-    c.shadow([A.seat.x, A.seat.y + 0.6, A.seat.z], 0.9); c.focus(lerp(0.30, 60, rack), lerp(0.24, 0.10, at(t, 4.40, 4.9))); c.key({ dir: [0.5, 0.5, 0.25], int: 1.25 }); c.light(0, V(...cm.p).addScaledVector(r, 0.12).addScaledVector(v, 0.16), 0xffd8b8, 0.075, 0);
+    const sp = (a, b) => scr(cm, a, b, 58), br = c.fx('huaguo_yinzhi', { key: '路', pts: [[-1.25, 0.20], [-0.82, 0.44], [-0.42, 0.50], [-0.02, 0.74], [0.22, 1.2]].map((q) => sp(...q).toArray()), k: 0.8, r: 0.10 }), go = lerp(0.24, 0.40, clamp(t / c.dur)), rack = at(t, RACK, RACK + 0.85, 'io'); c.fx('a8b_deng', { id: '8-6', list: sow(cm, 110, 150, 11, (a, b) => (a * a + (b - 0.2) ** 2 < 0.06 ? 0 : 0.35 + 0.65 * smooth(b + 0.6))), k: 1 }); c.fx('huaguo_dian', { key: '他', p: br.at(go).clone().addScaledVector(v, 0.42 + 0.26 * abs(sin(t * 5.2))).toArray(), r: 0.30, k: 1.9, col: [1, 0.62, 0.36] });
+    c.fx('huaguo_dian', { key: '捏', p: W, r: 0.46, k: 2.6 * (1 - 0.35 * rack), col: [0.95, 0.97, 1] }); // 要捏的那颗：全天最亮，正在两指当中
+    // 光：小手被右边那颗小太阳照暖，边上透红；老手在冷光里，一白一暖，分得开
+    c.shadow([A.seat.x, A.seat.y + 0.6, A.seat.z], 0.9); c.focus(lerp(0.30, 60, rack), lerp(0.24, 0.10, at(t, RACK, RACK + 0.5))); const kd = w3(0.75, 0.45, 0.35); c.key({ dir: kd.toArray(), int: 1.35 }); c.rim({ int: 0.22 }); c.light(0, V(...cm.p).addScaledVector(r, -0.10).addScaledVector(v, 0.16), 0xffd8b8, 0.070, 0); c.post({ mblur: 0.5 });
   },
 
   // 8-7　挥完

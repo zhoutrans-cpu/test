@@ -3,19 +3,18 @@ import * as THREE from 'three';
 import { U, MIR, YAN } from './globals.js';
 import { NOISE, PATTERN, FOG_PARS, VS_WORLD } from '../lib/glsl.js';
 
-// —— 阴影滤波换成无噪点的 4×4 网格硬件 PCF（默认实现逐像素旋转采样，会有颗粒）
+// —— 阴影滤波换成 3×3 网格的硬件 PCF（每点自带 2×2 双线性）：默认实现逐像素旋转采样，半影里会有颗粒。
+//    顺手把主光（唯一投影的灯）在这一点的受光程度记进 gKeySh，留给皮肤透光用，免得影子里的下巴自己发红。
+//    打包用的 three 去掉了着色代码里的注释，所以只能认代码，不能认注释。
 {
-  const k = 'shadowmap_pars_fragment', src = THREE.ShaderChunk[k];
-  const a = src.indexOf('// Use IGN to rotate sampling pattern per pixel'), b = src.indexOf(') * 0.2;', a);
-  if (a > 0 && b > 0) {
-    // gKeySh：主光（唯一投影的灯）在这一点的受光程度，留给皮肤透光用，免得影子里的下巴自己发红
-    THREE.ShaderChunk[k] = '#ifndef KEY_SH\n#define KEY_SH\nfloat gKeySh = 1.;\n#endif\n' + src.slice(0, a) + /* glsl */`
+  const k = 'shadowmap_pars_fragment', src = THREE.ShaderChunk[k], m = /float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;\s*shadow = \([\s\S]*?\) \* 0\.2;/.exec(src);
+  if (!m) console.warn('阴影补丁没对上：three 的 shadowmap_pars_fragment 变了');
+  else THREE.ShaderChunk[k] = '#ifndef KEY_SH\n#define KEY_SH\nfloat gKeySh = 1.;\n#endif\n' + src.slice(0, m.index) + /* glsl */`
 				shadow = 0.;
-				for ( int j = 0; j < 4; j ++ ) for ( int i = 0; i < 4; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + ( vec2( i, j ) - 1.5 ) * radius * .62, shadowCoord.z ) );
+				for ( int j = 0; j < 3; j ++ ) for ( int i = 0; i < 3; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + ( vec2( i, j ) - 1. ) * radius * .75, shadowCoord.z ) ) * ( ( i == 1 ? 2. : 1. ) * ( j == 1 ? 2. : 1. ) );
 				shadow *= .0625;
 				vec2 edge = min( shadowCoord.xy, 1. - shadowCoord.xy );
-				shadow = mix( 1., shadow, smoothstep( 0., .04, min( edge.x, edge.y ) ) ); gKeySh = shadow;` + src.slice(b + ') * 0.2;'.length);
-  }
+				shadow = mix( 1., shadow, smoothstep( 0., .04, min( edge.x, edge.y ) ) ); gKeySh = shadow;` + src.slice(m.index + m[0].length);
 }
 
 const SURF_PARS = /* glsl */`
@@ -128,7 +127,7 @@ ${/\bs\.g\s*[+=]/.test(o.surf || '') ? '	{ vec3 px = dFdx(-vViewPosition), py = 
 }
 
 /** patch() 的写法一改就把它加一：截图工具的常驻浏览器跨版本共用着色程序，键不变就会拿到旧程序，看见的是别人的画面 */
-const PATCH_V = 5;
+const PATCH_V = 6;
 /**
  * 受光材质。
  *   mat({ color, roughness, metalness, side, ... three 的 MeshPhysical/Standard 参数,

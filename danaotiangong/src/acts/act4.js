@@ -314,7 +314,7 @@ export default {
     // 耸肩：肩先起，头往里一缩，嘴角跟着翘；左手一摊，想不起来就算了
     const sh = win(t, wake + 0.02, wake + 0.5, 0.16, 0.22); x.hips([0, 0.02 * sh, 0]).head({ pitch: -4 * sh, roll: 8 * sh }); x.arm('L', { p: [0.36, -0.42, 0.36], pole: [1, 0, -0.3], fingers: [0.8, 0.3, 0.4], palm: [0, 1, 0.2], hand: 'palm' }, 0.9 * sh);
     // 嘬手指，咽，光顺着喉咙往下暗
-    { const pu = win(t, b4 + 0.14, suck + 0.14, 0.08, 0.08); x.expr({ pucker: 1.25, open: 0, smile: -0.15 }, pu); } const see = win(t, show0 + 0.05, tuck0, 0.12, 0.2); x.mood('疑惑', 0.35 * see).head({ roll: -5 * see, yaw: -8 * at(t, tuck0, ear) }); x.mood('坏笑', 0.8 * at(t, ear - 0.05, ear + 0.25));
+    { const pu = win(t, b4 + 0.14, suck + 0.14, 0.08, 0.08); x.expr({ pucker: 1.3, open: 0.07, smile: -0.1 }, pu); } const see = win(t, show0 + 0.05, tuck0, 0.12, 0.2); x.mood('疑惑', 0.35 * see).head({ roll: -5 * see, yaw: -8 * at(t, tuck0, ear) }); x.mood('坏笑', 0.8 * at(t, ear - 0.05, ear + 0.25));
     c.say(x, '悟空'); x.gulp(t - gulp, 1);
     const dn = at(t, gulp + 0.08, gulp + 0.55, 'io'), glow = max(cud * (t < stopT ? 0.75 : 1.25), t > b3 ? at(t, b3 + 0.05, b3 + 0.2) * 1.25 * (1 - at(t, gulp + 0.25, gulp + 0.62)) : 0, 0.55 * doubt); x.u('uCheek', glow).u('uCheekC', ORANGE).u('uChest', 0.4); if (dn > 0) x.u('uCheekP', [lerp(CHEEK[0], 0, min(1, dn * 2)), lerp(CHEEK[1], 1.05, dn), lerp(CHEEK[2], 0.06, dn)]);
     // —— 手。前两口右手从底下托着；第三口咬掉大半，剩一小条，换成拇指食指真捏着（和 4-3 摘它的是同一双手、同一种捏法），一直捏到别上耳朵：核从头到尾是同一颗，没有悬空的一格

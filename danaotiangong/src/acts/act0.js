@@ -320,7 +320,7 @@ function s04(t, u, c) {
     const q = t - BOOM, sit = SIT.clone(), shade = at(t, 1.66, 1.98, 'back') * (1 - at(t, 2.72, 3.15)), rub = win(t, 7.6, 8.55, 0.32, 0.4), look = at(t, 4.95, 5.6), rise = at(t, 5.2, 7.2), back = at(t, 8.6, 9.2), peek = at(t, 1.8, 2.1) * (1 - at(t, 2.75, 3.1));
     sit.lerp(V(O.x, O.y + 0.30, O.z).addScaledVector(H, 0.12), 1 - at(t, FALL4, FALL4 + 0.42, 'out')); sit.y += 0.08 * Math.sin(Math.PI * at(t, FALL4, FALL4 + 0.42, 'lin')); // 连滚带跌坐到地上
     w.at(sit).face(sit.clone().add(F)).pose('houSit').alive(0.35 * (1 - S.hold));
-    w.mood('愣', (1 - at(t, 3.5, 3.9)) * (1 - 0.75 * peek) + at(t, BOOM + 0.45, BOOM + 0.8));
+    w.mood('愣', (1 - at(t, 3.5, 3.9)) * (1 - 0.40 * peek) + at(t, BOOM + 0.45, BOOM + 0.8));
     if (S.inhale > 0 || S.burst > 0) w.mood('喷嚏', Math.max(S.inhale, 1 - at(q, 0.35, 0.75)) * (q < 0.8 ? 1 : 0));
     const bl = Math.max(blink(t, [2.68, 5.9, 6.05, 7.5, 9.2]), rub * 0.8, 0.96 * S.hold, 0.10 * peek * (1 - S.sniff), q > 0 ? 1 - at(q, 0.35, 0.55) : 0, 0.55 * S.inhale);
     w.u('uSpark', 1 - 0.65 * peek).expr({ squint: Math.min(0.92, 0.28 * peek + 0.5 * S.sniff * (1 - 0.8 * peek)), pucker: 0.5 * S.sniff, ...(bl > 0.01 ? { blink: bl } : {}) }); if (S.inhale > 0 && q < 0) w.expr({ open: 0.34, pucker: 0.05, teeth: 0, smile: -0.1 }, S.inhale); // 吸气时嘴是微张的圆，不撅成鸭嘴

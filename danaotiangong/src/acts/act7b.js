@@ -116,9 +116,9 @@ export default {
     // 回身找灯，再转回来。眼先到，头跟上，身子最后
     const spin = (x) => kf(t + x, [[3.24, 0], [3.60, 1.04, 'out'], [3.72, 1], [4.02, 1], [4.38, -0.02, 'io'], [4.46, 0]]), side = (x) => kf(t + x, [[4.02, 13], [4.38, 19, 'out'], [4.68, 19], [4.98, -20, 'io'], [5.08, -18], [5.20, -18], [5.48, 0, 'io']]);
     const back = spin(0), up = kf(t, [[2.64, 0], [3.02, 1, 'out']]), sitK = (1 - up) * at(t, 0.14, 0.66, 'in'), land = kf(t, [[-0.3, 1.5], [0.13, 0, 'in']]);
-    const jump = (a, b, h) => (t > a && t < b ? h * Math.sin(((t - a) / (b - a)) * Math.PI) : 0), hop = jump(2.70, 3.02, 0.10) + jump(3.24, 3.58, 0.15) + jump(4.04, 4.36, 0.07), FP = S.clone().addScaledVector(F, sh === 0 ? 0.42 : 0.04), GD = s.GY(FP.x, FP.z) - 0.045, w = wu(c).at(S.x, land + hop + GD, S.z).floor(GD).face(front + (sh === 0 ? 14 : side(-0.12) * 0.75) + back * 168);
+    const jump = (a, b, h) => (t > a && t < b ? h * Math.sin(((t - a) / (b - a)) * Math.PI) : 0), hop = jump(2.70, 3.02, 0.10) + jump(3.24, 3.58, 0.15) + jump(4.04, 4.36, 0.07), FP = S.clone().addScaledVector(F, sh === 0 ? 0.42 : 0.04), GD = s.GY(FP.x, FP.z) - 0.045, w = wu(c).at(S.x, land + hop + GD, S.z).floor(GD).face(front + (sh === 0 ? 14 : side(-0.12) * 0.75 * (1 - at(t, 4.04, 4.36))) + back * 168);
     w.pose('stand'); if (t < 0.7) w.pose('land', 0.8 * win(t, 0.02, 0.8, 0.12, 0.4)); if (t < 0.2) w.pose('fall', 0.7 * (1 - at(t, 0.0, 0.16)));
-    if (up > 0) w.pose('guard', 0.75 * up * (1 - at(t, 4.7, 5.5)));
+    if (up > 0) w.pose('guard', 0.75 * up * (1 - at(t, 4.05, 4.35)));
     // 瘫坐：两膝支着，小臂搭在膝上，手耷拉着
     const sigh = win(t, L.end + 0.02, 2.28, 0.55, 0.5), lean = at(t, 2.40, 2.64) * (1 - at(t, 2.64, 2.78));
     if (sh === 0) w.pose({ legL: TAN(0, 0).legL, legR: TAN(0, 0).legR }, 1).hips([0, -0.12 * win(t, 0.02, 0.6, 0.11, 0.3), 0.40]); // 两脚一沾地就钉住：是屁股往后坐下去，不是脚往前蹭出去
@@ -195,8 +195,9 @@ export default {
     const go = l1.at + 1.72, z = l4.end; // z：“五百年”说完
     const home = t < C ? at(t, go, go + 0.42, 'io') * (1 - 0.55 * at(t, B - 0.22, B + 0.25, 'io')) : 0.42 * win(t, z + 0.40, z + 0.94, 0.26, 0.24), look = t < C ? at(t, go - 0.10, go + 0.12) : win(t, z + 0.34, z + 0.88, 0.10, 0.12);
     const nod = hit(t, l1.at + 0.20, 5) * at(t, l1.at + 0.08, l1.at + 0.2) + 0.75 * win(t, z + 0.84, z + 1.20, 0.15, 0.18), quiet = t > l4.at - 0.6 && t < z + 0.45;
-    const w = wu(c).at(S).floor(0).face(yawTo(S, RU) - 16 * home + 26).pose('stand').pose(TAN(0, 0), 1).spine([4, 0, 0]).tail({ lift: -34, curl: 150, side: 40 }).alive({ breathe: quiet ? 0.5 : 1, drift: quiet ? 0.1 : 0.6, blink: 0 });
+    const w = wu(c).at(S).floor(0).face(yawTo(S, RU) - 16 * home + 26).pose('stand').pose(TAN((quiet ? 0.05 : 0.22) * Math.sin(t * 2.1), 0), 1).spine([4, 0, 0]).tail({ lift: -34, curl: 150, side: 40 }).alive({ breathe: quiet ? 0.5 : 1, drift: quiet ? 0.1 : 0.6, blink: 0 });
     w.mood('平静').gaze(RU, 1).gaze(HM, t < C ? home : Math.max(look, home), { head: t < C ? 0.8 : 0.35, chest: t < C ? 0.3 : 0.06 }); w.head({ pitch: 9 * nod, roll: 6 * win(t, l3.at - 0.05, l4.end + 0.2, 0.3, 0.4) });
+    { const q = quiet ? 0.35 : 1.3; w.head({ yaw: 1.6 * q * wob(t * 0.55, 5), pitch: 1.2 * q * wob(t * 0.5, 8), roll: 1.1 * q * wob(t * 0.4, 11) }); }
     w.expr({ brow: 0.45, browIn: 0.35 }, 0.8).mood('心疼', 0.45 * at(t, go + 0.2, go + 0.9) * (t < C ? 1 : 0)).expr({ wide: 0.8, brow: 0.8 }, t < C ? at(t, go + 0.15, go + 0.5) * 0.8 : 0).mood('听懂了', at(t, l4.at + 0.35, l4.at + 0.95)).expr({ blink: Math.max(blink(t, A + 0.12, 0.15), blink(t, go - 0.08, 0.16), blink(t, C + 0.75, 0.16), blink(t, z + 0.86, 0.18)) });
     // “小了点”：拇指和食指比出一粒米
     const tiny = win(t, l1.at + 0.86, l1.at + 2.25, 0.26, 0.55); w.arm('R', { space: 'head', p: [0.35, -0.95, 1.75], pole: [1, -0.8, 0], fingers: [-0.25, 0.9, 0.3], palm: [-0.9, 0.0, 0.3], hand: [34, 22, 40, 44, 78, 74, 4, 12] }, tiny);
@@ -272,11 +273,11 @@ export default {
   //  13.84–     小猴的脸，仰着。暖色从额头滑到鼻子，滑到下巴，停在胸口。灯没走
   '7-6': (t, u, c) => {
     const [a0, a1, a2, a3, a4] = [0, 1, 2, 3, 4].map((i) => c.line(i)), cl = c.dur - 3.8, H0 = cl + 0.42, H1 = c.dur - 0.96; if (t >= H0 && t < H1) return huaShan(c, (t - H0) / (H1 - H0 - 0.10), H0, t - H0);
-    const face = t >= H1, s = c.set('huaguo', { mode: 'frost', moteAt: [0, 2, 2], near: false }), ZZ = -1.0, q = at(t, a2.at, cl + 0.42, 'lin'), CZ = lerp(6.05, 5.15, q), FAR = face ? 11 : CZ + ZZ + 9.4, FD = V(0.60, 0, 0.80).normalize(), Kx = (m) => V(-0.47 + FD.x * m, 0, ZZ + 0.36 + FD.z * m), m1 = 0.17 * at(t, 2.74, 3.74, 'io'), m2 = 0.09 * at(t, cl + 0.10, cl + 0.40, 'io'), KP = Kx(m1 + m2), g = s.height(-0.34, ZZ + 0.45); KP.y = s.height(KP.x, KP.z);
+    const face = t >= H1, s = c.set('huaguo', { mode: 'frost', moteAt: [0, 2, 2], near: false }), ZZ = -1.0, q = at(t, a2.at, cl + 0.42, 'lin'), CZ = lerp(6.05, 5.02, q), FAR = face ? 11 : CZ + ZZ + 9.4, FD = V(0.60, 0, 0.80).normalize(), Kx = (m) => V(-0.47 + FD.x * m, 0, ZZ + 0.36 + FD.z * m), m1 = 0.17 * at(t, 2.74, 3.74, 'io'), m2 = 0.09 * at(t, cl + 0.10, cl + 0.40, 'io'), KP = Kx(m1 + m2), g = s.height(-0.34, ZZ + 0.45); KP.y = s.height(KP.x, KP.z);
     c.look({ bg: 0x070d1a }); c.fx('a7b_ye', { d: FAR - 0.6, k: 0.50, tree: 0.55, x: -0.55, y: 0.02, s: 1.0 });
     // —— 小猴
-    const up = at(t, 0.68, 1.18, 'io'), rc = at(t, 7.12, 7.74, 'io') * (1 - 0.55 * at(t, a3.end + 0.5, a3.end + 1.3)), chase = at(t, cl + 0.08, cl + 0.34), x = kid(c).at(KP).face(V(KP.x + FD.x, 0, KP.z + FD.z)).pose('houStand').alive({ blink: 0 });
-    if (m1 > 0 && m1 < 0.17) x.walk(m1, { arms: 0, stride: 0.42, lift: 0.05 }, 0.9 * win(t, 2.74, 3.80, 0.12, 0.16)); if (m2 > 0 && m2 < 0.09) x.walk(m2, { arms: 0, stride: 0.36 }, 0.8 * win(t, cl + 0.10, cl + 0.42, 0.08, 0.08)); idle(x, t, 0.6); if (up < 1) x.pose('houSit', 1 - up);
+    const up = at(t, 0.68, 1.18, 'io'), rc = at(t, 7.12, 7.74, 'io') * (1 - 0.55 * at(t, a3.end + 0.5, a3.end + 1.3)), chase = at(t, cl + 0.08, cl + 0.34), x = kid(c).at(KP.x, KP.y + 0.045 * (up > 0 && up < 1 ? Math.sin(up * Math.PI) : 0), KP.z).face(V(KP.x + FD.x, 0, KP.z + FD.z)).pose('houStand').alive({ blink: 0 });
+    if (m1 > 0 && m1 < 0.17) x.walk(m1, { arms: 0, stride: 0.42, lift: 0.05 }, win(t, 2.74, 3.80, 0.10, 0.12)); if (m2 > 0 && m2 < 0.09) x.walk(m2, { arms: 0, stride: 0.36 }, 0.8 * win(t, cl + 0.10, cl + 0.42, 0.08, 0.08)); idle(x, t, 0.6); if (up < 1) x.pose('houSit', 1 - up);
     x.mood('盼').mood('好奇', at(t, a2.end + 1.1, 7.3) * (1 - at(t, cl, cl + 0.3))).expr({ browIn: 0.7, brow: 0.35 }, 0.85).lean([(up > 0 && up < 1 ? 12 * Math.sin(up * Math.PI) : 0) + 7 * rc + 8 * chase, 0, 0]);
     // —— 他，和托着他的那根指尖。掌心在画外右上，底下露着一条夜空
     const cu = (d, a = [6, 9, 6], b = [58, 26, 18]) => { const k = at(t, cl + d, cl + d + 0.95, 'io'); return a.map((v, i) => lerp(v, b[i], k)); };
@@ -290,7 +291,7 @@ export default {
     const miss = at(t, a4.end + 0.08, a4.end + 0.42); w.mood('心疼', 0.45).expr({ brow: 0.55, browIn: 0.85, lid: 0.04 }, 0.9).mood('认错', 0.85 * sorry * (1 - away)).expr({ wide: 0.5, brow: 0.9 }, 0.8 * win(t, a3.at + 0.3, a4.at - 0.45, 0.15, 0.3)).mood('舍不得', 0.8 * win(t, a4.at - 0.78, a4.at + 0.02, 0.22, 0.06)).expr({ smile: 0.6, browIn: 0.5 }, at(t, a4.at - 0.04, a4.at + 0.28) * (1 - miss)).mood('舍不得', miss).expr({ blink: Math.max(blink(t, 1.75, 0.18), blink(t, a2.at + 0.24, 0.18), blink(t, a2.end + 0.12, 0.3), blink(t, a4.at - 0.80, 0.2), blink(t, a4.end + 0.36, 0.18)) });
     const hk = V(0.13, g + 0.80 + 0.006 * Math.sin(t * 1.1), ZZ + 0.66); w.arm('L', { p: hk, space: 'world', pole: [0.5, -0.5, -1], fingers: [-0.45, -1, 0], palm: [-0.6, 0.15, 0.8], hand: 'relax' }, 1); // 垂下来的那只手：够不着
     const ek = w.point('eye').clone(), LAMP = V(KP.x + 0.75, g + 2.6, KP.z + 1.5);
-    x.gaze(face ? LAMP : ek).head({ roll: -9 * win(t, a2.end + 1.2, a3.at + 0.1, 0.35, 0.3) + 5 * at(t, a3.at, a3.at + 0.3) * (1 - chase) }).expr({ blink: Math.max(blink(t, 0.45, 0.18), blink(t, a1.end + 0.5, 0.2), blink(t, a2.end + 0.55, 0.22), blink(t, a2.end + 1.35, 0.18), blink(t, a4.end + 0.2, 0.22), blink(t, H1 + 0.42, 0.2)) }).expr({ wide: 0.6, brow: 0.7 }, at(t, a3.at - 0.2, a3.at + 0.1) * (1 - 0.4 * chase));
+    x.gaze(face ? LAMP : ek).head({ roll: -9 * win(t, a2.end + 1.2, a3.at + 0.1, 0.35, 0.3) + 5 * at(t, a3.at, a3.at + 0.3) * (1 - chase) }).expr({ blink: Math.max(blink(t, 0.45, 0.18), blink(t, a1.end + 0.5, 0.2), blink(t, a2.end + 0.55, 0.22), blink(t, a2.end + 1.35, 0.18), blink(t, a4.end + 0.2, 0.22), blink(t, H1 + 0.30, 0.17)) }).expr({ wide: 0.6, brow: 0.7 }, at(t, a3.at - 0.2, a3.at + 0.1) * (1 - 0.4 * chase));
     // 去够那根手指：指尖停在他指尖底下三指宽的地方
     const ex = x.point('eye').clone(), sh = x.point('armR').clone(), i2 = w.point('indexL2').clone(), tip = i2.clone().add(i2.clone().sub(w.point('indexL1')).multiplyScalar(0.75)), rd = tip.clone().sub(sh).normalize(), k3 = Math.max(rc, 0.7 * chase); if (k3 > 0) x.arm('R', { p: sh.clone().addScaledVector(rd, Math.min(0.27, tip.distanceTo(sh) - 0.13)), space: 'world', pole: [0, -1, 0.5], fingers: [rd.x, rd.y, rd.z], palm: [0.5, 0.2, 0.8], hand: [4, 6, 10, 10, 26, 24, 30, 8] }, k3);
     c.actor('pangma').at(-2.0, s.height(-2.0, -4.1), -4.1).face(48).pose('side').tint(0x3a4a64, 0.62).mood('疲倦').pulse(t, 0.17, 0.6, 12).lamp(c, 0, 0.30);
