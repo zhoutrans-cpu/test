@@ -318,7 +318,7 @@ export default {
     // 第三声之后三场小仗，每一场中间世界慢下来半秒，场与场之间又猛冲
     const CA = Q[2].end + 0.30, CB = Q[2].end + 1.45, CC = Q[2].end + 2.49, CD = Q[2].end + 3.57;
     ks.push([Q[2].end + 0.04, 4.86, 1.6], [CA, 5.50, 1.4], [CA + 0.57, 5.86, 0.32], [CA + 0.99, 5.97, 0.32], [CB + 0.04, 6.25, 1.5], [CB + 0.36, 6.50, 0.32], [CB + 0.66, 6.59, 0.32], [CC, 6.76, 1.4], [CC + 0.32, 7.18, 0.32], [CC + 0.80, 7.32, 0.32], [CD, 7.72, 1.5], [c.dur, 9.0, 1.4]); // 镜头穿过楼板的那几格都落在硬切点上，画面里不会糊一片
-    const tau = (x) => herm(x, ks), T = tau(t), inv = (v) => { let a = 0, b = c.dur; for (let i = 0; i < 26; i++) { const m = (a + b) / 2; tau(m) < v ? (a = m) : (b = m); } return a; };
+    const tau = (x) => herm(x, ks) + (x >= CC ? 0.05 * (1 - at(x, CC, CC + 0.32)) : 0) /* 硬切那一格直接落在楼板上面，不让板沿挡人 */, T = tau(t), inv = (v) => { let a = 0, b = c.dur; for (let i = 0; i < 26; i++) { const m = (a + b) / 2; tau(m) < v ? (a = m) : (b = m); } return a; };
     const y = yOf(T), a = phiOf(T), ca = camPhi(T), JUMP = 0.46, fight = t < CA ? 0 : t < CB ? 1 : t < CC ? 2 : t < CD ? 3 : 4, pour = at(t, CA - 0.2, CA + 0.4), EN = c.dur - 0.7;
     c.set('cengtian', { t: T, rod: t >= JUMP, helix: !fight, bing: pour * (1 - at(t, EN, EN + 0.5)), bingFrom: 24 });
     const w = wk(c); let P;
