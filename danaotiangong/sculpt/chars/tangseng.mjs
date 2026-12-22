@@ -70,9 +70,9 @@ export default ({ fast } = {}) => {
   const slv = S.tube([al(A, El, .55), El, al(El, W0, .5), al(El, W0, .93)], [.044, .041, .036, .031]).displace((x, y, z) => { const a = v3.dot(v3.sub([x, y, z], W0), dF); return .0024 * Math.sin(a * 170 + 2 * nz(x * 26, y * 26, z * 26)) * sstep(-.26, -.05, a); }, .004).sub(S.capsule(al(El, W0, .8), al(El, W0, 1.2), .025, .027), .002);
   const Hd = renshou({ W0, dir: dF, pn, kk: .06 * H, fat: .9 }), hands = Hd.hand.add(S.tube([al(El, W0, .7), al(El, W0, 1.0), al(El, W0, 1.1)], [.021, .0215, .023]), .011);
 
-  // —— 腿：白布裹腿，圆口布鞋
+  // —— 腿：白布裹腿，圆口布鞋。大腿一直雕到胯、比布料碰撞的那根胶囊细一圈：蹲下来下摆摊开时，里头不会露出断口
   const Kn = J.shinL, Ft = J.footL, Lg = J.legL, f = (x, y, z) => [Ft[0] + x, y, Ft[2] + z];
-  const legs = S.tube([al(Lg, Kn, .5), al(Lg, Kn, .85), al(Kn, Ft, .08), al(Kn, Ft, .35), al(Kn, Ft, .7), al(Kn, Ft, .96)], [.074, .064, .056, .056, .044, .036], { seg: 30 }).displace((x, y, z) => { const a = Math.atan2(x - Ft[0], z - Ft[2]); return y < Kn[1] - .03 ? .0024 * Math.sin(y * 165 + a) : .004 * Math.sin(y * 90 + 2 * nz(x * 12, y * 12, z * 12)); }, .006);
+  const legs = S.tube([al(Lg, Kn, .04), al(Lg, Kn, .5), al(Lg, Kn, .88), al(Kn, Ft, .08), al(Kn, Ft, .35), al(Kn, Ft, .7), al(Kn, Ft, .96)], [.052, .056, .051, .05, .053, .043, .036], { seg: 30 }).displace((x, y, z) => { const a = Math.atan2(x - Ft[0], z - Ft[2]); return y < Kn[1] - .03 ? .0024 * Math.sin(y * 165 + a) : .004 * Math.sin(y * 90 + 2 * nz(x * 12, y * 12, z * 12)); }, .006);
   const shoe = S.tube([f(0, .036, -.048), f(.001, .046, .03), f(.004, .038, .115), f(.006, .032, .17)], [[.035, .033], [.039, .035], [.044, .029], [.031, .021]], { up: [0, 1, 0], seg: 28 }).inter(S.plane([0, -1, 0], -.012), .004).sub(S.capsule(f(0, .08, -.02), f(0, .085, .05), .029, .028), .006).add(S.tube([f(0, .045, -.062), f(.03, .058, -.02), f(.031, .06, .035), f(0, .066, .078), f(-.031, .06, .035), f(-.03, .058, -.02)], [.0045], { closed: true, seg: 40 }), .003);
   const sole = S.tube([f(0, .013, -.055), f(.002, .012, .04), f(.005, .012, .12), f(.006, .014, .178)], [[.037, .012], [.041, .012], [.046, .011], [.033, .01]], { up: [0, 1, 0], seg: 28 });
   const sock = S.tube([al(Kn, Ft, .85), f(0, .07, -.004), f(0, .05, .04)], [.034, .034, .03]);
@@ -92,7 +92,7 @@ export default ({ fast } = {}) => {
   const books = S.union(0, scroll([.085, pk[1] + .05, pk[2] - .046], [.118, pk[1] + bh + .125, pk[2] - .062], .0165), scroll([.05, pk[1] + .05, pk[2] - .05], [.064, pk[1] + bh + .09, pk[2] - .068], .015));
   const kb = S.union(0, knob([.085, pk[1] + .05, pk[2] - .046], [.118, pk[1] + bh + .125, pk[2] - .062], .0165), knob([.05, pk[1] + .05, pk[2] - .05], [.064, pk[1] + bh + .09, pk[2] - .068], .015)), gx = -bw * 1.12, gourd = S.union(.012, S.sphere(.034, [gx - .02, pk[1] - .035, pk[2] + .0]), S.sphere(.0215, [gx - .017, pk[1] + .012, pk[2]])).add(S.tube([[gx - .017, pk[1] + .03, pk[2]], [gx - .016, pk[1] + .046, pk[2]], [gx - .008, pk[1] + .058, pk[2] + .004]], [.006, .005, .0055]), .005);
   // 两条背带：压过肩头，从腋下绕回背篓
-  const strapOf = (m) => { const sp = [[.082, yN - .1, -.14], [.088, yN - .03, -.085], [.09, yN - .02, -.02], [.094, yN - .06, .07], [.108, yN - .15, .11], [.13, yN - .25, .09], [.155, yN - .31, .02], [.14, yN - .34, -.07], [.11, yN - .35, -.15]].map((p, i) => { const c = [p[0] * .55, Math.min(p[1], yN - .1), -.004], d = v3.norm(v3.sub(p, c)), q = robeS.hit(v3.add(c, d, .6), v3.mul(d, -1), .7); return q && i > 0 && i < 8 ? v3.add(q, d, .008) : p; });
+  const strapOf = (m) => { const sp = [[.082, yN - .1, -.14], [.088, yN - .03, -.085], [.09, yN - .02, -.02], [.094, yN - .06, .07], [.108, yN - .15, .11], [.13, yN - .235, .09], [.155, yN - .28, .02], [.14, yN - .295, -.07], [.1, yN - .285, -.205]].map((p, i) => { const c = [p[0] * .55, Math.min(p[1], yN - .1), -.004], d = v3.norm(v3.sub(p, c)), q = robeS.hit(v3.add(c, d, .6), v3.mul(d, -1), .7); return q && i > 0 && i < 8 ? v3.add(q, d, .008) : p; });
     const c0 = S.spline(sp, 80), sc = c0.map((p, i) => { if (i < 7 || i > 72) return p; const c = [p[0] * .55, Math.min(p[1], yN - .1), -.004], d = v3.norm(v3.sub(p, c)), q = robeS.hit(v3.add(c, d, .6), v3.mul(d, -1), .7); return q ? v3.add(q, d, .0065) : p; }), at = (t) => { const i = clamp(t * 79, 0, 79), j = Math.floor(i), k = i - j, a = sc[j], b = sc[Math.min(79, j + 1)]; return a.map((x, q) => x + (b[q] - x) * k); };
     return sheet((a, v) => { const P = at(v), T = v3.norm(v3.sub(at(Math.min(1, v + .02)), at(Math.max(0, v - .02)))), o = torso.normal(P), sd = v3.norm(v3.cross(T, o)), w = (a - .5) * .034, q = v3.add(v3.add(P, sd, w), o, .003 + .003 * Math.cos((a - .5) * 9)); return [q[0] * m, q[1], q[2]]; }, { nu: 4, nv: 32, thick: .007, flip: m < 0 }); };
 
@@ -109,7 +109,7 @@ export default ({ fast } = {}) => {
       legs: { sdf: S.union(0, legs, sock).mirrorX(), voxel: .003, tris: 900, skin: { bones: B.legs } }, shoes: { sdf: S.union(.001, shoe, sole).mirrorX(), voxel: .002, tris: 1000, skin: { bones: B.legs }, m2: (x, y, z) => (sole.d([Math.abs(x), y, z]) < .001 ? 1 : 0) },
       beads: { mesh: beads, skin: { from: 'robe' }, ao: { dist: .03 } },
       pack: { sdf: box, voxel: .003, tris: 900, skin: onPack, uv: (x, y, z) => [x + z, y] }, packf: { sdf: frame, voxel: .0022, tris: 1500, skin: onPack }, roll: { sdf: roll, voxel: .0026, tris: 900, skin: onPack }, books: { sdf: books, voxel: .0022, tris: 420, skin: onPack, m2: 1 }, gourd: { sdf: S.union(0, gourd, kb), voxel: .0022, tris: 420, skin: onPack },
-      strap: { mesh: merge([strapOf(1), strapOf(-1)]), skin: { from: 'robe' } },
+      strap: { mesh: merge([strapOf(1), strapOf(-1)]), skin: { from: 'robe', over: (x, y, z) => { const k = sstep(-.085, -.145, z); return k > 0 ? { chest: .85 * k, spine: .15 * k } : null; } } },
     },
   };
 };

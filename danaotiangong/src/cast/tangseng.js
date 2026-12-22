@@ -39,9 +39,9 @@ Object.assign(POSES, {
 });
 // 通用几项见 actor.js 的 expr；另认三项：crescent 下睑拱上来，眼睛弯成两道；innerUp 眉头上提（度）；pu 瞳孔大小（好奇放大，吓着缩小）；jaw 额外张颌（度，打哈欠用）；cock 一边眉高一边眉低
 const MOODS = {
-  平静: { smile: 0.06, lid: 0.12 }, 温和: { smile: 0.55, brow: 0.12, lid: 0.12, crescent: 0.24 }, 笑: { smile: 1.05, crescent: 0.92, brow: 0.55, open: 0.32 }, 呆: { brow: 0.6, wide: 0.25, open: 0.18, smile: -0.1 },
+  平静: { smile: 0.06, lid: 0.12 }, 温和: { smile: 0.5, brow: 0.12, lid: 0.12, crescent: 0.12 }, 笑: { smile: 1.05, crescent: 0.92, brow: 0.55, open: 0.32 }, 呆: { brow: 0.6, wide: 0.25, open: 0.18, smile: -0.1 },
   好奇: { brow: 0.55, wide: 0.45, open: 0.16, smile: 0.2, pucker: 0.35, pu: 0.4, cock: 1 }, 吃惊: { brow: 1.15, wide: 1, open: 0.75, smile: -0.1, pucker: 0.9, pu: 0.2 }, 愣: { brow: 0.85, wide: 0.7, open: 0.24, smile: -0.15, pucker: 0.3, pu: 0.25 },
-  烫: { brow: 0.35, browIn: 0.8, innerUp: 26, squint: 0.7, lid: 0.35, crescent: 0.35, open: 0.5, smile: -0.35 }, 吹: { pucker: 1, open: 0.12, brow: 0.2, browIn: 0.5, innerUp: 20, squint: 0.25 }, 慌: { brow: 0.25, browIn: 0.7, innerUp: 40, wide: 0.75, open: 0.42, smile: -1, pu: 0.21 },
+  烫: { brow: 0.1, browIn: 1, innerUp: 38, squint: 0.75, lid: 0.22, open: 0.5, smile: -0.95 }, 吹: { pucker: 1, open: 0.12, brow: 0.2, browIn: 0.5, innerUp: 20, squint: 0.25 }, 慌: { brow: 0.25, browIn: 0.7, innerUp: 40, wide: 0.75, open: 0.42, smile: -1, pu: 0.21 },
   歉意: { brow: 0.1, browIn: 0.6, innerUp: 30, smile: 0.45, lid: 0.16, crescent: 0.16 }, 想你: { brow: 0.1, browIn: 0.4, innerUp: 20, smile: 0.36, lid: 0.2 }, 问: { brow: 0.35, browIn: 0.15, innerUp: 12, smile: 0.26, open: 0.1, cock: 0.3 },
   哈欠: { open: 1, jaw: 9, pucker: 0.6, smile: -0.25, lid: 0.78, crescent: 0.2, brow: 0.6, innerUp: 16, blink: false }, 困: { lid: 0.55, brow: 0.25, smile: 0.06, innerUp: 10 },
 };
@@ -59,16 +59,16 @@ function bigSleeve(J, H, s, { mat: m0, wide = 0.33, from = 0.41, over = 0.035, n
   const cen = (v) => { const l = v * T; return l < Le ? mix3(P0, E, l / Le) : add3(E, d, l - Le); };
   const at = (u, v) => { const a = u * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), g = Math.min(1, v * 9), k = Math.pow(v, 1.15), r0 = lerp(0.07, 0.078, g), rt = lerp(r0, 0.05, v), rb = lerp(r0, wide, k), rn = lerp(r0, 0.052, v), p = cen(v), dn = c < 0 ? -c : 0, f = 1 + 0.2 * Math.sqrt(v) * fold(a, 7, s === 'L' ? 1 : 2.4) * (0.4 + 0.6 * dn);
     return [p[0] + n[0] * sn * rn * f - m * 0, p[1] + n[1] * sn * rn * f - dn * wide * 0.1 * k, p[2] + (c > 0 ? c * rt : c * rb * (1 + 0.05 * Math.sin(a * 3)))]; };
-  return { nu, nv, wrap: true, at, bone: (u, v) => { const k = smooth(clamp((v * T - Le) / (0.09 * H) + 0.5)); return [['arm' + s, 1 - k], ['fore' + s, k]].filter((x) => x[1] > 0.001); }, pin: (u, v) => (v === 0 ? 1 : v < 0.1 ? 0.5 : 0.16 * Math.pow(Math.max(0, Math.cos(u * Math.PI * 2)), 3)), hold: [30, 2], gravity: 1, drag: 1.5, iter: 5, bend: 0.22, pad: 0.012, skip: ['head', 'neck', 'arm' + s, 'legL', 'legR', 'shinL', 'shinR', 'fore' + (s === 'L' ? 'R' : 'L')], mat: m0, sub: 3 };
+  return { nu, nv, wrap: true, at, bone: (u, v) => { const k = smooth(clamp((v * T - Le) / (0.09 * H) + 0.5)); return [['arm' + s, 1 - k], ['fore' + s, k]].filter((x) => x[1] > 0.001); }, pin: (u, v) => (v === 0 ? 1 : v < 0.1 ? 0.5 : 0.16 * Math.pow(Math.max(0, Math.cos(u * Math.PI * 2)), 3)), hold: [30, 2], gravity: 1, drag: 1.5, iter: 5, bend: 0.22, pad: 0.012, skip: ['head', 'neck', 'arm' + s, 'fore' + (s === 'L' ? 'R' : 'L')], mat: m0, sub: 3 };
 }
 const HEM = 0.054;
 /** 下裳：腰带里一圈褶子散开，到脚面宽成一口钟。前襟左压右，搭出一道边 */
 function bell(J, H, ring, { mat: m0, rx = 0.3, rz = 0.255, nu = 48, nv = 12 }) {
   const y1 = HEM * H, n = ring.length, y00 = ring[n >> 2][1];
   const at = (u, v) => { const f = u * n, i = Math.floor(f) % n, a = ring[i], b = ring[(i + 1) % n], t = f - Math.floor(f), x = lerp(a[0], b[0], t), z = lerp(a[2], b[2], t), y0 = lerp(a[1], b[1], t) + 0.012, l = Math.hypot(x, z), an = u * Math.PI * 2, k = 0.62 * Math.pow(v, 0.55) + 0.38 * v, R = 1 / Math.hypot(Math.sin(an) / rx, Math.cos(an) / rz), lap = u > 0.5 ? 0 : 0.007 * (1 - smooth(u / 0.22)), r = lerp(l * 0.965, R, k) * (1 + (0.035 + 0.1 * v) * smooth(v * 5) * fold(an, 11, 0.7)) + lap * smooth(v * 5); return [x / l * r, lerp(y0, y1, v), z / l * r + 0.012 * v]; };
-  // 左右两片更干脆地各跟一条腿走（蹲下、抬膝时前襟不落在膝盖后面）
-  const bone = (a, v) => { const x = clamp(Math.sin(a * Math.PI * 2) * 1.9, -1, 1), f = Math.cos(a * Math.PI * 2), k = (f > 0 ? 0.95 : 0.86) * Math.pow(v, 0.65), y = lerp(y00, y1, v), q = clamp((J.shinL[1] - y) / (0.12 * H) + 0.4) * (f > 0 ? 1 : 0.85), l = k * (0.5 + 0.5 * x), r = k * (0.5 - 0.5 * x); return [['hips', 1 - k], ['legL', l * (1 - q)], ['legR', r * (1 - q)], ['shinL', l * q], ['shinR', r * q]].filter((e) => e[1] > 0.001); };
-  return { nu, nv, wrap: true, at, bone, hold: [40, 5], gravity: 0.9, drag: 1.5, pad: 0.02, bend: 0.2, iter: 4, sub: 3, skip: ['chest', 'spine', 'armL', 'armR', 'foreL', 'foreR', 'head', 'neck'], mat: m0 };
+  // 左右两片更干脆地各跟一条腿走（蹲下、抬膝时前襟不落在膝盖后面）。前片、侧片一出腰带就全跟腿：只跟一半的话，大腿抬平时那截布正好落在腿的正中，会被碰撞挤到腿底下，露出光腿
+  const bone = (a, v) => { const x = clamp(Math.sin(a * Math.PI * 2) * 1.9, -1, 1), f = Math.cos(a * Math.PI * 2), fr = smooth((f + 0.55) / 0.9), k = lerp(0.86, 0.97, fr) * lerp(Math.pow(v, 0.65), smooth(v * 5.5), fr), y = lerp(y00, y1, v), q = clamp((J.shinL[1] - y) / (0.12 * H) + 0.4) * (f > 0 ? 1 : 0.85), l = k * (0.5 + 0.5 * x), r = k * (0.5 - 0.5 * x); return [['hips', 1 - k], ['legL', l * (1 - q)], ['legR', r * (1 - q)], ['shinL', l * q], ['shinR', r * q]].filter((e) => e[1] > 0.001); };
+  return { nu, nv, wrap: true, at, bone, hold: [46, 12], gravity: 0.9, drag: 1.5, pad: 0.02, bend: 0.2, iter: 4, sub: 3, skip: ['chest', 'spine', 'armL', 'armR', 'foreL', 'foreR', 'head', 'neck'], mat: m0 };
 }
 /** 把褶的明暗烙进布里：谷里暗，脊上亮，下摆蹭了一路的土。f(u,v)→[m1 镶边, 褶 -1..1, ao] */
 function bakeFold(cloth, f) { const uv = cloth.geo.attributes.uv.array.slice(); clothBake(cloth, (u, v) => { const q = f(u, v); return [q[0], 0, q[2]]; }); const b = cloth.geo.attributes.bake.array; for (let i = 0; i < uv.length / 2; i++) b[i * 4 + 1] = clamp(0.56 + 0.2 * f(uv[i * 2], uv[i * 2 + 1])[1]) * 255; }

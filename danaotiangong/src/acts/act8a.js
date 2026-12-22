@@ -77,14 +77,14 @@ export default {
     // —— 日影飞转：灯不动，动的是云影
     const f = 24 * at(t, 0.45, stop + 0.15, 'inOut'), cloud = 1 - fly * 0.55 * smooth(0.5 + 0.5 * Math.sin(f * 1.7)); c.key({ dir: [0.62 + 0.55 * Math.sin(f) * fly, 0.72, -0.42 + 0.30 * Math.cos(f) * fly], col: 0xffac74, int: 3.1 * cloud * (1 - 0.35 * calm) }); c.shadow([K.x + 0.6, 0.6, K.z - 0.6], 4.2);
     // —— 他：一天一个姿势，换姿势只用一眨眼的工夫
-    const x = c.actor('xiaohou').at(K).face([K.x + 2.6, 0, K.z + 2.0]).pose('houSit').age(y), LK = V(K.x + 2.2, K.y + 1.75, K.z + 0.75), e0 = x.point('eye').clone();
+    const x = c.actor('xiaohou').at(K).face([K.x + 2.6, 0, K.z + 2.0]).pose('houSit').age(y ** 1.35), LK = V(K.x + 2.2, K.y + 1.75, K.z + 0.75), e0 = x.point('eye').clone();
     x.mood(y > 0.55 ? '老' : '盼').gaze(LK, 0.9);
     const D = (i) => { const q = [0.75, 1.25, 1.75, 2.25, 2.75, 3.3, 9][i]; return at(t, q, q + 0.12) * (1 - at(t, [1.25, 1.75, 2.25, 2.75, 3.3, stop - 0.05][i], [1.25, 1.75, 2.25, 2.75, 3.3, stop - 0.05][i] + 0.14)); };
     const chin = (k, s2 = 'R') => x.arm(s2, { space: 'head', p: [0.18, -0.95, 0.62], pole: [0.7, -1, 0.3], fingers: [-0.2, 0.8, 0.1], palm: [-0.5, 0.2, -0.8], hand: 'relax' }, k);
     let k; if ((k = D(0)) > 0) x.pose('houHug', k).gaze(LK, 0.9 * k); if ((k = D(1)) > 0) chin(k); if ((k = D(2)) > 0) x.pose('houHug', k).head({ pitch: 26 * k, roll: 12 * k }).mood('睡', k); if ((k = D(3)) > 0) x.arm('L', { space: 'head', p: [0.75, 0.55, 0.1], pole: [1, 0.2, 0], fingers: [-0.7, 0.3, 0], palm: [-0.6, -0.6, 0], hand: 'claw' }, k).head({ roll: -10 * k }); if ((k = D(4)) > 0) chin(k, 'L').head({ roll: 7 * k });
-    x.u('uFrost', 0.5 * sw * fly);
+    x.u('uFrost', 0.5 * sw * fly); x.u('uSpark', 1 - 0.65 * at(t, 7.5, 8.1)); // 转过脸去时画上去的眼神光正好压在瞳仁上，像瞎了：调小
     // 静下来以后：吸一口气，说话，呼出去；远处亮一颗，眼睛就动一下；最后转过脸去看那粒走来的光
-    const br = win(t, L1.at - 0.45, L1.at + 0.5, 0.4, 0.5), out = win(t, L1.end, L1.end + 1.3, 0.35, 0.9), see = at(t, 7.45, 8.25), LT = V(K.x - 1.0, K.y + 1.75, K.z + 1.3); x.breathe?.(1 + 2.2 * br); x.spine([-4 * br + 3 * out, 0, 0]).expr({ blink: Math.max(blink(t, L1.at - 0.12, 0.2), blink(t, L1.end + 0.25, 0.26), blink(t, 7.42, 0.2)), smile: 0.35 * at(t, L1.end - 0.4, L1.end + 0.3), brow: 0.30 * see });
+    const br = win(t, L1.at - 0.45, L1.at + 0.5, 0.4, 0.5), out = win(t, L1.end, L1.end + 1.3, 0.35, 0.9), see = at(t, 7.45, 8.25), LT = V(K.x - 1.3, K.y + 1.55, K.z + 1.2); x.breathe?.(1 + 2.2 * br); x.spine([-4 * br + 3 * out, 0, 0]).expr({ blink: Math.max(blink(t, L1.at - 0.12, 0.2), blink(t, L1.end + 0.25, 0.26), blink(t, 7.42, 0.2)), smile: 0.35 * at(t, L1.end - 0.4, L1.end + 0.3), brow: 0.30 * see });
     if (t > stop) c.say(x, '旁白'); x.gaze(LT, see).head({ yaw: 0, roll: -5 * win(t, 7.4, 8.4, 0.3) });
     c.focus(e0, 0.10); c.post({ sat: lerp(0.95, 0.82, calm) }); c.light(2, [K.x + 1.3, K.y + 1.6, K.z - 1.6], 0xffb888, 1.6, 0); c.light(1, [e0.x + lerp(0.55, -0.10, see), e0.y + lerp(0.35, -0.12, see), e0.z + lerp(0.55, 0.85, see)], 0xffa870, 0.75 + 0.5 * calm - 0.25 * see, 0);
     // —— 马：趴在老地方，一年比一年圆
@@ -133,7 +133,7 @@ export default {
     const st = c.stress('悟空'), op = 0.18 * at(t, L1.at - 0.5, L1.at - 0.2) + 0.34 * at(t, L1.at - 0.15, L1.at + 0.1) + 0.40 * at(t, L1.at + 0.15, L1.at + 0.5), bl = Math.max(hit(t, L1.end + 0.25, 13), hit(t, L2.at + 0.9, 13), hit(t, L3.at + 0.85, 12), hit(t, L3.end + 0.35, 9)), home = win(t, L3.at + 0.95, L3.end + 0.3, 0.3, 0.35);
     c.fx('fengyan', { pos: V(E.x + 0.02, E.y - 0.13 * near + 0.010 * c.mouth('悟空') - 0.01 * st, E.z + 0.12), dir: [0.45, 0.02, 1], gap: 0.160, r: 0.072, open: Math.max(0, op * (1 - bl) * (1 + 0.10 * st) * (1 - 0.18 * home)), look: [lerp(lerp(0.2, 0.5, at(t, L1.at, L1.at + 0.3)), 0.75, home), lerp(lerp(0.35, 0.05, near), -0.75, home)], k: 0.95 });
     // —— 光：灯笼从下往上照着他和石头；他眼里那点光只够照亮缝口
-    m.lamp(c, 0, lerp(0.55, 0.85, near)); c.light(1, [E.x, E.y - 0.13 * near, E.z + 0.25], 0xff8a4c, 0.05 * op).light(2, [-2.2, 1.6, 1.6], 0x7fa4e0, 0.55); c.key({ dir: [-0.40, 0.50, 0.75], col: 0x9ab4e6, int: 0.95 }); c.light(3, [-0.05, lerp(1.35, 0.85, near), 1.5], LANTERN, 0.85, 0); c.post({ exposure: 1.22 }); c.shadow([0.6, 0.9, 0.4], 2.6); c.focus(m.point('eye'), 0.10);
+    m.lamp(c, 0, lerp(0.55, 0.85, near)); c.light(1, [E.x, E.y - 0.13 * near, E.z + 0.25], 0xff8a4c, 0.05 * op).light(2, [-2.2, 1.6, 1.6], 0x7fa4e0, 0.55); c.key({ dir: [-0.40, 0.50, 0.75], col: 0x9ab4e6, int: 0.95 }); c.light(3, [-0.05, lerp(1.35, 0.85, near), 1.5], LANTERN, 1.1, 0); c.post({ exposure: 1.22 }); if (t < cut + 0.07) c.post({ mblur: 0 }); /* 镜内硬切后头一帧，运动模糊会拿上一个机位去算，整张糊掉 */ c.shadow([0.6, 0.9, 0.4], 2.6); c.focus(m.point('eye'), 0.10);
     c.fx('motes', { pos: [0.2, 1, 1], area: [2.4, 1.6, 1.4], n: 70, colors: [0xffe8c0, 0xb0a890, 0x403830], int: 0.35, size: [0.003, 0.008] });
   },
 
@@ -208,7 +208,7 @@ function bloom(t, c, a, pull, cC) {
   const g = w.point('chest'), hd = w.point('handL'); [[2.0, g, 150], ...J.map((q, i) => [q, [hd, g, w.point('handR')][i], 90])].forEach(([q, p, n], i) => c.fx('emitter', { key: '石屑' + i, pos: p, shape: 'ball', area: 0.10 * S, at: q, over: 0.35, until: q + 0.4, n, dir: [0, 0.4, 0.3], cone: 90, speed: [3, 20], drag: 0.5, life: [0.8, 1.8], size: [0.25, 1.0], colors: [0xa8a48c, 0x8c8470, 0x6f8458], sprite: 'flake', add: 0, lit: 1, grav: 30 }));
   const N = NEAR(pm, S), far = at(t, pull - 0.12, cC + 0.02, 'in3'); const N0 = { ...N, l: [N.l[0], N.l[1] - 0.42 * S, N.l[2]] };
   cv(c, mixCam(mixCam(N0, N, at(t, a - 0.02, a + 0.42, 'out3')), { p: [-150, 90, 1250], l: [LP.x, LP.y - 10, LP.z], fov: 44 }, far)); c.clip(4, 4500); c.fog({ dens: 0.00045 }); c.shadow(pm.clone().add(V(0, 20, 0)), 95); c.key({ dir: [-0.78, 0.52, 0.34], col: 0xf4e6dc, int: lerp(1.4, 4.4, open) }); c.fill({ dir: [0.6, 0.3, 0.7], col: 0x4f86c8, int: 0.7 }); c.hemi({ int: lerp(0.4, 0.6, open) });
-  const e = w.point('eye'); c.light(1, [e.x - 14, e.y + 6, e.z + 32], 0xffc090, 6000 * (0.4 + 0.6 * up), 130); c.fx('galaxy', { dir: [0.10, 0.16, -1], size: 1.25, axis: [0.42, 0.88, 0.14], int: 0.05 + 0.24 * open, halo: 0.2 }); c.rays(LP, 0.09 + 0.04 * open, [1, 0.45, 0.18], 0.95, 1.3); c.post({ mblur: 0.7 });
+  const e = w.point('eye'); c.light(1, [e.x - 14, e.y + 6, e.z + 32], 0xffc090, 6000 * (0.4 + 0.6 * up), 130); c.fx('galaxy', { dir: [0.10, 0.16, -1], size: 1.25, axis: [0.42, 0.88, 0.14], int: 0.015 + 0.15 * open, halo: 0.2 }); c.rays(LP, 0.09 + 0.04 * open, [1, 0.45, 0.18], 0.95, 1.3); c.post({ mblur: 0.7 });
 }
 
 /** 8-4 丙：全片最大、最满的一格 */
@@ -223,8 +223,8 @@ function full(t, c, a, cut, end) {
 /** 8-4 丁：x = 进东海以来的秒数。金线抽走，海晃一晃，自己圆住 */
 export const HAI = { pull: 0.12, round: 0.98 };
 function sea(x, c, dur) {
-  const sp = at(x, 0.05, 1.15, 'in') * 1.45, PT = (q) => { q = clamp(q, 0, 1); const a = (1 - q) ** 2, b = 2 * q * (1 - q), d = q * q; return [90 * b + 640 * d, -95 * a + 320 * b + 330 * d, 60 * d]; }, wb = x > 0.22 ? Math.exp(-(x - 0.22) * 3.0) * Math.min(1, (x - 0.22) * 7) : 0;
-  c.set('longgong', { pillar: 1 - at(x, 0.05, 0.42), jig: 0.13 * wb * Math.cos((x - 0.22) * 11), wave: 1 + 1.8 * wb, lance: x > 0.08 ? { a: PT(sp - 0.38), b: PT(sp), w: 1.7, k: 1.7, halo: 6, fade: [0.7, 0], tip: 2.5, speed: 6 } : null });
+  const sp = at(x, 0.05, 0.85, 'in') * 1.45, PT = (q) => { q = clamp(q, 0, 1); const a = (1 - q) ** 2, b = 2 * q * (1 - q), d = q * q; return [4 * b + 640 * d * q, -95 * a + 440 * b + 330 * d, 60 * d]; }, wb = x > 0.22 ? Math.exp(-(x - 0.22) * 2.6) * Math.min(1, (x - 0.22) * 7) : 0;
+  c.set('longgong', { pillar: 1 - at(x, 0.05, 0.34), jig: 0.34 * wb * Math.cos((x - 0.22) * 11), wave: 1 + 1.8 * wb, lance: x > 0.08 ? { a: PT(sp - 0.38), b: PT(sp), w: 1.7, k: 1.7, halo: 6, fade: [0.7, 0.10], tip: 2.5, speed: 6 } : null });
   const inn = 1 - at(x, -0.05, 0.28, 'out3'), go = at(x, dur - 0.22, dur + 0.02, 'in3'); cv(c, { p: [52, 118, 360], l: [22 - 260 * inn + 330 * go, 86 + 60 * go, 0], fov: 37 }); c.clip(0.5, 6000); c.post({ mblur: 0.7 });
   const top = 100 * (1 + 0.05 * wb * Math.cos((x - 0.22) * 11)), lw = c.actor('longwang').at(-22, top * 0.95, 24).scale(40).face(28).trail({ len: 3.4 }).mood('吃惊', 1 - at(x, 0.7, 0.95)).mood('松快', at(x, 0.7, 0.95)).lean([0, 0, 9 * wb * Math.sin((x - 0.2) * 11)]).crown({ tilt: 16 * wb, lift: 0.05 * wb }).press(1).wave(x * 1.5, at(x, 0.72, 0.95)); lw.gaze([420, 220, 420], at(x, 0.4, 0.8));
   c.shadow([-20, 112, 24], 42); c.light(0, [6, 132, 88], 0xbfe8f0, 11000);

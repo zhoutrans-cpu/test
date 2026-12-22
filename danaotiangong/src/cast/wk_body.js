@@ -58,6 +58,7 @@ const furM = (geo, share, mu, len, dens, clump) => K.furOn(geo, { color: new THR
 const HAIR_V = `${BONE}uniform vec3 uLag[7]; uniform float uLimp; varying vec3 vHt; ${ZONE}
 vec3 lagAt(vec3 p){ if(wTail(p)>.5) return uLag[6]; float l=step(0.,p.x); if(abs(p.x)>.27) return mix(uLag[2],uLag[1],l); if(p.y<.52) return mix(uLag[4],uLag[3],l); return mix(uLag[5],uLag[0],smoothstep(.68,.95,p.y)); }
 /* 推梢：q 静止姿态下的点，t 毛流，o 朝外，L 毛长，v 根梢，k 软硬。返回位移 */
+float gUp=0.; /* 毛流有几分是逆着重力的（倒挂时近 1），HAIR_VERT 拿它收短 */
 vec3 sway(vec3 p, vec3 t, vec3 o, vec3 wp0, float L, float v, float k){
   mat3 M=mat3(modelMatrix);
 #ifdef USE_SKINNING
@@ -65,18 +66,18 @@ vec3 sway(vec3 p, vec3 t, vec3 o, vec3 wp0, float L, float v, float k){
 #endif
   float sc=max(length(M[0]),1e-3); vec3 gr=(vec3(0.,-1.,0.)*M)/sc; float gt=dot(gr,t);
   vec3 W=lagAt(p)*9.; float g0=vnoise(wp0*2.6+vec3(uTime*1.1,0.,uTime*.7)), g1=vnoise(wp0*11.+vec3(uTime*2.3,uTime*.6,uTime*1.9)), g2=vnoise(wp0*11.+vec3(uTime*1.7+9.,uTime*.9,uTime*2.1+4.)); W+=uWind.xyz*uWind.w*(.45+.55*uWind.w)*(.06+.8*g0*g0)+vec3(g1-.5,(g2-.5)*.6+.08,g1-g2)*uWind.w*.26;
-  float up=max(0.,-gt)*(1.-.93*wTail(p)); if(wTail(p)>.5) k*=.62; vec3 d=(W*M)/sc*k+(gr-t*gt)*.42*k+((gr-t)*.95*up*up+o*.65*up)*k; float ind=dot(d,o); d-=o*min(ind,0.)*.92; d/=1.+length(d)*mix(.75,.12,up); return d; }`;
+  float up=max(0.,-gt)*(1.-.93*wTail(p)); gUp=up; if(wTail(p)>.5) k*=.62; vec3 d=(W*M)/sc*k+(gr-t*gt)*.42*k+((gr-t)*.95*up*up+o*.65*up)*k; float ind=dot(d,o); d-=o*min(ind,0.)*.92; d/=1.+length(d)*mix(.75,.12,up); return d; }`;
 const HAIR_VERT = `vec2 oq=bk.zw*2.-1.; vec3 ht=vec3(oq,1.-abs(oq.x)-abs(oq.y)); if(ht.z<0.) ht.xy=(1.-abs(ht.yx))*vec2(ht.x<0.?-1.:1.,ht.y<0.?-1.:1.); ht=normalize(ht+1e-5);
-  float v=uv.y, L=floor(uv.x/16.)*.02+.012, k=uLimp*(.35+.65*smoothstep(.02,.15,L))*(.8+.4*bk.y); vec3 d=sway(p,ht,n,wp0,L,v,k); float e=v*v*(1.4-.4*v), l2=dot(d,d); p+=L*e*(d-ht*min(l2*.5,.45)); { /* 倒挂时腰侧的短绺会折成一截一截的白屑，让它们缩回绒里 */ float fk=smoothstep(.15,.7,dot(d,-ht))*(1.-smoothstep(.94,1.02,p.y))*step(.66,p.y)*step(abs(p.x),.2)*smoothstep(-.06,.0,p.z)*(1.-wTail(p)); p-=(ht*L*v*.8+n*.012)*fk; } ht=normalize(ht+d*1.5*v); n=normalize(n-ht*dot(n,ht)*.8+1e-4);
+  float v=uv.y, L=floor(uv.x/16.)*.02+.012, k=uLimp*(.35+.65*smoothstep(.02,.15,L))*(.8+.4*bk.y); vec3 d=sway(p,ht,n,wp0,L,v,k); float e=v*v*(1.4-.4*v), l2=dot(d,d), sh=.58*gUp; p-=ht*L*v*sh; L*=1.-sh; /* 整绺倒过来垂会盖住下巴，像一挂白胡子：倒挂时只留四成长 */ p+=L*e*(d-ht*min(l2*.5,.45)); { /* 倒挂时腰侧的短绺会折成一截一截的白屑，让它们缩回绒里 */ float fk=smoothstep(.15,.7,dot(d,-ht))*(1.-smoothstep(.94,1.02,p.y))*step(.66,p.y)*step(abs(p.x),.2)*smoothstep(-.06,.0,p.z)*(1.-wTail(p)); p-=(ht*L*v*.8+n*.012)*fk; } ht=normalize(ht+d*1.5*v); n=normalize(n-ht*dot(n,ht)*.8+1e-4);
 #ifdef USE_SKINNING
   { mat4 fb=getBoneMatrix(skinIndex.x)*skinWeight.x+getBoneMatrix(skinIndex.y)*skinWeight.y+getBoneMatrix(skinIndex.z)*skinWeight.z+getBoneMatrix(skinIndex.w)*skinWeight.w; ht=mat3(fb)*ht; }
 #endif
   vHt=toWorldN(ht);`;
 const HAIR_SURF = `float q=fract(uv.x), id0=floor(uv.x), v=uv.y, ed=min(q,1.-q), fw=1.-smoothstep(.1,.45,fwidth(uv.x));
   float sd=vnoise2(vec2(q*8.+id0*9.,v*1.2+id0*7.))*.7+vnoise2(vec2(q*21.+3.+id0*5.,v*1.6))*.3; if(sd<smoothstep(.3,1.,v)*.62*fw+(1.-smoothstep(0.,.16,ed))*v*.45*fw) discard;
-  float belly=smoothstep(.02,.1,p.z)*(1.-smoothstep(.06,.12,abs(p.x)))*smoothstep(.6,.7,p.y); vec3 c=mao(p,v*1.05,belly*.8,bk.y); c*=.78+.44*bk.y; float st=vnoise2(vec2(q*17.+id0*3.,v*2.)); c*=mix(1.,.66+.62*st,.8*fw); c*=mix(.45,1.,bk.x);
+  float belly=smoothstep(.02,.1,p.z)*(1.-smoothstep(.06,.12,abs(p.x)))*smoothstep(.6,.7,p.y); vec3 c=mao(p,v*.85,belly*.62,bk.y); c*=.78+.44*bk.y; float st=vnoise2(vec2(q*17.+id0*3.,v*2.)); c*=mix(1.,.66+.62*st,.8*fw); c*=mix(.45,1.,bk.x);
   vec3 T=normalize(vHt+1e-5), V=normalize(cameraPosition-wp), H=normalize(V+uKeyDir+1e-4); float tl=dot(T,uKeyDir), th=dot(T,H)+(st-.5)*.24; c*=.72+.42*sqrt(max(0.,1.-tl*tl)); c+=.4*(c+.02)*pow(max(0.,1.-th*th),22.)*smoothstep(.05,.45,v)*(1.-.4*v);
-  s.col=c; s.rough=.74; s.ao=mix(.4,1.,bk.x); s.sss=c*vec3(.75,.5,.28)*smoothstep(.1,.8,v); s.rim=.8*bk.x*(.35+.65*v); bk=vec4(bk.x,.5,0.,0.); bodyState(s,p,wp,n,bk,v);`;
+  s.col=c; s.rough=.74; s.ao=mix(.4,1.,bk.x); s.sss=c*vec3(.5,.3,.14)*smoothstep(.1,.8,v); s.rim=.45*bk.x*(.35+.65*v); bk=vec4(bk.x,.5,0.,0.); bodyState(s,p,wp,n,bk,v);`;
 const hairM = (share, mu, lag) => mat({ color: 0xffffff, roughness: 0.74, side: THREE.DoubleSide, bake: true, sss: 0x4a2408, uniforms: { ...share, ...mu, uLag: lag, uLimp: F(1) }, vdecl: HAIR_V, vert: HAIR_VERT, decl: `${K.STATE}${ZONE}${MAO}varying vec3 vHt;`, surf: HAIR_SURF });
 
 // —————————————————————————————— 藤叶。m1：0 叶 1 藤草；m2：每片叶的枯荣（小 = 新绿，中 = 老绿，大 = 枯黄）
@@ -134,19 +135,31 @@ const HAND = [18, 16, 14, 30, 26, 38, 32, 3], APE = { // d 叠加：lean 俯 spi
   shoulder: { S: 90, tail: { lift: 24, curl: 150, side: 26 } }, lean_staff: { S: 90 }, lookout: { S: 90 }, spell: { S: 90, tail: { lift: 34, curl: 150, side: 22 } },
 };
 export function shenPose(w) {
-  const base = { pose: w.pose, seq: w.seq, tail: w.tail, reset: w.reset }, B = {}, h = INDEX.head, t0 = v3(), LL = w.LL; let flick = 0;
+  const base = { pose: w.pose, seq: w.seq, tail: w.tail, reset: w.reset }, B = {}, h = INDEX.head, t0 = v3(), LL = w.LL, over = { L: 0, R: 0 }; let flick = 0, hL = 0, hS = 0;
   for (const [n, o] of Object.entries(APE)) {
     base.reset.call(w); w.alive(0); base.pose.call(w, n); w.resolve(); for (let j = 0; j < 3; j++) t0[j] = w.pos[h][j];
     for (const s of ['armL', 'armR']) if (o[s]) base.pose.call(w, { [s]: o[s] }); if (o.tail) base.tail.call(w, o.tail);
     const Sx = w.S; if (o.lean !== undefined) { Sx[CH.lean] += o.lean; Sx[CH.spine] += o.spine; Sx[CH.head] -= o.lean + o.spine; Sx[CH.legLp + 2] += o.legs; Sx[CH.legRp + 2] += o.legs; }
     if (o.lean !== undefined) for (let i = 0; i < 4; i++) { w.dirty = true; w.resolve(); Sx[CH.hips + 1] += (t0[1] + o.y - w.pos[h][1]) / LL; Sx[CH.hips + 2] += (t0[2] + 0.008 - w.pos[h][2]) / LL; }
-    const m = new w.S.constructor(Sx.length); for (let i = 0; i < Sx.length; i++) if (i < CH.expr) m[i] = 1; B[n] = { v: w.S.slice(), m, S: o.S };
+    const m = new w.S.constructor(Sx.length); for (let i = 0; i < Sx.length; i++) if (i < CH.expr) m[i] = 1; B[n] = { v: w.S.slice(), m, S: o.S, lean: o.lean || 0, spine: o.spine || 0 };
   }
   const own = (p) => (typeof p === 'string' && B[p]) || p;
-  w.pose = function (p, k = 1) { const c = own(p); if (c !== p) flick += (c.S - flick) * clamp(k); else if (k > 0 && (typeof p === 'string' || p.base)) flick *= 1 - clamp(k); return base.pose.call(w, c, k); };
-  w.seq = function (t, keys, o) { return base.seq.call(w, t, keys.map((x) => { const c = own(x[1]); return c === x[1] ? x : [x[0], c, ...x.slice(2)]; }), o); };
+  // 导演写的手臂方向是按“胸口没弓”量的（胸口坐标）；背一弓，那套方向就跟着往下栽十来度，手会够不着、贴到镜头上。
+  // 所以记着这会儿胸口多弓了几度（hL、hS），解手臂时把导演写的 p、肘向、指向、掌向先转回去；姿势自带的手臂不转
+  const fade = (k) => { hL *= 1 - k; hS *= 1 - k; }, ovr = (s, k) => { for (const c of s === 'LR' || s === 'both' ? 'LR' : s) over[c] += (1 - over[c]) * clamp(k); }, bend = (p, k) => {
+    const q = clamp(k), c = own(p); if (c !== p) { hL += (c.lean - hL) * q; hS += (c.spine - hS) * q; over.L *= 1 - q; over.R *= 1 - q; return; }
+    if (typeof p === 'string' || p.base) { fade(q); over.L *= 1 - q; over.R *= 1 - q; return; } if (p.lean) hL *= 1 - q; if (p.spine) hS *= 1 - q; if (p.armL) ovr('L', q); if (p.armR) ovr('R', q); };
+  const arm0 = w.arm, solve0 = w.solveArm, keep = new Float64Array(8);
+  w.arm = function (s, o, k = 1) { if (s !== 'LR' && s !== 'both' && (o.p || o.fingers || o.pole)) ovr(s, k); return arm0.call(w, s, o, k); };
+  w.solveArm = function (s, ...x) {
+    const Sx = w.S, a = 'arm' + s, g = -(hL + hS) * over[s] * (1 - clamp(Sx[CH[a + 'root']])) * D2R; if (Math.abs(g) < 1e-3) return solve0.call(w, s, ...x); const at = [CH[a + 'p'], CH[a + 'pole'], CH[a + 'fing'], CH[a + 'palm']]; let n = 0;
+    for (const i of at) { const y = Sx[i + 1], z = Sx[i + 2], gg = i === at[0] ? g * (1 - clamp(Sx[CH[a + 'hd']])) : g, c = Math.cos(gg), q = Math.sin(gg); keep[n++] = y; keep[n++] = z; Sx[i + 1] = y * c - z * q; Sx[i + 2] = y * q + z * c; }
+    solve0.call(w, s, ...x); n = 0; for (const i of at) { Sx[i + 1] = keep[n++]; Sx[i + 2] = keep[n++]; }
+  };
+  w.pose = function (p, k = 1) { bend(p, k); const c = own(p); if (c !== p) flick += (c.S - flick) * clamp(k); else if (k > 0 && (typeof p === 'string' || p.base)) flick *= 1 - clamp(k); return base.pose.call(w, c, k); };
+  w.seq = function (t, keys, o) { const on = keys.filter((x) => t >= x[0]).pop() || keys[0]; if (on) bend(on[1], o?.k ?? 1); return base.seq.call(w, t, keys.map((x) => { const c = own(x[1]); return c === x[1] ? x : [x[0], c, ...x.slice(2)]; }), o); };
   w.tail = function (o, k = 1) { if (o.curl !== undefined) flick *= 1 - clamp(k); return base.tail.call(w, o, k); };
-  w.reset = function () { base.reset.call(w); w.S.set(B.stand.v); w.dirty = true; flick = B.stand.S; return w; };
+  w.reset = function () { base.reset.call(w); w.S.set(B.stand.v); w.dirty = true; flick = B.stand.S; hL = B.stand.lean; hS = B.stand.spine; over.L = over.R = 0; return w; };
   // 尾巴的 S：引擎的尾形只有一道弯，这里把后半截往反方向翻回去。导演自己写了 tail({curl}) 就照他的
   const ts = w.strands.tail, f0 = ts.follow, ax = new THREE.Vector3(), d = new THREE.Vector3(), c = [0, 0, 0], q = [0, 0, 0];
   ts.follow = function () {

@@ -19,16 +19,17 @@ import { INDEX } from '../lib/skeleton.js';
 import { clamp, smooth } from '../lib/util.js';
 import { v3, qt, vsub, vadd, vset, qmul, qaxis, qrot, qeul, D2R } from '../engine/ik.js';
 import bytes from '../assets/mesh/wukong.bin';
-import headBytes from '../assets/mesh/wukong_head.bin';
+import { FACE_D, MOODS_D } from './wk_d.js';
 import * as K from './kit.js';
 import { gear } from './wukong_gear.js';
 import { bigHead } from './bighead.js';
+import { shen, shenDress, shenSkills, shenPose } from './wk_body.js';
 
 /** 头的比例：雕刻是 5.2 头身，上戏时放大到这个倍数，表情在小画面里才看得清（见 bighead.js） */
 const HEAD_K = +(globalThis.__HEADK ?? 1.13);
 export const FACE = ['head', 'ear', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue', 'browL', 'browR', 'lockM', 'f_head'];
 export const BARE = [...FACE, 'trunk', 'hand', 'foot', 'tail', 'nail', 'tuft', 'f_trunk', 'f_hand', 'f_tail'];
-export const MOODS = {
+const MOODS0 = {
   平静: { smile: 0.25, lid: 0.06 }, 得意: { smile: 0.95, squint: 0.1, crescent: 0.32, brow: 0.35, L: { brow: 0.7, smile: 0.3 } }, 坏笑: { smile: 0.55, squint: 0.3, crescent: 0.2, brow: -0.35, R: { smile: -0.3 }, L: { smile: 0.75, brow: 1.1 } }, 大笑: { smile: 1.15, open: 0.85, crescent: 1, lid: 0.12, brow: 1.1 },
   憋笑: { smile: 0.8, squint: 0.25, crescent: 0.62, brow: 1.1, innerUp: 6, pucker: 0.75, mouthY: 0.35, open: -0.03, L: { smile: 0.3 }, R: { smile: 0.3 } }, 愣: { brow: 0.9, wide: 0.7, open: 0.2, smile: -0.7, pucker: 0.6 }, 疑惑: { brow: 0.1, browIn: 0.3, squint: 0.2, smile: -0.2, L: { brow: 1.3, lid: -0.08 }, R: { brow: -0.6, lid: 0.12 } }, 馋: { brow: 0.7, wide: 0.45, smile: 0.7, open: 0.2 },
   心疼: { brow: 0.9, browIn: 0.9, innerUp: 26, lidSlant: 11, lid: 0.12, smile: -1.1, squint: 0.12 }, 强笑: { brow: 0.8, browIn: 0.7, innerUp: 14, lidSlant: 6, smile: 0.8, lid: 0.1, open: 0.06 }, 怒: { brow: -1.25, browIn: 0.15, innerUp: -5, lidSlant: -7, squint: 0.35, smile: -1.4 }, 困: { lid: 0.55, brow: 0.45, smile: 0.1 }, 笑眼: { smile: 0.9, crescent: 0.88, brow: 0.7 }, 睡: { lid: 0.92, crescent: 0.45, brow: 0.2, smile: 0.35, blink: false },
@@ -63,9 +64,10 @@ const EDGE = 'float hm=heartMask((p-uFace.xyz)/uFace.w); s.a*=smoothstep(.05,.75
 export const HEAD_PARTS = ['head', 'ear', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue', 'browL', 'browR', 'lockM', 'tuft', 'p_head'];
 const HEAD_BONES = ['jaw', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'browL', 'browR', 'mouthL', 'mouthR'];
 /** tw（可选）：{ head: 另一份只含头部部件的网格, skin: 皮毛颜色, eye: 眼睛参数, lid: 眼睑颜色, brow / tuft: 须发参数, headFur / tuftFur: [毛长, 密度, 其他]（tuftFur 给头顶那撮毛也长上壳层毛，芯的 m1 要是 1）, moods, face } */
-export function wukongDef(stage, tw = {}) {
-  const d0 = decodeMesh(bytes), d = { ...d0, geos: { ...d0.geos }, joints: { ...d0.joints }, meta: { ...d0.meta } }, own = !tw.head; { // 解码结果是全片共用的：各拿一份表，换头、放大才不会串到第二个悟空身上
-    const h = decodeMesh(tw.head || headBytes); if (own) d.geos.p_tuft = h.geos.p_tuft; for (const k of HEAD_PARTS) if (h.geos[k]) d.geos[k] = h.geos[k]; for (const b of HEAD_BONES) if (h.joints[b]) d.joints[b] = h.joints[b]; for (const k of ['eyeR', 'HD', 'HC', 'ear', 'cheek', 'lidArc']) if (h.meta[k] !== undefined) d.meta[k] = h.meta[k]; }
+export const MOODS = { ...MOODS0, ...MOODS_D }; // 正片用的神态表在 wk_d.js；上面那张只给没有自带神态表的备选头垫底
+export function wukongDef(stage, tw = FACE_D) {
+  const d0 = decodeMesh(bytes), d = { ...d0, geos: { ...d0.geos }, joints: { ...d0.joints }, meta: { ...d0.meta } }, own = false; { // 解码结果是全片共用的：各拿一份表，换头、放大才不会串到第二个悟空身上
+    const h = decodeMesh(tw.head || FACE_D.head); if (own) d.geos.p_tuft = h.geos.p_tuft; for (const k of HEAD_PARTS) if (h.geos[k]) d.geos[k] = h.geos[k]; for (const b of HEAD_BONES) if (h.joints[b]) d.joints[b] = h.joints[b]; for (const k of ['eyeR', 'HD', 'HC', 'ear', 'cheek', 'lidArc']) if (h.meta[k] !== undefined) d.meta[k] = h.meta[k]; }
   const { meta, joints: J } = d, G0 = d.geos, H = 1.5, o = { color: 0xa8641f, pale: 0xd6a55e, skin: 0xdc8058, blush: 0xb8361c, cheekC: 0x8a5a30, chestP: [0, 0.98, 0.1], cheekP: [-0.055, meta.HC[1] - 0.058, 0.09], ...(own ? { heart: true, face: [...meta.HC, meta.HD], skin: 0xdf8a56, blush: 0xb0200a } : {}), ...tw.skin };
   const body = K.bodyMat(o), lid = K.lidMat({ ...o, color: 0xb2482c, line: 0x140604, ...tw.lid }), eye = K.eyeMat({ iris: 0xe8920f, r: 0.72, pupil: 0.3, sclera: 0xd6bd9c, ...tw.eye }); eye.clearcoat = 0.45; const bone = K.mouthMat(0xeadfc6), nail = K.jadeMat({ color: 0x9a5a40, rough: 0.35, sss: 0x501a0c });
   const hand = rebind(G0.hand, meta), nailG = rebind(G0.nail, meta), ear = rebind(G0.ear, meta, true), pHand = rebind(G0.p_hand, meta);
@@ -79,11 +81,12 @@ export function wukongDef(stage, tw = {}) {
   const brow = K.hairMat({ color: 0x2c1006, tip: 0x8a4a18, gloss: 0.6, streak: 24, fray: 0.55, sss: 0x3a1c06, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP, cheekC: o.cheekC, ...tw.brow }); mats.tuft = mats.lockM = K.hairMat({ color: 0x8a4c14, tip: 0xffc468, gloss: 0.7, streak: 24, fray: 0.8, sss: 0x7a3c0a, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP, cheekC: o.cheekC, ...tw.tuft }); mats.browL = mats.browR = brow;
   for (const k in cut) { geos[k] = pick(G0.trunk, cut[k]); mats[k] = body; const q = pick(f.f_trunk.geometry, cut[k]), m = new THREE.SkinnedMesh(q, f.f_trunk.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos['f_' + k] = m; }
   const def = {
-    name: 'wukong', joints: J, meta, height: H, headH: meta.HD, geos, mats, moods: tw.moods ? { ...MOODS, ...tw.moods } : MOODS, defaultLook: 'bare', looks: { bare: BARE },
+    name: 'wukong', joints: J, meta, height: H, headH: meta.HD, geos, mats, moods: { ...MOODS0, ...tw.moods }, defaultLook: 'bare', looks: { bare: BARE },
     strands: { tail: { bones: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => 'tail' + i), stiff: [26, 10] } },
     sockets: { chestP: { bone: 'chest', pos: [0, 0.98, 0.17] }, cheekR: { bone: 'head', pos: [-0.06, meta.HC[1] - 0.06, 0.1] }, earR: { bone: 'head', pos: [-meta.ear[0] - 0.004, meta.ear[1] - 0.012, meta.ear[2] - 0.012] }, earL: { bone: 'head', pos: [meta.ear[0] + 0.004, meta.ear[1] - 0.012, meta.ear[2] - 0.012] }, nose: { bone: 'head', pos: [0, meta.HC[1] - 0.026, 0.145] }, mouth: { bone: 'head', pos: [0, meta.HC[1] - 0.079, 0.13] }, palmL: { bone: 'handL', pos: palmAt(J, 1) }, palmR: { bone: 'handR', pos: palmAt(J, -1) } },
     face: { lidClose: 62, lidCloseD: 10, brow: 15, jaw: 24, ...tw.face }, body: { hips: 0.066, spine: 0.06, chest: 0.075, head: 0.082, arm: 0.032, fore: 0.026, leg: 0.046, shin: 0.032 },
   };
+  if (tw.shen !== false) shen(def, { o, body }); // 身上的皮、毛、手脚换成 wk_body.js 那一套（换不换头都换）；要旧身体就给 tw.shen = false
   tw.patch?.(def, { o, body }); return def; // 换头版可在 patch 里换部件与材质
 }
 const palmAt = (J, m) => { const a = J.foreL, b = J.handL, d = [b[0] - a[0], b[1] - a[1], 0], l = Math.hypot(d[0], d[1]); d[0] /= l; d[1] /= l; return [m * (b[0] + d[0] * 0.055 + d[1] * 0.024), b[1] + d[1] * 0.055 - d[0] * 0.024, b[2]]; };
@@ -147,7 +150,7 @@ export function wukongSkills(w) {
 }
 
 /** 只有真身、不带披挂（试戏与检查身体用） */
-defineActor('wukongBare', (stage) => { const w = wukongSkills(new Actor(stage, wukongDef(stage))); w.reset(); return w; });
+defineActor('wukongBare', (stage) => { const w = FACE_D.rig(shenPose(shenSkills(wukongSkills(new Actor(stage, wukongDef(stage)))))); w.reset(); return w; });
 /** 真身加披挂。tw 见 wukongDef */
 /** 弯眼：整片转动下睑只会把它端平，拱不起来。这里给下睑加三个形变目标，睑缘中段往上拱成“∩”，两角不动，越往下带得越少（底边不露缝） */
 function lidArc(def) {
@@ -169,11 +172,12 @@ function lidArc(def) {
   }
 }
 const tent = (I, k) => { const x = clamp(k) * 3; for (let i = 0; i < 3; i++) I[i] = Math.max(0, 1 - Math.abs(x - i - 1)); };
-export function makeWukong(stage, tw = {}) {
+export function makeWukong(stage, tw = FACE_D) {
   const a = wukongDef(stage, tw), def = { ...a }; let g = {}; try { g = gear(stage, { J: a.joints, body: a.mats.head, H: a.height, HD: a.headH, def: a }) || {}; } catch (e) { console.error('悟空的披挂没装上：', e); }
   for (const k of ['geos', 'mats', 'parts', 'strands', 'cloths', 'props', 'sockets', 'looks', 'moods', 'body', 'face']) if (g[k]) def[k] = { ...a[k], ...g[k] };
   if (def.geos.f_tuft) def.looks = Object.fromEntries(Object.entries(def.looks).map(([k, l]) => [k, l.includes('tuft') ? [...l, 'f_tuft'] : l])); // 头顶那撮毛的壳层毛：跟着 tuft 一起出入
-  const grow = bigHead(def, tw.headK ?? HEAD_K, EXTRA.slice(0, 2).map((b) => XI[b])); lidArc(def); const w = grow(wukongSkills(new Actor(stage, def))); for (const [k, q] of [['lidDL', 0.01], ['lidDR', 0.02]]) { const o = w.parts[k]; if (o?.morphTargetInfluences) { o.userData.lod = false; o.renderOrder = q; } } // 引擎会把远处的四片眼皮并成一件、换成减面网格，那两条路都不带形变；次序错开就单独画
-  def.mats.head.userData.u.uFace.value.set(...def.meta.HC, def.meta.HD); g.setup?.(w); w.reset(); return w;
+  if (def.shen) shenDress(def);
+  const grow = bigHead(def, tw.headK ?? HEAD_K, EXTRA.slice(0, 2).map((b) => XI[b])); lidArc(def); const w = grow(wukongSkills(new Actor(stage, def))); if (def.shen) shenSkills(w); for (const [k, q] of [['lidDL', 0.01], ['lidDR', 0.02]]) { const o = w.parts[k]; if (o?.morphTargetInfluences) { o.userData.lod = false; o.renderOrder = q; } } // 引擎会把远处的四片眼皮并成一件、换成减面网格，那两条路都不带形变；次序错开就单独画
+  def.mats.head.userData.u.uFace.value.set(...def.meta.HC, def.meta.HD); g.setup?.(w); if (def.shen) shenPose(w); tw.rig?.(w); w.reset(); return w;
 }
 defineActor('wukong', (stage) => makeWukong(stage));

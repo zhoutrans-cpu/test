@@ -13,47 +13,86 @@
 </style>
 </head>
 <body class="is-title">
+<!-- 毛笔的毛边与飞白：先把轮廓揉毛，再顺着笔势抽掉几丝墨 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="ink" x="-4%" y="-2%" width="108%" height="104%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".021" numOctaves="4" seed="8" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="13" xChannelSelector="R" yChannelSelector="G" result="e"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".003 .055" numOctaves="4" seed="21" result="s"/>
+    <feColorMatrix in="s" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -7 0 0 0 3.6" result="hair"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".0042" numOctaves="2" seed="13" result="w"/>
+    <feColorMatrix in="w" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 -9 0 0 6.0" result="wet"/>
+    <feMerge result="dry"><feMergeNode in="hair"/><feMergeNode in="wet"/></feMerge>
+    <feComposite in="e" in2="dry" operator="in" result="worn"/>
+    <feComponentTransfer in="e" result="base"><feFuncA type="linear" slope=".3"/></feComponentTransfer>
+    <feMerge><feMergeNode in="base"/><feMergeNode in="worn"/></feMerge>
+  </filter>
+  <filter id="rough" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="4" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="700" y1="0" x2="250" y2="3080"><stop offset="0" stop-color="#fffaf0"/><stop offset=".42" stop-color="#f6e6c4"/><stop offset=".78" stop-color="#e8c988"/><stop offset="1" stop-color="#d5a756"/></linearGradient>
+</defs></svg>
+
 <div id="film">
-  <canvas id="view" aria-label="动画画面"></canvas>
-  <div id="card" aria-hidden="true"></div>
+  <canvas id="view" role="img" aria-label="动画画面"></canvas>
+  <div id="card" aria-hidden="true"><span></span><i></i><b></b></div>
+  <div id="wait" role="status" aria-label=""><i></i><i></i><i></i><i></i><i></i></div>
 </div>
-<div id="sub" role="status" aria-live="off"></div>
+<div id="sub"></div>
 
 <main id="title">
-  <h1><span class="pre">太空西游记之</span><span class="big">大闹天宫</span></h1>
+  <h1 aria-label="太空西游记之大闹天宫">
+    <span class="pre" aria-hidden="true">太空西游记之</span>
+    <svg class="big" viewBox="40 -40 830 3170" aria-hidden="true"><g transform="rotate(-52 450 1540)" class="dry"><g transform="rotate(52 450 1540)" fill="url(#gold)"><path transform="translate(0 -273)" d="<!--字:大-->"/><path transform="translate(0 462)" d="<!--字:闹-->"/><path transform="translate(0 1246)" d="<!--字:天-->"/><path transform="translate(0 2050)" d="<!--字:宫-->"/></g></g></svg>
+  </h1>
   <div class="go">
-    <button id="start" type="button" disabled aria-label="开演">
-      <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="55"/><circle class="arc" cx="60" cy="60" r="55" pathLength="100"/><path class="tri" d="M50 40 L82 60 L50 80 Z"/></svg>
+    <button id="start" type="button" disabled aria-label="备片中">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="56"/><circle class="arc" cx="60" cy="60" r="56" pathLength="100"/><path class="tri" d="M51.5 42 L79 60 L51.5 78 Z"/></svg>
     </button>
-    <p id="load"><b id="loadA">炼石</b><span id="loadB"></span></p>
-    <p class="hint" id="hint"></p>
-    <label class="voice"><input type="checkbox" id="voice0" checked><i></i><span>配音</span></label>
+    <div class="say">
+      <p id="load" role="status"><b id="loadA">炼石</b><span id="loadB"></span></p>
+      <p class="hint"><!--片长-->　建议横屏、戴上耳机</p>
+      <label class="voice"><input type="checkbox" role="switch" id="voice0" checked><i></i><span>配音</span></label>
+    </div>
   </div>
 </main>
 
 <div id="bar" role="toolbar" aria-label="播放控制">
-  <button id="play" type="button" aria-label="播放或暂停"><svg viewBox="0 0 24 24"><path class="i-pause" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/><path class="i-play" d="M8 5l11 7-11 7z"/></svg></button>
-  <div id="track" role="slider" tabindex="0" aria-label="进度" aria-valuemin="0"><div class="rail"></div><div class="done"></div><div class="ticks"></div><div class="knob"></div><output></output></div>
+  <div id="track" role="slider" tabindex="0" aria-label="进度" aria-valuemin="0"><div class="rail"></div><div class="got"></div><div class="done"></div><div class="ticks"></div><div class="knob"></div><output aria-hidden="true"></output></div>
+  <button id="play" type="button" aria-label="暂停" data-tip="空格"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7.4 5.2h2.6v13.6H7.4zM14 5.2h2.6v13.6H14z"/><path class="i-play" d="M8 5l11 7-11 7z"/></svg></button>
   <time id="clock">0:00</time>
-  <button id="vo" type="button" aria-pressed="true" aria-label="配音开关" title="配音 (V)"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm-6 8h1.6a4.4 4.4 0 0 0 8.8 0H18a6 6 0 0 1-5.2 5.95V20h-1.6v-3.05A6 6 0 0 1 6 11z"/><path class="slash" d="M4 4l16 16"/></svg></button>
-  <button id="mute" type="button" aria-pressed="false" aria-label="静音" title="静音 (M)"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="wave" d="M15 8.8a4.5 4.5 0 0 1 0 6.4M17.4 6.4a8 8 0 0 1 0 11.2"/><path class="slash" d="M4 4l16 16"/></svg></button>
-  <button id="open" type="button" aria-expanded="false" aria-label="剧本" title="剧本 (S)"><svg viewBox="0 0 24 24"><path class="ln" d="M6 4h12v16H6zM9 8.5h6M9 12h6M9 15.5h4"/></svg></button>
-  <button id="full" type="button" aria-label="全屏" title="全屏 (F)"><svg viewBox="0 0 24 24"><path class="ln" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button id="vo" type="button" aria-pressed="true" aria-label="配音" data-tip="配音　V"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M12 4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-5.2 0V6.6A2.6 2.6 0 0 1 12 4zM6.6 11.4a5.4 5.4 0 0 0 10.8 0M12 16.8V20"/><path class="slash" d="M4.5 4.5l15 15"/></svg></button>
+  <button id="mute" type="button" aria-pressed="false" aria-label="静音" data-tip="静音　M"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M4.5 9.8v4.4h3L11.8 18V6L7.5 9.8z"/><path class="wave" d="M15 9.2a4 4 0 0 1 0 5.6M17.3 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="slash" d="M4.5 4.5l15 15"/></svg></button>
+  <button id="open" type="button" aria-expanded="false" aria-controls="drawer" aria-label="剧本" data-tip="剧本　S"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M6.5 4.5h11v15h-11zM9.5 8.7h5M9.5 12h5M9.5 15.3h3"/></svg></button>
+  <button id="full" type="button" aria-label="全屏" data-tip="全屏　F"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M4.5 9V4.5H9M19.5 9V4.5H15M4.5 15v4.5H9M19.5 15v4.5H15"/></svg></button>
 </div>
 
 <aside id="drawer" aria-label="剧本" inert>
-  <header><h2>剧本</h2><button id="copy" type="button">复制全文</button><button id="close" type="button" aria-label="关闭"><svg viewBox="0 0 24 24"><path class="ln" d="M5 5l14 14M19 5L5 19"/></svg></button></header>
+  <header><h2>剧本</h2><p>点一句，就从那一句放起</p><button id="close" type="button" aria-label="关闭剧本"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M6 6l12 12M18 6L6 18"/></svg></button></header>
   <div id="script"></div>
 </aside>
 
 <section id="end" aria-label="片尾" inert>
-  <p class="fin">剧终</p>
-  <div id="credits"></div>
+  <div id="roll" tabindex="0" aria-label="职员表"></div>
   <button id="again" type="button">再看一遍</button>
 </section>
-<div id="toast" role="alert"></div>
-<div id="fail" hidden></div>
+<div id="toast" role="status"></div>
+<div id="fail" role="alert" hidden></div>
 <noscript>这部动画需要打开 JavaScript 才能放映。</noscript>
+<script>
+// 正片脚本有十来兆，慢网要等一阵：先一边取一边走进度圈（占前两成），取完直接写进页面运行。
+// 有的框架不许页面自己取文件，双击打开的本地页面也取不了：那就退回普通的 <script src>，只是没有进度。
+window.__dl = function (k) { var a = document.querySelector('#start .arc'); if (a) a.style.strokeDasharray = (k * 20).toFixed(1) + ' 100'; };
+window.__load_app = function (url) {
+  function plain() { if (window.__app) return; var s = document.createElement('script'); s.src = url; s.onerror = function () { var f = document.getElementById('fail'); f.hidden = false; f.innerHTML = '<b>片子没取到</b><p>网络断了一下，刷新页面再试一次。</p>'; }; document.body.appendChild(s); }
+  if (!/^http/.test(location.protocol) || !window.fetch || !window.ReadableStream) return plain();
+  fetch(url).then(function (r) {
+    if (!r.ok || !r.body) throw 0; var all = +r.headers.get('content-length') || 0, zip = r.headers.get('content-encoding'), got = 0, bits = [], rd = r.body.getReader(); if (zip || !all) all = 12.5e6; // 压缩传输时给的是压缩后的大小，按常见体积估
+    return (function next() { return rd.read().then(function (x) { if (x.done) return new Blob(bits).text(); bits.push(x.value); got += x.value.length; __dl(Math.min(1, got / all)); return next(); }); })();
+  }).then(function (t) { var s = document.createElement('script'); s.textContent = t; document.body.appendChild(s); if (!window.__app) plain(); }).catch(plain);
+};
+</script>
 <!--DATA-->
 <!--APP-->
 </body>

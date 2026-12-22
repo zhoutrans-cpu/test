@@ -12,6 +12,7 @@ const S = (u, k = 1, p = 0) => Math.sin((u * k + p) * Math.PI * 2), T2 = Math.PI
 const face = (w, e) => w.expr({ blink: false, ...e });
 const GAIT = { crouch: -0.17, lean: 13, spine: 13, head: -20, wide: 0.05, toe: 20, stride: 1.35, sway: 0.075, roll: 7, armF: [0.18, -0.7, 0.52], armB: [0.26, -0.88, 0.0] };
 // 每个动作的原点：除 hang（原点 = 抓着的树枝）外，都是脚底/屁股底下的地面
+const onTop = (w, u) => w.pose('houBase').hips([S(u) * 0.03, -0.32, -0.03]).pose({ legL: { p: [0.06, 0, 0.05], pole: [0.8, 0, 1], foot: [0, 30] }, legR: { p: [0.06, 0, -0.03], pole: [0.8, 0, 1], foot: [0, 34] } }).tail({ lift: -20, curl: 80, side: S(u) * 30 });
 const CLIPS = {
   sit: { dur: 4, frames: 14, pose: (w, u) => face(w.pose('houSit').lean([6 + S(u), S(u, 1, 0.2) * 3, 0]).head({ yaw: S(u) * 16, roll: S(u, 1, 0.3) * 4 }).tail({ side: 60 + S(u) * 24 }), {}) },
   sit2: { dur: 3.4, frames: 12, pose: (w, u) => face(w.pose('houSit').pose({ legL: { p: [0.2, 0.02, 0.72], pole: [0.5, 0.9, 0.5], foot: [10, 20] }, armR: { p: [0.24, -0.62, -0.18], pole: [0.6, 0, -1], hand: 'relax' }, lean: [-10, -10, 4] }).head({ pitch: -8 + S(u) * 4, yaw: 12 * S(u, 1, 0.3) }), { smile: 0.4 }) },
@@ -30,6 +31,11 @@ const CLIPS = {
   cuddle: { dur: 3.8, frames: 12, pose: (w, u) => w.pose('houSit').hips([0, -0.82, 0.1]).lean([22 + S(u) * 1.2, 0, 0]).pose({ head: [6, 34, 16], armL: { p: [0.1, -0.1, 0.72], pole: [1, -0.3, 0], fingers: [-0.2, 0.7, 0.4], palm: [0, 0, 1], hand: 'palm' }, armR: { p: [0.1, 0.05, 0.7], pole: [1, -0.3, 0], fingers: [-0.2, 0.7, 0.4], palm: [0, 0, 1], hand: 'palm' } }).expr({ blink: 1 }) },
   base: { dur: 0.8, frames: 10, pose: (w, u) => face(w.pose('houBase').hips([S(u) * 0.03, -0.26 + S(u, 2) * 0.012, -0.04]).head({ pitch: 12, roll: S(u) * 5 }), { squint: 0.4, brow: -0.2, smile: -0.2 }) },
   stack: { dur: 0.9, frames: 10, pose: (w, u) => face(w.pose('houBase').hips([S(u) * 0.03, -0.32, -0.03]).pose({ legL: { p: [0.06, 0, 0.05], pole: [0.8, 0, 1], foot: [0, 30] }, legR: { p: [0.06, 0, -0.03], pole: [0.8, 0, 1], foot: [0, 34] } }).head({ pitch: 18 + S(u, 1, 0.3) * 4, yaw: S(u) * 14 }).tail({ lift: -20, curl: 80, side: S(u) * 30 }), { brow: 0.4, wide: 0.3 }) },
+  // 叠在塔上还走神的几位：一只手撑着上面那位，另一只手忙自己的（1-3 用，tower 的 each 里点名）
+  stackItch: { dur: 1.5, frames: 24, pose: (w, u) => face(onTop(w, u).arm('R', { p: [0.26, -0.40 + S(u, 4) * 0.07, 0.10], pole: [1, 0.25, -0.5], fingers: [-0.8, -0.35, 0.1], palm: [-0.9, 0.1, 0], hand: 'claw' }).head({ pitch: 8, yaw: -16, roll: 14 + S(u, 4) * 2 }), { squint: 0.8, smile: 0.5, brow: 0.3 }) },
+  stackYawn: { dur: 3.4, frames: 24, pose: (w, u) => { const k = Math.pow(up1(u), 1.6); face(onTop(w, u).arm('R', { p: [0.10, lerp(-0.75, 0.10, k), lerp(0.25, 0.52, k)], pole: [1, -0.7, 0], fingers: [-0.4, 0.8, 0.2], palm: [0, 0, -1], hand: 'relax' }).head({ pitch: 4 - 24 * k, roll: 6 * k }), { open: 0.05 + 0.95 * k, squint: 0.9 * k, brow: 0.7 * k, lid: 0.45 }); } },
+  stackGaze: { dur: 4, frames: 14, pose: (w, u) => face(onTop(w, u).head({ pitch: -6 + S(u, 2) * 4, yaw: 58 + S(u) * 16, roll: 6 }).arm('R', { p: [0.2, -0.86, 0.2], pole: [0.9, -0.2, -0.6], hand: 'relax' }), { brow: 0.7, wide: 0.4, open: 0.2 }) },
+  stackDown: { dur: 0.7, frames: 10, pose: (w, u) => face(onTop(w, u).head({ pitch: 54 + S(u) * 1.5 }).lean([14, 0, 0]), { brow: 0.9, wide: 1, open: 0.35 }) },
   tumble: { dur: 0.5, frames: 14, pose: (w, u) => { const a = u * T2; face(w.pose({ hips: [0, 0, 0], lean: [10, 0, 0], spine: [-14, 0, 0], head: [-20, 0, 0], armL: { p: [0.5 + 0.2 * Math.sin(a), 0.5 * Math.cos(a), 0.3], pole: [1, 0, -0.4], hand: 'claw' }, armR: { p: [0.5 + 0.2 * Math.cos(a), -0.5 * Math.cos(a), 0.3], pole: [1, 0, -0.4], hand: 'claw' }, legL: { p: [0.2, 0.3 + 0.1 * Math.sin(a), 0.3 * Math.cos(a)], pole: [0.5, 0, 1], foot: [30, 0], air: 1 }, legR: { p: [0.2, 0.3 - 0.1 * Math.sin(a), -0.3 * Math.cos(a)], pole: [0.5, 0, 1], foot: [30, 0], air: 1 } }), { open: 0.8, wide: 1, brow: 0.8 }); } },
   sprawl: { dur: 2.2, frames: 12, pose: (w, u) => face(w.pose({ hips: [0, -0.7, 0], lean: [-82, 0, 0], spine: [10, 0, 4], head: [14, S(u) * 12, 0], armL: { p: [0.6, 0.1, 0.2], pole: [1, 0, -0.4], hand: 'relax' }, armR: { p: [0.5, 0.4, 0.3], pole: [1, 0, -0.4], hand: 'relax' }, legL: { p: [0.2, 0.62 + 0.05 * S(u), 0.75], pole: [0.6, 1, 0.4], foot: [30, 10], air: 1 }, legR: { p: [0.3, 0.42, 0.95], pole: [0.6, 1, 0.4], foot: [20, 10], air: 1 } }), { open: 0.25, brow: 0.5, squint: 0.3 }) },
   flop: { dur: 2.4, frames: 12, pose: (w, u) => face(w.pose({ hips: [0, -0.72, 0], lean: [76, 0, 6], spine: [-10, 0, 0], head: [-30, 14 * S(u), 0], armL: { p: [0.3, -0.05, 0.6], space: 'ground', pole: [1, 0.3, 0], hand: 'relax' }, armR: { p: [0.4, 0.05, 0.3], space: 'ground', pole: [1, 0.3, 0], hand: 'relax' }, legL: { p: [0.2, 0.05, -0.75], pole: [0.6, -0.5, 0.4], foot: [70, 10] }, legR: { p: [0.4, 0.05, -0.55], pole: [0.8, -0.4, 0.4], foot: [70, 10] } }), { squint: 0.4, brow: -0.3 }) },
@@ -77,9 +83,10 @@ defineFx('houqun', (stage) => {
     },
     /**
      * 歪塔（1-3）：pos 塔底中心, yaw 朝向度数, t 秒, k 0..1 晃动幅度, lean -1..1 人为往（塔的）左右压（“左、右、左”用它）, build 0..1 从下往上一层层叠起来, fall 0..1 塌成一堆。
+     * each(i, m, o) 逐只改（m.L 第几层，0 在最底下；o.clip/clip2/mix 换动作），让每只猴走自己的神。
      * 用完读：top/topTilt 塔顶站人的点与 [俯仰,侧] 倾角（悟空 .at(q.top).tilt(...)，塌下去时他也跟着掉）；base/baseYaw 小猴当塔脚的位置；heap 猴堆顶（伸出那条胳膊的地方）
      */
-    tower({ pos = [0, 0, 0], yaw = 0, t = U_t(), k = 0.35, lean = 0, build = 1, fall = 0 }) {
+    tower({ pos = [0, 0, 0], yaw = 0, t = U_t(), k = 0.35, lean = 0, build = 1, fall = 0, each }) {
       const Y = yaw / R2D, sx = (h) => (0.17 * Math.sin(h * 1.9 + 0.6) + k * 0.2 * Math.sin(t * 2.3) * h * h * 0.16 + k * 0.05 * Math.sin(t * 5.1 + h) * h + lean * 0.115 * h * h), sz = (h) => 0.07 * Math.sin(h * 2.3 + 2) + k * 0.05 * Math.sin(t * 1.7 + 1 + h * 0.6) * h, W = (x, y, z) => { const [a, b] = rot(x, z, Y); return [pos[0] + a, pos[1] + y, pos[2] + b]; };
       const side = (h) => Math.atan((sx(h + 0.2) - sx(h - 0.2)) / 0.4) * R2D, fwd = (h) => Math.atan((sz(h + 0.2) - sz(h - 0.2)) / 0.4) * R2D, dirF = Math.sign(sx(TOP) || 1);
       // 每只的落地时刻随高度的平方根推后；落地后弹一下
@@ -88,7 +95,7 @@ defineFx('houqun', (stage) => {
         const h = m.y, bk = clamp(build * (LAY.length + 0.6) - m.L - r01(i, 9) * 0.35); if (bk <= 0) return; const D = drop(h, m.x, m.z, m.px, m.py, m.pz), p = D.p; if (fall <= 0) p[1] += 0.55 * Math.sin(bk * Math.PI) * (m.L ? 1 : 0.2) + (bk < 1 ? -0.3 * (1 - bk) * m.L : 0);
         const g = m.L === 0 ? 'base' : 'stack', o = { pos: W(...p), yaw: yaw + m.yaw, tilt: [0, 0], clip: g, scale: 0.94 + 0.12 * r01(i, 10), rate: 1 };
         if (fall > 0) { const f0 = clamp(D.s * 5); if (!D.landed) { o.clip2 = 'tumble'; o.mix = f0; o.phase2 = t * 2 + r01(i, 15); const w = (m.L ? 1 : 0.2) * ez(D.s); o.tilt = [w * (r01(i, 16) > 0.5 ? 300 : -60), side(h) + w * 50 * (r01(i, 17) - 0.5)]; o.yaw += (m.pyaw - m.yaw) * w * 0.5; } else { o.clip = m.pose; o.clip2 = 'tumble'; o.mix = Math.pow(1 - D.b, 2) * 0.6; o.phase2 = t * 2 + r01(i, 15); o.yaw = yaw + m.pyaw; o.tilt = [0, (r01(i, 18) - 0.5) * 40 * (m.py > 0.1 ? 1 : 0.2)]; } } else { const a = m.yaw / R2D, s = side(h) * 0.9, q = fwd(h) * 0.9; o.tilt = [q * Math.cos(a) + s * Math.sin(a), s * Math.cos(a) - q * Math.sin(a)]; }
-        put(this.n++, o, i);
+        each?.(i, m, o); put(this.n++, o, i);
       });
       const D = drop(TOP, 0, 0, 0.05, 0.12, 0.05); this.top.set(...W(...D.p)); const k2 = 1 - ez(D.s); this.topTilt = [fwd(TOP) * k2 + 70 * ez(D.s), side(TOP) * k2]; this.fallen = D.s;
       const g = drop(0, 0, 0.42, 0.1, 0, 0.5); this.base.set(...W(...g.p)); this.baseYaw = yaw; this.heap.set(...W(0.06, 0.46, 0.08)); return this;

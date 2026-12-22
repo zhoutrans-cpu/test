@@ -1,11 +1,11 @@
 // 悟空·身：毛、体态、手脚、藤叶裙的验收台。--lab c_wk_body
-//   p:正/四/侧/背<造型>  p:近背 近胸 近臂 近腿 近尾 近裙 近手 近脚  p:跑 蹲 倒挂 蜷 挥手 扛棍 风  p:剪影 远  p:比（左旧右新，需要 globalThis.__OLD）
+//   p:正/四/侧/背/后四<造型>  近看 p:近背 近胸 近胸傲 近臂 近腿 近尾 近尾侧 近尾根 近裙 近手 近掌 近脚  披挂 p:甲肘 甲肘后 甲腕 甲尾根 甲抬 布尾根 布腕
+//   动作 p:跑 蹲 扛棍 倒挂 蜷 高跳 挥手 风  其他 p:剪影 远  身上状态 p:态粉 态裂 态霜 态桃 态烟
 import { castLab, LIGHTS } from './cast_kit.js';
 import '../src/cast/wukong.js';
-import '../src/cast/wk_body_t.js';
 import { hang } from './c_wukong.js';
 
-const D = Math.PI / 180, N = 'wkBody', LOOKS = ['shihou', 'dasheng', 'bagua', 'lu'];
+const D = Math.PI / 180, N = 'wukong', LOOKS = ['shihou', 'dasheng', 'bagua', 'lu'];
 const studio = (c, az) => { const a = az * D; c.key({ dir: [Math.sin(a + 1.9), 0.75, Math.cos(a + 1.9)] }); c.fill({ dir: [Math.sin(a - 0.6), 0.3, Math.cos(a - 0.6)] }); };
 const cam = (c, p, r, az, el, fov = 26) => { c.orbit(p, r / Math.tan((fov * D) / 2), az * D, el * D, fov); c.shadow(p, Math.max(r * 2, 0.4)); c.clip(0.03, 400); studio(c, az); };
 const at = (c, w, name, r, az, el, d = [0, 0, 0]) => { const q = w.point(name); cam(c, [q.x + d[0], q.y + d[1], q.z + d[2]], r, az, el); };
@@ -30,7 +30,4 @@ Object.assign(poses, {
   剪影: (w, t, c) => { w.look('shihou').pose('stand'); cam(c, [0, 0.86, 0], 0.98, 30, 2); c.key({ dir: [-0.25, 0.45, -0.85], col: 0xffc890, int: 6 }); c.fill({ int: 0.1 }); c.hemi({ int: 0.15 }); c.rim({ int: 2, dir: [-0.2, 0.4, -0.8] }); c.env('studio', 0.06); },
   远: (w, t, c) => { w.look('shihou').pose('stand'); cam(c, [0, 0.8, 0], 3.2, 30, 4); },
 });
-for (const p of ['stand', 'neutral', 'relaxed', 'proud', 'sit', 'squat', 'perch']) for (const [n, az] of [['比', 35], ['侧比', 90]]) poses[n + p] = (w, t, c) => { // 左旧右新，同机位
-  const o = c.actor('wukong'), a = (az * D), dx = Math.cos(a) * 0.62, dz = -Math.sin(a) * 0.62; o.at(-dx, 0, -dz).look('shihou').pose(p).floor(0); w.at(dx, 0, dz).look('shihou').pose(p); if (az === 35 && t > 1.6) { const A = o.point('head'), B = w.point('head'); console.warn(`[头位] ${p} dx ${((B.x - A.x - 2 * dx) * 100).toFixed(1)} dy ${((B.y - A.y) * 100).toFixed(1)} dz ${((B.z - A.z - 2 * dz) * 100).toFixed(1)} cm`); } cam(c, [0, 0.86, 0], 0.98, az, 4); };
-for (const k of Object.keys(poses)) if (!k.includes('比')) poses['旧' + k] = (w, t, c) => { w.at(0, -60, 0); poses[k](c.actor('wukong').floor(0), t, c); };
 export default castLab(N, { look: 'shihou', poses });

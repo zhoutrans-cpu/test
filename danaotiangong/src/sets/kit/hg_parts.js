@@ -166,7 +166,7 @@ export function bamboo({ joints = 8 } = {}) {
 
 // —————————————————— 喷嚏的金环
 export function dustRing() {
-  const u = { uT: { value: 0 }, uKk: { value: 0 } }, m = fx({ add: true, uniforms: u, fog: 0, decl: 'uniform float uT,uKk;', fs: `vec2 q=(vUv-.5)*2.6; float r=length(q); vec2 d=q/max(r,1e-3); float n=fbm3(vec3(d*2.2,r*2.-uT*1.3)); float n2=vnoise(vec3(d*9.,r*7.-uT*2.)); float w=.10+.10*uT; float x=(r-1.-(n-.5)*.34)/w; float ring=exp(-x*x)*(.35+1.1*n)*(.5+.8*n2); float in_=exp(-r*r*1.6)*.12*exp(-uT*2.); float g=step(.93,h21(floor(q*70.)+floor(uT*0.)))*exp(-x*x*.4)*1.6*(.5+.5*sin(uT*9.+h21(floor(q*70.))*60.)); col=vec3(1.,.55,.20)*(ring*1.5+in_)+vec3(1.,.8,.45)*g; col*=uKk; a=1.;` });
+  const u = { uT: { value: 0 }, uKk: { value: 0 } }, m = fx({ add: true, uniforms: u, fog: 0, decl: 'uniform float uT,uKk;', fs: `vec2 q=(vUv-.5)*2.6; float r=length(q); vec2 d=q/max(r,1e-3); float n=fbm3(vec3(d*2.2,r*2.-uT*1.3)); float n2=vnoise(vec3(d*9.,r*7.-uT*2.)); float w=.10+.10*uT; float x=(r-1.-(n-.5)*.34)/w; float ring=exp(-x*x)*(.35+1.1*n)*(.5+.8*n2); float in_=exp(-r*r*1.6)*.12*exp(-uT*2.); float g=step(.93,h21(floor(q*70.)+floor(uT*0.)))*exp(-x*x*.4)*2.4*smoothstep(.5,.12,length(fract(q*70.)-.5))*(.5+.5*sin(uT*9.+h21(floor(q*70.))*60.)); col=vec3(1.,.55,.20)*(ring*1.5+in_)+vec3(1.,.8,.45)*g; col*=uKk; a=1.;` });
   const root = new THREE.Group(), o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); o.renderOrder = 8; root.add(o); return { root, set({ t = 0, r = 1, k = 1 } = {}) { u.uT.value = t; u.uKk.value = k; o.scale.setScalar(r * 2.6); root.visible = k > 0.001; } };
 }
 

@@ -55,8 +55,8 @@ const dianA = (c, s) => { c.view(s.cams['殿A']); c.mirror(0, 1); c.shadow([0, 2
 const TB = { p: [2.2, 1.46, -3.6], l: [-2.55, 1.40, -1.80], fov: 12 }, TB2 = { p: [2.0, 1.47, -3.52], l: [-2.55, 1.41, -1.80], fov: 11.4 };
 /** 太白冲着御座站；头微微抬着，看玉帝 */
 const TF = [1.4, 0, -3.4], YU = [1.7, 2.3, -5.6];
-/** 珠帘：正中，微仰。整张画面只有玉帝的胸口以上 */
-const ZL = { p: [0, 3.02, -2.2], l: [0, 3.36, -8], fov: 9.4 }, ZL2 = { p: [0, 3.05, -2.4], l: [0, 3.38, -8], fov: 7.6 };
+/** 珠帘：正中，微仰。整张画面只有玉帝的肩以上：要看得清最底下那一颗珠子 */
+const ZL = { p: [0, 3.02, -2.2], l: [0, 3.50, -8], fov: 7.0 }, ZL2 = { p: [0, 3.05, -2.4], l: [0, 3.52, -8], fov: 5.4 };
 /** 满殿仙官；慢的那一位单给一条时间 */
 const guan = (c, A, o, slow, each) => c.fx('xianguan', { stagger: 0, ...o, places: A.officials.map((q, i) => (each ? { ...q, ...each(i) } : i === SLOW && slow ? { ...q, ...slow } : q)) });
 
@@ -87,7 +87,8 @@ export default {
       c.light(0, [0.9, 1.6, 1.8], 0xffe2a8, 4 * at(t, POP, POP + 0.1) * at(h, 0, 0.5), 5);
     }
     const lookUp = at(t, UP, UP + 0.3, 'io') * (1 - at(t, DOWN, DOWN + 0.28, 'io')), late = at(t, UP + 0.30, UP + 0.62, 'io') * (1 - at(t, DOWN + 0.28, DOWN + 0.58, 'io')); guan(c, A, { look: lookUp }, { clip: 'up', phase: late });
-    const y = c.actor('yudi').at(A.throne).mood('端坐').alive({ blink: 0, drift: 0, breathe: 0.3 }); y.curtain({ sway: 0, calm: 1, tip: [5, 0.95 * exp(-max(0, t - b.at - 0.1) * 0.9) * sin(max(0, t - b.at - 0.1) * 11) * at(t, b.at + 0.02, b.at + 0.14)] }); c.say(y, '玉帝');
+    if (t < C1 || t > C2) c.wind(0, 0, 0, 0); // 默认的一丝微风会把珠帘吹歪：这里要它笔直，才看得出只有一颗在动
+    const y = c.actor('yudi').at(A.throne).mood('端坐').alive({ blink: 0, drift: 0, breathe: 0.3 }); y.curtain({ sway: 0, calm: 1, tip: [5, 1.3 * exp(-max(0, t - b.at - 0.1) * 0.9) * sin(max(0, t - b.at - 0.1) * 11) * at(t, b.at + 0.02, b.at + 0.14)] }); c.say(y, '玉帝');
     // 太白：站得比谁都直；从头到尾只有眼珠和嘴在动
     const T = taibai(c).at(A.taibai).face(TF).cradle(1).mood('体面').alive({ blink: 0, breathe: 0.6 }), e = T.point('eye'), eye = e.clone(), look = (p, k) => T.gaze(p, k, { head: 0.06, chest: 0 });
     look(YU, 1); look([-0.95, 0.0, -1.35], at(t, 3.66, 3.76, 'out') * (1 - at(t, STOP + 0.06, STOP + 0.16))); look([0, 0.5, 0], at(t, a.at + 1.55, a.at + 1.66, 'out') * (1 - at(t, a.end - 0.18, a.end - 0.06)));
@@ -254,7 +255,8 @@ export default {
     // 太白
     const tilt = -0.95 * at(t, C1 + 0.1, C2 + 0.2) - 0.35 * at(t, a.end + 0.03, a.end + 0.16, 'in') , T = taibai(c).at(A.taibai).face(TF).cradle(1).mood('装没看见').alive({ blink: 0, breathe: 0.5 }).hat(tilt), e = T.point('eye').clone();
     T.gaze(YU, 1, { head: 0.05, chest: 0 }).gaze([e.x + 1.6, e.y + 1.9, e.z - 1.0], win(t, a.end + 0.08, a.end + 0.34, 0.05), { head: 0, chest: 0 }).expr({ blink: blinks(t, 1.3, 1.62, a.at - 0.12, a.end + 0.36), squint: 0.5 * k }); c.say(T, '太白金星', 0.8, 0.3); if (k > 0) part === 1 ? c.wind(-0.3, 0.1, -1, 9 * k) : c.wind(1, 0.12, 0.1, 9 * k); // 近景里风也得从画面左吹到右
-    const cs = hit(t, 2.3, 0.42), y = c.actor('yudi').at(A.throne).mood('端坐').alive({ blink: 0, drift: 0, breathe: 0.3 }); y.curtain({ sway: 0.1 + 0.9 * max(k, cs * (1 - at(t, 6.6, 8.5))), gust: 1.5 * k + 0.9 * (t > 2.3 ? cs : 0) * (1 - at(t, 6.2, 7.6)), calm: at(t, 7, 9) }); c.say(y, '玉帝');
+    if (k <= 0 && t > CD) c.wind(0, 0, 0, 0);
+    const still = at(t, 2.2, 2.5) * (1 - at(t, 6.3, 8.2)), y = c.actor('yudi').at(A.throne).mood('端坐').alive({ blink: 0, drift: 0, breathe: 0.3 }); y.curtain({ sway: 0.1 + 2.4 * max(0.5 * k, still), gust: 1.5 * k + 0.55 * still, calm: at(t, 7.2, 9) }); c.say(y, '玉帝');
     // 靴子，和最后那顶帽子
     if (t > DROP - 0.42) { const x = clamp((t - DROP + 0.42) / 0.42), after = t - DROP, hop = after > 0 && after < 0.2 ? 0.16 * sin((after / 0.2) * PI) : 0, w2 = after > 0 ? 0.30 * exp(-after * 5) * sin(after * 19) : 0, hs = t > HAT ? hit(t, HAT, 9) : 0; c.fx('a3_xue', { p: V(BOOT.x, 7.5 * (1 - x * x) + hop, BOOT.z), ry: 0.75 + (1 - x) * 2, rz: (1 - x) * 5 + w2, rx: (1 - x) * 3, sq: 0.12 * hs + 0.1 * hit(t, DROP, 14) }); }
     if (t > C5 - 0.4) { const x = clamp((t - (C5 - 0.35)) / (HAT - C5 + 0.35)), n = t - HAT, y1 = 0.30, P = V(BOOT.x + 0.38 * sin((1 - x) * 7) * (1 - x), lerp(1.95, y1, x) , BOOT.z - 0.028); c.fx('guanmao', { pos: P, scale: 0.62, rot: [0, 40 * (1 - x) * sin((1 - x) * 5), 26 * cos((1 - x) * 7) * (1 - x) * (x < 1 ? 1 : 0)], flap: n > 0 ? 24 * exp(-n * 4) * cos(n * 20) : 12 * sin(t * 8) }); }

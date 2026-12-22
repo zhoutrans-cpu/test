@@ -21,7 +21,7 @@ export function erlangHead({ J, H, heads, fast }) {
   // —— 骨相：窄长的脸，颧骨是一道棱，颧下收进去，下颌线一笔到下巴
   let s = S.union(.07 * u, S.ellipsoid(r3(.322, .375, .4), h(0, .125, -.06)), S.ellipsoid(r3(.25, .34, .28), h(0, -.08, .055)), S.ellipsoid(r3(.105, .16, .085), h(.085, -.15, .245)).mirrorX(.04 * u));
   s = s.add(S.tube([h(.243, -.07, -.04), h(.208, -.285, .01), h(.112, -.425, .178), h(0, -.462, .256)], [.045 * u, .034 * u, .031 * u, .034 * u]).mirrorX(.03 * u), .06 * u);
-  s = s.add(S.ellipsoid(r3(.066, .042, .045), h(0, -.452, .306)), .04 * u).add(S.ellipsoid(r3(.14, .12, .12), h(0, -.34, .16)), .09 * u);
+  s = s.add(S.ellipsoid(r3(.074, .046, .04), h(0, -.45, .296)), .075 * u).add(S.ellipsoid(r3(.14, .12, .12), h(0, -.34, .16)), .09 * u);
   s = s.add(S.tube([h(.262, -.015, .03), h(.232, -.052, .185), h(.165, -.092, .28)], [.02 * u, .027 * u, .019 * u]).mirrorX(), .085 * u); // 颧
   s = s.push2(h(.215, -.215, .2), r3(.105, .12, .15), -.012 * u).push2(h(.305, .12, .15), r3(.085, .14, .14), -.013 * u);
   // —— 眉弓、眼窝、眼皮鼓包
@@ -103,7 +103,7 @@ export function erlangHead({ J, H, heads, fast }) {
   return { sdf: s, h, r3, u, cy, cz, er, m1, m2, skinNeck, faceBox, eyeBox, parts, eye3: { c: onFace(0, E3[1]), w: e3w * u, h: e3h * u } };
 }
 
-/** 发：贴着颅骨往上梳进冠里，一绺一绺；两鬓各垂两缕，走在耳前，不挡侧脸的眉眼 */
+/** 发：贴着颅骨往上梳进冠里，一绺一绺；鬓边留短绺，走在耳前，不挡侧脸的眉眼 */
 export function erlangHair({ h, r3, u, cy, cz, sdf }) {
   const onSide = (y, z, o) => { const q = sdf.hit(h(.6, y, z), [-1, 0, 0]); return [q[0] + o * u, q[1], q[2]]; };
   // 每一绺都从发际收向头顶的发髻：以“头心→发髻”为轴，用绕轴的方位角分绺
@@ -114,7 +114,7 @@ export function erlangHair({ h, r3, u, cy, cz, sdf }) {
   const burn = S.tube([onSide(.1, .085, .002), onSide(-.01, .078, .001), onSide(-.11, .08, .0)], [[.011 * u, .044 * u], [.008 * u, .028 * u], [.002 * u, .004 * u]], { up: [1, 0, 0] }).mirrorX();
   const knot = S.ellipsoid(r3(.115, .13, .115), h(0, .55, -.12)).displace((x, y, z) => .006 * u * Math.sin(Math.atan2(x, z + .12 * u) * 14 + y * 160), .008 * u);
   const lock = (m, pts, w) => S.tube(pts.map((q) => h(m * q[0], q[1], q[2])), [[w * .5 * u, w * .34 * u], [w * u, w * .46 * u], [w * .92 * u, w * .44 * u], [w * .55 * u, w * .3 * u], [.0016 * u, .0014 * u]], { seg: 40, up: [0, 0, 1] });
-  const side = (m, L) => [lock(m, [[.262, .27, .15], [.322, .12, .165], [.325, -.1, .135], [.287, -.33 * L, .15], [.31, -.62 * L, .165]], .019), lock(m, [[.27, .26, .11], [.336, .08, .115], [.342, -.16, .09], [.312, -.38 * L, .1], [.325, -.5 * L, .11]], .015), lock(m, [[.255, .28, .16], [.318, .17, .175], [.338, .03, .155], [.35, -.1, .12]], .009)];
+  const side = (m, L) => [lock(m, [[.255, .28, .16], [.314, .17, .17], [.327, .07, .145], [.322, -.06 * L, .11]], .0125), lock(m, [[.262, .27, .13], [.326, .12, .13], [.33, .0, .1], [.315, -.13 * L, .085]], .011)]; // 只留贴着太阳穴的短绺；垂到下颌的长绺是柔体（src/cast/erlang.js），低头时才会往下垂而不是横在脸上
   return { cap: cap.add(burn, .01 * u).add(knot, .04 * u), locks: S.union(.0035 * u, ...side(1, 1), ...side(-1, .86)) };
 }
 
@@ -143,7 +143,7 @@ export function erlangCrown({ h, r3, u, cy, cz }) {
   // 翎：五片长刃，由前向后一片压一片，贴着头掠出去；正面看只是两道往上的刃。直接出网格：薄刃用距离场成网会断成渣
   const quill = (m, L, w, a, i) => { const pts = [], N = 7, a0 = a * Math.PI / 180, x0 = .4 - i * .006, y0 = CY + .035 - i * .013, z0 = .045 - i * .012; for (let k = 0; k <= N; k++) { const v = k / N, b = a0 + .42 * v * v, r = L * v; pts.push(h(m * (x0 + .075 * v - .05 * v * v), y0 + r * Math.sin(b), z0 - r * Math.cos(b))); }
     return tubeMesh(pts, [[w * .45 * u, .007 * u], [w * .95 * u, .009 * u], [w * u, .0085 * u], [w * .86 * u, .0075 * u], [w * .55 * u, .005 * u], [.0012 * u, .001 * u]], { seg: 14, rad: 8, up: [m, 0, 0], roll: 38 * m }); };
-  const quills = [1, -1].flatMap((m) => [[.74, .032, 47, 0], [.7, .034, 34, 1], [.6, .033, 22, 2], [.47, .03, 11, 3], [.32, .026, 1, 4]].map(([L, w, a, i]) => quill(m, L, w, a, i)));
+  const quills = [1, -1].flatMap((m) => [[.66, .032, 42, 0], [.64, .034, 30, 1], [.56, .033, 19, 2], [.45, .03, 9, 3], [.32, .026, 0, 4]].map(([L, w, a, i]) => quill(m, L, w, a, i)));
   // 靛带：单独一条曲面嵌在两道珠棱之间，颜色的边界就是几何的边界，不会糊
   const inset = sheet((a, v) => { const q = a * Math.PI * 2, y = (v - .5) * .048; return h(Math.sin(q) * RX * 1.043, ringY(q) + y, Z0 + Math.cos(q) * RZ * 1.043); }, { nu: 72, nv: 2, closeU: true }); inset.m2 = new Float32Array(inset.pos.length / 3).fill(1); for (const q of quills) q.m2 = new Float32Array(q.pos.length / 3);
   const boss = S.ellipsoid(r3(.022, .046, .05), h(.402, CY + .012, .05)).add(S.torus(.043 * u, .0085 * u, [0, 0, 0], [0, 0, 90]).at(h(.4, CY + .012, .05)), .004 * u);
@@ -152,5 +152,7 @@ export function erlangCrown({ h, r3, u, cy, cz }) {
   const pin = S.tube([h(-.27, .53, -.12), h(.27, .53, -.12)], [.0135 * u, .0135 * u]).add(S.ellipsoid(r3(.034, .02, .02), h(.28, .53, -.12)).mirrorX(), .006 * u), cup = S.lathe([[.128, -.1], [.15, -.07], [.142, -.02], [.118, .03], [.128, .05]].map(([a, b]) => [a * u, b * u]), { smooth: true }).shell(.009 * u).at(h(0, .49, -.12));
   const crown = S.union(.0025 * u, strap, beads, studs, drop, boss.mirrorX(), pin, cup);
   const gem = S.union(0, S.ellipsoid(r3(.0135, .038, .014), h(0, CY - .022, Z0 + RZ * 1.045 + .012)), S.ellipsoid(r3(.012, .03, .03), h(.42, CY + .012, .05)).mirrorX());
-  return { crown, wing: merge(...quills, inset), mount, mountIn, gem };
+  // 冠里的软衬：填住箍与头发之间的空当，低机位仰看时冠才像戴着、不像悬着
+  const pad = S.union(0, ...ring(.01, .93).map((p, i, L) => S.capsule(p, L[(i + 1) % L.length], .034 * u)));
+  return { crown, pad, wing: merge(...quills, inset), mount, mountIn, gem };
 }
