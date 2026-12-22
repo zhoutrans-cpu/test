@@ -158,7 +158,7 @@ defineSet('huaguo', function* (stage) {
     '8-1': { p: [-1.05, height(-1.05, 3.7) + 0.95, 3.7], l: [0.9, 3.3, -9], fov: 44 },
   };
   let st;
-  const S0 = { mode: 'day', sun: null, sunAt: null, sunR: 1.6, sweep: 0, frost: 0, thaw: 0, lamp: 0, years: 0.45, season: null, stars: 0, seeds: 0, seedAt: null, laugh: 0, crack: 0, burst: 99, heart: 0, pop: -1, eggUp: 0, rain: 0, rainT: 0, petals: 1, petalNear: 0, dust: 1, mist: 1, air: 1, key: true, orb: true, twig: 1, moteAt: null, wish: 0, wishAt: null, cast: true, bloom: 1 }; // cast false：近景里山石树木不投影子（照不进画面，省一成多的面）；bloom 0..1：近处桃树少画几朵、每朵放大（虚在背景里看不出）
+  const S0 = { mode: 'day', sun: null, sunAt: null, sunR: 1.6, sweep: 0, frost: 0, thaw: 0, lamp: 0, years: 0.45, season: null, stars: 0, seeds: 0, seedAt: null, laugh: 0, crack: 0, burst: 99, heart: 0, pop: -1, eggUp: 0, rain: 0, rainT: 0, petals: 1, petalNear: 0, dust: 1, mist: 1, air: 1, key: true, orb: true, twig: 1, moteAt: null, wish: 0, wishAt: null, cast: true, bloom: 1, grove: true }; // cast false：近景里山石树木不投影子（照不进画面，省一成多的面）；bloom 0..1：近处桃树少画几朵、每朵放大（虚在背景里看不出）；grove false：整片桃树不画（背后挂了夜幕、树反正出不来的特写用，省二三十万三角）
   const E = {
     root, height, anchors, egg, bridge: E0.bridge, cams, sky: air, SUN, nieA,
     look: LOOKS.day, LOOKS,
@@ -194,7 +194,7 @@ defineSet('huaguo', function* (stage) {
     },
   };
   /** 人在山顶时，山腰以下看不见，不画；从外面看时，草叶石子看不见，也不画 */
-  E.commit = () => { if (stage.sh.r > 20) { stage.sh.nb = 4.5; stage.sh.bias = -0.0015; } const d = stage.camPos.distanceTo(V(0, 2, 0)), near = st.near ?? (d < 24), far = near ? 0 : 1; for (const o of NEARS) o.visible = !far; for (const o of FARS) o.visible = !near; for (const o of NOCAST) o.castShadow = !far && st.cast; if (E0.off !== !st.cast) { E0.off = !st.cast; if (E0.off) { E0.cs = []; root.traverse((o) => { if (o.castShadow) { E0.cs.push(o); o.castShadow = false; } }); } else for (const o of E0.cs || []) o.castShadow = true; } gN.sync(far, st.bloom); gM.sync(far ? smooth((d - 60) / 60) : 0); mote.root.visible &&= near; };
+  E.commit = () => { if (stage.sh.r > 20) { stage.sh.nb = 4.5; stage.sh.bias = -0.0015; } const d = stage.camPos.distanceTo(V(0, 2, 0)), near = st.near ?? (d < 24), far = near ? 0 : 1; for (const o of NEARS) o.visible = !far; for (const o of FARS) o.visible = !near; for (const o of NOCAST) o.castShadow = !far && st.cast; if (E0.off !== !st.cast) { E0.off = !st.cast; if (E0.off) { E0.cs = []; root.traverse((o) => { if (o.castShadow) { E0.cs.push(o); o.castShadow = false; } }); } else for (const o of E0.cs || []) o.castShadow = true; } gN.sync(far, st.bloom); gM.sync(far ? smooth((d - 60) / 60) : 0); mote.root.visible &&= near; gN.root.visible = gM.root.visible = st.grove; if (st.grove) gM.root.visible = !near; };
   const NOCAST = [gN.root.children[1], lipR.root, lipL.root]; pine[0].castShadow = false;
   E.reset(); console.log(`# 构建 花果山 ${(performance.now() - t0).toFixed(0)}ms`); return E;
 });

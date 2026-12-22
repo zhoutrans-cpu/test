@@ -96,7 +96,7 @@ function huaShan(c, k, T0, v) {
  *  2.21      （7-7 的 1.25）一线橘红落在脸颊上，磬。她抬手去摸；顺着光抬起头 */
 const LIAN = 0.96;
 function lian(c, v) {
-  const t = v - LIAN, T0 = 1.25, s = c.set('huaguo', { mode: 'lamp', lamp: 0, thaw: 0.001, orb: false, twig: 0, key: false, near: false }), g = s.height(0, 0.4), dk = at(t, 0.10, 1.10, 'io'), on = at(t, T0, T0 + 0.10), up = at(t, 2.15, 2.75, 'io'), touch = at(t, 1.62, 2.08, 'io'), sink = at(t, 0.30, 1.10, 'io') * (1 - up);
+  const t = v - LIAN, T0 = 1.25, s = c.set('huaguo', { mode: 'lamp', lamp: 0, thaw: 0.001, orb: false, twig: 0, key: false, near: false, grove: false }), g = s.height(0, 0.4), dk = at(t, 0.10, 1.10, 'io'), on = at(t, T0, T0 + 0.10), up = at(t, 2.15, 2.75, 'io'), touch = at(t, 1.62, 2.08, 'io'), sink = at(t, 0.30, 1.10, 'io') * (1 - up);
   c.look({ bg: 0x070d1a }); c.fx('a7b_ye', { d: 10.4, k: lerp(0.50, 0.16, dk), tree: 0.55 * (1 - 0.8 * dk), x: -0.62, y: 0.02, s: 1.0 });
   const x = kid(c, '7-6').u('uFrost', lerp(0.55, 0.5, dk) * (1 - at(t, 2.2, 3.4))).at(0, g, 0.4).face([0.9, 0, 3]).pose('houLookup').alive({ blink: 0 }); idle(x, t, 0.5);
   x.mood('盼').mood('怕', 0.7 * dk).mood('盼', at(t, 1.9, 2.5)).expr({ brow: 0.6, wide: 0.35 }, 0.8 * (1 - dk)).expr({ wide: 0.6, brow: 0.6 }, at(t, T0 + 0.2, T0 + 0.45) * 0.8);
@@ -290,7 +290,7 @@ export default {
     w.tailTo(REST.map((p, i) => mix3(mix3(p, FLAG[i], wag), LAP[i], held)));
     w.ears({ L: ear * 26 * Math.sin(t * 46), R: ear * 24 * Math.sin(t * 46 + 0.9) });
     // 脸：好学生（眉平、眼睁圆、嘴抿成一条线，收着下巴，头一秒什么都不动；借“听懂了”的抿唇，不然唇缝里透一线牙，又成坏笑；脚尖抖了也只有眼珠往下瞟）→ 憋着 → 认命 → 抬头，笑着；笑一点点没了
-    w.mood('平静').expr({ smile: -0.15, brow: 0.2, lid: 0.02 }, 1).expr({ brow: 0.7, wide: 0.4 }, Math.max(lkF * (1 - guai), lkT, lkE)).mood('听懂了', guai).expr({ brow: 0.45, browIn: -0.3, smile: -0.3, flat: 0.9, wide: 0.75, squint: 0, lid: 0 }, guai).side('L', { smile: 0, brow: 0 }, guai).expr({ lid: 0.34, brow: 0.5, smile: -0.4 }, win(t, 2.98, 3.7, 0.18, 0.2)); w.mood('强笑', at(t, 3.62, 3.92) * (1 - 0.92 * at(t, half - 0.15, half + 0.40))).expr({ smile: 0.10, browIn: 0.75, brow: 0.45 }, at(t, half + 0.45, L.end + 0.2)).expr({ blink: Math.max(blink(t, 1.52, 0.13), blink(t, 2.30, 0.12), blink(t, 3.5, 0.28), blink(t, half - 0.06, 0.18)) });
+    w.mood('平静').expr({ smile: -0.15, brow: 0.2, lid: 0.02 }, 1).expr({ brow: 0.7, wide: 0.4 }, Math.max(lkF * (1 - guai), lkT, lkE)).mood('听懂了', guai).expr({ brow: 0.45, browIn: -0.12, smile: -0.42, flat: 0.9, wide: 0.75, squint: 0, lid: 0 }, guai).side('L', { smile: 0, brow: 0 }, guai).expr({ lid: 0.34, brow: 0.5, smile: -0.4 }, win(t, 2.98, 3.7, 0.18, 0.2)); w.mood('强笑', at(t, 3.62, 3.92) * (1 - 0.92 * at(t, half - 0.15, half + 0.40))).expr({ smile: 0.10, browIn: 0.75, brow: 0.45 }, at(t, half + 0.45, L.end + 0.2)).expr({ blink: Math.max(blink(t, 1.52, 0.13), blink(t, 2.30, 0.12), blink(t, 3.5, 0.28), blink(t, half - 0.06, 0.18)) });
     w.head({ pitch: -20 * up + 7 * sigh + 6 * guai, roll: 5 * at(t, L.at + 0.1, L.at + 0.5) * (1 - at(t, half, half + 0.5)) });
     // 取核：手从膝上摸到耳后（不用看），捏下来，拿到面前，摊开
     const T1 = half + 0.02, T2 = T1 + 0.42, T3 = T2 + 0.62, hold = at(t, T2 + 0.06, T3, 'io'); w.arm('R', { space: 'head', p: [1.0, 0.02, -0.34], pole: [1, -0.3, -0.2], fingers: [-0.5, 0.7, -0.4], palm: [-0.9, 0, 0.2], hand: 'pinch2' }, at(t, T1, T2, 'io') * (1 - hold));
@@ -315,7 +315,7 @@ export default {
   //  13.84–     小猴的脸，仰着。暖色从额头滑到鼻子，滑到下巴，停在胸口。灯没走。7-7 从这一格接着往下（lian）
   '7-6': (t, u, c) => {
     const [a0, a1, a2, a3, a4] = [0, 1, 2, 3, 4].map((i) => c.line(i)), cl = c.dur - 3.8, H0 = cl + 0.42, H1 = c.dur - 0.96; if (t >= H1) return lian(c, t - H1); if (t >= H0) return huaShan(c, (t - H0) / (H1 - H0 - 0.10), H0, t - H0);
-    const s = c.set('huaguo', { mode: 'frost', moteAt: [0, 2, 2], near: false }), ZZ = -1.0, q = at(t, a2.at, cl + 0.42, 'lin'), CZ = lerp(6.05, 5.02, q), FAR = CZ + ZZ + 9.4, FD = V(0.60, 0, 0.80).normalize(), Kx = (m) => V(-0.47 + FD.x * m, 0, ZZ + 0.36 + FD.z * m), m1 = 0.17 * at(t, 2.74, 3.74, 'io'), m2 = 0.09 * at(t, cl + 0.10, cl + 0.40, 'io'), KP = Kx(m1 + m2), g = s.height(-0.34, ZZ + 0.45); KP.y = s.height(KP.x, KP.z);
+    const s = c.set('huaguo', { mode: 'frost', moteAt: [0, 2, 2], near: false, grove: false }), ZZ = -1.0, q = at(t, a2.at, cl + 0.42, 'lin'), CZ = lerp(6.05, 5.02, q), FAR = CZ + ZZ + 9.4, FD = V(0.60, 0, 0.80).normalize(), Kx = (m) => V(-0.47 + FD.x * m, 0, ZZ + 0.36 + FD.z * m), m1 = 0.17 * at(t, 2.74, 3.74, 'io'), m2 = 0.09 * at(t, cl + 0.10, cl + 0.40, 'io'), KP = Kx(m1 + m2), g = s.height(-0.34, ZZ + 0.45); KP.y = s.height(KP.x, KP.z);
     c.look({ bg: 0x070d1a }); c.fx('a7b_ye', { d: FAR - 0.6, k: 0.50, tree: 0.55, x: -0.55, y: 0.02, s: 1.0 });
     // —— 小猴
     const up = at(t, 0.68, 1.18, 'io'), rc = at(t, 7.12, 7.74, 'io') * (1 - 0.55 * at(t, a3.end + 0.5, a3.end + 1.3)), chase = at(t, cl + 0.08, cl + 0.34), x = kid(c).scale(1.2).at(KP.x, KP.y + 0.045 * (up > 0 && up < 1 ? Math.sin(up * Math.PI) : 0), KP.z).face(V(KP.x + FD.x, 0, KP.z + FD.z)).pose('houStand').alive({ blink: 0 });
