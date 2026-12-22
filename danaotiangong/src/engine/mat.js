@@ -8,16 +8,21 @@ import { NOISE, PATTERN, FOG_PARS, VS_WORLD } from '../lib/glsl.js';
   const k = 'shadowmap_pars_fragment', src = THREE.ShaderChunk[k];
   const a = src.indexOf('// Use IGN to rotate sampling pattern per pixel'), b = src.indexOf(') * 0.2;', a);
   if (a > 0 && b > 0) {
-    THREE.ShaderChunk[k] = src.slice(0, a) + /* glsl */`
+    // gKeySh：主光（唯一投影的灯）在这一点的受光程度，留给皮肤透光用，免得影子里的下巴自己发红
+    THREE.ShaderChunk[k] = '#ifndef KEY_SH\n#define KEY_SH\nfloat gKeySh = 1.;\n#endif\n' + src.slice(0, a) + /* glsl */`
 				shadow = 0.;
 				for ( int j = 0; j < 4; j ++ ) for ( int i = 0; i < 4; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + ( vec2( i, j ) - 1.5 ) * radius * .62, shadowCoord.z ) );
 				shadow *= .0625;
 				vec2 edge = min( shadowCoord.xy, 1. - shadowCoord.xy );
-				shadow = mix( 1., shadow, smoothstep( 0., .04, min( edge.x, edge.y ) ) );` + src.slice(b + ') * 0.2;'.length);
+				shadow = mix( 1., shadow, smoothstep( 0., .04, min( edge.x, edge.y ) ) ); gKeySh = shadow;` + src.slice(b + ') * 0.2;'.length);
   }
 }
 
 const SURF_PARS = /* glsl */`
+#ifndef KEY_SH
+#define KEY_SH
+float gKeySh = 1.;
+#endif
 varying vec3 vPos; varying vec3 vWPos; varying vec3 vNW; varying vec4 vBake; varying vec2 vUv0; varying float vId;
 uniform float uTime; uniform vec3 uRimCol; uniform vec3 uRimDir; uniform float uRimP; uniform vec3 uKeyDir; uniform vec3 uKeyCol;
 uniform float uRim; uniform vec3 uSss; uniform float uAo; uniform float uDissolve; uniform vec3 uDissolveCol; uniform vec4 uTint;
@@ -110,7 +115,8 @@ ${/\bs\.g\s*[+=]/.test(o.surf || '') ? '	{ vec3 px = dFdx(-vViewPosition), py = 
 	  outgoingLight += uRimCol * (fr * uRim * S.rim * (.3 + .7 * bAo)) * mix(vec3(1.), diffuseColor.rgb * 1.6, .45);
 	  float nl = dot(Nw, uKeyDir); float wrap = smoothstep(-.7, .15, nl) * (1. - smoothstep(-.05, .75, nl));
 	  float back = pow(saturate(dot(-inverseTransformDirection(vv, viewMatrix), uKeyDir) * .5 + .5), 5.) * (1. - bAo * .6);
-	  outgoingLight += S.sss * uKeyCol * (wrap * .32 + back * .28) * (.35 + .65 * bAo); }
+	  float ksh = mix(1., mix(.3, 1., gKeySh), smoothstep(.06, .34, abs(nl + .06))); // 明暗交界那一带照常透，别处在影子里就收住
+	  outgoingLight += S.sss * uKeyCol * (wrap * .32 + back * .28) * (.35 + .65 * bAo) * ksh; }
 	#include <opaque_fragment>`)
     .replace('#include <fog_fragment>', o.fog === false ? '' : 'gl_FragColor.rgb = applyFog(gl_FragColor.rgb, vWPos);');
   Object.assign(s.uniforms, U, useMir ? MIR : {}, o.u);
