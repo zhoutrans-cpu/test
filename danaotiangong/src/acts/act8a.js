@@ -69,9 +69,9 @@ const EYE3 = V(-0.215, 0.040, -0.20), FACE3 = { sc: 1.1, yaw: 24, roll: 6, k: 1.
  */
 function inside(c, key, E, { sc = 1.1, yaw = 20, pitch = 0, roll = 0, open = 1, look, warm = 0.3, k = 1, beam = 0.5, spot = 0.4, glow = 0.3, len = 2.4, dark = 0.8, turn = 0.35, lips = 0 } = {}) {
   const w = wk(c, '8-3', key).look('bare').u('uSoot', 0).u('uDust', 0.45).scale(sc).face(yaw).pose('squat').mood('平静').mood('释然', 0.45 + 0.4 * warm).mood('睡', clamp(1 - open * 4)).alive({ blink: 0, breathe: 0.6, drift: 0.4 });
-  w.hide(...['trunk', 'f_trunk', 'foot', 'tail', 'nail', 'f_tail', 'f_hand', 'hand'].filter((q) => w.parts?.[q] || w.strands?.[q]));
+  w.hide(...['trunk', 'f_trunk', 'mao', 'maoD', 'maoL', 'foot', 'tail', 'nail', 'f_tail', 'f_hand', 'hand', 'teethU', 'teethD'].filter((q) => w.parts?.[q] || w.strands?.[q]));
   w.expr({ blink: 1 - open, wide: 0.25 * open, smile: lips }).lean([0, 0, 0]).spine([-14, 0, 0]).head({ pitch, roll }); if (look) w.gaze(look, 1, { head: turn, chest: 0 }); w.at(0, 0, 0); for (let i = 0; i < 2; i++) w.at(w.w.p.clone().add(E.clone().sub(w.point('eye'))));
-  w.tint(0x0b0604, dark); for (const [q, k2] of [['tuft', 0.45], ['f_tuft', 0.45], ['lockM', 0.45], ['f_head', 0.75], ['teethU', 0.35], ['teethD', 0.35]]) { const m = w.parts[q]?.material?.userData.u?.uTint; if (m) m.value.w = 1 - (1 - dark) * k2; } // 身子整个沉在黑里，头发、牙再压一档，只留眉弓、鼻梁和眼睑
+  w.tint(0x0b0604, dark); for (const [q, k2] of [['tuft', 0.45], ['f_tuft', 0.45], ['lockM', 0.45], ['f_head', 0.75]]) { const m = w.parts[q]?.material?.userData.u?.uTint; if (m) m.value.w = 1 - (1 - dark) * k2; } // 身子整个沉在黑里，头发、牙再压一档，只留眉弓、鼻梁和眼睑
   for (const q of ['eyeL', 'eyeR']) { const m = w.parts[q]?.material?.userData.u?.uTint; if (m) m.value.w = 0.25; }
   w.u('uEye', 0.34 * open * k).u('uCore', 1).u('uSpark', 0.22); if (open * k > 0.01) c.fx('yanguang', { from: w, to: look, k: open * k, beam, spot, glow, len }); return w;
 }
@@ -217,9 +217,9 @@ export default {
 function leave(t, c, end) {
   const s = c.set('wuxing', { mode: 'macro', heat: 0.6 }), base = s.cams['8-3'], P = s.anchors.pit, off = at(t, 0.34, 0.60, 'io'), sp = c.fx('peachsprout', { pos: P, k: 1, ...SPROUT, glow: 1 - 0.9 * off, sway: 1 + 4 * hit(t, 0.42, 4) }), tip = sp.tip().clone(), swell = kf(t, [[0, 0], [0.30, 1.12, 'io'], [0.42, 1, 'io']]);
   stoneHand(c, s, t, { open: [1, 1, 1, 1, 1], curl: 0.45 * win(t, 0.45, 1.1, 0.25, 0.25) });
-  const rise = 0.016 * at(t, 0.05, 0.40) + 0.034 * at(t, 0.36, 0.95, 'io') + 0.30 * at(t, 0.58, end + 0.10, 'in'), O = tip.clone().add(V(0.006 * Math.sin(t * 5) * off, 0.004 + rise, 0.006)), dim = 1;
+  const rise = 0.016 * at(t, 0.05, 0.40) + 0.034 * at(t, 0.36, 0.95, 'io') + 0.22 * at(t, 0.58, end + 0.10, 'in'), O = tip.clone().add(V(0.006 * Math.sin(t * 5) * off, 0.004 + rise, 0.006)), dim = 1;
   c.fx('tao', { p: O, s: lerp(0.004, 0.0125, swell), tint: 'home', k: 1.25, halo: 1.1, twig: false, rot: [0.12, 0, 0.16 * Math.sin(t * 5)] }); c.fx('a8_guang', { p: O.clone().add(V(0, 0, 0.012)), r: lerp(0.0021, 0.0032, swell), k: lerp(1, 0.55, swell), halo: 15 });
-  const up = O.y - tip.y, w = 0.135 * (1 - Math.exp(-Math.max(0, up - 0.030) / 0.135)) + 0.022 * at(t, 0.35, 0.8); /* 镜头跟到石壁上沿就不再抬，免得看见布景的边 */ cv(c, { p: [base.p[0], base.p[1] + 0.85 * w, base.p[2]], l: [base.l[0], base.l[1] + w, base.l[2]], fov: 14 }); c.clip(0.05, 60); c.shadow([0, 0, 0.03], 0.17);
+  const up = O.y - tip.y, w = 0.135 * (1 - Math.exp(-Math.max(0, up - 0.030) / 0.135)) + 0.040 * at(t, 0.35, 0.9); /* 镜头跟到石壁上沿就不再抬，免得看见布景的边 */ cv(c, { p: [base.p[0], base.p[1] + 0.85 * w, base.p[2]], l: [base.l[0], base.l[1] + w, base.l[2]], fov: 14 }); c.clip(0.05, 60); c.shadow([0, 0, 0.03], 0.17);
   c.key({ dir: [0.7, 0.8, 0.6], col: LANTERN, int: 1.6 * 0.28 }).fill({ dir: [-0.7, 0.2, 0.5], col: 0x4a5c96, int: 0.45 }).hemi({ int: 0.4 * dim }); c.light(2, [0.17, 0.055, 0.21], 0xffd690, 0.112, 0); c.light(0, O.clone().add(V(0, 0.002, 0.014)), ORANGE, 0.024 + 0.020 * swell).light(1, [-0.24, 0, -0.06], 0xff5a24, 0.012); c.focus(O, 1.0); c.post({ mblur: 0.6 });
   inside(c, '石缝', EYE3, { ...FACE3, open: 0.95, look: O, warm: 0.75, turn: 0.10 + 0.25 * at(t, 0.4, 1) });
 }
