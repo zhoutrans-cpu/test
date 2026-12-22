@@ -15,19 +15,19 @@ export default ({ fast } = {}) => {
   const h = F.h, r3 = (a) => a.map((x) => x * u); let head = F.head.push2(h(.062, .03, .33), r3([.035, .05, .06]), .011 * u).add(S.sphere(F.er * .985, F.E).mirrorX(), .002 * u); // 鼻根两侧的小坑填平：她不皱眉
   // 鼻侧壁：鼻梁那根管与脸颊之间要填实，否则侧看鼻翼上方会透出一个洞
   head = head.add(S.tube([h(0, -.02, .315), h(0, -.09, .345), h(0, -.15, .368)], [.024 * u, .038 * u, .046 * u]), .034 * u);
-  // —— 发：额上中分、往后拢成高髻（双环），耳前垂一绺
-  const line = (x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = (z - 0) / u; return .315 - .06 * Math.exp(-((X / .05) ** 2)) * -1 - .20 * sstep(.05, .30, X) - .30 * sstep(.24, .33, X) - .9 * sstep(.05, -.12, Z) - Y; };
-  // 丝流：四面的发都朝头顶后上方那一点（髻根）收拢。侧面看是一把把往上掠的弧，正面看是往后梳的顺丝；浅沟两毫米
-  const wrapc = (v) => Math.exp(-((Math.sin(v) / .34) ** 2)), comb = (x, y, z) => { const X = x / u, Y = (y - cy) / u - .08, Z = z / u + .07, ax = Y * .92 - Z * .39, fw = Y * .39 + Z * .92, ph = Math.atan2(X, fw) * 13 + Math.sign(X) * ax * 1.6 + .7 * S.noise(x * 14, y * 14, z * 14), far = sstep(.10, .26, Math.hypot(X, fw)); return -u * far * (.0095 * Math.sin(ph) ** 8 + .0045 * Math.sin(ph * 2 + 1.1) ** 6); };
-  const cap = S.ellipsoid(r3([.352, .40, .435]), h(0, .135, -.07)).add(S.ellipsoid(r3([.30, .27, .24]), h(0, -.08, -.2)), .1 * u);
-  // 额前与两鬓松松地蓬起来一点，兜住半只耳朵：侧影从额头到髻是一条不断的弧线，没有台阶
-  const wave = S.union(.16 * u, S.ellipsoid(r3([.27, .15, .20]), h(0, .37, .13)), S.ellipsoid(r3([.10, .20, .20]), h(.275, .10, -.02)).mirrorX());
-  // 云髻：一团推着一团，从头顶往后上方堆，像夏天的积云；没有环，没有簪
-  const yun = S.union(.10 * u, S.ellipsoid(r3([.23, .22, .28]), h(0, .47, -.17)), S.ellipsoid(r3([.215, .19, .225]), h(.01, .68, -.31)), S.ellipsoid(r3([.16, .15, .165]), h(0, .62, -.54)), S.ellipsoid(r3([.145, .125, .15]), h(-.01, .835, -.40)));
+  // —— 发：额上中分，往后拢到脑后
+  const line = (x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = z / u, fr = .315 + .06 * Math.exp(-((X / .05) ** 2)) - .17 * sstep(.05, .30, X) - .12 * sstep(.25, .33, X) + .012 * S.noise(x * 60, y * 60, z * 60), bk = sstep(-.10, -.26, Z); return fr * (1 - bk) - .26 * bk - Y; }; // 鬓发从耳朵上沿往后掠，露出半只耳朵和后颈
+  // 丝流：四面的发都往脑后那只髻收拢（像地球仪的经线收向一极）。正面看是往后梳的顺丝，侧面看是一把往后上方掠的弧；沟很浅，疏密不匀
+  const comb = (x, y, z) => { const X = x / u, Y = (y - cy) / u - .08, Z = z / u + .07, ax = Y * .69 - Z * .725, fw = Y * .725 + Z * .69, lon = Math.atan2(X, fw) + .05 * S.noise(x * 16, y * 16, z * 16), far = sstep(.08, .24, Math.hypot(X, fw)), n = .5 + .5 * S.noise(lon * 4.2, ax * 1.4, 3); return -u * far * (.0070 * Math.abs(Math.sin(lon * 9 + 2.2 * n)) ** 9 * (.3 + .9 * n) + .0034 * Math.abs(S.noise(lon * 17, ax * 1.8, 7)) + .0018 * Math.abs(S.noise(lon * 41, ax * 2.6, 11))); };
+  const cap = S.ellipsoid(r3([.346, .395, .43]), h(0, .130, -.07)).add(S.ellipsoid(r3([.27, .24, .24]), h(0, -.05, -.22)), .1 * u);
+  // 额前往后松松地起一点势，两鬓微微蓬着：贴着额头长出来，没有帽檐
+  const wave = S.union(.16 * u, S.ellipsoid(r3([.25, .13, .20]), h(0, .40, .02)), S.ellipsoid(r3([.09, .16, .20]), h(.285, .14, -.10)).mirrorX());
+  // 云髻：坐在脑后偏上，一团推着一团，像夏天的积云；没有环，没有簪。长发从它底下散成星河
+  const yun = S.union(.085 * u, S.ellipsoid(r3([.215, .205, .215]), h(0, .47, -.47)), S.ellipsoid(r3([.155, .145, .155]), h(.01, .655, -.575)), S.ellipsoid(r3([.150, .135, .150]), h(-.01, .43, -.69)));
   // 髻上的丝顺着每一团打着旋
-  const swirl = (x, y, z) => { const X = x / u, Y = (y - cy) / u, Z = z / u; let f = 0, W = 1e-4; for (const [y1, z1, r, d] of [[.68, -.31, .22, 1], [.62, -.56, .17, -1], [.86, -.41, .15, 1]]) { const q = Math.hypot(Y - y1, Z - z1), w = Math.exp(-((Math.hypot(q, X * .5) / r) ** 2)), an = Math.atan2(Y - y1, Z - z1); f += w * wrapc(an * 1.5 * d + q * 26 + X * 9 + 1.5 * S.noise(x * 20, y * 20, z * 20)); W += w; } return -.013 * u * f / W * Math.min(1, W * 1.6); };
-  let hair = cap.add(wave, .12 * u).inter(S.custom((x, y, z) => line(x, y, z) * u * .7, [[-1, 0, -1], [1, 3, 1]]), .035 * u).displace(comb, .016 * u);
-  hair = hair.add(yun.displace(swirl, .015 * u), .11 * u);
+  const swirl = (x, y, z) => { const X = x / u, Y = (y - cy) / u, Z = z / u; let f = 0, W = 1e-4; for (const [y1, z1, r, d] of [[.48, -.46, .20, 1], [.67, -.58, .15, -1], [.43, -.71, .15, 1]]) { const q = Math.hypot(Y - y1, Z - z1), w = Math.exp(-((Math.hypot(q, X * .5) / r) ** 2)), an = Math.atan2(Y - y1, Z - z1), ph = an * d + q * 20 + X * 6 + .8 * S.noise(x * 20, y * 20, z * 20); f += w * (Math.abs(Math.sin(ph)) ** 9 + .45 * Math.abs(Math.sin(ph * 3 + 1)) ** 5); W += w; } return -.0085 * u * f / W * Math.min(1, W * 1.6); };
+  let hair = cap.add(wave, .12 * u).inter(S.custom((x, y, z) => line(x, y, z) * u * .7, [[-1, 0, -1], [1, 3, 1]]), .045 * u).displace(comb, .013 * u);
+  hair = hair.add(yun.displace(swirl, .013 * u), .10 * u);
   const hairS = hair;
   // —— 身：颈、溜肩、束腰
   const N = J.neck, sh = J.armL, C = J.chest, Hp = J.hips, A = J.armL, E = J.foreL, W = J.handL;
@@ -47,6 +47,6 @@ export default ({ fast } = {}) => {
   const arms = ['clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR'];
   const cut = N[1] + .008, nk = (x, y) => (Math.abs(x) < .075 ? sstep(N[1] - .04, N[1] - .004, y) : 0);
   return { H, joints: J, meta: { u, cy, wristR: .027 }, parts: {
-    head: { sdf: all.inter(S.plane([0, -1, 0], -cut), .0), voxel: fast ? .0021 : .00105, tris: fast ? 20000 : 52000, dense: [{ at: face, tris: 30000 }], m1: hd, m2: (x, y, z) => face(x, y, z) * (1 - hd(x, y, z)), ao: { dist: .08 }, skin: (x, y) => { const k = sstep(cy - .62 * u, cy - .40 * u, y); return { head: k, neck: 1 - k }; } },
+    head: { sdf: all.inter(S.plane([0, -1, 0], -cut), .0), voxel: fast ? .0021 : .00105, tris: fast ? 20000 : 52000, dense: [{ at: face, tris: 30000 }], m1: hd, m2: (x, y, z) => sstep(-.02 * u, .16 * u, z) * sstep(cy - .54 * u, cy - .42 * u, y) * sstep(.33 * u, .20 * u, Math.abs(x)) * (1 - hd(x, y, z)), ao: { dist: .08 }, skin: (x, y) => { const k = sstep(cy - .62 * u, cy - .40 * u, y); return { head: k, neck: 1 - k }; } },
     body: { sdf: all.inter(S.plane([0, 1, 0], cut + .003), .0), voxel: fast ? .0036 : .0024, tris: 18000, m1: () => 0, ao: { dist: .12 }, skin: { bones: ['hips', 'spine', 'chest', 'neck', ...arms], over: (x, y) => ({ neck: nk(x, y) }) } } } };
 };

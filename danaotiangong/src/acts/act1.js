@@ -192,8 +192,10 @@ export default {
     c.say(x, '小猴'); c.say(k, '悟空');
     if (day) c.shadow([1, 1, 0], 9); else {
       // 黑里只剩两道冷边、地上一层微光、小猴眼里两粒亮；“你在笑”起，托脸的光一秒里抬上来，观众和小猴一起看见他憋成什么样
-      const lit = at(t, Q4.at, Q4.at + 1.0, 'io'); night(c, { at: [k, x], deep: DARK.deep, right: DARK.right, lv: lerp(0.85, 1.15, lit), hero: lerp(0.7, 0.35, lit) }); c.shadow([1, 0.8, 1.2], 2.2); k.faceLight(lit, 0.05 * lit); k.tint(0x2c4a80, 0.95 * (1 - lit)); if (lit < 0.02) k.hide('eyeL', 'eyeR'); x.tint(0x34466a, 0.82 * (1 - lit)); c.rim({ col: 0xa8c8ff, int: lerp(1.5, 0.5, lit), dir: [-0.55, 0.7, -0.7], p: 2.6 });
-      for (const S of ['L', 'R']) { const e = x.point('eye' + S).clone(), cd = V(...DARK.cam.p).sub(e).normalize(); c.fx('lidian', { key: 'yan' + S, p: e.addScaledVector(cd, 0.036).add(V(0, 0.010, 0)), col: 0xcfe2ff, px: 9, k: 1.3 * (1 - 0.8 * lit) * at(t, 1.75, 2.2) * (1 - clamp((x.shut ?? 0) * 1.4)) * clamp(x.dir('head', [0, 0, 1]).dot(cd) * 3 + 0.6) }); }
+      const lit = at(t, Q4.at, Q4.at + 1.0, 'io'); night(c, { at: [k, x], deep: DARK.deep, right: DARK.right, lv: lerp(0.85, 1.15, lit), hero: lerp(0.7, 0.08, lit) }); c.shadow([1, 0.8, 1.2], 2.2); k.faceLight(lit, 0.05 * lit); k.tint(0x2c4a80, 0.95 * (1 - lit)); if (lit < 0.02) k.hide('eyeL', 'eyeR'); x.tint(0x34466a, 0.82 * (1 - lit)); c.rim({ col: 0xa8c8ff, int: lerp(1.5, 0.5, lit), dir: [-0.55, 0.7, -0.7], p: 2.6 });
+      for (const S of ['L', 'R']) { const e = x.point('eye' + S).clone(), cd = V(...DARK.cam.p).sub(e).normalize(); c.fx('lidian', { key: 'yan' + S, p: e.addScaledVector(cd, 0.036).add(V(0, 0.010, 0)), col: 0xcfe2ff, px: 11, k: 1.8 * (1 - 0.8 * lit) * at(t, 1.75, 2.2) * (1 - clamp((x.shut ?? 0) * 1.4)) * clamp(x.dir('head', [0, 0, 1]).dot(cd) * 3 + 0.6) }); }
+      // 怀里那撮毛尖从背后单给一点米金的光：和托脸光一起亮起来，抖起来才看得见（黑的时候几乎没有，只剩毛边）
+      c.light(3, tp[tp.length - 1].clone().addScaledVector(Z, -0.30).addScaledVector(R, -0.10).add(V(0, 0.16, 0)), 0xffe0b0, at(t, HUG, HUG + 0.35) * lerp(0.02, 0.42, lit), 0.7);
       c.light(0, [1.42, B.y + 0.80, 2.35], 0xbcd2ff, lerp(0.05, 1.15, lit), 3.4); c.fade(0.88 * (1 - at(t, DAY, 2.25)));
     }
     c.focus(V(1.05, 0.9, 1.2), 0.10);

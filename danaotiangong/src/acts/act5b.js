@@ -263,7 +263,7 @@ export default {
     const wp = V(0, D + 0.18, 2.35), ey = wp.clone().add(V(0, 1.26, 0.1)); lao.gaze(x < 0 ? s.anchors.doorOut : two ? ey : [0, D + 1.6, 1]).expr({ blink: x < 0 ? blink(t, 0.7) : Math.max(1 - at(x, 0.72, 0.8), blink(t, X + 1.0, 0.14)) }); c.say(lao, '太上老君');
     if (!two && t < C1) { // 侧面：他往前凑，炉子往里吸；气浪把镜头也掀回去
       const back = at(x, 0, 0.34, 'out3'), A = { p: [6.0, 2.9, 7.6], l: [0.1, 3.0, 2.1], fov: 31 }, B = { p: [4.3, 2.75, 5.5], l: [0.1, 2.85, 3.25], fov: 24 }, W = { p: [8.0, 3.2, 13.2], l: [0.1, 4.3, 0.8], fov: 46 };
-      cv(c, mixCam(mixCam(A, B, at(t, 0, X - 0.1, 'io')), W, back)); c.clip(0.1, 4000); c.shake(x > 0 ? 0.25 * Math.exp(-x * 4) : 0.012 * z.inhale); if (x > 0) c.flash(0.55 * Math.exp(-x * 9), [0.95, 1, 1]);
+      cv(c, mixCam(mixCam(A, B, at(t, 0, X - 0.1, 'io')), W, back)); c.clip(0.1, 4000); c.shake(x > 0 ? 0.25 * Math.exp(-x * 4) : 0.012 * z.inhale); if (x > 0) c.flash(0.55 * Math.exp(-x * 16), [0.95, 1, 1]);
     } else if (!two) { // 全安静了。一张脸，一脸胡子
       const q = at(t, C1, C2); cv(c, { p: [0.30, D + 1.60, lerp(3.22, 3.30, q)], l: [0.0, D + 1.60, lz], fov: 19 }); c.clip(0.1, 4000); c.focus([0, D + 1.6, lz], 0.2);
     } else {
@@ -282,7 +282,7 @@ export default {
     }
     if (x > 0) {
       // 炸开头一瞬是白火，跟着喷出来的全是灰黑的浓烟；全景里往外滚，近脸时从老君身后卷上来，双人时堆成一堵翻滚的烟墙，右边留一条亮天；他说完，烟散、天又亮
-      const G9 = 1 + 0.75 * at(x, 0, 0.3, 'out'), dk = at(x, 0.05, 0.34), mixc = (a, b0, k) => new THREE.Color(a).lerp(new THREE.Color(b0), k), roll = t * 0.12;
+      const G9 = 1 + 0.75 * at(x, 0, 0.18, 'out'), dk = at(x, 0.02, 0.17), mixc = (a, b0, k) => new THREE.Color(a).lerp(new THREE.Color(b0), k), roll = t * 0.12;
       if (t < C1) c.vol('puff', { e0: [0, D + 1.2 + 0.5 * b, -0.9, (1.7 + 2.9 * b) * G9], e1: [1.7 + 5.5 * b, D + 1.1 + 0.8 * b, -0.6, (1.4 + 2.8 * b) * G9], e2: [-1.6 - 4.5 * b, D + 1.4 + 1.5 * b, -0.9, (1.4 + 2.8 * b) * G9], e3: [0.5, D + 3.2 + 6.0 * b, -1.0, (1.5 + 3.0 * b) * G9], flat: 0.98, softness: 1.5, curl: 0.45, dens: 1.6, flow: [0.1, 0.9, 0.05], lit: mixc(0xffffff, 0x6a6c70, dk), ambT: mixc(0xf0f6fa, 0x4a4e54, dk), ambB: mixc(0xb4c4ce, 0x1c1e22, dk), amb: lerp(1.7, 0.7, dk) });
       else if (!two) { const up = at(t, C1 - 0.05, C2 + 0.10, 'lin'), Y = lerp(-1.25, 1.15, up); c.vol('puff', { e0: [-1.5, D + Y, 8.6, 1.9], e1: [1.7, D + Y - 0.5 + 0.4 * up, 8.9, 1.7], e2: [-3.6, D + Y - 0.4, 9.6, 2.0], e3: [0.3, D + Y - 0.9, 8.2, 1.7], flat: 0.98, softness: 1.3, curl: 0.5, dens: 1.6, flow: [0.1, 0.9, 0.05], lit: 0x74767a, ambT: 0x53575d, ambB: 0x202226, amb: 0.75 }); }
       else { const F = 1 - 0.55 * clr; c.vol('puff', { e0: [0.6 - 0.8 * clr, D + 1.0 + 0.1 * Math.sin(roll * 5) - 0.6 * clr, -2.9, 2.7 * F], e1: [3.0 + 0.4 * clr, D + 0.4 - 0.6 * clr, -2.0, 1.55 * F], e2: [-0.4 - 1.2 * clr, D + 3.0 + 0.6 * clr, -3.4, 2.3 * F], e3: [2.7 - 0.5 * clr, D + 2.9 + 0.7 * clr, -2.8, 1.45 * F], flat: 0.98, softness: 1.5, curl: 0.55, dens: 1.5 * (1 - 0.5 * clr), flow: [0.12, 0.8, 0.05], lit: mixc(0x9aa0a6, 0xd8dee2, clr), ambT: mixc(0x646b73, 0xb0bcc6, clr), ambB: mixc(0x282c32, 0x6c7680, clr), amb: 0.75 + 0.4 * clr }); }

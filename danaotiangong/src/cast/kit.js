@@ -98,7 +98,7 @@ float aged(vec3 f){ const float sd=0.; vec2 q=f.xy+(vec2(vnoise(vec3(f.xy*8.,sd)
       float ck=exp(-dot(vec2((abs(hf.x)-.215)/.09,(hf.y+.135)/.07),vec2((abs(hf.x)-.215)/.09,(hf.y+.135)/.07))), ns=exp(-(hf.x*hf.x+(hf.y+.1)*(hf.y+.1))/.0035);
       sk=mix(sk,vec3(dot(sk,vec3(.34,.5,.16)))*vec3(1.14,.98,.9),aw*.22); sk=mix(sk,uBlush*1.05,aw*(.3*ck+.28*ns)); sk*=mix(vec3(1.),vec3(.74,.5,.45),clamp(wr,0.,1.)*.62); sk*=1.+.07*clamp(-wr,0.,1.); sk*=1.-aw*.13*smoothstep(.66,.82,vnoise(p*170.))*smoothstep(.1,.3,abs(hf.x)); }` : ''}
     ${o.artSkin || ''}s.col=mix(sk,fc,fk); s.rough=mix(.46,.9,fk); s.sss=mix(uSkin*vec3(.5,.18,.12)*(1.+uAge*.5),fc*vec3(.35,.2,.1),fk); s.h=st*.0012*fk+vnoise(p*900.)*.00006*(1.-fk); s.rim=mix(.6,.55,fk);${o.heart ? ' s.sss=mix(s.sss,vec3(.55,.07,.045)*mix(1.,.45,smoothstep(.015,.12,dep)),mi); s.rim*=1.-.9*mi; /* 嘴里是湿的红肉：全不透光，大白天一笑就是个黑洞；照脸皮那样透光，逆光时唇内一亮，后面又成了黑碎面。取中间，越深越暗 */' : ''}
-    ${o.heart ? '{ float es=smoothstep(.155,.225,length(vec3(abs(hf.x)-.178,hf.y,hf.z-.212))); { vec2 eo=vec2((abs(hf.x)-.31)/.07,(hf.y+.07)/.08); es*=1.-.5*exp(-dot(eo,eo)); } s.col*=mix(1.,mix(.42,1.,es),fk); s.rim*=mix(1.,es,fk); } /* 眼窝沿上的毛是凹进去的，别让主光把它照成一道白边 */ s.ao=1.+.8*uAge*fk*smoothstep(-.28,-.38,hf.y)*smoothstep(-.62,-.5,hf.y)*smoothstep(.1,.2,hf.z); /* 老了下巴底下的白毛互相透光，别黑成一道缝 */ ' : ''}bodyState(s,p,wp,n,bk,fk*.5);`,
+    ${o.heart ? '{ float es=smoothstep(.155,.225,length(vec3(abs(hf.x)-.178,hf.y,hf.z-.212))); { vec2 eo=vec2((abs(hf.x)-.31)/.07,(hf.y+.07)/.08); es*=1.-.5*exp(-dot(eo,eo)); } s.col*=mix(1.,mix(.42,1.,es),fk); s.rim*=mix(1.,es,fk); } /* 眼窝沿上的毛是凹进去的，别让主光把它照成一道白边 */ s.ao=1.+.8*uAge*fk*smoothstep(-.28,-.38,hf.y)*smoothstep(-.62,-.5,hf.y)*smoothstep(.1,.2,hf.z); /* 老了下巴底下的白毛互相透光，别黑成一道缝 */ ' : ''}${o.artEnd || ''}bodyState(s,p,wp,n,bk,fk*.5);`, ...(o.fin ? { fin: o.fin } : {}),
 });
 /** 给 bodyMat 的几何长毛（壳层）。颜色随 bodyMat；mask 默认用 m1。gm = 对应的 bodyMat，状态量共用同一份 uniform */
 export const furOn = (geo, gm, o = {}) => {
@@ -131,6 +131,7 @@ export const eyeMat = (o = {}) => mat({
     s.col=mix(sc,ir,inI); s.col*=mix(.35,1.,smoothstep(1.02,.35,uv.y))*mix(.5,1.,bk.x); s.rough=.3;
     s.emit+=ic*uEye*(inI*(1.1+2.8*fib)*mix(.06,1.,pu)+exp(-max(k-1.,0.)*9.)*.24*(1.-inI));
     vec3 nv=normalize((viewMatrix*vec4(n,0.)).xyz); ${o.glint ? 'float gl=' : 's.emit+=uSpark*vec3(1.,.95,.88)*('}3.2*smoothstep(.9925,.9965,dot(nv,normalize(vec3(-.24,.36,.9))))+.3*smoothstep(.988,.996,dot(nv,normalize(vec3(.3,-.26,.91))))${o.glint ? `; ${o.glint} s.emit+=uSpark*vec3(1.,.95,.88)*gl;` : ');'}${o.art || ''}`,
+  ...(o.fin ? { fin: o.fin } : {}),
 });
 /** 眼睑：m1 = 睑缘的深色线（睫毛线）。color 与周围皮肤一致 */
 export const lidMat = (o = {}) => mat({ color: o.color ?? 0xdc9a80, roughness: 0.45, bake: true, sss: o.sss ?? 0x501408, uniforms: { uHair: C(o.line ?? 0x0c0504), ...stateU(o), ...o.uniforms }, decl: `uniform vec3 uHair;${o.decl || ''}${STATE}`, ...(o.vert ? { vert: o.vert, vdecl: o.vdecl } : {}), ...(o.rim !== undefined ? { rim: o.rim } : {}), surf: 's.col*=.94+.1*vnoise(p*160.); s.col=mix(s.col,uHair,bk.z*.85); ' + (o.lidArt || '') + 'bodyState(s,p,wp,n,bk,0.);' });
