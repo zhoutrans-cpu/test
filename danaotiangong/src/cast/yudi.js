@@ -94,7 +94,7 @@ class Robe {
   }
   /** 记下六个关键形状里身体各骨的位置：身体稍有出入（呼吸、前倾）时，衣料跟着补差 */
   calibrate() { const a = this.a; this.K = KEYS.map(([r, s]) => { a.reset(); a.alive(0); yudiPose(a, r, s); a.resolve(); return a.pos.map((p) => [p[0], p[1], p[2]]); }); a.reset(); }
-  reset() { this.group.visible = true; } show(v) { this.group.visible = v; return this; } simReset() {} simStep() {}
+  reset() { this.group.visible = true; for (const m of this.group.children) m.visible = true; } show(v) { this.group.visible = v; return this; } simReset() {} simStep() {}
   follow() {
     if (!this.group.visible) return; const f = stage6(this.a.rise_, this.a.aside_), i = Math.min(4, Math.floor(f)), t = f - i, a0 = Math.max(0, i - 1), a3 = Math.min(5, i + 2), t2 = t * t, t3 = t2 * t, T = 0.35, w0 = T * (-t3 + 2 * t2 - t), w3 = T * (t3 - t2), w1 = (2 - T) * t3 + (T - 3) * t2 + 1, w2 = (T - 2) * t3 + (3 - 2 * T) * t2 + T * t, a = this.a, KP = this.K, off = [0, 0, 0], O = [];
     for (const p of this.parts) {

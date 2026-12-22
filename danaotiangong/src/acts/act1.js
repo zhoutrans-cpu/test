@@ -74,13 +74,6 @@ export const DARK = {
   right: [0.951, 0, -0.309], deep: [-0.309, 0, -0.951], // 画面右、画面深处（世界坐标，好在两人之间摆尾巴、摆光）
 };
 
-/** 那个黑里的光：两道冷色的边 + 一点点托脸的光。黑但不真黑，看得见谁在往谁身边蹭 */
-export const darkLight = (c, s) => {
-  const R = V(...DARK.right), Z = V(...DARK.deep), on = (p) => V(p[0], s.height(p[0], p[1]), p[1]), B = on(DARK.big), A = on(DARK.small);
-  c.shadow([1, 0.8, 1.2], 2.2); c.rim({ col: 0x9fc0f0, int: 0.5, dir: [-0.55, 0.7, -0.7], p: 2.2 }); c.key({ dir: [-0.75, 0.55, -0.6], int: 0.3 }); c.post({ exposure: 1.2 });
-  c.light(1, B.clone().addScaledVector(Z, 1.15).addScaledVector(R, 0.05).add(V(0, 1.45, 0)), 0x9fc4ff, 5, 6); c.light(2, A.clone().addScaledVector(Z, 0.95).addScaledVector(R, 0.35).add(V(0, 1.15, 0)), 0x9fc4ff, 3, 4.5); c.light(0, [1.22, B.y + 0.74, 1.95], 0x9fc4ff, 0.42, 2.8);
-};
-
 export default {
   // ———————————————————————————————— 1-1 够不到
   // 0.0–1.1   满屏一座小山，水往下挂，石桥底下三只猴在藤上荡，桥上有的跑有的跳   看：太阳那么小，山这么热闹，想住进去
@@ -111,7 +104,7 @@ export default {
         x.scale(0.86); Object.assign(G, nieAt(x, A.sun, 0.20, 0.09, 0.10).G); // 手在画面里小一圈，五根指头才装得下；镜头只认缝和光，不受影响
         // 缝和光的连线钉死不动，动的只是手：从右下探上来 → 屏住 → 捏 → 空的 → 松开看看，手沉下去一点
         const r = V().crossVectors(d, V(0, 1, 0)).normalize(), v = V().crossVectors(r, d), come = 1 - at(t, cut2 - 0.10, 2.48, 'out3'), shut = at(t, NIPT - 0.13, NIPT, 'in'), open = at(t, NIPT + 0.32, NIPT + 0.60, 'io'), slack = at(t, L0.at + 0.30, L0.at + 0.72), wb = 1 - 0.9 * hold;
-        kidNie(x, G, d, { D: lerp(lerp(0.031 + 0.005 * come, 0.002, shut), 0.032, open), slip: V().addScaledVector(r, 0.055 * come + 0.0010 * wb * wob(t * 2.1, 3) + 0.006 * slack).addScaledVector(v, -0.085 * come + 0.0010 * wb * wob(t * 1.8, 5) - 0.013 * slack + 0.0016 * hit(t, NIPT, 9) * at(t, NIPT - 0.03, NIPT)) });
+        kidNie(x, G, d, { D: lerp(lerp(0.031 + 0.005 * come, 0.002, shut), 0.032, open), slip: V().addScaledVector(r, 0.055 * come + 0.0010 * wb * wob(t * 2.1, 3) + 0.006 * slack + 0.0048 * (1 - shut * (1 - open))).addScaledVector(v, -0.085 * come + 0.0010 * wb * wob(t * 1.8, 5) - 0.013 * slack + 0.0016 * hit(t, NIPT, 9) * at(t, NIPT - 0.03, NIPT)) });
         const cl = shut * (1 - open), K = nieA(G, A.sun); c.fx('lidian', { key: 'yi', p: V(...K.p).lerp(A.sun, 0.4), col: 0xff7a3c, px: 230, k: 0.30 * cl + 0.25 * hit(t, NIPT, 6) * cl }); // 捏空的那一下，光从两根指头后面溢出来
         k.root.visible = false; x.hide(...FACE_PARTS.filter((q) => x.parts?.[q])); x.coat('R').hide('fur'); cv(c, K); c.clip(0.21, 3000); c.focus(G, 0.1); c.shadow([n.x, n.y + 0.2, n.z], 0.9); c.hand(0.0015); c.post({ exposure: 0.84, vig: 0.40, con: 1.1, sat: 1.16 }); c.fill({ int: 1.1 }); c.hemi({ int: 0.8 }); s.sky.u.uAirS.value = 0.6; x.tint(0x8a7360, 0.3); c.fog({ dens: 0.003 }); }
       else { if (kUp > 0) nieHand(x, A.sun, { k: kUp, nip: 0.1, fwd: 0.29, out: 0.07 }); hair(k, x); const q = at(t, cut1 - 0.2, cut2 + 0.1, 'inOut'), m = e0.clone().lerp(G, 0.35); c.orbit([m.x, m.y - lerp(0.16, 0.05, q), m.z], lerp(1.75, 1.25, q), lerp(-2.42, -2.12, q), lerp(-0.05, -0.02, q), lerp(29, 25, q)); c.clip(0.06, 900); c.focus(x.point('eye'), 0.45); c.shadow([n.x, n.y - 0.3, n.z], 2.2); }
@@ -146,11 +139,13 @@ export default {
   // 5.36–5.8  第三步踩着尾巴（5.67）；5.81 “嗖”，尾巴抽走，带起一撮沙，小猴晃了两晃
   // 6.0–7.45  “你踩着我尾巴呢。”一本正经。小猴弯腰，摸      看：那条又自己溜回来的尾巴
   // 7.4–8.1   摸着了，一屁股坐下，整个抱住                看：怀里那撮毛尖
-  // 8.1–9.62  “它在抖。你在笑。”尾巴抖，他跟着抖；大的捂着嘴，肩膀也抖   看：先看尾巴，再抬头看他
-  // 9.62–10.08 全停。憋住了                            看：什么都不动的两个人
+  // 8.1–9.62  “它在抖。你在笑。”光慢慢抬上来：大的埋着头捂着嘴、闭着眼   看：先看尾巴，再抬头看他
+  // 9.1–9.8   肩膀抖两下，转过来看小猴                 看：他的侧脸
+  // 9.62–10.08 憋住了；手从嘴上拿下来，眼睛弯着，腮鼓着   看：那张快兜不住的脸
   // 10.08     噗
   '1-2': (t, u, c) => {
-    const DAY = 1.55, day = t < DAY, SUNP = [3.2, lerp(13.5, 4.5, at(t, -0.6, 1.5, 'lin')), -46], s = day ? c.set('huaguo', { mode: 'dusk', sun: 1 - 0.4 * at(t, 0, 1.5), sunAt: SUNP, sweep: at(t, 0.16, 1.40, 'lin'), sweepFrom: [-19, 0, -9], sweepTo: [5.4, 0, -1.2] }) : c.set('huaguo', { mode: 'night', moteAt: [1.1, 1.0, 2.8] });
+    const DAY = 1.55, day = t < DAY, SUNP = [3.2, lerp(13.5, 4.5, at(t, -0.6, 1.5, 'lin')), -46], s = day ? c.set('huaguo', { mode: 'dusk', sun: 1 - 0.4 * at(t, 0, 1.5), sunAt: SUNP, sweep: at(t, 0.16, 1.40, 'lin'), sweepFrom: [-19, 0, -9], sweepTo: [5.4, 0, -1.2], orb: false }) : c.set('huaguo', { mode: 'night', moteAt: [1.1, 1.0, 2.8] });
+    if (day) { daySky(c, s, SUNP, { r: 2.4, k: 1 - 0.8 * at(t, 0.9, 1.4), air: 0.8 }); U.uLidK.value.z = 0.13; } // 盖过去的地方不是死黑：山还认得出石头
     const [Q0, Q1, Q2, Q3, Q4] = [0, 1, 2, 3, 4].map((i) => c.line(i)), R = V(...DARK.right), Z = V(...DARK.deep), on = (p, h = 0) => V(p[0], s.height(p[0], p[1]) + h, p[1]), gnd = (v, h = 0) => V(v.x, s.height(v.x, v.z) + h, v.z);
     const STEP3 = Q2.end + 0.02, TREAD = STEP3 + 0.31, YANK = TREAD + 0.14, FIND = 7.18, HUG = 7.42, PU = Q4.end + 0.46;
     // 有光的时候站远一点，把家全看一眼；黑下来的那一刻悄悄换到近处（没有光，看不见接缝），以后再也不动
@@ -182,17 +177,20 @@ export default {
     x.arm('L', { space: 'mid', p: [0.04, -0.10, 0.44], pole: [1, -0.6, 0], fingers: [-0.9, 0.3, 0.2], palm: [0, 0, -1], hand: 'grip' }, hug).arm('R', { space: 'mid', p: [0.03, -0.30, 0.42], pole: [1, -0.6, 0], fingers: [-0.9, 0.3, 0.2], palm: [0, 0, -1], hand: 'grip' }, hug);
     x.gaze(add(tp[tp.length - 1], 0, 0.02, 0), win(t, HUG + 0.3, Q4.at + 0.70, 0.25, 0.25), { head: 0.45 }).gaze(eyeK, at(t, Q4.at + 0.60, Q4.at + 0.92)); x.head({ roll: 9 * at(t, Q4.at + 0.7, Q4.at + 1.0) + 2.2 * gg * hug, yaw: 2.5 * gg * hug }).spine([0, 7 * gg * hug, 5 * gg * hug], 0.5 * hug * min(1, ge * 3)); x.mood('好奇', hug).mood('偷笑', at(t, PU + 0.12, PU + 0.3));
     // —— 悟空：慢慢转过脸 → “在。” → 被踩得一激灵 → 装没事 → 捂嘴憋着，肩膀直抖 → 噗
-    const cov = at(t, 7.5, 7.95), ouch = hit(t, TREAD, 6) * at(t, TREAD, TREAD + 0.05);
-    k.gaze(V(...SUNP), 0.5 * (1 - at(t, 1.2, 1.8)), { chest: 0 }); k.gaze(eyeX, at(t, 2.35, 2.85)); k.gaze(V(1.95, 0.62, 3.6), at(t, Q4.at + 0.98, Q4.at + 1.35)); // 被说中了，心虚地别过脸来：观众正好看见他憋成什么样
-    k.mood('平静').mood('愣', win(t, TREAD, TREAD + 0.35, 0.05, 0.2)).mood('憋笑', at(t, 6.9, 7.5)).mood('大笑', at(t, PU - 0.02, PU + 0.06));
-    k.ears(-6 + 30 * ouch).lean([6 + 5 * at(t, Q3.at - 0.1, Q3.at + 0.4) - 12 * ouch + 9 * puff, 0, -3 * at(t, 2.4, 3.0)]).spine([22 - 10 * ouch + 10 * cov + 4 * puff, 0, 3 * gg * cov]).head({ pitch: 9 * cov + 2 * puff - 8 * ouch - 10 * at(t, PU + 0.1, PU + 0.4) });
-    k.hips([0.008 * gg * cov, -0.84 + 0.03 * ouch + 0.012 * Math.abs(gg) * cov, -0.22]); k.arm('L', { p: gnd(on(DARK.seat).addScaledVector(Z, 0.20).addScaledVector(R, 0.02), 0.07), space: 'world', pole: [0.8, 0.1, -0.6], fingers: [0.5, -0.5, -0.3], palm: [0, -0.95, 0.2], hand: 'relax' }, at(t, 7.1, 7.7)); hush(k, 'R', cov * (1 - at(t, PU, PU + 0.12)), 0.02);
+    const TURN = Q4.at + 1.38, OFF = PU - 0.20, off = at(t, OFF, PU - 0.02), shr = hit(t, TURN - 0.36, 9) * at(t, TURN - 0.40, TURN - 0.36) + hit(t, TURN - 0.17, 9) * at(t, TURN - 0.21, TURN - 0.17), cov = at(t, 7.5, 7.95), ouch = hit(t, TREAD, 6) * at(t, TREAD, TREAD + 0.05);
+    k.gaze(V(...SUNP), 0.5 * (1 - at(t, 1.2, 1.8)), { chest: 0 }); k.gaze(eyeX, at(t, 2.35, 2.85)); k.gaze(B.clone().addScaledVector(Z, -1.1).addScaledVector(R, -0.55).add(V(0, 0.30, 0)), at(t, 7.35, 7.9) * (1 - at(t, TURN, TURN + 0.30))); // 埋着头不敢看他；被说中了，肩膀抖两下，才转过去看
+    k.mood('平静').mood('愣', win(t, TREAD, TREAD + 0.35, 0.05, 0.2)).mood('憋笑', at(t, 6.9, 7.5)).mood('大笑', at(t, PU - 0.01, PU + 0.09)).expr({ open: 0.36, smile: 0.95 }, at(t, PU - 0.01, PU + 0.09)).expr({ pucker: 0.95 }, off * (1 - at(t, PU - 0.01, PU + 0.05)))
+      .expr({ blink: at(t, 1.6, 1.9) * (1 - at(t, OFF - 0.06, OFF + 0.10)) }); if (off > 0) { k.crescent(lerp(0.72, 0.9, at(t, PU, PU + 0.1))); k.X.innerUp = 17 * off; } // 黑里一直闭着眼；手拿开的时候眼睛才弯弯地睁开
+    k.ears(-6 + 30 * ouch).lean([6 + 5 * at(t, Q3.at - 0.1, Q3.at + 0.4) - 12 * ouch + 9 * puff, 0, -3 * at(t, 2.4, 3.0)]).spine([22 - 10 * ouch + 10 * cov + 4 * puff + 7 * shr, 0, 3 * gg * cov]).head({ pitch: 9 * cov * (1 - off) + 2 * puff - 8 * ouch + 5 * shr + 6 * at(t, PU, PU + 0.2), roll: -7 * at(t, PU, PU + 0.25) });
+    k.hips([0.008 * gg * cov, -0.84 + 0.03 * ouch + 0.012 * Math.abs(gg) * cov + 0.026 * shr, -0.22]); k.arm('L', { p: gnd(on(DARK.seat).addScaledVector(Z, 0.20).addScaledVector(R, 0.02), 0.07), space: 'world', pole: [0.8, 0.1, -0.6], fingers: [0.5, -0.5, -0.3], palm: [0, -0.95, 0.2], hand: 'relax' }, at(t, 7.1, 7.7)); hush(k, 'R', cov * (1 - off * 0.55 - 0.45 * at(t, PU, PU + 0.14)), 0.02);
     if (still < 0.5) for (const [w, i] of [[k, 1], [x, 4]]) w.head({ yaw: 1.2 * wob(t * 0.5, i), pitch: 0.9 * wob(t * 0.42, i + 3), roll: 1.0 * wob(t * 0.36, i + 6) }); else { k.alive(0); x.alive(0); } // 坐着的人不能用 idle()：它会把重心抬回站姿
     // 尾巴抽走时带起一小撮沙；他憋不住那一下，也喷起一点
     c.fx('dust', { key: 'a', pos: gnd(A1, 0.05), at: YANK, n: 26, area: 0.10, speed: [0.5, 1.9], size: [0.08, 0.20], colors: [0x5a5f66, 0x4a5058, 0x3a4048], k: 0.55 });
     c.say(x, '小猴'); c.say(k, '悟空');
     if (day) c.shadow([1, 1, 0], 9); else {
-      darkLight(c, s); c.fade(0.88 * (1 - at(t, DAY, 2.25)));
+      // 黑里只剩两道冷边、地上一层微光、小猴眼里两粒亮；“你在笑”起，托脸的光一秒里抬上来，观众和小猴一起看见他憋成什么样
+      const lit = at(t, Q4.at, Q4.at + 1.0, 'io'), f = k.dir('head', [0, 0, 1]); night(c, { at: [k, x], deep: DARK.deep, right: DARK.right, lv: lerp(0.85, 1.15, lit), hero: lerp(0.7, 0.35, lit) }); c.shadow([1, 0.8, 1.2], 2.2); k.faceLight(lit, 0.05 * lit);
+      c.light(0, [1.42, B.y + 0.80, 2.35], 0xbcd2ff, lerp(0.05, 1.15, lit), 3.4); c.fade(0.88 * (1 - at(t, DAY, 2.25)));
     }
     c.focus(V(1.05, 0.9, 1.2), 0.10);
   },

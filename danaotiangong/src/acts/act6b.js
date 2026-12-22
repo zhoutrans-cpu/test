@@ -34,6 +34,13 @@ defineFx('a6_yu', () => {
       col=(vec3(1.,.84,.55)*body*(.95+.65*exp(-dot(q,q)*1.6))*(1.-.34*cr)+vec3(1.,.72,.38)*g*.46*(1.-body))*(1.-.80*sh*(1.-body*.5))*v*edge; a=clamp(.55*sh+.75*body+.4*g,0.02,1.)*edge; col/=max(a,.02); /* 混合时还要乘一次 a */` }), q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); q.frustumCulled = false; q.renderOrder = 3;
   return { root: q, set({ p, yaw = 0, w = 1, h = 0.3, r = 0.13, k = 1 }) { q.position.copy(p); q.rotation.y = yaw; q.scale.set(w, h, 1); uS.value.set(w, h, r); m.uniforms.uK.value = k; } };
 });
+/** 玉帝站直以后的下裳。雕好的衮服大摆是铺在御座台阶上的，人站到一边去，那一堆就像搭着的布；这件垂到地：前后蔽膝、两侧直褶、一道泥金底边。{ p 腰心, h 腰到地的高, sway 弧度 } */
+defineFx('a6_chang', () => {
+  const N = 96, M = 22, P = [], T = [], I = [], B = []; for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const v = j / M, a = (i / N) * Math.PI * 2, f = Math.sin(a), fr = Math.pow(Math.max(0, Math.abs(Math.cos(a))), 6), pl = Math.abs(((i / N) * 26) % 1 - 0.5) * 2, r = lerp(0.165, 0.315, Math.pow(v, 0.72)) + (1 - fr) * 0.030 * (pl - 0.5) * Math.sqrt(v), tail = Math.pow(v, 6) * 0.05; P.push(f * (r + tail), -v, Math.cos(a) * (r * 0.80 + tail + (Math.cos(a) < 0 ? 0.10 * v * v : 0))); T.push(i / N, v); B.push(lerp(0.45, 1, lerp(pl, 1, fr)), 0.5, 0, 0); }
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); g.computeVertexNormals();
+  const m = mat({ color: 0x100e14, roughness: 0.62, rim: 1.1, side: THREE.DoubleSide, surf: 'float a=uv.x, v=uv.y, fr=min(a,1.-a); float bib=1.-smoothstep(.066,.070,fr); s.col=mix(s.col,vec3(.24,.035,.022),bib); float e=max((1.-smoothstep(.004,.007,abs(fr-.068))),smoothstep(.945,.952,v)*(1.-smoothstep(.985,.99,v))); float hw=smoothstep(.72,.60,abs(fract(v*7.+.5)-.5)*2.)*bib*step(.12,v)*step(v,.9); vec2 q=vec2(fr*15.,fract(v*7.)-.5); float ring=1.-smoothstep(.03,.06,abs(length(q)-.30)); e=max(e,ring*bib*.8*step(.10,v)*step(v,.93)); s.col=mix(s.col,vec3(.62,.42,.15),e*.85); s.metal=e*.75; s.rough=mix(s.rough,.36,e); float fold=.6+.4*sin(a*163.4); s.col*=mix(.75+.35*fold,1.,bib);' }), q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; q.frustumCulled = false;
+  return { root: q, set({ p, h = 1.1, yaw = 0 }) { q.position.copy(p); q.rotation.y = yaw; q.scale.set(1, h, 1); } };
+});
 /** 家那个方向的黑：一大团没有星的地方，盖住远处的星与灯，边上化开。{ p, s:[半宽,半高], k } */
 defineFx('a6_hei', () => {
   const m = fx({ add: false, fs: 'vec2 q=vPos.xy; float d=length(q); float n=fbm3(vec3(q*1.6,3.))-.5; a=smoothstep(1.,.35,d+n*.55); col=vec3(.006,.008,.018);' }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; q.renderOrder = 8;
@@ -85,7 +92,7 @@ const chuang = (c, H, y, part) => {
   c.light(0, w3(lerp(0.9, -0.9, (y * 0.75 + 0.2) % 1), 0.75, 0.95), 0xfff0cf, 0.55 * lit * win((y * 0.75 + 0.2) % 1, 0.02, 0.98, 0.3), 3); c.light(1, w3(0.05, -0.28, 0.55), 0xfff0cf, 0.16 * lit, 2); /* 窗沿反上来的一点光：仰着头，眼白下半不发灰 */ c.shadow(Q.clone().add(V(0, 0.05, 0.1)), 0.75);
   c.fx('a6_xian', { key: 'chuang', p: Q.clone().add(V(-0.3, 4, 0.6)), len: 5.4, w: 1.6, k: 0.025 * lit });
   // —— 机位：方向不变，比原来近。第二次脸占画面高的一半
-  const F = w3(-0.01, 0.035, 0), d = part ? lerp(1.20, 1.10, at(y, 0, 1.3, 'lin')) : lerp(1.75, 1.42, at(y, 0, 1.24, 'lin')), dir = V(lerp(-0.35, -0.28, part || at(y, 0, 1.24, 'lin')), -0.11, 2.45).normalize(); cv(c, { p: F.clone().addScaledVector(dir, d).toArray(), l: F.clone().add(V(0, part ? 0.0 : -0.005, 0)).toArray(), fov: 32 }); c.focus(w.point('eye'), 0.35);
+  const F = w3(-0.01, 0.035, 0), d = part ? lerp(1.16, 1.04, at(y, 0, 1.15, 'lin')) : lerp(1.75, 1.42, at(y, 0, 1.24, 'lin')), dir = V(lerp(-0.35, -0.28, part || at(y, 0, 1.24, 'lin')), -0.11, 2.45).normalize(); cv(c, { p: F.clone().addScaledVector(dir, d).toArray(), l: F.clone().add(V(0, part ? 0.0 : -0.005, 0)).toArray(), fov: 32 }); c.focus(w.point('eye'), 0.35);
 };
 /** 悟空：第六幕大多在白金或星光下，露在外面的手和尾巴都要在 */
 const wu = (c, id) => bareHands(wk(c, id));
@@ -100,7 +107,7 @@ const camPt = (c, x, y, d) => { const { camPos: p, camLook: l } = c.stage, f = l
 /** 东海：x = 金线到来后的秒数，D 一共给几秒。近景：金线从龙王身后正中落下 → 扎进冰环 → 他松手；硬切全景：海从四面聚拢，圆了 */
 function dongHai(x, c, D) {
   const cut = 1.16, far = x >= cut, dive = at(x, -0.1, 0.60, 'lin'), hitS = 0.60, heal = at(x, hitS, D - 0.12, 'io'), thick = at(x, hitS + 0.08, 1.5, 'io'), top = lerp(420, 0, dive);
-  const lw = c.actor('longwang').at(0, 6.45, 151.95).face(lerp(24, 112, at(x, 0.05, 0.62))).huddle(1 - at(x, 0.62, 1.05)).mood(x < 0.6 ? '护着' : '松快').gaze([0, 60, 0]), sc = lw.point('scoop');
+  const lw = c.actor('longwang').at(0, 6.45, 151.95).face(lerp(24, 74, at(x, 0.05, 0.62))).huddle(1 - at(x, 0.62, 1.05)).mood(x < 0.6 ? '护着' : '松快').gaze([0, 60, 0]), sc = lw.point('scoop');
   c.set('longgong', { heal: x < hitS ? 0.001 : Math.max(heal, 0.001), pillar: thick, perch: !far, wave: 1.2, near: true, nearGo: 0, heroes: [[sc.x, sc.y + 2.2 * at(x, 0.68, 1.6, 'in'), sc.z - 11 * at(x, 0.8, 1.6, 'in'), 0.2]],
     lance: thick < 0.98 ? { a: [0, 900, 0], b: [0, x < hitS ? top : -240 * at(x, hitS, hitS + 0.2, 'out'), 0], w: lerp(0.8, 2.1, thick), k: 1.8 * (1 - 0.6 * thick), halo: 7, fade: [0.7, 0.12], tip: 2.5, speed: 6 } : null });
   if (!far) c.cam([1.1, kf(x, [[0, 7.5], [hitS, 8.0], [cut, 8.35, 'lin']]), kf(x, [[0, 155.9], [cut, 157.0, 'lin']])], [0.12, lerp(7.62, 8.0, at(x, 0.55, 1.1)), 152], kf(x, [[0, 29], [cut, 28, 'lin']]));
@@ -235,26 +242,40 @@ export default {
   //  4.7        “朕让它黑的。” 人不动，珠子也不动                                    空御座旁边的他
   //  5.9–7.5    右边那点白金光离开御座，往窗边走去                                  全画面唯一的暖光
   '6-8': (t, u, c) => {
-    const a = c.line(0), b = c.line(1), G = [0.15, 0.8, 1.45], e = a.at + 1.25, far = at(t, 4.0, b.at - 0.08); // e：仙官们发现影子的时刻
+    const a = c.line(0), b = c.line(1), G = [0.15, 0.8, 1.45], e = a.at + 0.98, C1 = b.at - 0.30, C2 = b.end + 0.36, close = t >= C1 && t < C2, far = at(t, C1 - 0.72, C1 - 0.04); // e：仙官们发现影子的时刻；C1–C2 切近
     // 三层依次灭：殿门、中殿、御座；最后一档留给影子消失的那一刻
     const dark = 0.05 + 0.25 * at(t, G[0], G[0] + 0.28) + 0.16 * at(t, G[1], G[1] + 0.28) + 0.16 * at(t, G[2], G[2] + 0.3) + 0.38 * far, na = smooth(dark / 0.55);
     const s = c.set('lingxiao', { broken: 1, flow: lerp(0.74, 1, at(t, -0.6, 2.4, 'out')), seatLamp: 0, dark, cut: 1, tree: 1, zhi: 1 }), A = s.anchors; c.view(s.cams['殿A']); c.mirror(0, 1); c.shadow([0, 2, 0], 16);
     // 从窗外飘过去的最后一盏：它就是此刻的太阳。它往右走，影子就像钟的指针一样扫过中道
-    const sw = at(t, 0.6, b.at - 0.1, 'lin'), glow = at(t, G[2] - 0.2, G[2] + 0.45) * (1 - far);
+    const sw = at(t, 0.6, C1 - 0.05, 'lin'), glow = at(t, G[2] - 0.2, G[2] + 0.45) * (1 - far);
     c.fx('tao', { p: V(lerp(-24, 20, sw), lerp(19, 14, sw), -68), s: 1.0, tint: 'bai', k: 0.95 * at(t, 0.2, 1.0) * (1 - 0.92 * far), halo: 1.2 });
     c.key({ dir: [lerp(-1.3, -0.42, sw), lerp(0.46, 0.40, sw), -0.72], col: 0xffecd2, int: lerp(1.5, 0.08, na) + 4.6 * glow, shadow: lerp(0.4, 1, na), soft: 1.6 }); c.fill({ dir: [0, 0.4, 1], col: 0xa9bdf0, int: lerp(0.4, 0.34, na) * (1 - 0.5 * far) }); c.hemi({ int: lerp(1.6, 0.13, na) }); c.rim({ col: 0xa9c4ff, int: lerp(0.4, 1.7, na) + 1.8 * far, dir: [0, lerp(0.35, -0.14, na), -1], p: 2.2 }); // 压低方向：只勾人，不把地砖刷白
-    // 仙官：一个接一个低头看自己脚下；左边前排那一位还跨出队来，抬脚横挪半步、又挪回去，看影子跟不跟着（一秒半，远看也读得出）
-    const O = A.officials, who = O.findIndex((o) => o.side < 0 && o.row === 0 && o.col === 6), look = at(t, e - 0.75, e + 0.2) * (1 - 0.35 * at(t, b.at - 0.2, b.at + 0.8)); c.fx('xianguan', { places: O.map((o, i) => (i === who ? { ...o, p: V(o.p.x + 0.6 * at(t, e - 0.9, e - 0.45), 0, o.p.z + kf(t, [[e - 0.05, 0], [e + 0.2, 0.5, 'io'], [e + 0.5, 0.5], [e + 0.75, 0, 'io']])), ry: o.ry - 0.5 * at(t, e - 0.9, e - 0.45), clip: 'foot', phase: kf(t, [[e - 0.5, 0], [e - 0.1, 0.25, 'lin'], [e + 1.3, 0.95, 'lin'], [e + 1.4, 1, 'lin']]) } : o)), bow: 0.001 + look, stagger: 0.5 });
+    // 仙官：只动三成人，一人一个时刻。第二层灯一灭，左边前排那一位先偷偷瞟了眼脚下，又站好；等影子扫过来，他索性跨出队来抬脚横挪，看影子跟不跟着。旁边的抬头看顶、左右互看、往人身边靠；陛下说完，几块笏板慢慢放低
+    const O = A.officials, ix = (side, row, col) => O.findIndex((o) => o.side === side && o.row === row && o.col === col), who = ix(-1, 0, 6), kao = ix(1, 0, 5), kan = ix(1, 0, 6), bei = ix(-1, 0, 4), hb = (x, i, d0, d1) => at(t, x, x + d0) * (1 - at(t, x + d1, x + d1 + 0.45));
+    c.fx('xianguan', { places: O.map((o, i) => {
+      const h = hash(i * 4.37 + 0.6), g = hash(i * 9.13 + 2), low = h > 0.62 || o.row === 0 && g > 0.45 ? at(t, b.end + 0.12 + 0.55 * g, b.end + 0.95 + 0.55 * g, 'io') : 0;
+      if (i === who) return { ...o, low, p: V(o.p.x + 0.6 * at(t, e - 0.9, e - 0.45), 0, o.p.z + kf(t, [[e - 0.05, 0], [e + 0.2, 0.5, 'io'], [e + 0.5, 0.5], [e + 0.75, 0, 'io']])), ry: o.ry - 0.5 * at(t, e - 0.9, e - 0.45), clip: 'foot', phase: kf(t, [[G[1] + 0.12, 0], [G[1] + 0.36, 0.21, 'io'], [G[1] + 0.72, 0.21], [G[1] + 0.98, 0, 'io'], [e - 0.75, 0], [e - 0.35, 0.25, 'lin'], [e + 1.05, 0.95, 'lin'], [e + 1.15, 1, 'lin']]) };
+      if (i === kan) return { ...o, low, ry: o.ry + 0.55 * hb(e - 0.35, i, 0.35, 1.5), clip: 'zuo', phase: hb(e - 0.35, i, 0.3, 1.5) };
+      if (i === kao) return { ...o, low, p: V(o.p.x, 0, o.p.z + 0.62 * at(t, e - 0.05, e + 0.5, 'io')), ry: o.ry - 0.35 * at(t, e - 0.05, e + 0.4), clip: 'you', phase: at(t, e - 0.15, e + 0.15) * (1 - 0.6 * at(t, e + 1.1, e + 1.5)) }; // 往旁边那位身上靠过去
+      if (i === bei) return { ...o, low, clip: 'up', phase: hb(e - 0.55, i, 0.4, 1.9) };
+      const x = e - 0.6 + 1.1 * g, k = hb(x, i, 0.35, 0.9 + 0.7 * h); if (h < 0.10) return { ...o, low, clip: 'up', phase: k }; if (h < 0.18) return { ...o, low, clip: 'nod', phase: k }; if (h < 0.24) return { ...o, low, clip: g < 0.5 ? 'zuo' : 'you', phase: k }; return { ...o, low, clip: 'fwd', phase: 0 };
+    }) });
     // 太白：看顶，看陛下，拱手
     const m = taibai(c).at(A.taibai.x, A.taibai.y, A.taibai.z).turn(lerp(20, 150, at(t, a.at - 0.75, a.at - 0.05))).head({ pitch: -20 * win(t, 0.3, a.at - 0.2, 0.4) }); m.report?.(0.35, { k: at(t, a.at - 0.35, a.at + 0.15) }); m.head({ pitch: -16 * at(t, a.at - 0.4, a.at) }); c.say(m, '太白金星');
-    const y = yudi(c, s).aside(1).starlight(at(t, a.at, a.end + 0.8)).curtain({ sway: 0.12 * (1 - at(t, 3.2, 4.2)) }).mood('松', at(t, b.at - 0.6, b.at)); c.say(y, '玉帝');
+    // 玉帝：离开御座半个身位，站直，下裳垂到地；近景里他听完愣了愣，抬起头，看着黑下来的顶，说出那句话
+    const y = yudi(c, s).aside(1).starlight(close ? 1 : at(t, a.at, a.end + 0.8)).curtain({ calm: 1, sway: close ? 0.10 : 0.12 * (1 - at(t, 3.2, 4.2)) }), lift = at(t, b.at - 0.28, b.at + 0.42, 'io'); y.mood('端坐').mood('怔', 0.7 * (1 - at(t, b.at + 0.1, b.at + 0.6))).mood('松', at(t, b.at + 0.2, b.at + 0.9)); for (const q of y.strands.robe.group.children) if (q.name === 'skirt' || q.name === 'bib') q.visible = false;
+    { const h = y.point('hips'); c.fx('a6_chang', { p: V(h.x, h.y + 0.10, h.z), h: h.y + 0.10 - A.throne.y - 0.004 }); } y.head({ pitch: close ? lerp(-1, -11, lift) + 2.5 * at(t, b.end, b.end + 0.3) : -2 }).expr({ blink: blink(t, b.at - 0.12) }); if (close) y.gaze(V(-1.35, 9, 4), 0.6 * lift, { head: 0 }); c.say(y, '玉帝');
     // 悟空：右边那一点白金光。他说完那句以后，抱着光往窗边走
     const go = at(t, b.end - 0.2, c.dur + 2.6, 'in'), W0 = A.wukong68, W1 = V(0.9, W0.y, -19.8), W = W0.clone().lerp(W1, go), w = wu(c).at(W.x, W.y, W.z).face(lerp(-30, 168, at(t, b.end - 0.4, b.end + 0.5))); if (go > 0) w.walk(W0.distanceTo(W)); else idle(w, t, 0.6);
     w.arm('LR', { p: [-0.10, -0.42, 0.40], pole: [1, -0.6, -0.1], fingers: [-0.7, 0.35, 0.3], palm: [-0.2, 0.2, -1], hand: 'relax' }).head({ pitch: 16 }).u('uChest', 0.8);
     const h = w.point('chestP').clone(); c.light(0, h.clone().add(V(0, 0.05, 0.28)), 0xfff0d0, 1.9, 5); c.fx('tao', { key: 'huai', p: h.add(V(0, -0.02, 0.10)), s: 0.05, tint: 'bai', k: 0.9, halo: 1.6 });
-    // 玉帝肩上一点冷光：全黑以后轮廓还在
-    c.light(1, [-3.3, 3.9, -6.3], 0x9fbcff, 5 * at(t, 1.2, 2.4), 6); c.light(2, [A.taibai.x - 0.6, 3.2, A.taibai.z - 1.8], 0x9fbcff, 2.6 * at(t, 1.4, 2.6), 5);
+    // 玉帝背后的星光：冕旒、肩、袖口各勾一道冷白边；全黑以后轮廓还在
+    c.light(1, [-2.3, 4.6, -8.9], 0xb9d0ff, 11 * at(t, 1.2, 2.4), 5); c.light(2, [A.taibai.x - 0.6, 3.2, A.taibai.z - 1.8], 0x9fbcff, 2.6 * at(t, 1.4, 2.6), 5);
     c.fx('motes', { pos: [0, 4, 2], area: [15, 8, 22], n: 260, colors: [0xcfdcff, 0xe8ecff, 0xcfdcff], int: 0.9, k: at(t, 1.5, 4) }); c.post({ exposure: lerp(1.0, 1.12, far) });
+    if (close) { // 和 3-1 一样的正面珠帘近景，只是他站着，殿是黑的
+      const k = at(t, C1, C2, 'lin'); cv(c, mixCam({ p: [-1.30, 3.42, -2.0], l: [-1.30, 3.86, -7.8], fov: 7.6 }, { p: [-1.30, 3.44, -2.2], l: [-1.30, 3.90, -7.8], fov: 6.6 }, k)); c.clip(0.2, 400); c.focus(y.point('eye'), 0.4); c.shadow([-1.3, 3.4, -7.5], 2.2);
+      c.key({ dir: [-0.85, 0.35, 0.42], col: 0x9fb8f0, int: 0.72, shadow: 1, soft: 1.2 }); c.fill({ dir: [0.2, -0.1, 1], col: 0x7f9ade, int: 0.32 }); c.hemi({ int: 0.08 }); c.rim({ col: 0xc4d6ff, int: 3.4, dir: [-0.2, 0.5, -1], p: 2.0 }); c.light(1, [-2.15, 4.55, -8.0], 0xc4d6ff, 2.6, 2.2); c.light(2, [-1.05, 4.9, -7.9], 0xc4d6ff, 1.6, 1.9); c.post({ exposure: 1.1, con: 1.12 });
+    }
   },
 
   // 6-9　把桃挂回去。9.5 秒，四个画面：递 → 顺着光往下 → 看了很久 → 挂 → 岛亮 → 背影

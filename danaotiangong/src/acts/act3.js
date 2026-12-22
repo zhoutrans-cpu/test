@@ -254,9 +254,9 @@ export default {
       // 胖马。音乐早跑远了，只剩它俩
       // T1 改用背顶；T2 忽然顶动了，它坐着滑出去，正停在边上；TE 屁股一滑，栽下去
       const T1 = C5 + 0.34, T2 = C5 + 0.70, TE = C5 + 1.45, x0 = A.pangma[0], XE = A.edge[0] - 0.46, n = max(0, t - TE), g = c.actor('pangma').look('braided'), w = wk(c), heave = at(t, T1 + 0.16, T2, 'io'), strain = win(t, C5 - 1, T1 - 0.05, 0.1), jig = strain * sin(t * 60) * 0.006;
-      const fallP = (q) => { const f = max(0, q - 0.12); return V(XE + 2.5 * q + 0.8 * q * q, 0.10 * sin(min(1, q / 0.2) * PI) - 4.6 * f * f, 0.6 - 0.9 * q); }, sl = at(t, T2, T2 + 0.44, 'io'), gp = n > 0 ? fallP(n) : V(lerp(x0 + jig + 0.05 * heave, XE, sl), 0, 0.6);
+      const fallP = (q) => { const f = max(0, q - 0.12); return V(XE + 2.7 * (q - 0.09 * (1 - exp(-q / 0.09))) + 1.0 * q * q, 0.10 * sin(min(1, q / 0.2) * PI) - 4.6 * f * f, 0.6 - 0.9 * q); }, sl = at(t, T2, T2 + 0.44, 'io'), gp = n > 0 ? fallP(n) : V(lerp(x0 + jig + 0.05 * heave, XE, sl), 0, 0.6);
       g.at(gp.x, gp.y, gp.z).face(90).pose('sit').mood('不情愿').alive({ blink: 0 }).gaze([60, 14, -60], win(t, -9, C5 + 0.18, 0.1, 0.14)).expr({ blink: blinks(t, C5 + 0.16, T2 + 0.52) });
-      g.pose({ lean: [10, 0, 0] }, win(t, T2 + 0.30, T2 + 0.62, 0.12, 0.2)); // 刹住，往前一栽，又坐回来
+      g.pose({ lean: [-4, 0, 0] }, win(t, T2 + 0.24, T2 + 0.66, 0.20, 0.24)); // 刹住，往前一栽，又坐回来
       const far = V(A.push[0] - 0.1, 1.15, A.push[2] + 0.35); g.gaze(far, at(t, C5 + 0.14, C5 + 0.34) * (1 - at(t, T2 + 0.02, T2 + 0.2))).gaze(V(XE + 0.6, -3, 0.9), win(t, T2 + 0.22, T2 + 0.50, 0.1, 0.1)).gaze(far, at(t, T2 + 0.50, T2 + 0.64)).mood('惊', at(t, TE - 0.05, TE + 0.06)).ears({ fwd: at(t, T2, T2 + 0.1) * 0.5 });
       if (n > 0 || t > TE - 0.06) { const z = max(0, t - TE + 0.06); g.flip([330 * z * z / (z + 0.24), 0, 0]).pose('ball', 0.55 * at(n, 0.25, 0.6)).u('uGlow', 0.5 + 1.6 * at(n, 0.05, 0.4)); }
       if (n > 0.04) { const s1 = min(n, 1.05), s0 = max(0.05, min(n, 1.0) - 0.75), pts = []; for (let i = 0; i <= 20; i++) pts.push(fallP(lerp(s1, s0, i / 20)).add(V(0, 0.55, -0.35))); c.fx('a3_wei', { pts, w: 0.46, k: at(n, 0.04, 0.2) * (1 - 0.85 * at(n, 0.70, 1.12)) }); }

@@ -31,11 +31,13 @@ defineFx('xianguan', (stage) => {
   const bl = blow(0.17, 0.12), dark = { color: 0x17161d, roughness: 0.6, rim: 1, ...bl, vdecl: bl.vdecl + off.vdecl, vert: FAT + NOHAT + bl.vert, surf: `${un} s.col=mix(s.col,vec3(.72,.68,.58),step(p.y,.044)); s.col*=.85+.3*vnoise(p*vec3(200.,20.,200.));` };
   const eye = { color: 0x0c0706, roughness: 0.1, rim: 0.3, surf: 'float r=length(uv); s.col=mix(vec3(.006),vec3(.07,.035,.018),smoothstep(.24,.32,r)); s.col=mix(s.col,vec3(.62,.57,.5),smoothstep(.5,.56,r)); float g=1.-smoothstep(.1,.15,length(uv-vec2(-.2,.24))); s.emit+=vec3(.7)*g*(.2+uKeyCol*.1);' };
   const belt = { ...off, vert: FAT, color: 0x8e2014, roughness: 0.5, surf: `${un} float a=atan(p.x,p.z)*12./6.28318; vec2 c=vec2(fract(a+.5)-.5,0.); float k=1.-smoothstep(.3,.34,abs(c.x)); s.col=mix(s.col,vec3(.72,.46,.13),k); s.metal=k*.8; s.rough=.35;` };
-  const tab = { ...off, vert: FAT + 'if(iOff.y>.5) p=vec3(0.,-50.,0.);', color: 0xe6d6b0, roughness: 0.42, sss: 0x4a3418, surf: `${un} s.col*=.86+.2*vnoise(p*vec3(90.,9.,90.));` }, lids = { color: 0xe4b896, roughness: 0.55, sss: 0x7a2412, surf: un };
+  const tab = { ...off, vert: FAT + 'if(iOff.y>.5) p=vec3(0.,-50.,0.); else if(iOff.y>.001){ float a=iOff.y*2.6, ca=cos(a), sa=sin(a); vec3 c0=vec3(0.,1.27,.29), q0=position-c0; q0=vec3(q0.x,q0.y*ca-q0.z*sa,q0.y*sa+q0.z*ca); p=(M*vec4(c0+q0,1.)).xyz; n=normalize(mat3(M)*vec3(normal.x,normal.y*ca-normal.z*sa,normal.y*sa+normal.z*ca)); }', color: 0xe6d6b0, roughness: 0.42, sss: 0x4a3418, surf: `${un} s.col*=.86+.2*vnoise(p*vec3(90.,9.,90.));` }, lids = { color: 0xe4b896, roughness: 0.55, sss: 0x7a2412, surf: un };
   const still = (w) => w.pose({ hips: [0, 0, 0], lean: [0, 0, 0], spine: [0, 0, 0], head: [2, 0, 0] }).expr({ blink: false });
   const crowd = new Crowd(stage, { joints: d.joints, geos: d.geos, mats: { robe, skin, dark, eyeL: eye, eyeR: eye, belt, tab, lids }, height: H, headH: d.meta.headH, max: 64, clips: {
     fwd: { dur: 4, frames: 2, pose: still }, up: { dur: 1, frames: 20, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ lean: [-2.5 * k, 0, 0], spine: [-5 * k, 0, 0], head: [2 - 40 * k, 0, 0] }); } },
     nod: { dur: 1, frames: 14, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ spine: [5 * k, 0, 0], head: [2 + 24 * k, 0, 0] }); } },
+    // 6-8：往左、往右瞟一眼旁边的人
+    zuo: { dur: 1, frames: 10, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ spine: [2 * k, 9 * k, 0], head: [2 + 5 * k, 40 * k, 0] }); } }, you: { dur: 1, frames: 10, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ spine: [2 * k, -9 * k, 0], head: [2 + 5 * k, -40 * k, 0] }); } },
     // 3-4：齐刷刷鞠一躬（腰弯下去，远景里也看得出来），由 places 里的 { clip:'gong', phase } 给
     gong: { dur: 1, frames: 14, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ hips: [0, -0.02 * k, -0.10 * k], lean: [30 * k, 0, 0], spine: [16 * k, 0, 0], head: [2 + 14 * k, 0, 0] }); } },
     // 6-8：第一次有了影子，抬脚看看它跟不跟着。0–.25 低头，.25–.45 抬起左脚，悬着点两下，.75–1 放下；相位由 places 里的 { clip:'foot', phase } 给
@@ -45,14 +47,14 @@ defineFx('xianguan', (stage) => {
   return { root: crowd.root, crowd,
     reset() { crowd.reset(); wind.value.set(0, 0, 0, 0); }, commit() { crowd.commit(); },
     /**
-     * places:[{ p|pos, ry 弧度|yaw 角度, robe 0..2, fat 胖 0..1, tilt 帽子歪几弧度 }]（可直接传 lingxiao 的 anchors.officials；list 同义），或 rows:{ n 每列人数, cols 每侧几列, x 过道半宽, dx 列距, dz 行距, z0 }。
+     * places:[{ p|pos, ry 弧度|yaw 角度, robe 0..2, fat 胖 0..1, tilt 帽子歪几弧度, low 笏板放低 0..1, clip 自己的动作（fwd up nod zuo you gong foot）配 phase 0..1 }]（可直接传 lingxiao 的 anchors.officials；list 同义），或 rows:{ n 每列人数, cols 每侧几列, x 过道半宽, dx 列距, dz 行距, z0 }。
      * look 0..1 目视前方→一起抬头看天花板，stagger 个人快慢差；wind 0..1 被马群掀起；windDir 世界风向；bow 0..1 低头；sway 一人一点点的站姿差；
      * off(i) → [帽子没了, 笏板没了]（真假值；配合 fx('maofei').off 用，帽子飞走的那一刻头上就只剩发髻）
      */
     set({ places, list, rows, look = 0, up, wind: g = 0, windDir = [1, 0, 0], stagger = 0.16, bow = 0, sway = 1, off = null } = {}) {
       let L = places || list; if (!L) { const r = { n: 8, cols: 2, x: 3.2, dx: 1.12, dz: 1.5, z0: -5, ...rows }; L = []; for (const s of [-1, 1]) for (let c = 0; c < r.cols; c++) for (let i = 0; i < r.n; i++) L.push({ p: [s * (r.x + c * r.dx), 0, r.z0 + i * r.dz], yaw: -s * 90 }); }
       const k = up !== undefined ? clamp(up / 0.62) : clamp(look), v = new THREE.Vector3(...windDir).normalize().multiplyScalar(clamp(g, 0, 1.5)); wind.value.set(v.x, v.y, v.z, 0);
-      for (let i = 0; i < 64; i++) { const a = off ? off(i) : null; OFF.setXYZW(i, a?.[0] ? 1 : 0, a?.[1] ? 1 : 0, L[i]?.fat || 0, L[i]?.tilt || 0); } OFF.needsUpdate = true;
+      for (let i = 0; i < 64; i++) { const a = off ? off(i) : null; OFF.setXYZW(i, a?.[0] ? 1 : 0, a?.[1] ? 1 : 0.49 * clamp(L[i]?.low || 0), L[i]?.fat || 0, L[i]?.tilt || 0); } OFF.needsUpdate = true;
       crowd.count = 0; L.slice(0, 64).forEach((q, i) => { const r = (n) => hash(i * 1.37 + n * 71.3 + 0.21), h = k * (1 + stagger) - r(1) * stagger, c = q.robe ?? i % 3; crowd.place(i, { pos: P(q.p || q.pos), yaw: yawOf(q) + (r(2) - 0.5) * 2.5 * sway, scale: q.scale ?? 0.985 + 0.03 * r(3), clip: q.clip || (bow > 0 ? 'nod' : 'up'), phase: q.clip ? clamp(q.phase ?? 0) : bow > 0 ? clamp(bow * (1 + stagger) - r(1) * stagger) : clamp(h), rate: 0, tint: ROBES[NAMES[c]][0] }); });
       return this;
     } };
