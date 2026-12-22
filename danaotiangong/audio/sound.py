@@ -168,7 +168,7 @@ EXTRA = [
 ]
 # 个别台词底下太满的，单独再让：mid = 1–4 kHz 再让几分贝（字的清楚全在这一段），dig = 整个再让几分贝。都是量过成品以后才加的
 SAY = {
-    '0-2/0': dict(mid=4), '0-3/0': dict(mid=2), '5-8/1': dict(mid=3, dig=2), '5-9/0': dict(mid=5, dig=2), '6-7/0': dict(mid=3, dig=2), '8-1/0': dict(mid=6, dig=3), '8-1/1': dict(mid=5), '8-2/2': dict(mid=2), '8-6/1': dict(mid=2),
+    '0-2/0': dict(mid=7), '0-3/0': dict(mid=2), '5-8/1': dict(mid=3, dig=2), '5-9/0': dict(mid=7, dig=2), '6-7/0': dict(mid=3, dig=2), '8-1/0': dict(mid=10, dig=3), '8-1/1': dict(mid=8), '8-2/2': dict(mid=2), '8-3/0': dict(dig=4), '8-6/1': dict(mid=2),
     '5-10/0': dict(mid=3, dig=2), '5-10/1': dict(mid=5, dig=2), '5-10/2': dict(mid=3, dig=3),
     # 该让人往前凑的几处，话本身也说得轻：底下几乎没有声音，轻两三分贝照样听得清
     **{f'1-2/{k}': dict(gain=-2) for k in range(5)}, **{f'7-6/{k}': dict(gain=-3) for k in range(5)}, '6-2/0': dict(gain=-2), '6-4/0': dict(gain=-3), '7-7/0': dict(gain=-2),
