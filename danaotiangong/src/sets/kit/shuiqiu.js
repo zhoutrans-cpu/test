@@ -108,6 +108,7 @@ void main(){
   float sp=max(dot(Rl,S),0.); vec3 hi=uKeyCol*(pow(sp,700.)*22.+pow(sp,60.)*.30); /* 第二个小高光在对侧内壁 */ float sp2=max(dot(reflect(T,-E),S),0.); hi+=uKeyCol*vec3(.7,1.,1.)*pow(sp2,90.)*.8;
   vec3 refl=skyT(Rl,.6)*1.35+vec3(.015,.05,.07); float rim=pow(1.-z,3.2); vec3 edge=vec3(.18,.62,.72)*uKeyCol*rim*(.10+.42*smoothstep(-.6,.8,dot(P,S)))*uTint;
   if(uGlowP.w>0.){ vec3 gl=uGlowP.xyz-vC; float gd=length(gl); gl/=max(gd,1e-3); hi+=uGlowC*uGlowP.w/(1.+gd*gd*.02)*(pow(max(dot(Rl,gl),0.),220.)*6.+pow(max(dot(E,-gl),0.),12.)*.5+.05); }
+  hi*=mix(.16,1.,smoothstep(5.,46.,pxr)); /* 太小的珠子高光收着点，免得远处一片碎芝麻 */
   vec3 c; float a=1.; if(uLayer>1.5){ c=refl*F+hi+edge+cau*.35; a=0.; } else c=(vol+thru+cau)*(1.-F)+(uLayer>.5?vec3(0.):refl*F+hi)+edge;
   c=applyFog(c,vC); c=max(c,vec3(0.)); gl_FragColor=uLayer>1.5?vec4(c*al,0.):vec4(c,al); }`;
 /** 一批水珠。items: [{ p 终点, r, from 起点, delay 0..1, seed }]；layer 0 完整 / 1 只画里子(后壁) / 2 只画表面反光(加色) —— 珠子里要装东西时用 1+2 夹着 */

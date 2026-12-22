@@ -72,8 +72,8 @@ const handMat = (sh, kind, FR) => mat({
     float top=smoothstep(.15,.75,n.y+(v-.5)*.8); vec3 ms=mix(vec3(.035,.085,.055),vec3(.10,.17,.06),v2); st=mix(st,ms,top*.85*(1.-uFrost)); st=mix(st,vec3(.5,.56,.62),top*uFrost*.7);
     st*=mix(.45,1.25,cv)*mix(.25,1.,smoothstep(.05,.9,bk.x))*(1.-bk.z*.75); st+=vec3(.42,.29,.11)*smoothstep(.72,.9,bk.y+(v-.5)*.1)*.22;
     /* 皴：竖向的斧劈裂纹套横向的细层理 */
-    vec3 qw=q+vec3(vnoise(q*22.),vnoise(q*22.+5.),vnoise(q*22.+9.))*.03; vec3 ql=p.y>.5||p.x>.24?vec3(62.,15.,62.):vec3(58.,58.,14.); float ck=abs(fbm3(qw*ql)*2.-1.), ck2=abs(vnoise(qw*ql*2.6)*2.-1.); float cr=1.-smoothstep(.0,.16,ck), cr2=1.-smoothstep(0.,.2,ck2); st*=1.-.62*cr-.28*cr2; st*=.72+.56*vnoise(q*vec3(120.,60.,120.));
-    s.col=st; s.metal=0.; s.rough=.92-.1*cv; s.h=(v*.004+v2*.0022-cr*.0024*lod(60.)-cr2*.0011*lod(150.)+vnoise(q*170.)*.0010*lod(85.))*uSize; s.sss=vec3(.02); s.rim=.8;
+    vec3 qw=q+vec3(vnoise(q*22.),vnoise(q*22.+5.),vnoise(q*22.+9.))*.03; vec3 ql=p.y>.5||p.x>.24?vec3(62.,15.,62.):vec3(58.,58.,14.); float ck=abs(fbm3(qw*ql)*2.-1.), ck2=abs(vnoise(qw*ql*2.6)*2.-1.); float cr=1.-smoothstep(.0,.10,ck), cr2=1.-smoothstep(0.,.16,ck2), gr=fbm3(q*95.), g2=vnoise(q*430.); st*=1.-.62*cr-.28*cr2; st*=.72+.56*vnoise(q*vec3(120.,60.,120.));
+    s.metal=0.; s.rough=.95-.06*cv; s.h=(v*.004+v2*.0022-cr*.0024*lod(60.)-cr2*.0011*lod(150.)+gr*.0042*lod(110.)+g2*.0011*lod(215.))*uSize; st*=mix(1.,.55+.9*gr,lod(95.))*mix(1.,.72+.56*g2,lod(215.)); s.col=st; s.sss=vec3(.02); s.rim=.8;
     s.emit+=vec3(1.,.195,.045)*uHeat*pow(clamp(bk.z,0.,1.),1.6)*(.5+vnoise(q*8.+uTime*.12))*2.2*smoothstep(.35,.7,vnoise(q*5.+11.));
   }
   s.emit+=vec3(1.,.195,.045)*.5*smoothstep(.0,.35,fr)*(1.-smoothstep(.35,.95,fr))*step(.001,uRock)*(1.-step(.999,uRock)); /* 交界处还烫着 */
@@ -126,7 +126,7 @@ class Foshou {
   buildLamp() {
     const L = (this.lampG = new THREE.Group()), sp = new THREE.SphereGeometry(1, 32, 20), u = { uK2: { value: 1 }, uC: this.sk.uLampC };
     const mk = (fs, o) => { const x = new THREE.Mesh(sp, fx({ uniforms: { ...u, uHz: this.hz ||= { value: 1 } }, decl: 'uniform float uK2, uHz; uniform vec3 uC;', fs, fog: 0, ...o })); x.frustumCulled = false; L.add(x); return x; };
-    this.core = mk('float d=max(dot(normalize(vNW),vView),0.); col=mix(uC,vec3(1.,.42,.13),smoothstep(.45,1.,d))*(3.+9.*d*d)*uK2; a=smoothstep(.0,.5,d);', {}); this.halo = mk('float d=max(dot(-normalize(vNW),vView),0.); col=uC*(pow(d,40.)*1.4+pow(d,14.)*.15+pow(d,5.)*.018)*uK2; a=1.;', { side: THREE.BackSide }); this.haze = mk('float d=max(dot(normalize(vNW),vView),0.); col=uC*pow(d,8.)*.03*uHz*uK2; a=1.;', { depthTest: false }); this.haze.renderOrder = 30; this.halo.renderOrder = 12; this.lu = u; this.wroot = L;
+    this.core = mk('float d=max(dot(normalize(vNW),vView),0.); col=mix(uC,vec3(1.,.42,.13),smoothstep(.45,1.,d))*(3.+9.*d*d)*uK2; a=smoothstep(.0,.8,d);', {}); this.halo = mk('float d=max(dot(-normalize(vNW),vView),0.); col=uC*(pow(d,40.)*1.4+pow(d,14.)*.15+pow(d,5.)*.018)*uK2; a=1.;', { side: THREE.BackSide }); this.haze = mk('float d=max(dot(normalize(vNW),vView),0.); col=uC*pow(d,8.)*.03*uHz*uK2; a=1.;', { depthTest: false }); this.haze.renderOrder = 30; this.halo.renderOrder = 12; this.lu = u; this.wroot = L;
   }
   /** 五行山上的小松：挑指节后肩、峰头、石台上朝天的面，长在骨头上，跟着手指走 */
   buildPines(geo) {
@@ -147,7 +147,7 @@ class Foshou {
   /** 在现有朝向上再转（度，世界轴，YXZ 次序） */
   rot(x = 0, y = 0, z = 0) { if (Array.isArray(x)) [x, y, z] = x; this.q.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x * D, y * D, z * D, 'YXZ'))); return this.touch(); }
   // —— 手势
-  /** 现成手势，k 为混入权重：flat relax hold cup bud pinch press release point fist */
+  /** 现成手势，k 为混入权重：rest flat relax hold cup bud peaks(五行山专用) pinch press release point fist */
   pose(name, k = 1) { const a = HAND_POSES[name]; if (!a) throw new Error(`巨掌没有手势「${name}」，有：${Object.keys(HAND_POSES).join(' ')}`); for (let i = 0; i < N; i++) this.P[i] += (a[i] - this.P[i]) * k; return this.touch(); }
   /** 逐指：{ thumb,index,mid,ring,pinky: [根,中,末]度 或 0..1, spread 张开(-1 并拢..1 大张), yaw:[五指左右摆], oppose 拇指对掌度, hollow 掌窝度, wrist:[屈,偏] }，只改写到的 */
   pose5(o, k = 1) {

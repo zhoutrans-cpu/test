@@ -10,7 +10,7 @@ import * as K from './kit.js';
 
 export const FLAME = { hot: 0xffffff, mid: 0xffe9b4, edge: 0xb09a62 }, D = Math.PI / 180;
 /** 火苗贴近地面时渐隐：引擎的火是朝向相机的面片，直接插进地面会切出一条硬边。gy(y) 设地面高度，不设则不受影响 */
-export function softGround(F) { const m = F.mat, a = 'float F=field(q);'; m.uniforms.uGy = { value: -1e4 }; m.fragmentShader = 'uniform float uGy;\n'.concat(m.fragmentShader).replace(a, 'float F=field(q)-2.4*(1.-smoothstep(uGy-.01,uGy+.02+.5*fS.x,fPos.y+(fB*(q*fS)).y));'); if (!m.fragmentShader.includes('uGy-.01')) console.error('风火轮：火的着色器改了写法，落地渐隐失效'); F.gy = (y) => { m.uniforms.uGy.value = y ?? -1e4; return F; }; return F; }
+export function softGround(F) { const m = F.mat, a = 'float F=field(q);'; m.uniforms.uGy = { value: -1e4 }; m.fragmentShader = 'uniform float uGy;\n'.concat(m.fragmentShader).replace(a, 'float F=field(q)-1.8*(1.-smoothstep(uGy-.01,uGy+.01+.2*fS.x,fPos.y+(fB*(q*fS)).y));'); if (!m.fragmentShader.includes('uGy-.01')) console.error('风火轮：火的着色器改了写法，落地渐隐失效'); F.gy = (y) => { m.uniforms.uGy.value = y ?? -1e4; return F; }; return F; }
 let geo; export const wheelGeo = () => { if (!geo) { geo = decodeMesh(bytes).geos.lun; geo.deleteAttribute('skinIndex'); geo.deleteAttribute('skinWeight'); } return geo; };
 export const wheelMat = () => K.metalMat({ color: 0xe0b765, trim: 0xf6e2ac, inlay: 0x8a1a1c, rough: .3, wear: .5 });
 const Z = new THREE.Vector3(0, 0, 1), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), vx = new THREE.Vector3(), vy = new THREE.Vector3(), vz = new THREE.Vector3(), n = new THREE.Vector3();

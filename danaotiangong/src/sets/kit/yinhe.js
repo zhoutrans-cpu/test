@@ -53,10 +53,10 @@ export function leaves(tw, per = 4) {
 }
 /** 星光拉成的长线：环绕镜头的细条，沿 dir 掠过。set({ k, t, dir, at 镜头位置 }) */
 export function starlines(n = 400) {
-  const R = rng(3), P = [], g = new THREE.PlaneGeometry(1, 1); for (let i = 0; i < n; i++) P.push(R() * TAU, 2.2 + 22 * R() ** 1.4, R(), R());
+  const R = rng(3), P = [], g = new THREE.PlaneGeometry(1, 1); for (let i = 0; i < n; i++) P.push(R() * TAU, 7 + 30 * R() ** 1.2, R(), R());
   const m = fx({ fog: 0, side: THREE.DoubleSide, uniforms: { uDir: { value: V(0, 0, -1) }, uAt: { value: V() }, uL: { value: 1 }, uPh: { value: 0 } }, vdecl: 'attribute vec4 aP; uniform vec3 uDir,uAt; uniform float uL,uPh; varying float vC;', decl: 'varying float vC;',
-    vs: '{ vC=aP.w; vec3 a=normalize(cross(uDir,abs(uDir.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.))), b=cross(a,uDir); vec3 r=a*cos(aP.x)+b*sin(aP.x); float z=(fract(aP.z+uPh*(.7+.6*aP.w))-.5)*150.; vec3 c=uAt+r*aP.y+uDir*(z+position.y*uL*(10.+26.*aP.w)); vec3 s=normalize(cross(uDir,cameraPosition-c)); p=c+s*position.x*(.012+.03*aP.w)*(1.+aP.y*.12); }',
-    fs: 'float y=abs(vUv.y-.5)*2., x=abs(vUv.x-.5)*2.; col=mix(vec3(.55,.72,1.),vec3(1.,.93,.80),vC)*(1.-x)*(1.-y)*(1.-y)*1.7; a=1.;' });
+    vs: '{ vC=aP.w; vec3 a=normalize(cross(uDir,abs(uDir.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.))), b=cross(a,uDir); vec3 r=a*cos(aP.x)+b*sin(aP.x); float z=(fract(aP.z+uPh*(.7+.6*aP.w))-.5)*150.; vec3 c=uAt+r*aP.y+uDir*(z+position.y*uL*(10.+26.*aP.w)); vec3 s=normalize(cross(uDir,cameraPosition-c)); p=c+s*position.x*(.008+.012*aP.w)*(1.+aP.y*.07); }',
+    fs: 'float y=abs(vUv.y-.5)*2., x=abs(vUv.x-.5)*2.; col=mix(vec3(.55,.72,1.),vec3(1.,.93,.80),vC)*(1.-x)*(1.-y)*(1.-y)*3.2; a=1.;' });
   const q = new THREE.Mesh(inst(g, { aP: [P, 4] }, n), m); q.frustumCulled = false; q.renderOrder = 7; return { root: q, set(o) { m.uniforms.uK.value = o.k; m.uniforms.uL.value = 0.15 + o.k; m.uniforms.uPh.value = -(o.t || 0) * 2.4; if (o.dir) m.uniforms.uDir.value.set(...(o.dir.isVector3 ? o.dir.toArray() : o.dir)).normalize(); const a = o.at || [0, 0, 0]; m.uniforms.uAt.value.set(...(a.isVector3 ? a.toArray() : a)); } };
 }
 /** 岸边那个小小的影子：一只仰着头的小东西，身高 1 */

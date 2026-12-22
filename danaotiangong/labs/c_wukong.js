@@ -17,6 +17,8 @@ poses.特写2 = (w, t, c) => { w.mood('心疼').alive(0).gaze([-2, 0.6, 4]); nea
 // —— 试戏：按分镜近似机位与光（真身不带披挂）
 const at = (c, w, name, r, az, el, fov = 26, d = [0, 0, 0]) => { const p = w.point(name), q = [p.x + d[0], p.y + d[1], p.z + d[2]]; c.orbit(q, r / Math.tan((fov * D) / 2), az * D, el * D, fov); c.shadow(q, Math.max(r * 2, 0.4)); c.clip(0.03, 300); };
 Object.assign(poses, {
+  绕尾: (w, t, c) => { w.pose('neutral').tailTo([[0.25, 0.6, -0.2], [0.3, 0.75, 0.1], [0.1, 0.95, 0.25]]); at(c, w, 'hips', 0.5, 60, 8, 28); },
+  s58c: (w, t, c) => { ball(w).mood('睡').tailNose(); at(c, w, 'chest', 0.45, -20, 60, 28); },
   裆: (w, t, c) => { w.pose('lotus'); at(c, w, 'hips', 0.17, 20, 10, 28); },
   尾根: (w, t, c) => { w.pose('squat'); at(c, w, 'hips', 0.14, 130, 12, 28); },
   蹲后: (w, t, c) => { w.pose('squat'); at(c, w, 'chest', 0.3, 130, 12, 28); },
@@ -25,7 +27,7 @@ Object.assign(poses, {
   // 1-1 眯眼看太阳，肩上坐着小猴
   s11: (w, t, c) => { w.pose('squat').mood('平静').expr({ squint: 0.75, smile: 0.55, brow: -0.2 }).head({ pitch: -14, yaw: 0, roll: 5 }).ears(-8); const k = c.actor('xiaohou'); k.pose?.('sit'); const p = w.point('chest'); k.at(p.x + 0.13, p.y + 0.02, p.z - 0.1); LIGHTS.day(c); c.key({ dir: [0.35, 0.5, 0.75], col: 0xffb070, int: 5 }); at(c, w, 'eye', 0.42, 34, 0, 26, [0, 0.02, 0]); },
   // 2-1 倒挂，与人脸对脸
-  s21: (w, t, c) => { hang(w).mood('坏笑'); LIGHTS.hall(c); at(c, w, 'eye', 0.62, 40, -2, 28, [0, 0.28, 0]); },
+  s21: (w, t, c) => { hang(w).mood('坏笑'); LIGHTS.hall(c); at(c, w, 'chest', 0.95, 60, -2, 28, [0, 0.12, 0]); },
   s21b: (w, t, c) => { hang(w).mood('坏笑'); LIGHTS.hall(c); at(c, w, 'eye', 0.2, 16, 0, 26, [0, 0.02, 0]); },
   // 4-3 闭一只眼，伸手去捏
   s43: (w, t, c) => { w.pose('stand').mood('坏笑').wink('R').arm('R', { space: 'head', p: [-0.1, -0.15, 2.2], pole: [1, -0.6, 0.2], fingers: [0.35, 0.9, 0.45], palm: [0.85, -0.3, 0.1], hand: 'pinch2' }).head({ pitch: 4, yaw: -4, roll: 8 }); LIGHTS.night(c); c.light(0, w.point('handR').clone().add({ x: 0, y: 0.12, z: 0.04 }), 0xffd9a0, 0.35, 1.5); at(c, w, 'eye', 0.3, 40, 0, 26, [-0.02, -0.03, 0.14]); },
@@ -37,7 +39,7 @@ Object.assign(poses, {
   // 6-1 挥 A
   s61: (w, t, c) => { w.pose('stand').mood(t > 1.5 ? '大笑' : '得意').head({ pitch: -4, yaw: -10, roll: 6 }).arm('R', { p: [0.42, 0.85, 0.2], fingers: [0.1, 1, 0.1], palm: [0, 0.1, 1], hand: 'wave' }).arm('L', { space: 'head', p: [1.0, -1.5, 0.95], pole: [1, -0.7, 0.1], fingers: [0.05, 0.95, 0.3], palm: [-0.85, 0.05, -0.45], hand: 'flat' }).tail({ lift: 50, curl: 200 }).u('uSoot', 0.5); LIGHTS.day(c); at(c, w, 'eye', 0.5, 22, -6, 28, [-0.06, 0.06, 0]); },
   // 7-3 捂眼睛；看自己被照亮的手心
-  s73: (w, t, c) => { w.pose('lotus').mood('用力').head({ pitch: 12, yaw: 0, roll: 0 }); for (const s of 'LR') w.arm(s, { space: 'head', p: [0.42, -0.72, 0.78], pole: [1, -0.9, 0.2], fingers: [-0.42, 0.9, 0], palm: [-0.15, -0.05, -1], hand: 'flat' }); w.u('uEye', 1).u('uCore', 1); LIGHTS.night(c); at(c, w, 'eye', 0.3, 14, 0, 26, [0, -0.04, 0.05]); },
+  s73: (w, t, c) => { w.pose('lotus').mood('用力').head({ pitch: 12, yaw: 0, roll: 0 }); for (const s of 'LR') w.arm(s, { space: 'head', p: [0.5, -0.5, 0.8], pole: [1, -0.9, 0.2], fingers: [-0.42, 0.9, 0], palm: [-0.15, -0.05, -1], hand: 'flat' }); w.u('uEye', 1).u('uCore', 1); LIGHTS.night(c); at(c, w, 'eye', 0.3, 14, 0, 26, [0, -0.04, 0.05]); },
   s73b: (w, t, c) => { w.pose('lotus').mood('愣').head({ pitch: 20, yaw: -4, roll: 4 }); for (const s of 'LR') w.arm(s, { space: 'head', p: [0.36, -1.7, 1.35], pole: [1, -0.6, 0.1], fingers: [-0.25, 0.55, 0.8], palm: [0, 0.75, -0.65], hand: 'relax' }); w.gaze(w.point('handR'), 1).u('uEye', 1).u('uCore', 0.7); LIGHTS.night(c); const a = w.point('handL'), b = w.point('handR'); c.light(0, [(a.x + b.x) / 2, a.y + 0.14, a.z + 0.02], 0xffc060, 0.16, 1.2); at(c, w, 'eye', 0.34, 26, 4, 26, [0, -0.1, 0.1]); },
   // 7-5 盘腿坐好，脚尖发抖
   s75: (w, t, c) => { w.pose('lotus').mood('憋笑').ears(12).toes({ L: 25 * Math.sin(t * 31), R: 0 }).tremble(t); LIGHTS.night(c); at(c, w, 'hips', 0.62, 20, 6, 28, [0, 0.22, 0]); },
@@ -48,7 +50,7 @@ Object.assign(poses, {
   裂: (w, t, c) => { w.mood('平静').u('uCrack', 1).u('uDust', 0.6); LIGHTS.night(c); near(c, w, 'eye', 0.215, 24, 1, 24, -0.03); },
 });
 /** 尾巴勾枝倒挂：整个人翻过来，枝在 y=2.6 */
-function hang(w) { return w.pose('neutral').at(0, 2.35, 0).face(180).tilt([180, 0, 0]).arm('R', { p: [0.3, 0.75, 0.25], hand: 'relax' }).arm('L', { p: [0.2, -0.35, 0.4], hand: 'relax' }).tailHook([0, 2.6, -0.2]); }
+function hang(w) { return w.pose('neutral').at(0, 2.35, 0).face(180).tilt([180, 0, 0]).leg('L', { p: [0.1, 0.5, 0.3], pole: [0.5, 0, 1], foot: [30, 0], air: 1 }).leg('R', { p: [0.12, 0.3, 0.02], pole: [0.6, 0, 1], foot: [40, 0], air: 1 }).arm('R', { p: [0.3, 0.7, 0.35], pole: [1, 0, -0.3], hand: 'relax' }).arm('L', { p: [0.1, 0.95, 0.15], hand: 'relax' }).tailHook([0, 2.0, -0.45]); }
 /** 蜷成一团侧卧 */
 function ball(w) { return w.pose('curlUp').at(0, 0, 0); }
 export default castLab('wukongBare', { poses });

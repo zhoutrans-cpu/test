@@ -9,7 +9,7 @@ import '../src/sets/wuxing.js';
 import { at, lerp, win, hit, kf, V, clamp, smooth } from '../src/lib/util.js';
 const S = (id) => { const s = SHOTS.find((x) => x.id === id); return { id, dur: s.dur, lines: s.lines }; };
 /** 橘红占满的眼：光从眼里出来，睛前一小团辉光（人还是真人，眼睛另补） */
-const eyesGlow = (c, w, k, o = {}) => { const e = w.point('eye'), f = w.dir('head'); c.fx('fengyan', { pos: e.clone().addScaledVector(f, o.out ?? 0.012), dir: f.toArray(), gap: o.gap ?? 0.115, r: o.r ?? 0.026, open: k, k: (o.k ?? 0.42) * smooth(k * 2), look: [0, 0] }); return e; };
+const eyesGlow = (c, w, k, o = {}) => { const e = w.point('eye'), f = w.dir('head'); c.fx('fengyan', { pos: e.clone().addScaledVector(f, o.out ?? 0.012), dir: f.toArray(), gap: o.gap ?? 0.115, r: o.r ?? 0.026, open: k, k: (o.k ?? 0.30) * smooth(k * 2), look: [0, 0] }); return e; };
 export default {
   shots: [
     { ...S('7-3'), run(t, u, c) {
@@ -25,7 +25,7 @@ export default {
       const e = eyesGlow(c, w, at(t, 2.2, 2.5) * (1 - 0.0 * cov) * (cov > 0.8 ? 0 : 1)), pm = w.point('handL').add(w.point('handR')).multiplyScalar(0.5); const to = T.clone().lerp(pm, look);
       s.set({ eyes: { from: e, to, k: k * at(t, 2.3, 2.7), power: lerp(0.85, 1.6, look), gap: 0.13, spread: 0.075, near: 0.05, beam: lerp(0.016, 0.012, look), len: 6.5, fall: 1.0, w0: 0.03 } });
       const a = at(t, 3.0, 8.4, 'io'), b = at(t, 8.7, 10.2, 'io'); c.view(C.a, C.b, a); if (b > 0) { const p = c.stage.camPos.clone(), l = c.stage.camLook.clone(), f = c.stage.fov; c.cam(p.lerp(V(...C.c.p), b), l.lerp(V(...C.c.l), b), lerp(f, C.c.fov, b)); } c.hand(0.006, 0.4); c.clip(0.1, 400);
-      c.light(0, pm.clone().add(V(-0.10, 0.13, 0.03)), 0xff7a3c, 0.085 * look * k).light(1, e.clone().addScaledVector(w.dir('head'), 0.25), 0xff7a3c, 0.02 * k * at(t, 2.3, 2.7)).light(2, A.stand.clone().add(V(1.6, 2.4, -2.2)), 0xe8c48a, 1.6, 8); c.shadow(A.stand.clone().add(V(-1, 0.8, 0)), lerp(4, 1.3, b));
+      c.light(0, pm.clone().add(V(-0.10, 0.13, 0.03)), 0xff7a3c, 0.06 * look * k).light(1, e.clone().addScaledVector(w.dir('head'), 0.25), 0xff7a3c, 0.02 * k * at(t, 2.3, 2.7)).light(2, A.stand.clone().add(V(1.6, 2.4, -2.2)), 0xe8c48a, 1.6, 8); c.shadow(A.stand.clone().add(V(-1, 0.8, 0)), lerp(4, 1.3, b));
       c.fx('motes', { pos: [-1, 2, 1], area: [8, 3, 7], n: 160, colors: [0xd8b880, 0x8a7a60, 0x302818], int: 0.32, size: [0.006, 0.016] }); c.focus(lerp(12, 2.2, b), 0.35 * b); c.fadeIn(0.3);
     } },
     { ...S('7-4'), run(t, u, c) {
@@ -48,9 +48,9 @@ export default {
       const w = c.actor('wukong').look('bagua').at(0, 0.0, 0).floor(0).face(0).pose('lotus').arm('LR', { p: [0.16, -0.62, 0.52], pole: [1, -0.2, -0.3], fingers: [-0.1, -0.35, 0.9], palm: [0, -1, 0], hand: 'relax' }).alive(1).mood('平静');
       w.toes({ L: 0, R: 26 * foot * Math.max(0, Math.sin(t * 34)) }); if (tail > 0) w.tremble(t, tail * 1.4); w.ears({ L: ear * 22 * Math.sin(t * 40), R: ear * 14 * Math.sin(t * 37 + 1) }); w.head({ pitch: 14 * win(t, 1.4, 1.9, 0.15, 0.2) - 16 * at(t, 3.3, 3.7) * (1 - at(t, 4.7, 5.2)) + 22 * out }).mood('强笑', at(t, 3.3, 3.8) * 0.5); c.say(w, '悟空');
       w.arm('R', { p: [0.02, -0.72, 0.62], pole: [1, 0, 0], fingers: [0.2, -0.6, 0.6], palm: [0, -0.8, 0.4], hand: 'fist' }, win(t, 1.5, 2.0, 0.15, 0.2)); w.arm('R', { p: [0.34, 0.22, 0.05], space: 'head', pole: [1, -0.2, -0.2], hand: 'pinch' }, win(t, 4.0, 4.8, 0.3, 0.3)); w.arm('R', { p: [0.06, 1.02, 0.60], space: 'root', pole: [1, -0.9, 0], fingers: [0.05, 0.05, 1], palm: [0, 1, 0.05], hand: grip > 0.5 ? 'fist' : 'relax' }, out); w.he(t < 4.45 ? 'ear' : 'palmR', t < 4.45 ? 1 : 1.7);
-      const e = eyesGlow(c, w, 1, { k: 0.34 }), hp = w.point('handR').addScaledVector(w.dir('head'), 0.02); s.set({ eyes: { from: e, to: e.clone().addScaledVector(w.dir('head'), 3), k: 0.6, spread: 0.12, beam: 0.02, len: 2 } });
-      c.cam(V(0, 0.92, 3.3).lerp(V(-0.16, 3.0, 0.98), rise), V(0, 0.54, 0).lerp(V(-0.16, 0.0, 0.22), rise), lerp(27, 38, rise)).hand(0.004, 0.4); c.clip(0.05, 400);
-      c.key({ dir: [0.45, 0.8, 0.35], col: 0xe0b070, int: 1.2 }).fill({ dir: [-0.7, 0.3, 0.6], col: 0x5468a8, int: 0.25 }).rim({ col: 0xd8a868, int: 0.9, dir: [0.1, 0.5, -0.9] }); c.shadow([0, 0.5, 0], lerp(1.4, 4, rise)); c.light(0, e.clone().add(V(0, -0.05, 0.3)), 0xff7a3c, 0.006 * (1 - rise)).light(1, w.point('handR').add(V(-0.04, 0.22, 0.10)), 0xffc890, 0.09 * at(t, 4.6, 5.4), 1.2);
+      const e = eyesGlow(c, w, 1, { k: 0.20 }), hp = w.point('handR').addScaledVector(w.dir('head'), 0.02); s.set({ eyes: { from: e, to: e.clone().addScaledVector(w.dir('head'), 3), k: 0.6, spread: 0.12, beam: 0.02, len: 2 } });
+      c.cam(V(0, 0.92, 3.3).lerp(V(0.10, 3.0, 0.98), rise), V(0, 0.54, 0).lerp(V(0.10, 0.0, 0.20), rise), lerp(27, 35, rise)).hand(0.004, 0.4); c.clip(0.05, 400);
+      c.key({ dir: [0.45, 0.8, 0.35], col: 0xe0b070, int: 1.2 }).fill({ dir: [-0.7, 0.3, 0.6], col: 0x5468a8, int: 0.25 }).rim({ col: 0xd8a868, int: 0.9, dir: [0.1, 0.5, -0.9] }); c.shadow([0, 0.5, 0], lerp(1.4, 4, rise)); c.light(0, e.clone().add(V(0, -0.05, 0.3)), 0xff7a3c, 0.006 * (1 - rise)).light(1, w.point('handR').add(V(-0.04, 0.22, 0.10)), 0xffc890, 0.09 * at(t, 4.6, 5.4), 1.2).light(2, [0.55, 1.15, 1.25], 0xffdcb0, 0.30 + 0.5 * rise, 5);
       c.fx('motes', { pos: [0, 1.2, 0], area: [3, 1.5, 3], n: 110, colors: [0xd8b880, 0x8a7a60, 0x302818], int: 0.3, size: [0.003, 0.009] });
     } },
   ],

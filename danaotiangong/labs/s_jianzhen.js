@@ -45,7 +45,7 @@ export default {
     } },
     { ...S('5-3'), run(t, u, c) {
       c.set('jianzhen', { deck: true, layers: [0, 3], front: 0, kind: 'plane', dir: [1, 0], center: [-50, 0], W: kf(t, [[-1, -90], [0.6, 0, 'lin'], [4.8, 125, 'lin'], [5.6, 165, 'lin']]), width: 34, rowDelay: 0.35, trail: 14, ang: 62 });
-      c.cam([DECK[0] + 0.3, DECK[1] + 1.15, DECK[2] + 6.4], [DECK[0] - 0.1, DECK[1] + 1.3, DECK[2]], 22); c.clip(0.3, 6000);
+      c.cam([DECK[0] + 0.3, DECK[1] + 1.15, DECK[2] + 6.4], [DECK[0] - 0.1, DECK[1] + 1.02, DECK[2]], 25); c.clip(0.3, 6000);
       const w = c.actor('taibai').at(DECK[0], DECK[1], DECK[2] - 0.4).face(0).pose('sit'); c.vol('sea', SEA); c.shadow([DECK[0], DECK[1] + 0.8, DECK[2]], 4); c.focus(6.3, 0.06); c.fog({ col: 0x0c1424, sun: [0.62, 0.76, 0.95], dens: 0.0011 });
       c.fx('huolun', { path: { from: [DECK[0] + 3.3, DECK[1], DECK[2] + 1.2], feet: [DECK[0] + 0.1, DECK[1], DECK[2] + 0.7], R: 0.5, turns: 2, u: clamp(t / 4.6) } }); // 滚来一只风火轮，绕脚边两圈躺平
       c.light(0, [DECK[0] + 1.6, DECK[1] + 2, DECK[2] + 1.4], 0xe8f0ff, 9);

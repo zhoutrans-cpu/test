@@ -30,7 +30,8 @@ export default { shots: [
     const s = c.set('yinzhi', { sunAt: '8-7' }), A = s.anchors, W = A.wave; c.view(s.cams['挥A']); c.clip(0.2, 3000);
     const w = hou(c).at(W).face(20).pose('stand').floor(W.y).arm('L', { p: [0.02, 0.32, 0.5], pole: [1, -0.5, 0], fingers: [-0.3, 0.8, 0.3], palm: [-0.9, 0, -0.2], hand: 'palm' }).arm('R', { p: [0.30, 0.90, 0.16], pole: [1, 0, 0], fingers: [0, 1, 0], palm: [0, 0, 1], hand: 'palm' }); w.gaze(A.home['8-7'], 0.6);
     c.key({ dir: [0.55, 0.55, -0.6], int: 2.2 }); c.fill({ dir: [0.6, 0.2, 0.8], col: 0xb8c8ff, int: 1.5 }); c.light(0, [W.x + 1.6, W.y + 0.5, W.z + 1.2], FIRE, 1.6, 7);
-    const d = 21 + 13 + t * 0.8, p = A.onRoad(d, 0.2); seng(c).at(p).face((A.yawAt(d) * 180) / Math.PI).pose('stand').walk?.(t * 0.8);
+    // 唐僧牵马已经走到画左上方那道弯上，人小如豆
+    const d = 93 + t * 0.8, p = A.onRoad(d, 0.35); c.actor('baima').at(A.onRoad(d - 1.9, -0.45)).face((A.yawAt(d) * 180) / Math.PI).pose('follow').alive(0.6); seng(c).at(p).face((A.yawAt(d) * 180) / Math.PI).pose('stand').walk?.(t * 0.8);
     c.shadow([W.x, W.y + 0.8, W.z], 2.4); c.focus(V(W.x, W.y + 1.3, W.z), 0.35);
   }),
   // 8-8 背光的山谷 → 升起 → 满天星：海报
@@ -40,7 +41,7 @@ export default { shots: [
     const d = 66 + Math.max(0, t - rise) * 1.4 + 84 * k * k, P = A.onRoad(d + 1.3, 0.55), M = A.onRoad(d, -0.62), back = at(t, L.at - 0.3, L.at + 0.5) * (1 - at(t, rise - 0.1, rise + 0.8)), y = (A.yawAt(d) * 180) / Math.PI, w = hou(c).at(P).face(y + 158 * back).pose('stand').floor(P.y), m = seng(c).at(M).face(y).pose('stand'); m.lantern?.(false); m.hat?.('none');
     const e = at(t, open, open + 0.18, 'out'), eye = w.point('eye'); c.light(0, [eye.x, eye.y - 0.1, eye.z], FIRE, 0, 5); void m;
     // 眼睛的光：近处是两只弯弯的眼，远了是并排两粒橘红的星。第 8 秒抖一下
-    const T = w.dir('head', [0, 0, 1]), sd = w.dir('head', [1, 0, 0]), far = V(...p.toArray()).distanceTo(eye), gap = lerp(0.055, 0.0085 * far, smooth(k * 3)); [-1, 1].forEach((x, i) => c.fx('lidian', { key: i, p: eye.clone().addScaledVector(sd, x * gap).addScaledVector(T, 0.075 * (1 - k)).add(V(0, 0.004 * far * k + (i ? 0.004 * far * Math.sin(t * 60) * win(t, 11.2, 11.75, 0.05) : 0), 0)), col: ORANGE, k: e * (1 + (i ? 0.8 * win(t, 11.2, 11.75, 0.05) : 0)), px: lerp(9, 15, k), top: k > 0.25 })); c.light(0, eye.clone().addScaledVector(T, 1.0).add(V(0, -0.15, 0)), FIRE, 1.9 * e, 6); w.u('uEye', e).u('uCore', 1).mood('憋笑', back);
+    const T = w.dir('head', [0, 0, 1]), sd = w.dir('head', [1, 0, 0]), far = V(...p.toArray()).distanceTo(eye), gap = lerp(0.055, 0.0085 * far, smooth(k * 3)); [-1, 1].forEach((x, i) => c.fx('lidian', { key: i, p: eye.clone().addScaledVector(sd, x * gap).addScaledVector(T, 0.02 * (1 - k)).add(V(0, 0.004 * far * k + (i ? 0.004 * far * Math.sin(t * 60) * win(t, 11.2, 11.75, 0.05) : 0), 0)), col: ORANGE, k: e * (1 + (i ? 0.8 * win(t, 11.2, 11.75, 0.05) : 0)), px: lerp(9, 15, k), top: k > 0.25 || back > 0.6 })); c.light(0, eye.clone().addScaledVector(T, 1.0).add(V(0, -0.15, 0)), FIRE, 1.9 * e, 6); w.u('uEye', e).u('uCore', 1).mood('憋笑', back);
     c.shadow([P.x, P.y + 0.8, P.z], 3); if (k < 0.1) c.focus(P, 0.2);
   }),
 ] };

@@ -47,7 +47,7 @@ function mats() {
         
         // 里头点着灯的果肉：芯最亮、越往边越饱和越暗，腮红一侧重一侧轻，桃缝压得住，绒毛在边上勾一道
         float sat=1.-min(T.r,min(T.g,T.b))/max(T.r,max(T.g,T.b)); vec3 T2=T*mix(T,vec3(.92),smoothstep(.75,.95,sat)); vec3 rose=mix(T2,mix(vec3(.86,.34,.36)*dot(T,vec3(.4)),T2*.6,smoothstep(.75,.95,sat)),.45); float thick=pow(nv,1.35);
-        vec3 c=mix(rose*.20,mix(T2,rose,bl*.70)*.36,thick); c+=T2*core*.34+mix(T,mix(vec3(1.),vec3(1.,.45,.14),smoothstep(.75,.95,sat)),.4)*hot*.85; c*=1.-seam*.62*smoothstep(.04,.2,v)*(1.-.35*hot); c*=.90+.18*st;
+        vec3 c=mix(rose*.20,mix(T2,rose,bl*.70)*.36,thick); c+=T2*core*.34+mix(T,mix(vec3(1.),vec3(1.,.45,.14),smoothstep(.75,.95,sat)),.4)*hot*mix(.85,.5,smoothstep(.75,.95,sat)); c*=1.-seam*.62*smoothstep(.04,.2,v)*(1.-.35*hot); c*=.90+.18*st;
         c=mix(c,vec3(.46,.60,.26)*(.12+.45*thick),(1.-smoothstep(.02,.20,v))*.6); c*=mix(.55,1.,smoothstep(.0,.30,v));
         float fz=vnoise(q*90.)*(1.-smoothstep(.004,.012,px)), sp=smoothstep(.80,.92,vnoise(q*26.+5.))*(1.-smoothstep(.01,.03,px)); c+=T*sp*.10*thick; c+=mix(T,vec3(1.),.5)*pow(1.-nv,3.6)*(.30+.55*fz); c*=.92+.16*fz; c+=vec3(.55,.68,1.)*pow(clamp(N.y*.7+N.x*-.35+N.z*.25,0.,1.),5.)*.13;
         col=c*k*mix(1.75,1.35,smoothstep(.75,.95,sat)); }
@@ -56,7 +56,7 @@ function mats() {
       col*=uInt;` });
   const halo = () => fx({ uniforms: { uBreath: { value: 1 }, uHalo: { value: 1 }, uGrain: { value: 1 }, uSolo: { value: 0 } }, fog: 1, vdecl: ATTR + 'uniform float uGrain,uSolo;', decl: 'varying vec4 vC; varying vec4 vL; uniform float uHalo;',
     vs: `${PX} float k=aC.a*breath(aS.x); float R=aP.w; float g=max(R,wpp*1.15*uGrain); vec4 mv=viewMatrix*modelMatrix*vec4(aP.xyz,1.); float S=g*5.5; vC=vec4(aC.rgb,k); vL=vec4(g/S, clamp(R/g,0.,1.), smoothstep(.7,3.,R/wpp)*(1.-uSolo), aS.x); if(aC.a<.004) S=0.; vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); vec3 fw=normalize(cameraPosition-(modelMatrix*vec4(aP.xyz,1.)).xyz); p=aP.xyz+(r*position.x+u*position.y)*S+fw*R*1.3;`,
-    fs: `float d=length(vPos.xy); if(d>1.) discard; float e=1.-d; e*=e; float g=vL.x; float gl=(exp(-d*7.)*e*.30+exp(-d*2.6)*e*.045)*mix(1.,mix(.12,1.,smoothstep(.45,1.15,d/g)),vL.z); float grain=exp(-d*d/(g*g)*1.1)*(1.-vL.z)*(.5+.5*vL.y)*2.6; vec3 T=vC.rgb; col=(T*gl*1.5*uHalo+mix(T,vec3(1.),.35)*grain)*vC.a; a=1.;` });
+    fs: `float d=length(vPos.xy); if(d>1.) discard; float e=1.-d; e*=e; float g=vL.x; float gl=(exp(-d*7.)*e*.30+exp(-d*2.6)*e*.045)*mix(1.,mix(.12,1.,smoothstep(.45,1.15,d/g)),vL.z); float grain=exp(-d*d/(g*g)*1.1)*(1.-vL.z)*(.5+.5*vL.y)*2.6; vec3 T=vC.rgb; T=mix(T,vec3(1.,.34,.10),.7*smoothstep(.75,.95,1.-min(T.r,min(T.g,T.b))/max(T.r,max(T.g,T.b)))); col=(T*gl*1.5*uHalo+mix(T,vec3(1.),.35)*grain)*vC.a; a=1.;` });
   const cone = () => fx({ side: THREE.BackSide, fog: 1, uniforms: { uBreath: { value: 1 }, uCone: { value: 1 }, uDust: { value: 1 } }, vdecl: ATTR + 'varying vec3 vQ; varying vec3 vO; varying vec4 vG;', decl: 'varying vec4 vC; varying vec4 vL; varying vec3 vQ; varying vec3 vO; varying vec4 vG; uniform float uCone,uDust;',
     vs: /* glsl */`{ ${PX} float len=aL.x, w=max(aL.y,wpp*1.5), r0=max(aL.z,wpp*.45); float on=aC.a*aL.w; vC=vec4(aC.rgb,aC.a*breath(aS.x)*mix(1.,(aL.y+wpp*.5)/(w+wpp*.5),.6)); float s0=r0/w; float y=-position.y; float r=mix(s0,1.,y); p=vec3(position.x*r,y,position.z*r); vQ=p; vec3 o=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz-aP.xyz; vO=vec3(o.x/w,-o.y/len,o.z/w); vG=vec4(s0,len/w,aL.w*1.12,aS.x);
       p=aP.xyz+vec3(p.x*w,-y*len,p.z*w); if(on<.004) p=aP.xyz; vL=vec4(w/wpp,aP.w,0.,0.); }`,
@@ -67,7 +67,7 @@ function mats() {
       for(int i=0;i<5;i++){ float t=mix(t0,t1,(float(i)+.5)/5.); vec3 q=ro+rd*t; float y=clamp(q.y,0.,1.); float R=s0+s*y; vec2 e=q.xz/R; float r2=min(dot(e,e),1.); float ax=(.42+.58*pow(1.-y,1.5))/pow(R+.05,.55)*.72; ax*=1.+.7*smoothstep(.80,.98,y); ax*=1.-smoothstep(vG.z-.12,vG.z,y); float body=(1.-r2); body*=body; float d=body*.62+exp(-r2*7.)*.75;
         float sh=1.; if(near>0.) sh=mix(1.,.55+.9*vnoise2(e*2.6+vG.w*70.+uTime*.05),near*.8); sum+=d*sh*ax; }
       if(near>0.){ float t=mix(t0,t1,.5); vec3 q=ro+rd*t; float R=s0+s*q.y; vec3 g=vec3(q.x*7.,q.y*vG.y*7.-uTime*.12+vG.w*9.,q.z*7.); vec3 id=floor(g); vec3 h=h33(id+vG.w*13.); vec3 f=fract(g)-.5-(h-.5)*.7; float dd=length(cross(f,normalize(rd*vec3(1.,vG.y,1.)))); mo=exp(-dd*dd*420.)*step(.80,h.x)*(.4+.6*sin(uTime*1.3+h.y*30.)); mo*=max(0.,1.-dot(q.xz,q.xz)/(R*R)); }
-      vec3 T=mix(vC.rgb,vec3(dot(vC.rgb,vec3(.33))),.30); col=T*(sum/5.*ch*.42+max(mo,0.)*near*1.1)*vC.a*uCone; a=1.;` });
+      float sat=smoothstep(.75,.95,1.-min(vC.r,min(vC.g,vC.b))/max(vC.r,max(vC.g,vC.b))); vec3 T=mix(mix(vC.rgb,vec3(dot(vC.rgb,vec3(.33))),.30),vec3(1.,.33,.10),sat); col=T*(sum/5.*ch*.42+max(mo,0.)*near*1.1)*vC.a*uCone; a=1.;` });
   return (MATS = { body, halo, cone });
 }
 const quad = (() => { let g; return () => (g ??= new THREE.PlaneGeometry(2, 2)); })();

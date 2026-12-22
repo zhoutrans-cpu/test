@@ -11,7 +11,7 @@ import { iceMat, LightHair, depthTwin } from './_ice.js';
 const _f = new THREE.Vector3();
 defineActor('tianma', (stage) => {
   const d = decodeMesh(bytes), J = d.joints, M = d.meta, core = [...M.core, 0.62];
-  const body = iceMat({ color: 0x3f78cc, ice: 0xb4e0ff, deep: 0x2a72f0, glow: 0.8, vein: [2.6, 0.55], core, alpha: 0.24, rough: 0.62, rim: 1.4, fres: 1.15 }), hoof = iceMat({ color: 0xbfe0ff, glow: 0.9, rough: 0.2, core: [0, 0, 0, 2] }), lid = iceMat({ color: 0x14244c, bare: 0x86b4ee, glow: 0.4, thick: 0.4, alpha: 0.999 }), hair = iceMat({ color: 0xcfe8ff, ice: 0xe2f4ff, deep: 0x4f98f0, glow: 0.9, rough: 0.4, core: [0, 1, -1, 1.2] }), eye = K.eyeMat({ iris: 0x8fd0ff, r: 0.92, pupil: 0.5, sclera: 0xbcd4f0, scleraRim: [0.5, 0.7, 1] });
+  const body = iceMat({ color: 0x3f78cc, ice: 0xb4e0ff, deep: 0x2a72f0, glow: 0.8, vein: [2.6, 0.55], core, alpha: 0.42, rough: 0.62, rim: 1.4, fres: 1.15 }), hoof = iceMat({ color: 0xbfe0ff, glow: 0.9, rough: 0.2, core: [0, 0, 0, 2] }), lid = iceMat({ color: 0x14244c, bare: 0x86b4ee, glow: 0.4, thick: 0.4, alpha: 0.999 }), hair = iceMat({ color: 0xcfe8ff, ice: 0xe2f4ff, deep: 0x4f98f0, glow: 0.9, rough: 0.4, core: [0, 1, -1, 1.2] }), eye = K.eyeMat({ iris: 0x8fd0ff, r: 0.92, pupil: 0.5, sclera: 0xbcd4f0, scleraRim: [0.5, 0.7, 1] });
   eye.transparent = true; const base = ['tail', 'pre', 'body', 'hooves', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR'];
   const w = new Quad(stage, {
     joints: J, name: 'tianma', height: 2.35, headH: M.headH, eyeYaw: M.eyeYaw, breath: 0.012, glowAt: ['chest', [0, 1.2, 0.1]], geos: { pre: depthTwin(d.geos.body), ...d.geos }, parts: { body: { order: 2 }, pre: { order: 1 }, eyeL: { order: 1.5 }, eyeR: { order: 1.5 }, lidUL: { order: 1.6 }, lidUR: { order: 1.6 }, lidDL: { order: 1.6 }, lidDR: { order: 1.6 } },
@@ -24,9 +24,9 @@ defineActor('tianma', (stage) => {
   for (let i = 0; i < 54; i++) { const t = (i + 0.5 * hash(i)) / 54, p = at(t), s = hash(i + 7) - 0.5; L.push({ bone: t < 0.36 ? 'neck' : t < 0.8 ? 'fingL1' : 'head', p: [p[0] + s * 0.05, p[1], p[2]], dir: [s * 1.3, 0.55, -0.85], len: 0.5 + 0.42 * hash(i + 3), w: 0.05 + 0.035 * hash(i + 5), k: 0.95 }); }
   for (let i = 0; i < 9; i++) { const s = hash(i + 41) - 0.5; L.push({ bone: 'head', p: [M.fore[0] + s * 0.07, M.fore[1], M.fore[2]], dir: [s * 1.1, -0.22, 0.95], len: 0.24 + 0.14 * hash(i), w: 0.03, k: 0.12 }); }
   const mane = new LightHair(w, { bones: ['neck', 'fingL1', 'head'], locks: L, int: 1.7, seg: 18, name: 'manelight' });
-  const T = []; for (let i = 0; i < 46; i++) { const a = i * 2.4, r = 0.045 * Math.sqrt(hash(i + 0.3)); T.push({ bone: 'tail1', p: [J.tail1[0] + Math.cos(a) * r, J.tail1[1] + Math.sin(a) * r, J.tail1[2] + 0.02], dir: [Math.cos(a) * 0.5, 0.35 + Math.sin(a) * 0.5, -0.8], len: 0.7 + 0.45 * hash(i + 9), w: 0.07 + 0.05 * hash(i + 4), k: 0.96 }); }
-  for (let i = 0; i < 9; i++) { const a = i * 0.7; T.push({ bone: 'tail1', p: [J.tail1[0], J.tail1[1], J.tail1[2] - 0.02], dir: [Math.cos(a) * 0.3, 0.2 + Math.sin(a) * 0.35, -0.85], len: 0.75 + 0.3 * hash(i + 60), w: 0.38, k: 0.96 }); }
-  const tail = new LightHair(w, { bones: ['tail1'], locks: T, int: 1.9, seg: 44, name: 'taillight' });
+  const T = []; for (let i = 0; i < 46; i++) { const a = i * 2.4, r = 0.045 * Math.sqrt(hash(i + 0.3)); T.push({ bone: 'hips', p: [J.tail1[0] + Math.cos(a) * r, J.tail1[1] + Math.sin(a) * r, J.tail1[2] + 0.06], dir: [Math.cos(a) * 0.5, 0.35 + Math.sin(a) * 0.5, -0.8], len: 0.7 + 0.45 * hash(i + 9), w: 0.07 + 0.05 * hash(i + 4), k: 0.96 }); }
+  for (let i = 0; i < 9; i++) { const a = i * 0.7; T.push({ bone: 'hips', p: [J.tail1[0], J.tail1[1], J.tail1[2] - 0.02], dir: [Math.cos(a) * 0.3, 0.2 + Math.sin(a) * 0.35, -0.85], len: 0.75 + 0.3 * hash(i + 60), w: 0.38, k: 0.96 }); }
+  const tail = new LightHair(w, { bones: ['hips'], locks: T, int: 1.9, seg: 44, name: 'taillight' });
   // —— 专属方法
   const S = {}, reset = w.reset.bind(w), commit = w.commit.bind(w), gait = w.gait.bind(w), zero = () => Object.assign(S, { flow: 0, braid: 1, len: 1.7, amp: 1, wide: 1, vec: null });
   w.reset = () => { zero(); reset(); mane.reset(); tail.reset(); return w; };

@@ -32,10 +32,10 @@ export default {
       // 桃抱在胸口，从绳索间滑出半个；最后被推回去
       const ch = w.point('chestF'), pc = ch.clone().add(V(-0.075, -0.02, 0.05)), out = pc.clone().add(V(-0.13, -0.075, 0.03)), P = pc.clone().lerp(out, slip * (1 - push));
       w.arm('L', { p: pc.clone().add(V(-0.02, -0.075, 0.03)), space: 'world', pole: [0.8, -1, 0], hand: 'palm' }).arm('R', { p: pc.clone().add(V(0.0, -0.09, -0.05)), space: 'world', pole: [0.8, -1, 0], hand: 'palm' });
-      w.gaze(lerp(0, 1, at(t, 6.4, 6.8)) * (1 - at(t, 8.4, 8.8)) > 0.5 ? e.point('eye') : P); e.gaze(P).gaze(w.point('eye'), at(t, 6.6, 7.0) * (1 - at(t, 8.2, 8.5))); w.head({ pitch: 6 });
+      w.gaze(P).gaze(e.point('eye'), 0.8 * at(t, 6.1, 7.0, 'io') * (1 - at(t, 8.4, 9.1, 'io'))); e.gaze(P).gaze(w.point('eye'), at(t, 6.6, 7.0) * (1 - at(t, 8.2, 8.5))); w.head({ pitch: 6 });
       const rc = at(t, 8.2, 8.62, 'io'), hp = P.clone().add(V(-0.10, -0.015, 0.01)); e.pose({ hips: [0, -0.14, 0.04] }, rc).lean([24, 0, 0], rc).spine([20, 0, 0], rc).arm('R', { p: hp, space: 'world', pole: [0.4, -1, 0.2], fingers: [0, 0.1, 1], palm: [-0.1, 0.2, 1], hand: 'palm' }, rc);
       s.set({ peach: { p: P, k: 1.0 + 0.2 * push, s: 0.078, halo: 0.9 } });
-      const bk = at(t, 3.05, 4.15, 'lin'), up = w.dir('chest', [0, 1, 0]); c.fx('guangsuo', { pos: w.point('chest').addScaledVector(up, -0.02), up, h: 0.36, r: [0.225, 0.20], yaw: 90, k: bk, n: 7, int: 0.75, tight: 0.8 * hit(t, 4.15, 6) });
+      const bk = at(t, 3.05, 4.15, 'lin'), up = w.dir('chest', [0, 1, 0]); c.fx('guangsuo', { pos: w.point('chest').addScaledVector(up, -0.02), up, h: 0.36, r: [0.225, 0.20], yaw: 90, k: bk, n: 7, int: 0.52, tight: 0.8 * hit(t, 4.15, 6) });
       c.view(C.a, C.a2, at(t, 4, 9.5)).hand(0.002, 0.3); c.shake(0.10 * land); c.clip(0.5, 3000); c.shadow([0, 0.9, 0], 2.4); c.light(0, P.clone().add(V(-0.05, 0.02, 0.16)), 0xfff0cc, 0.30, 3); c.focus(7.5, 0.25);
       c.vol('sea', s.cams.sea); c.vol('puff', s.cams.shelf);
       c.fx('motes', { pos: [0, 1, 0.3], area: [2.4, 1.2, 1.0], n: 60, colors: [0xdfeaff, 0x8fb0e0, 0x24344e], int: 0.35, size: [0.002, 0.006] }); void T;

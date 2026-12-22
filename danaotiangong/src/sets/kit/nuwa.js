@@ -10,7 +10,7 @@ vec3 dustStars(vec3 q, float f, float k){ vec3 x=q*f, i=floor(x); vec3 o=h33(i);
 `;
 
 // —— 画布上的她。画布坐标以手长为 1；(0,0) 是耳前，脸朝左
-const HEAD = { x0: -1.15, y0: -1.35, w: 2.6, px: 900 }, BODY = { x0: -3.6, y0: -10.6, w: 15.2, px: 1280 };
+const HEAD = { x0: -1.15, y0: -1.35, w: 2.6, px: 760 }, BODY = { x0: -3.6, y0: -10.6, w: 15.2, px: 900 };
 function pen(R) { const c = document.createElement('canvas'); c.width = c.height = R.px; const g = c.getContext('2d', { willReadFrequently: true }), s = R.px / R.w; g.setTransform(s, 0, 0, -s, -R.x0 * s, R.px + R.y0 * s); g.lineCap = g.lineJoin = 'round'; return [c, g]; }
 const curve = (g, P) => { g.moveTo(P[0][0], P[0][1]); for (let i = 0; i < P.length - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)]; g.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]); } };
 const FACE = [[-0.20, 0.72], [-0.33, 0.60], [-0.415, 0.44], [-0.44, 0.30], [-0.432, 0.215], [-0.412, 0.155], [-0.428, 0.10], [-0.468, 0.02], [-0.512, -0.052], [-0.528, -0.082], [-0.515, -0.108], [-0.474, -0.122], [-0.455, -0.138], [-0.458, -0.166], [-0.478, -0.196], [-0.487, -0.216], [-0.472, -0.234], [-0.452, -0.243], [-0.468, -0.256], [-0.474, -0.280], [-0.456, -0.304], [-0.432, -0.322], [-0.430, -0.350], [-0.440, -0.385], [-0.432, -0.425], [-0.395, -0.462], [-0.335, -0.478], [-0.25, -0.462], [-0.165, -0.448], [-0.115, -0.50], [-0.10, -0.62], [-0.115, -0.80], [-0.16, -0.98], [-0.30, -1.12], [-0.55, -1.25]];
@@ -68,4 +68,15 @@ export class Nuwa {
   set({ pos = [0, 0, 0], scale = 1, tilt = 0, nod = 0, star = [0, 0, 0], col = [0, 0, 0], r = 0.5, gain = 1, rim = 1, arm = 1, hair = 1 } = {}) {
     this.root.position.set(...pos); this.root.scale.setScalar(scale); this.root.rotation.z = tilt; this.head.rotation.z = nod; for (const m of this.mats) { m.uniforms.uS.value.set(...star); m.uniforms.uSC.value.setRGB(...col); m.uniforms.uSR.value = r * scale; m.uniforms.uG.value = gain; m.uniforms.uK.value = smooth(gain * 9); m.uniforms.uRimK.value = rim; m.uniforms.uArm.value = arm; m.uniforms.uHk.value = hair; } this.root.visible = gain > 0.002;
   }
+}
+
+/**
+ * 女娲的星云手（foshou 的 nebula 质地）补两件事，每次 c.actor('foshou','女娲') 之后调一次，返回 h：
+ *  1. 手前的星尘跟着骨头走（点云没有更新蒙皮的逆绑定矩阵，手一离开原点星尘就飞到别处）
+ *  2. 垫一层暗底，天幕的泥金缝不会从手背里透出来
+ */
+export function nuwaHand(h, dense = 0.97) {
+  if (h.dust && !h.dust.userData.bound) { const o = h.dust, up = o.updateMatrixWorld; o.userData.bound = true; o.updateMatrixWorld = function (f) { up.call(this, f); this.bindMatrixInverse.copy(this.matrixWorld).invert(); }; }
+  if (h.neb && !h.neb.userData.block) { const s = h.neb.children.find((x) => x.isSkinnedMesh && x.isMesh), m = fx({ add: false, transparent: true, depthWrite: false, bake: true, fog: 0, uniforms: { uFade: h.sk.uFade, uNk: h.nu.uNk, uDn: { value: dense } }, decl: 'uniform float uFade,uDn; uniform vec4 uNk;', fs: 'col=vec3(.004,.006,.014); a=uDn*uNk.x*(uFade>0.?smoothstep(-.42,-.42+uFade*.6,vPos.y):1.);' }); const b = new THREE.SkinnedMesh(s.geometry, m); b.bind(h.skel, new THREE.Matrix4()); b.frustumCulled = false; b.castShadow = b.receiveShadow = false; b.renderOrder = 7.5; h.neb.add(b); h.neb.userData.block = m; }
+  return h;
 }

@@ -114,7 +114,7 @@ defineSet('tianting', (stage) => {
   const C = (h) => new THREE.Color(h), day = { top: sky.u.uTop.value.clone(), mid: sky.u.uMid.value.clone(), bot: sky.u.uBot.value.clone(), sun: sky.u.uSunCol.value.clone() }, NT = { top: C(0x03060f), mid: C(0x0b1a30), bot: C(0x04101a) };
   let O; const mm = new THREE.Matrix4();
   const set = {
-    root, look: LOOK, sky, city, anchors: { bottom: V(...BOTTOM), lingxiao: V(0, 412, 0), top: V(0, 470, 0) }, cams: { '2-4': { a: { p: [120, -500, 760], l: [0, -170, 0], fov: 52 }, b: { p: [190, 235, 2060], l: [0, 34, 0], fov: 37.5 } } },
+    root, look: LOOK, sky, city, anchors: { bottom: V(...BOTTOM), lingxiao: V(0, 412, 0), top: V(0, 470, 0) }, cams: { '2-4': { burst: { p: [70, -455, 640], l: [0, -160, 0], fov: 56 }, hit: { p: [160, -60, 1800], l: [0, 20, 0], fov: 41 }, end: { p: [260, 350, 2060], l: [0, 46, 0], fov: 37.5 } } },
     reset() { O = { mode: 'city', tap: -1, tapAmp: 5, tip: -400, rodR: 4.5, hot: 1.4, fly: 0, warp: 0, glow: 1.5, y: 0, rod: 1, glory: 1 }; },
     /** mode 'space' 太空段（y 为镜头高度，warp 星光拉丝长度米） | 'city'；tip 棒尖高度；tap 顶上去之后过了几秒 */
     set(q, c) { Object.assign(O, q); if (O.mode === 'space') c.look({ key: { dir: [0.4, 0.5, 0.6], col: 0xcfe4ff, int: 1.6 }, fill: { int: 0.2 }, hemi: { sky: 0x3f6a90, gnd: 0x101820, int: 0.4 }, env: { id: 'studio', k: 0.3 }, fog: { col: 0x04101c, sun: [0, 0, 0], dens: 0.004, max: 1 }, rim: { col: 0x9fdcff, int: 1 }, bg: 0x02040a, post: { exposure: 1, bloom: 0.8, bloomThr: 0.9, bloomTint: [1, 1, 1], sat: 1.15, con: 1.08, vig: 0.4 } }); },

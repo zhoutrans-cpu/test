@@ -1,12 +1,24 @@
 // 桃林。枝干、花团、花、叶各合成一个网格，整片林子只有几次绘制；花叶多少、树长到多大，全由 hg_state 的 uniform 推着走。
 import * as THREE from 'three';
 import { mat, mesh } from '../../engine/mat.js';
-import { V, clamp, lerp, rng, hash, noise3, TAU } from '../../lib/util.js';
-import { merge, M4, bakeAO, setBake, limb, growLimb, blossomGeo, leafGeo, blob } from './nature.js';
+import { V, clamp, lerp, rng, hash, noise3, ridge3, TAU } from '../../lib/util.js';
+import { merge, M4, bakeAO, setBake, geoOf, growLimb, blossomGeo, leafGeo, blob } from './nature.js';
 import { HG, HG_PARS, weather } from './hg_state.js';
 
 const upTo = (p, up, s, yaw) => new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), up.clone().normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw)), V(s, s, s));
 const put4 = (g, name, arr, inst) => g.setAttribute(name, new (inst ? THREE.InstancedBufferAttribute : THREE.BufferAttribute)(new Float32Array(arr), 4));
+
+/** 变径枝干（同山水零件库的 limb，只是弧长表按段数取，几百根细枝时快一倍） */
+function limb(pts, radii, { rad = 8, per = 3, gnarl = 0.12, seed = 1, close = true } = {}) {
+  const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), n = Math.max(4, (pts.length - 1) * per); c.arcLengthDivisions = n * 3; const L = c.getLength(), f = c.computeFrenetFrames(n), P = [], T = [], I = [], W = rad + 1, p = V(), N = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n; c.getPointAt(u, p); let R = radii(u); if (close && i === n) R *= 0.2; const s = u * L;
+    for (let j = 0; j <= rad; j++) { const a = (j % rad) / rad * TAU, co = Math.cos(a), si = Math.sin(a), g = gnarl ? 1 + gnarl * ((noise3(co * 1.4 + seed * 3, s / (R * 5 + 0.02), si * 1.4) - 0.5) * 2.2 + (ridge3(co * 2.2 + seed, s / (R * 14 + 0.05), si * 2.2, 2) - 0.45) * 1.2) : 1, x = f.normals[i].x * co + f.binormals[i].x * si, y = f.normals[i].y * co + f.binormals[i].y * si, z = f.normals[i].z * co + f.binormals[i].z * si; P.push(p.x + x * R * g, p.y + y * R * g, p.z + z * R * g); N.push(x, y, z); T.push(j / rad * TAU * Math.max(R, 0.01), s); }
+  }
+  for (let i = 0; i < n; i++) for (let j = 0; j < rad; j++) { const a = i * W + j; I.push(a, a + 1, a + W, a + 1, a + W + 1, a + W); }
+  if (gnarl < 0.02 || rad < 6) return geoOf(P, I, { uv: T, nor: N });
+  const g = geoOf(P, I, { uv: T }), M = g.attributes.normal.array; for (let i = 0; i <= n; i++) { const a = i * W * 3, b = (i * W + rad) * 3; for (let k = 0; k < 3; k++) M[a + k] = M[b + k] = (M[a + k] + M[b + k]) / 2; } return g;
+}
 
 /** 一棵树的骨架：老桩主干，几根大枝平着探出去，枝梢结成花团 */
 function skeleton({ p, H, S = H * 0.75, seed = 1, det = 1, lean = [0.2, 0], boughs = 6, strands = 2, low = 0.26, bare = 0 }) {
@@ -17,7 +29,7 @@ function skeleton({ p, H, S = H * 0.75, seed = 1, det = 1, lean = [0.2, 0], boug
     if (isS) for (let j = 0; j <= 5; j++) { const u = j / 5, q = cc.getPointAt(u), a = a0 + u * tw, d = (K > 1 ? R0 * 0.7 : 0) * (1.4 - 0.7 * u + Math.exp(-u * 7)); pts.push(q.add(V(Math.cos(a) * d, 0, Math.sin(a) * d))); } else pts.push(fork.clone().add(V(0, -forkY * 0.1, 0)));
     const az = a0 + (isS ? tw : 0), rise = i === 0 ? 1.1 : 0.3 + r() * 0.55, len = S * (0.82 + r() * 0.35) * (i === 0 ? 0.8 : 1), bl = growLimb(r, { p: pts[pts.length - 1], d: V(Math.cos(az) + lean[0], rise, Math.sin(az) + lean[1]), len, n: 8, wander: 0.55, lift: 0.1, horiz: i ? 0.12 : 0, kink: 0.42 }); pts.push(...bl.slice(1));
     const base = isS ? (K > 1 ? R0 * 0.74 : R0) : R0 * 0.55, uF = isS ? 5 / pts.length : 0;
-    wood.push(limb(pts, (u) => { const k = u < uF ? 0 : (u - uF) / (1 - uF); return base * lerp(1, 0.13, k ** 0.75) + (isS ? base * 0.8 * Math.exp(-u * 16) : 0); }, { rad: Math.round((isS ? 8 : 5) * det) + 2, per: det < 0.7 ? 1 : 3, gnarl: 0.36, seed: seed + i * 3 }));
+    wood.push(limb(pts, (u) => { const k = u < uF ? 0 : (u - uF) / (1 - uF); return base * lerp(1, 0.13, k ** 0.75) + (isS ? base * 0.8 * Math.exp(-u * 16) : 0); }, { rad: Math.round((isS ? 6 : 4) * det) + 2, per: det < 0.7 ? 1 : 2, gnarl: 0.36, seed: seed + i * 3 }));
     const nt = det < 0.7 ? 3 : 6, dir = bl[bl.length - 1].clone().sub(bl[0]).normalize();
     for (let t = 0; t < nt; t++) {
       const u = lerp(0.3, 1, t / (nt - 1)), q = bl[Math.min(bl.length - 1, Math.round(u * (bl.length - 1)))], s = t % 2 ? 1 : -1, L = len * lerp(0.42, 0.26, u) * (0.75 + r() * 0.5);
@@ -57,13 +69,13 @@ const coreM = () => weather(mat({ color: 0xffffff, roughness: 0.95, bake: true, 
 
 /** trees: [{ p, H, S, seed, det 1 近 .5 中远, born 0..1 哪一年长出来（0 一直在） }] → { root, twigs: 每棵树的枝梢 } */
 export function grove(trees, { fs = 0.11, dens = 1 } = {}) {
-  const W = [], C = [], F = [[], [], []], L = [[], [], []], wt = [], ct = [], tips = []; let q = 0;
+  const W = [], C = [], F = [[], [], []], L = [[], [], []], wt = [], ct = [], tips = [], BL = {}; let q = 0;
   for (const t of trees) {
     const k = skeleton(t), P = Array.isArray(t.p) ? V(...t.p) : t.p, m = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z), far = (t.det ?? 1) < 0.7, tr = [P.x, P.y, P.z, t.born ?? 0], f = t.fs ?? (far ? fs * 3.6 : fs);
     for (const g of k.wood) { W.push({ geo: g, m }); for (let i = 0; i < g.attributes.position.count; i++) wt.push(...tr); }
     tips.push(k.puffs.map((o) => o.c.clone().add(P)));
     for (const o of k.puffs) {
-      const c = o.c.clone().add(P); if (o.s > f * 1.9) { const g = blob(q++, far ? 1 : o.s > 0.62 ? 2 : 1, 0.66, 0.5); setBake(g, 2, () => 1 / (f * 1.5)); setBake(g, 0, (x, y) => clamp(0.55 + y * 0.6)); C.push({ geo: g, m: M4(c, [0, k.r() * 6, 0], [o.s * (far ? 0.86 : 0.6), o.s * (far ? 0.8 : 0.6), o.s * (far ? 0.86 : 0.6)]) }); for (let i = 0; i < g.attributes.position.count; i++) ct.push(...tr); }
+      const c = o.c.clone().add(P); if (o.s > f * (far ? 1.9 : 2.3)) { const dt = far ? 1 : o.s > 0.62 ? 2 : 1, key = (q++ % 7) + '|' + dt + '|' + f; let g = BL[key]; if (!g) { g = BL[key] = blob(q, dt, 0.66, 0.5); setBake(g, 2, () => 1 / (f * 1.5)); setBake(g, 0, (x, y) => clamp(0.55 + y * 0.6)); } C.push({ geo: g, m: M4(c, [0, k.r() * 6, 0], [o.s * (far ? 0.86 : 0.6), o.s * (far ? 0.8 : 0.6), o.s * (far ? 0.86 : 0.6)]) }); for (let i = 0; i < g.attributes.position.count; i++) ct.push(...tr); }
       const n = Math.round((far ? 3.4 : 3.3) * dens * (t.bloom ?? 1) * (o.s / f) ** 2);
       for (let i = 0; i < n; i++) {
         const y = 1 - (i + 0.5) / n * 1.9, a = i * 2.39996 + k.r() * 0.8, w = Math.sqrt(Math.max(0, 1 - y * y)), d = V(Math.cos(a) * w, y, Math.sin(a) * w), R = o.s * (0.66 + 0.6 * noise3(d.x * 1.8 + c.x * 5, d.y * 1.8 + c.y, d.z * 1.8 + c.z)) * (i % 4 ? 0.84 + k.r() * 0.3 : 0.6 + k.r() * 0.2), p = c.clone().add(V(d.x * R, d.y * R * 0.7, d.z * R)); d.add(V(k.r() - 0.5, k.r() * 0.4, k.r() - 0.5));
@@ -72,11 +84,10 @@ export function grove(trees, { fs = 0.11, dens = 1 } = {}) {
       }
     }
   }
-  const uBig = { value: 1 }, root = new THREE.Group(), w = merge(W); bakeAO(w, { res: 60, k: 0.5 }); put4(w, 'tr', wt); { const o = mesh(w, barkM()); o.castShadow = false; root.add(o); }
+  const uBig = { value: 1 }, root = new THREE.Group(), w = merge(W); bakeAO(w, { res: 40, k: 0.5 }); put4(w, 'tr', wt); { const o = mesh(w, barkM()); o.castShadow = false; root.add(o); }
   if (C.length) { const c = merge(C); put4(c, 'tr', ct); root.add(mesh(c, coreM())); }
-  const inst = (geo, kind, [M, ids, tr]) => { const pr = M.map((_, i) => i).sort((a, b) => hash(a * 1.31 + 0.7) - hash(b * 1.31 + 0.7)); M = pr.map((i) => M[i]); ids = pr.map((i) => ids[i]); tr = pr.flatMap((i) => tr.slice(i * 4, i * 4 + 4)); const g = geo.clone(), m = leafyMat(kind, uBig), o = new THREE.InstancedMesh(g, m, M.length); g.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array(ids), 1)); put4(g, 'tr', tr, true); M.forEach((x, i) => o.setMatrixAt(i, x)); o.castShadow = false; o.receiveShadow = true; o.computeBoundingSphere(); root.add(o); return o; };
+  const inst = (geo, kind, [M, ids, tr]) => { const hk = Float32Array.from(M, (_, i) => hash(i * 1.31 + 0.7)), pr = M.map((_, i) => i).sort((a, b) => hk[a] - hk[b]), t2 = new Float32Array(tr.length); M = pr.map((i) => M[i]); ids = pr.map((i) => ids[i]); pr.forEach((i, k) => { for (let j = 0; j < 4; j++) t2[k * 4 + j] = tr[i * 4 + j]; }); tr = t2; const g = geo.clone(), m = leafyMat(kind, uBig), o = new THREE.InstancedMesh(g, m, M.length); g.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array(ids), 1)); put4(g, 'tr', tr, true); M.forEach((x, i) => o.setMatrixAt(i, x)); o.castShadow = false; o.receiveShadow = true; o.computeBoundingSphere(); root.add(o); return o; };
   const fo = inst(blossomGeo({ open: 0.75, seed: 3, stamen: false, lite: true }), 0, F), lo = inst(leafGeo({ w: 0.34, bend: 0.5, seg: 2 }), 1, L);
-  console.log('# 桃林', trees.length, '木', w.index.count / 3 | 0, '核', C.length, ct.length / 4 | 0, '花', F[0].length, '叶', L[0].length, 'x', lo.geometry.index.count / 3, fo.geometry.index.count / 3);
   return { root, tips, count: F[0].length, /** far 0 近看 1 从外面看整座山：花少画一些、每朵放大一些，轮廓不变 */
     sync(far = 0) { const q = 1 - far * 0.72; uBig.value = 1 / Math.sqrt(q); fo.count = Math.round(F[0].length * q); lo.count = Math.round(L[0].length * q); fo.visible = HG.uHgL.value.x > 0.005 && (HG.uHgF.value.x < 0.99 || HG.uHgF.value.y > 0); lo.visible = HG.uHgL.value.y > 0.005 && (HG.uHgF.value.x < 0.99 || HG.uHgF.value.y > 0); } };
 }

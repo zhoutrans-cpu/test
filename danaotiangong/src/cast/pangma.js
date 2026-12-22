@@ -23,14 +23,14 @@ defineActor('pangma', (stage) => {
     gaits: { walk: { ...QGAITS.walk, stride: 1.25, lift: 0.14, roll: 4.5, sway: 0.05, bounce: 0.02 }, trot: { ...QGAITS.trot, stride: 1.9, lift: 0.24, bounce: 0.09, crouch: 0.03, roll: 4 }, gallop: { ...QGAITS.gallop, stride: 3.2, lift: 0.3, crouch: 0.06, bounce: 0.14, pitch: 11, spine: 8, fly: 0.3 } },
     poses: {
       sit: { ...QPOSES.stand, hips: [0, -0.3, -0.05], lean: [-30, 0, 0], neck: [16, 0, 0], head: [12, 0, 0], F: { p: [0.02, 0, -0.1] }, HL: { fk: [-78, 44, -30, 60, 16] }, HR: { fk: [-78, 44, -30, 60, 16] }, tail: { lift: -10, curl: -10 } },
-      lie: { ...QPOSES.stand, hips: [0, -0.42, 0], lean: [2, 0, 0], F: { fk: [-76, -6, 14, 30, 8] }, H: { fk: [-80, 44, -30, 60, 20] }, neck: [8, 0, 0], head: [6, 0, 0], tail: { lift: -20 } },
-      ball: { ...QPOSES.square, spine: [34, 0, 0], neck: [46, 0, 0], head: [40, 0, 0], F: { fk: [-58, -50, 128, 30, -6] }, H: { fk: [-86, 74, -70, 50, 0] }, ears: [-40, 0, 40] },
+      lie: { ...QPOSES.stand, hips: [0, -0.42, 0], lean: [2, 0, 0], F: { fk: [-74, -8, 12, 66, 2] }, H: { fk: [-80, 44, -30, 60, 20] }, neck: [8, 0, 0], head: [6, 0, 0], tail: { lift: -20 } },
+      ball: { ...QPOSES.square, spine: [32, 0, 0], neck: [56, 0, 0], head: [30, 0, 0], F: { fk: [-40, -80, 130, 30, -8] }, H: { fk: [-96, 96, -90, 50, -6] }, ears: [-40, 0, 40] },
       side: { ...QPOSES.square, lift: -0.34, flip: [0, 0, 76], spine: [10, 0, 0], neck: [10, 30, 0], head: [8, 16, 0], FL: { fk: [-34, -24, 52, 20, -4] }, FR: { fk: [-52, -16, 60, 20, -34] }, HL: { fk: [-30, 26, -22, 24, -4] }, HR: { fk: [-44, 30, -28, 24, -34] } },
     },
   });
   // 尾巴的光：散开时是一把短短的光穗；脑后几缕飘着的光丝
-  const locks = []; for (let i = 0; i < 22; i++) { const a = (i / 22) * 6.283, r = 0.03 * hash(i); locks.push({ bone: 'tail1', p: [J.tail1[0] + Math.cos(a) * r, J.tail1[1] + Math.sin(a) * r, J.tail1[2]], dir: [Math.cos(a) * 0.45, 0.25 + Math.sin(a) * 0.4, -0.75], len: 0.55 + 0.25 * hash(i + 9), w: 0.045 + 0.03 * hash(i + 4), k: 0.85 }); }
-  const tail = new LightHair(w, { bones: ['tail1'], locks, int: 1.4, name: 'tailLight' });
+  const locks = []; for (let i = 0; i < 22; i++) { const a = (i / 22) * 6.283, r = 0.03 * hash(i); locks.push({ bone: 'hips', p: [J.tail1[0] + Math.cos(a) * r, J.tail1[1] + Math.sin(a) * r - 0.02, J.tail1[2] + 0.1], dir: [Math.cos(a) * 0.45, 0.25 + Math.sin(a) * 0.4, -0.75], len: 0.55 + 0.25 * hash(i + 9), w: 0.045 + 0.03 * hash(i + 4), k: 0.85 }); }
+  const tail = new LightHair(w, { bones: ['hips'], locks, int: 1.4, name: 'tailLight' });
   const wl = []; for (let i = 0; i < 16; i++) { const t = i / 15, b = t > 0.5 ? 'head' : 'fingL1', A = [0, 1.16 - 0.0 * t, 0.42], y = 0.93 + t * 0.26, z = 0.13 + t * 0.32; wl.push({ bone: b, p: [(hash(i) - 0.5) * 0.09, y, z], dir: [(hash(i + 3) - 0.5) * 0.9, 0.8, -0.7], len: 0.2 + 0.14 * hash(i + 7), w: 0.022, k: 0.6 }); }
   const wisp = new LightHair(w, { bones: ['fingL1', 'head'], locks: wl, int: 1.2, name: 'wisp' });
   // —— 专属方法
@@ -38,7 +38,7 @@ defineActor('pangma', (stage) => {
   w.look = (n) => { look(n); w.loose = n !== 'braided'; return w; };
   w.reset = () => { reset(); S.fat = 0; S.flow = 0; S.pulse = null; w.fatS = null; w.glowK = 0.5; tail.reset(); wisp.reset(); return w; };
   /** 0 小胖马 … 1 五百年后的大胖马：整体长大、肚子与屁股更圆、腮更鼓 */
-  w.fat = (k) => { S.fat = k; w.scale(1 + 0.62 * k); const q = (x, y, z) => [1 + x * k, 1 + y * k, 1 + z * k]; w.fatS = { spine: q(0.24, 0.16, 0.06) }; w.bone('spine', ...w.fatS.spine).bone('hips', ...q(0.2, 0.12, 0.06)).bone('chest', ...q(0.16, 0.1, 0.04)); return w; };
+  w.fat = (k) => { S.fat = k; w.scale(1 + 0.62 * k); const q = (x, y, z) => [1 + x * k, 1 + y * k, 1 + z * k]; w.fatS = { spine: q(0.42, 0.24, 0.08) }; w.bone('spine', ...w.fatS.spine).bone('hips', ...q(0.36, 0.2, 0.1)).bone('chest', ...q(0.28, 0.16, 0.06)); return w; };
   /** 光随呼吸一明一暗：t 秒，base 平均亮度 0..1，amp 起伏，rate 每分钟次数。也可直接 w.u('uGlow', k) */
   w.pulse = (t, base = 0.5, amp = 0.5, rate = 14) => { const x = (t * rate) / 60 % 1, y = (x + 1) % 1, e = y < 0.42 ? smooth(y / 0.42) : 1 - smooth((y - 0.42) / 0.58); w.glowK = base * (1 - amp + amp * e * 1.6); return w.u('uGlow', w.glowK); };
   /** 鬃尾的光被风带走的程度 0..1 */

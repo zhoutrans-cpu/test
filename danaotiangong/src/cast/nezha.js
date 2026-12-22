@@ -29,7 +29,7 @@ export function makeNezha(stage) {
     ...d, name: 'nezha', geos, height: H, headH: hd, seed: 33,
     mats: { default: gold, head: skin, body: skin, eyeL: eye, eyeR: eye, lash: ink, brows: ink, dot: cinn, teethU: teeth, teethD: teeth, tongue: K.mouthMat(), hair, locks: hair, bow: K.clothMat({ color: RED, silk: .8 }), vest: silk, pants, cup: petal(), lotus: petal({ color: 0xf9e4de }), yoke: petal({ color: 0xf5d2ce }) },
     parts: { lash: { cast: false }, eyeL: { cast: false }, eyeR: { cast: false }, dot: { cast: false } },
-    face: { lidClose: 38, lidCloseD: 9, brow: 14, jaw: 15 }, body: { chest: .085, spine: .078, hips: .1, arm: .032, fore: .028, leg: .062, shin: .038 },
+    face: { lidClose: 51, lidCloseD: 11, brow: 14, jaw: 15 }, body: { chest: .085, spine: .078, hips: .1, arm: .032, fore: .028, leg: .062, shin: .038 },
     sockets: { wheelL: { bone: 'footL', pos: [J.footL[0], -WR * .98, J.footL[2] + .03] }, wheelR: { bone: 'footR', pos: [J.footR[0], -WR * .98, J.footR[2] + .03] }, brow: { bone: 'head', pos: h(0, .19, .39) } },
     props: { spear: sp }, strands: { lingL: sash(1), lingR: sash(-1), tieL: bunT(1), tieR: bunT(-1) },
     moods: {

@@ -23,12 +23,15 @@ def raw(text, sid, speed):
     p = f"{WORK}/cache/tts_{hashlib.md5(f'{text}|{sid}|{speed:.3f}'.encode()).hexdigest()[:16]}.npy"
     if os.path.exists(p): return np.load(p)
     r = tts().generate(text, sid=sid, speed=speed); x = np.array(r.samples, np.float32); np.save(p, x); return x  # 24kHz
+_heard = {}
 def asr(x, sr=24000):
     global _asr
     if not _asr:
         import sherpa_onnx as so
         _asr = so.OfflineRecognizer.from_sense_voice(model=A + 'model.int8.onnx', tokens=A + 'tokens.txt', num_threads=2, language='zh', use_itn=False)
-    y = signal.resample_poly(np.pad(x, sr // 5), 16000 // np.gcd(sr, 16000), sr // np.gcd(sr, 16000)).astype(np.float32); s = _asr.create_stream(); s.accept_waveform(16000, y); _asr.decode_stream(s); return s.result.text.strip()
+    y = signal.resample_poly(np.pad(x, sr // 5), 16000 // np.gcd(sr, 16000), sr // np.gcd(sr, 16000)).astype(np.float32); k = hash(y.tobytes())
+    if k in _heard: return _heard[k]
+    s = _asr.create_stream(); s.accept_waveform(16000, y); _asr.decode_stream(s); _heard[k] = s.result.text.strip(); return _heard[k]
 
 # —— 校对：字错误率 + 读音错误率（同音字不算错，声调错算半个）
 def lex():
@@ -133,7 +136,7 @@ def deghost(x, ref):
     a, b = on[0], on[-1]; best = cer(ref, asr(x), True); low = [i for i in range(a + 4, b - 3) if e[i] <= e[i - 4:i + 5].min() + 1e-6 and e[i] < top - 5]; need = .11 * len(hz(ref)) * 100  # 每个字至少留 110ms
     def ok(i, j, loud_):  # 很轻的一截：不变差就切；够响的一截：听写必须明显变好才切
         nonlocal best
-        if j - i < need: return False
+        if j - i < need or (loud_ and best < .05): return False
         h = asr(fade(x[i * hop:j * hop].copy(), .003, .01)); c = cer(ref, h, True) if len(hz(h)) >= len(hz(ref)) else 9.
         if c <= best - .05 or (not loud_ and c <= best + 1e-6): best = c; return True
         return False
@@ -144,18 +147,13 @@ def deghost(x, ref):
         if k < (a + b) * .6 and k < j and (best > 0 or e[k] < top - 11) and ok(k, j, e[a:k + 1].max() > top - 7): i = k; break
     if (i, j) == (0, len(e)): return x
     y = x[i * hop:j * hop].copy(); m = min(len(y) // 4, 720); y[-m:] *= np.linspace(1, 0, m) ** 1.5; y[:72] *= np.linspace(0, 1, 72); return np.r_[np.zeros(480, np.float32), y, np.zeros(1200, np.float32)].astype(np.float32)
-def carry(text, sid, speed, lead='你听，'):
-    """垫字法：一两个字的句子单独念，开头容易糊。前面垫一句话一起念，再从停顿处把垫的切掉"""
-    x = raw(lead + text, sid, speed); hop = 240; e = np.convolve(np.sqrt(np.convolve(x ** 2, np.ones(240) / 240, 'same')[::hop] + 1e-12), np.ones(3) / 3, 'same'); q = e < np.percentile(e, 95) * .06; a, b = int(len(e) * .2), int(len(e) * .85); best = (0, 0); i = a
-    while i < b:
-        if q[i]:
-            j = i
-            while j < len(e) and q[j]: j += 1
-            if j < b and j - i > best[0]: best = (j - i, j)
-            i = j
-        i += 1
-    if best[0] < 4: return None
-    y = x[max(0, best[1] - 5) * hop:].copy(); y[:240] *= np.linspace(0, 1, 240); return np.r_[np.zeros(480, np.float32), y].astype(np.float32)
+def carry(text, sid, speed, lead='你听，', ref=None):
+    """垫字法：一两个字的句子单独念，开头容易糊。前面垫一句话一起念，再在能量低谷处把垫的切掉（哪个低谷由听写裁决）"""
+    ref = ref or text; x = raw(lead + text, sid, speed); hop = 120; e = todb(np.convolve(np.sqrt(np.convolve(x ** 2, np.ones(240) / 240, 'same')[::hop] + 1e-12), np.ones(3) / 3, 'same')); n = len(e); f = len(hz(lead)) / len(hz(lead + text)); C = []
+    for k in range(int(n * max(.2, f - .28)), int(n * min(.85, f + .25))):
+        if e[k] <= e[max(0, k - 6):k + 7].min() + 1e-6:
+            y = x[k * hop:].copy(); y[:192] *= np.linspace(0, 1, 192); h = asr(y); C.append((cer(ref, h, True) + .3 * abs(len(hz(h)) - len(hz(ref))), e[k], y))
+    return np.r_[np.zeros(480, np.float32), min(C, key=lambda c: c[:2])[2]].astype(np.float32) if C else None
 FIX = {'大王': '大亡'}  # 词典把“大王”念成 dài wáng，听着像“代王”；改成观众熟的 dà wáng
 def variants(t):
     t = t.strip(); base = t if re.search(r'[。！？…]$', t) else t + '。'; o = [base]
@@ -190,9 +188,9 @@ def take(text, ref, sids, speed, want=4, most=10, many=False):
     C = []; V = variants(text)
     plan = [(sids[0], V[0], 1.), (sids[0], V[1], 1.), (sids[0], V[0], .95), (sids[0], V[-1], 1.04), (sids[0], V[0], 1.08), (sids[0], V[1], .9), (sids[0], V[-1], .86)] + [(s, V[k % len(V)], q) for s in sids[1:] for k, q in enumerate((1., .93, 1.05))]
     for h in homo(text): plan.append((sids[0], h, 1.))
-    if len(hz(ref)) <= 3: plan[3:3] = [(sids[0], c + V[k], q) for c, k, q in (('你听，@', 0, 1.), ('你听，@', 1, .92), ('我说，@', 0, 1.), ('老人家，@', 0, .95))]  # @ 之前是垫字
+    if len(hz(ref)) <= 3: plan[2:2] = [(sids[0], c + V[k], q) for c, k, q in (('老人家，，@', 0, .97), ('这个桃子，，@', 0, .95), ('我说，，@', 0, 1.), ('这个桃子，，@', 1, .9))]  # @ 之前是垫字
     for i, (sid, v, q) in enumerate(plan[:most + 6]):
-        x = carry(v.split('@')[1], sid, speed * q, v.split('@')[0]) if '@' in v else raw(v, sid, speed * q)
+        x = carry(v.split('@')[1], sid, speed * q, v.split('@')[0], ref) if '@' in v else raw(v, sid, speed * q)
         if x is None: continue
         x = deghost(x, ref); r = score(x, ref); r.update(sid=sid, v=v, q=q); r['s'] -= (1.2 if many else 4.) * (sid != sids[0]); C.append((r['s'], i, r, x))  # 有名有姓的角色轻易不换嗓子
         if i + 1 >= want and C and min(c[2]['per'] for c in C) < .02: break
@@ -230,7 +228,7 @@ def main():
     if '--only' in opt: ids = opt['--only'].split(','); L_ = [l for l in L if l['id'] in ids]
     else: L_ = L
     for l in L_:
-        key = hashlib.md5((json.dumps([l, merge(role(l['who']), l.get('style') or {})], ensure_ascii=False, sort_keys=True) + 'v6').encode()).hexdigest()[:10]
+        key = hashlib.md5((json.dumps([l, merge(role(l['who']), l.get('style') or {})], ensure_ascii=False, sort_keys=True) + 'v7').encode()).hexdigest()[:10]
         if l['id'] in old and old[l['id']][0].get('key') == key and os.path.exists(f"{dst}/{l['id']}.wav") and '--only' not in opt: continue
         t = time.time(); y, r, c = render(l, 2 if '--fast' in a else 4); r['key'] = key; save(f"{dst}/{l['id']}.wav", y); old[l['id']] = (r, c)
         print(f"{r['id']:>6} {r['who']:<5} sid{r['sid']}{'*' if r['alt'] else ' '} 读音错{r['per']:.2f} 字错{r['cer']:.2f} F0 {r['f0']}±{r['sd']} {r['dur']:.2f}s hf{r['hf']} 爆{r['click']}  {r['text']} → {r['hyp']}  ({time.time() - t:.0f}s)", flush=True)

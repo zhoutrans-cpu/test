@@ -138,7 +138,7 @@ export default ({ fast } = {}) => {
   return {
     H, joints: J, meta: { eyeR: F.er, heads, eye3: { c: E3, r: [e3, ph], pw }, dao: DL },
     parts: {
-      head: { sdf: head.inter(S.plane([0, -1, 0], -neckCut), .002), voxel: .0014, tris: 7200, dense: [{ at: F.faceBox, tris: 2300 }, { at: (x, y, z) => Math.max(F.eyeBox(x, y, z), Math.hypot(x, y - E3[1]) < .1 * u && z > 0 ? 1 : 0), tris: 3200 }], m1: F.m1, m2: F.m2, skin: { bones: ['head', 'neck', 'chest'], over: (x, y, z) => (y < cy - .46 * u ? null : F.skin(x, y, z)) } },
+      head: { sdf: head.inter(S.plane([0, -1, 0], -neckCut), .002), voxel: fast ? .0014 : .0011, tris: 7200, dense: [{ at: F.faceBox, tris: 2300 }, { at: (x, y, z) => Math.max(F.eyeBox(x, y, z), Math.hypot(x, y - E3[1]) < .1 * u && z > 0 ? 1 : 0), tris: 3200 }], m1: F.m1, m2: F.m2, skin: { bones: ['head', 'neck', 'chest'], over: F.skinNeck } },
       ...F.parts,
       eye3: { sdf: eye3, voxel: .0013, tris: 300, skin: 'head', uv: (x, y, z) => [(x - E3[0]) / e3, (y - E3[1]) / e3] },
       hair: { sdf: hairS, voxel: .0022, tris: 2600, skin: 'head' }, locks: { mesh: locks, skin: 'head', ao: false },
@@ -157,3 +157,4 @@ export default ({ fast } = {}) => {
     },
   };
 };
+// 定稿

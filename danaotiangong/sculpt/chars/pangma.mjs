@@ -39,7 +39,7 @@ export default ({ fast } = {}) => {
   // 嘴缝：嘴角往下撇的一条弯线，从正面绕到两侧
   const gapY = (ax) => -0.262 - 0.1 * Math.min(1, ax / 0.24) ** 2, lip = fast ? 0.011 : 0.0075, W = 0.235, cres = []; for (let i = 0; i <= 20; i++) { const x = -W + (2 * W * i) / 20; cres.push([x * u, (gapY(Math.abs(x)) + lip * Math.sqrt(Math.max(0, 1 - (x / W) ** 4))) * u]); } for (let i = 19; i > 0; i--) { const x = -W + (2 * W * i) / 20; cres.push([x * u, (gapY(Math.abs(x)) - lip * Math.sqrt(Math.max(0, 1 - (x / W) ** 4))) * u]); }
   const hr = (s) => s.rot(8, 0, 0).at(C);
-  head = head.sub(hr(S.extrude(cres, 0.5 * u).at(0, 0, 0.87 * u)), 0.02 * u).sub(hr(S.ellipsoid(r3(0.17, 0.05, 0.22), r3(0, -0.29, 0.5))), 0.01 * u);
+  head = head.sub(hr(S.extrude(cres, 0.5 * u).at(0, 0, 0.87 * u)), 0.02 * u).sub(hr(S.ellipsoid(r3(0.12, 0.045, 0.15), r3(0, -0.29, 0.56))), 0.01 * u);
   head = head.stroke([h(0, -0.06, 0.87), h(0, -0.16, 0.87), h(0, -0.25, 0.83)], 0.03 * u, -0.008 * u, { taper: 0.4 });
   const ey = eyes({ c: E, er, yaw: 34, tilt: 4, look: 24, up: 0.62, dn: 0.62, vox: 0.0014 }); head = head.sub(ey.socket, 0.01 * u);
   // —— 耳：短短圆圆的两片叶
@@ -54,8 +54,8 @@ export default ({ fast } = {}) => {
     L([h(0, 0.36, -0.04), h(0.05, 0.58, 0.02), h(-0.06, 0.7, 0.1), h(-0.17, 0.66, 0.16)], 0.1, 0.09), L([h(0, 0.36, -0.2), h(-0.05, 0.56, -0.26), h(0.1, 0.62, -0.36), h(0.22, 0.5, -0.4)], 0.12, 0.1),
     ...[[0.32, -0.3, -1], [0.2, -0.39, 1], [0.08, -0.45, -1], [-0.06, -0.52, 1], [-0.2, -0.62, -1]].flatMap(([Y, Z, m], i) => { const a = h(0, Y, Z), q = (x, y, z) => v3.add(a, [x * m * u, y * u, z * u]); return [L([a, q(0.16, 0.16, -0.1), q(0.36, 0.02, -0.14), q(0.46, -0.26, -0.08), q(0.42, -0.42, 0.0)], 0.15, 0.085), L([q(0, 0.02, 0.05), q(-0.1, 0.17, -0.06), q(-0.26, 0.08, -0.16), q(-0.34, -0.14, -0.16)], 0.12, 0.075)]; }));
   // —— 遮罩
-  const bare = (x, y, z, n) => { const [X, Y, Z] = inv(x, y, z), ax = Math.abs(X); let b = 0; if (Z > 0.3) b = Math.max(b, sstep(0.6, 0.76, Z + (Y + 0.1) * -0.35 - ax * 0.05)); if (Z > 0.1 && Math.abs(Y - gapY(ax)) < 0.07 && ax < 0.3) b = Math.max(b, 1 - sstep(0.025, 0.07, Math.abs(Y - gapY(ax)))); return b; };
-  const mouthIn = (x, y, z) => { const [X, Y, Z] = inv(x, y, z); return Math.hypot(X / 0.18, (Y + 0.29) / 0.058, (Z - 0.5) / 0.24) < 1.08 || (Math.abs(X) < W && Math.abs(Y - gapY(Math.abs(X))) < lip * 1.6 && Z < 0.78 - X * X * 3 && Z > 0.56); };
+  const bare = (x, y, z, n) => { const [X, Y, Z] = inv(x, y, z), ax = Math.abs(X); let b = 0; if (Z > 0.3) b = Math.max(b, sstep(0.6, 0.76, Z + (Y + 0.1) * -0.35 - ax * 0.05)); if (Z > 0.1 && Math.abs(Y - gapY(ax)) < 0.07 && ax < 0.3) b = Math.max(b, (1 - sstep(0.025, 0.07, Math.abs(Y - gapY(ax)))) * sstep(0.42, 0.54, Z)); return b; };
+  const mouthIn = (x, y, z) => { const [X, Y, Z] = inv(x, y, z); return Math.hypot(X / 0.13, (Y + 0.29) / 0.053, (Z - 0.56) / 0.165) < 1.08 || (Math.abs(X) < W && Math.abs(Y - gapY(Math.abs(X))) < lip * 1.6 && Z < 0.78 - X * X * 3 && Z > 0.56); };
   const earIn = (x, y, z, n) => { const [X, Y] = inv(x, y, z); return Math.abs(X) > 0.2 && Y > 0.4 ? sstep(0.1, 0.5, n[2] + 0.3 * Math.sign(x) * n[0]) : 0; };
   const short = (x, y, z) => { const [X, Y, Z] = inv(x, y, z); return 1 - 0.45 * sstep(-0.05, 0.3, Z) - 0.4 * (1 - sstep(0.16, 0.26, y)) * (1 - sstep(0.5, 0.6, y)); };
   const m1 = (x, y, z, n) => short(x, y, z) * clamp(1 - Math.max(bare(x, y, z), 0.75 * earIn(x, y, z, n), mouthIn(x, y, z) ? 1 : 0));

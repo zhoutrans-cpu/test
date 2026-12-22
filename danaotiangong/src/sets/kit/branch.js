@@ -45,7 +45,7 @@ export const branchMat = () => mat({
   surf: /* glsl */`float R=max(bk.w,1e-3); float brk=step(1.5,bk.x), dead=clamp((bk.x-brk*2.)*uGone,0.,1.); vec3 vw=normalize(cameraPosition-wp); float nv=clamp(abs(dot(n,vw)),0.,1.); float fw=length(fwidth(wp))/R;
     float sc=max(1.,floor(6.2831*R*1.1/max(R,.05)+.5)); float L=uv.y/R; float ang=uv.x*6.2831; vec2 ca=vec2(cos(ang),sin(ang));
     // 顺着枝走的星流：大块只有淡淡的浓淡，细的是一根根亮丝
-    float tw=L*.10+id*9.; vec2 cw=vec2(ca.x*cos(tw)-ca.y*sin(tw),ca.x*sin(tw)+ca.y*cos(tw));
+    float tw=L*.035+id*9.; vec2 cw=vec2(ca.x*cos(tw)-ca.y*sin(tw),ca.x*sin(tw)+ca.y*cos(tw));
     float wv=vnoise(vec3(cw*1.1,L*.30+id*40.))-.5; float s1=vnoise(vec3(cw*(2.1+wv),L*.16-uTime*.02+wv)); float s2=vnoise(vec3(cw*(7.0+wv*.8),L*.13-uTime*.04+s1*.4)); float s3=vnoise(vec3(cw*21.+s2*.5,L*.30-uTime*.06+s2*.4));
     float f1=1.-smoothstep(.03,.12,fw), f2=1.-smoothstep(.02,.07,fw); float fil=pow(max(0.,1.-abs(s2*2.-1.)),9.)*f1; float fin=pow(max(0.,1.-abs(s3*2.-1.)),7.)*f2; float str=smoothstep(.25,.80,s1*.6+s2*.4); float groove=smoothstep(.42,.24,s2)*f1;
     vec3 milk=mix(vec3(.66,.67,.74),vec3(.98,.95,.90),str); s.col=milk*(1.-.26*groove)*(.84+.26*s3); s.h=(s1*.10+s2*.075+s3*.018*f2)*R*.55; s.rough=mix(.56,.74,groove)+.1*s3;
@@ -60,7 +60,7 @@ export const branchMat = () => mat({
 });
 /** 柔光带：永远朝着镜头的一条光晕，让枝的边缘化进黑里。aD: 方向xyz + 半宽 */
 export const auraMat = () => fx({ fog: 1, side: THREE.DoubleSide, uniforms: { uAura: { value: 1 }, uGone: { value: 0 } }, vdecl: 'attribute vec4 aD; attribute vec4 aE; varying vec4 vE;', decl: 'varying vec4 vE; uniform float uAura,uGone;',
-  vs: 'vE=aE; { vec3 wq=(modelMatrix*vec4(p,1.)).xyz; vec3 vv=cameraPosition-wq; vec3 sd=cross(aD.xyz,vv); sd*=1./max(length(sd),1e-4); float wpp=2.*length(vv)/(projectionMatrix[1][1]*max(uRes.y,1.)); float w=aD.w*4.2+wpp*1.2; vE.w=clamp(aD.w/w,0.,1.); vE.y*=smoothstep(4.,11.,length(vv)/max(aD.w,1e-3)); p+=sd*uv.x*w; }',
+  vs: 'vE=aE; { vec3 wq=(modelMatrix*vec4(p,1.)).xyz; vec3 vv=cameraPosition-wq; vec3 sd=cross(aD.xyz,vv); sd*=1./max(length(sd),1e-4); float wpp=2.*length(vv)/(projectionMatrix[1][1]*max(uRes.y,1.)); float w=aD.w*4.2+wpp*1.2; vE.w=clamp(aD.w/w,0.,1.); vE.y*=smoothstep(4.,11.,length(vv)/max(aD.w,1e-3))*smoothstep(.12,.45,length(cross(aD.xyz,vv))/max(length(vv),1e-3)); p+=sd*uv.x*w; }',
   fs: 'float x=abs(vUv.x); float c=vE.w; float g=exp(-max(x-c*.5,0.)*6.5)*(1.-x)*(1.-x); float n=vnoise(vec3(vUv.y*.6+vE.z*30.,vUv.x*2.2,uTime*.06)); float n2=vnoise(vec3(vUv.y*2.3-uTime*.05,vUv.x*4.,vE.z*50.)); float d=clamp(vE.x*uGone,0.,1.); col=mix(vec3(.42,.56,.86),vec3(1.,.97,.90),g*g)*g*(.16+.5*n*n2+.10)*vE.y*uAura*(1.-d*.94); a=1.;' });
 export function auraGeo(list) {
   const P = [], T = [], D = [], E = [], N = [], I = []; for (const o of list) { const { sp } = o, nv = clamp(Math.round((o.seg || sp.len / (sp.rad(0) * 1.6 + sp.len * 0.02))), 5, 90), s = P.length / 3, id = o.id ?? hashv(sp.at(0)); for (let j = 0; j <= nv; j++) { const u = j / nv, F = sp.frame(u), r = sp.rad(u), k = (o.k ?? 1) * Math.min(1, smooth(u * 9) + (o.head ? 1 : 0.0)) * (o.broken ? 1 : smooth((1 - u) * 9)); for (const x of [-1, 1]) { P.push(F.p.x, F.p.y, F.p.z); N.push(0, 1, 0); T.push(x, u * sp.len / (sp.rad(0) * 3 + 0.05)); D.push(F.T.x, F.T.y, F.T.z, r); E.push(o.dead || 0, k * (o.aura ?? 1), id, 0); } if (j) { const k0 = s + j * 2; I.push(k0 - 2, k0 - 1, k0, k0, k0 - 1, k0 + 1); } } }

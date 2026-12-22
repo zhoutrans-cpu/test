@@ -62,12 +62,12 @@ export default { shots: [
   }),
   // —————————————————————— 这些灯，是谁家的
   S('6-5', (t, u, c) => {
-    const s = c.set('lingxiao', { cut: 1, lampK: 1.25, seatLamp: lerp(1, 0.55, at(t, 3.2, 8)) }), A = s.anchors, q = s.cams['6-5'], k2 = at(t, 4.0, c.dur, 'io'); c.look(DUSKY, 0.8); yudi(c, s); guan(c, s);
+    const close = t > 1.15 && t < 3.05, s = c.set('lingxiao', { cut: 1, near: close ? 1 : 0, halo: close ? 0.7 : 1, lampK: close ? 1.45 : 1.25, seatLamp: lerp(1, 0.55, at(t, 3.2, 8)) }), A = s.anchors, q = s.cams['6-5'], k2 = at(t, 4.0, c.dur, 'io'); c.look(DUSKY, 0.8); yudi(c, s); guan(c, s);
     wukong(c, A.wukongLow).turn(180 - 8).head({ pitch: -30 * at(t, 0.2, 1.2) * (1 - 0.7 * at(t, 2.0, 3.2)), yaw: 14 * Math.sin(t * 1.4) * win(t, 0, 2.6, 0.6) });
     // ① 越过他的肩仰看满殿的灯 → ② 切近景：每一盏灯的柄上都有一小截折断的枝 → ③ 切回肩后，压下来看御座，慢慢推到珠帘
-    if (t < 1.15) c.view(q.a); else if (t < 3.05) c.view(q.deng, q.deng2, at(t, 1.15, 3.05, 'lin'));
+    if (t < 1.15) c.view(q.a); else if (close) c.view(q.deng, q.deng2, at(t, 1.15, 3.05, 'lin'));
     else c.view(q.b, q.c, k2);
-    if (t > 1.15 && t < 3.05) c.focus(V(-6.2, 7.0, 4.8), 0.7); else c.focus(A.nose, lerp(0.25, 0.7, k2)); c.mirror(0, 1); c.shadow([0, 2, -2], 9);
+    if (close) { c.focus(s.NEAR, 0.4); c.post({ exposure: 0.74, con: 1.22 }); } else c.focus(A.nose, lerp(0.25, 0.7, k2)); c.mirror(0, 1); c.shadow([0, 2, -2], 9);
   }),
   // —————————————————————— 让让，你坐在人家灯上了 → 掷棒
   S('6-6', (t, u, c) => {
@@ -83,8 +83,8 @@ export default { shots: [
   }),
   // —————————————————————— 殿A 第四次：天黑了
   S('6-8', (t, u, c) => {
-    const s = c.set('lingxiao', { broken: 1, flow: 1, seatLamp: 0, dark: at(t, 0.1, 5.0, 'lin'), cut: 1, tree: 1 }), A = s.anchors; dianA(c, s);
-    guan(c, s); taibai(c, A.taibai, 0.5); yudiStand(c, A.aside, 0.1); wukong(c, A.wukong68).turn(-28); c.light(0, A.wukong68.clone().add(V(-0.1, 0.95, 0.4)), 0xfff4e0, 2.6, 7);
+    const s = c.set('lingxiao', { broken: 1, flow: lerp(0.62, 1, at(t, 0, 5)), seatLamp: 0, dark: at(t, 0.1, 6.6, 'lin'), cut: 1, tree: 1 }), A = s.anchors; dianA(c, s);
+    guan(c, s); taibai(c, A.taibai, 0.5); yudiStand(c, A.aside, 0.1); wukong(c, A.wukong68).turn(-28); c.light(0, A.wukong68.clone().add(V(-0.1, 0.95, 0.4)), 0xfff4e0, 1.5, 7);
   }),
   // —————————————————————— 窗边：把桃挂回去
   S('6-9', (t, u, c) => {

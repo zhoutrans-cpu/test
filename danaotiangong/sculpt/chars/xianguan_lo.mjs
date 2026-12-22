@@ -13,7 +13,7 @@ export default ({ fast } = {}) => {
   let arm = S.union(0.03, slv, drape).inter(S.plane(D, cuffP), 0.004).sub(hole, 0.006).displace((x, y, z) => { const t = clamp((yN - 0.13 * H - y) / (0.2 * H)); return 0.005 * t * Math.sin((z * 1.2 - x) * 95 + 2 * S.noise(x * 9, y * 9, z * 9)); }, 0.006).mirrorX();
   // —— 身子与下裳：九道直褶，一丝不乱
   const sk = S.custom((x, y, z) => { const v = clamp((yB - y) / (yB - 0.03 * H)), a = Math.atan2(x, z), r = (0.066 + 0.064 * Math.pow(v, 0.85)) * H * (1 + 0.075 * Math.sqrt(v) * (Math.sin(a * 9 + 0.6) * 0.8 + 0.35 * Math.sin(a * 5 + 2))), q = Math.hypot(x, z / 0.86); return (q - r) * 0.72; }, [[-0.16 * H, 0, -0.16 * H], [0.16 * H, 0.6 * H, 0.16 * H]]).inter(S.box([1, yB + 0.02 * H - 0.032 * H, 1], 0.004, [0, (yB + 0.02 * H + 0.032 * H) / 2, 0]), 0.004);
-  const ring = e.waist(e.robe({ w: 0.98 }), yB, 0.012), nk = e.neckRing(0.039 * H, 0.041 * H, yN + 0.012 * H, 0.016 * H, 0.0095), torso = e.robe({ w: 0.98, stub: 0.12, neckLow: 0.012 });
+  const ring = e.waist(e.robe({ w: 0.98 }), yB, 0.012), nk = e.neckRing(0.0425 * H, 0.0455 * H, yN + 0.012 * H, 0.016 * H, 0.0095), torso = e.robe({ w: 0.98, stub: 0.12, neckLow: 0.012 });
   const robe = S.union(0.02, torso, sk).add(arm, 0.04).add(nk, 0.006), inArm = (x, y, z) => arm.d([x, y, z]) < 0.004;
   const belt = S.tube(ring, [[0.008, 0.02]], { closed: true, seg: 80, up: [0, 1, 0] });
   // —— 手：合拢握着笏板下端

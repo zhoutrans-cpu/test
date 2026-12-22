@@ -13,7 +13,7 @@ const MAN = {
   eye: [.142, .012, .222], er: .082, lid: .0115, ap: { wi: .86, wo: .9, ci: -.1, co: .16, up: .45, lo: -.29, pk: -.1 }, socket: -.034,
   brow: [[.045, .08, .325], [.12, .112, .312], [.2, .115, .262], [.262, .085, .175]], browR: [.028, .034, .03, .02], browIn: [[.042, .088, .356], [.1, .113, .35], [.19, .138, .305], [.27, .112, .222]], browW: [.009, .012, .011, .004],
   nose: [[0, .075, .328, .024], [0, .005, .352, .0235], [0, -.075, .396, .026], [0, -.136, .428, .034]], ala: [[.026, .0225, .034], [.034, -.163, .393]], nostril: [[.0105, .0075, .017], [.0215, -.179, .404]],
-  mouth: { y: -.288, w: .112, z: .377, curve: .009, up: .0145, lo: .0195, bow: .02, gap: .0022 }, ear: [.325, -.03, -.035, 1],
+  mouth: { y: -.288, w: .112, z: .377, curve: .009, up: .0145, lo: .0195, bow: .02, gap: .0034 }, ear: [.325, -.03, -.035, 1],
 };
 export function renlian({ J, u, cy, cz = 0, fast, P: over = {} }) {
   const P = { ...MAN, ...over }; P.ap = { ...MAN.ap, ...over.ap }; P.mouth = { ...MAN.mouth, ...over.mouth };
@@ -44,7 +44,7 @@ export function renlian({ J, u, cy, cz = 0, fast, P: over = {} }) {
   s = s.push(h(0, M.y - M.lo * 2.9, M.z - .012), r3([.06, .02, .04]), -.009 * u); // 颏唇沟
   s = s.stroke([h(0, P.nose[3][1] - .045, .42), h(0, M.y + M.up * 2.1, .4)], .013 * u, -.003 * u, { taper: .5 }); // 人中
   s = s.push2(h(W * 1.14, M.y + M.curve, M.z - .05), r3([.03, .032, .05]), -.004 * u); // 嘴角窝
-  const g = (fast ? 2 : 1) * M.gap, cres = []; for (let i = 0; i <= 20; i++) { const x = -W * .97 + (2 * W * .97 * i) / 20; cres.push([x * u, (seam(x) + g * Math.sqrt(Math.max(.02, 1 - (x / W) ** 6))) * u]); } for (let i = 20; i >= 0; i--) { const x = -W * .97 + (2 * W * .97 * i) / 20; cres.push([x * u, (seam(x) - g * Math.sqrt(Math.max(.02, 1 - (x / W) ** 6))) * u]); }
+  const g = (fast ? 1.7 : 1) * M.gap, cres = []; for (let i = 0; i <= 20; i++) { const x = -W * .97 + (2 * W * .97 * i) / 20; cres.push([x * u, (seam(x) + g * Math.sqrt(Math.max(.02, 1 - (x / W) ** 6))) * u]); } for (let i = 20; i >= 0; i--) { const x = -W * .97 + (2 * W * .97 * i) / 20; cres.push([x * u, (seam(x) - g * Math.sqrt(Math.max(.02, 1 - (x / W) ** 6))) * u]); }
   const cav = [W * .86, .05, .075], cavC = [0, M.y - .002, M.z - .092];
   s = s.sub(S.extrude(cres, .16 * u).at(0, cy, cz + (M.z - .01) * u), .004 * u).sub(S.ellipsoid(r3(cav), hp(cavC)), 0);
   // —— 杏仁眼口：X 以 er 为单位，正=外眼角
@@ -66,11 +66,13 @@ export function renlian({ J, u, cy, cz = 0, fast, P: over = {} }) {
   const gapMid = up(0) - lo(0), D = 57.29578;
   const lidW = (x, y, z) => { const X = (Math.abs(x) - E[0]) / er, Y = (y - E[1]) / er, Z = (z - E[2]) / er, R = Math.hypot(X, Y, Z); if (Z < .1 || R > 1.75 || Math.abs(X) > 1.35) return null; const xx = clamp(X, -A.wi, A.wo), yu = up(xx), yl = lo(xx), k = clamp((yu - yl) / gapMid) * sstep(1.75, 1.3, R), th = Math.atan2(Y, Z) * D, tu = Math.asin(clamp(yu, -.9, .9)) * D, tl = Math.asin(clamp(yl, -.9, .9)) * D, mid = (tu + tl) / 2; return th > mid ? ['lidU', k * (1 - sstep(tu + 3, tu + 34, th))] : ['lidD', k * (1 - sstep(tl - 3, tl - 26, th))]; };
   const skin = (x, y, z) => { const o = face(x, y, z), l = lidW(x, y, z); if (l && l[1] > .004) { const sd = x > 0 ? 'L' : 'R'; for (const b in o) o[b] *= 1 - l[1]; o[l[0] + sd] = l[1]; } let q = 0; for (const b in o) q += o[b]; o.head = Math.max(0, 1 - q); return o; };
+  /** 下巴到脖子的权重连续过渡：颏底仍跟下颌，喉部渐渐交给颈骨；再往下返回 null 用自动蒙皮 */
+  const skinNeck = (x, y, z) => { const Y = (y - cy) / u, Z = (z - cz) / u; if (Y < -.64) return null; const o = skin(x, y, z), k = sstep(-.4, -.6, Y) * (1 - sstep(.1, .24, Z) * sstep(-.58, -.5, Y)); if (k > 0) { for (const b in o) o[b] *= 1 - k; o.neck = (o.neck || 0) + k; } return o; };
   // —— 遮罩
   const browC = S.spline(P.browIn, 24), bw = S.spline(P.browW.map((x) => [x]), 24);
   const lineD = (X, Y) => { let b = 9; for (let i = 0; i <= 24; i++) { const d = Math.hypot(X - browC[i][0], (Y - browC[i][1]) * 1.0) / bw[i][0]; if (d < b) b = d; } return b; };
   const mouthIn = (X, Y, Z) => Math.hypot((X - cavC[0]) / cav[0], (Y - cavC[1]) / cav[1], (Z - cavC[2]) / cav[2]) < 1.06 || (Math.abs(X) < W && Math.abs(Y - seam(X)) < g * 1.2 && Z < zl(X, -.006));
-  const m1 = (x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = (z - cz) / u; if (Z < .08) return P.hairline ? P.hairline(X, Y, Z) : 0; let f = (P.brows === 0 ? 0 : .48 * (1 - sstep(.5, 1.2, lineD(X, Y)))); const ex = (Math.abs(x) - E[0]) / er, ey = (y - E[1]) / er; if (ex > -A.wi * .9 && ex < A.wo * 1.12) { const d = ey - up(clamp(ex, -A.wi, A.wo)); f = Math.max(f, (1 - sstep(.02, .07, d)) * sstep(-.09, -.05, d) * sstep(-A.wi * .9, -A.wi * .4, ex)); } return Math.max(f, P.hairline ? P.hairline(X, Y, Z) : 0); };
+  const m1 = (x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = (z - cz) / u; if (Z < .08) return P.hairline ? P.hairline(X, Y, Z) : 0; let f = (P.brows === 0 ? 0 : .48 * (1 - sstep(.5, 1.2, lineD(X, Y)))); const ex = (Math.abs(x) - E[0]) / er, ey = (y - E[1]) / er; if (ex > -A.wi * .9 && ex < A.wo * 1.12) { const d = ey - up(clamp(ex, -A.wi, A.wo)); f = Math.max(f, .85 * (1 - sstep(.0, .035, d)) * sstep(-.09, -.05, d) * sstep(-A.wi * .9, -A.wi * .4, ex)); } return Math.max(f, P.hairline ? P.hairline(X, Y, Z) : 0); };
   const m2 = (x, y, z) => { const X = x / u, Y = (y - cy) / u, Z = (z - cz) / u, ax = Math.abs(X); if (Z < .1) return ax > .3 ? .28 : 0; if (mouthIn(X, Y, Z)) return 1; const sy = seam(X), top = sy + M.up * (1.95 + .35 * Math.exp(-(((ax - W * .28) / (W * .16)) ** 2))) * (1 - .72 * (ax / W) ** 2), bot = sy - M.lo * 2.0 * (1 - .6 * (ax / W) ** 2); let f = 0; if (ax < W * 1.02) f = (P.lip ?? .72) * sstep(top + .004, top - .003, Y) * sstep(bot - .006, bot + .003, Y) * sstep(W * 1.02, W * .9, ax); const G = (a, b, r) => Math.exp(-((ax - a) ** 2 + (Y - b) ** 2) / (r * r)); const er1 = Math.hypot(ax - P.eye[0], Y - P.eye[1]); return Math.min(.82, Math.max(f, (P.blush ?? .22) * G(.2, -.1, .08) + (P.blushN ?? .2) * G(0, -.14, .05) + .16 * (1 - sstep(.08, .13, er1)))); };
   // —— 眼球（只要前半）、睫毛、齿舌
   const eyeS = S.union(.004, S.sphere(er), S.ellipsoid([er * .5, er * .5, er * .42], [0, 0, er * .605])).inter(S.plane([0, 0, -1], er * .12));
@@ -89,7 +91,7 @@ export function renlian({ J, u, cy, cz = 0, fast, P: over = {} }) {
   };
   const faceBox = (x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = (z - cz) / u; return Z > .1 && X < .27 && Y > -.4 && Y < .16 ? 1 : 0; }, eyeBox = (x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = (z - cz) / u; return Z > .1 && (Math.hypot(X - P.eye[0], (Y - P.eye[1]) * 1.2) < .115 || (X < W * 1.1 && Math.abs(Y - M.y) < .05)) ? 1 : 0; };
   part.brows = { mesh: browM(s), skin: browSkin, ao: false, occlude: false };
-  return { head: s, h, u, cy, skin, m1, m2, parts: part, er, E, seam, faceBox, eyeBox, onLid, up, lo, P };
+  return { head: s, h, u, cy, skin, m1, m2, parts: part, er, E, seam, skinNeck, faceBox, eyeBox, onLid, up, lo, P };
 }
 
 /**

@@ -59,6 +59,8 @@ defineSet('lingxiao', (stage) => {
   const low = new Set(items.map((o, i) => [o.p[1] - 0.12 * Math.abs(o.p[2] + 3), i]).sort((a, b) => a[0] - b[0]).slice(0, 64).map((o) => o[1])), rest = items.map((_, i) => i).filter((i) => !low.has(i)), G = [[...low], rest.filter((i) => i % 2), rest.filter((i) => !(i % 2))];
   const Ls = G.map((ids, j) => lamps({ items: ids.map((i) => items[i]), twig: true, cone: false, detail: j ? 0 : 1 })); for (const l of Ls) hall.add(l.root);
   mk('lamps');
+  // 6-5 的灯柄近景：左前柱旁那一小簇换成特写模（near:1 才显示，平时不占面）
+  const NEAR = V(-5.95, 7.35, 4.6), hero = items.map((_, i) => i).filter((i) => NEAR.distanceTo(V(...items[i].p)) < 1.35), isHero = new Set(hero), Lh = lamps({ items: hero.map((i) => items[i]), twig: true, cone: false, detail: 2 }); hall.add(Lh.root); Ls.push(Lh); G.push(hero);
   // 座底下那盏最大的灯：平时垫在白玉里，6-7 里走在最前
   const big = lamps({ items: [{ p: [0, D.ht + 0.12, D.zt - 0.1], s: 0.46, tint: 'bai' }], twig: true, cone: false, detail: 2 }); hall.add(big.root);
   const kx = new Kit(mats); exterior(kx); const ext = kx.done('ext'); ext.visible = false; root.add(ext); mk('big+ext');
@@ -68,7 +70,7 @@ defineSet('lingxiao', (stage) => {
   // 窗外（可替换层）：先用星云与银河顶着，银河树工种的树好了以后挂到 e.outside 里，把 sky 关掉即可
   const outside = new THREE.Group(); outside.name = 'outside'; root.add(outside);
   const sky = makeSky(stage, { top: 0x04060f, mid: 0x0b1430, bot: 0x04050b, gain: 0.8, stars: 9000, starK: 1.25, seed: 9, nebula: { seed: 21, c1: 0x24406e, c2: 0x3c4a78, c3: 0xe8e4dc, c4: 0x232c46, base: 0x03050c, band: [0.34, 1, 0.28], width: 0.3, dust: 0.75, scale: 1.7, cores: [[-0.12, 0.2, -1, 1.1, 0.34], [0.3, 0.05, -1, 0.5, 0.3], [0.12, 1, -0.25, 1.1, 0.7]] }, nebK: 0.5 }); outside.add(sky.root); mk('sky'); const tree = farTree(); outside.add(tree.root); mk('tree');
-  for (const o of [...drg, Ls[0].root, Ls[2].root, big.root, tree.root]) o.traverse((x) => x.layers.set(1));
+  for (const o of [...drg, Ls[0].root, Ls[2].root, Lh.root, big.root, tree.root]) o.traverse((x) => x.layers.set(1));
   // 6-9 窗边：从窗外伸进来的断枝、他还回去的那颗桃、桃光尽头的小岛
   const zhi = branch({ pts: [[9.1, 9.0, -31], [6.0, 7.3, -27.6], [3.5, 5.7, -24.8], [1.75, 4.70, -23.5], [0.60, 4.18, -22.84]], r0: 0.34, r1: 0.075, seed: 7, twigs: 7, twigLen: 0.2, droop: 0.35, broken: true, detail: 14 }); outside.add(zhi.root);
   const TAO = [0.0, 3.36, -22.80], tao = lamps({ items: [{ p: TAO, s: 0.085, tint: 0xffe6bc, len: 46, w: 3.6 }], twig: false, cone: true, detail: 2 }); outside.add(tao.root);
@@ -77,14 +79,14 @@ defineSet('lingxiao', (stage) => {
   mk('zhi+isle');
   const order = items.map((o, i) => ({ i, d: Math.hypot(o.p[0], o.p[2] - D.dz) + (D.hc - o.p[1]) * 0.6 + hash(i) * 3 })).sort((a, b) => a.d - b.d); const rank = new Float32Array(items.length); order.forEach((o, j) => (rank[o.i] = j / items.length));
 
-  const st = {}, def = { lamps: 1, flow: 0, sway: 0, seatLamp: 1, tile: 0, broken: 0, dark: 0, wind: 0, glow: 1, lampK: 1, halo: 1, big: 0, roof: 0, lantern: 0, tree: 0.7, cut: 0, treeK: 1, cone: 0.6, zhi: 0, tao: null, isle: -1, home: 1 };
+  const st = {}, def = { lamps: 1, flow: 0, sway: 0, seatLamp: 1, tile: 0, broken: 0, dark: 0, wind: 0, glow: 1, lampK: 1, halo: 1, big: 0, roof: 0, lantern: 0, tree: 0.7, cut: 0, treeK: 1, cone: 0.6, zhi: 0, tao: null, isle: -1, home: 1, near: 0 };
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), P = V(0, 0, 0), sc = V(1, 1, 1);
   const apply = (c) => {
     const t = c.T, br = clamp(st.broken), n = clamp(st.dark);
     LX.uCrk.value = br > 0.001 ? 34 * (1 - (1 - clamp(br * 1.25)) ** 2) : 0; LX.uHole.value = br > 0.001 ? 5.6 * smooth(br / 0.22) : 0; LX.uNight.value = n; LX.uSeat.value = st.seatLamp; LX.uGlow.value = st.glow; LX.uLant.value = st.lantern; ext.visible = st.roof > 0; tree.set({ lit: st.tree, cut: st.cut, k: st.treeK, cone: st.cone });
     // 灯：摇、随风、熄走
     const keep = clamp(st.lamps), fl = clamp(st.flow), sway = st.sway, wd = st.wind;
-    const gone = fl >= 1 ? st.home : 1; Ls.forEach((L, g) => { L.root.visible = gone > 0.004; if (!L.root.visible) return; L.set({ k: st.lampK * gone, breath: 0.35, halo: st.halo, move: (j, o) => { const i = G[g][j];
+    const gone = fl >= 1 ? st.home : 1; Ls.forEach((L, g) => { L.root.visible = gone > 0.004 && (L !== Lh || st.near > 0); if (!L.root.visible) return; L.set({ k: st.lampK * gone, breath: 0.35, halo: st.halo, each: st.near > 0 && L !== Lh ? (j) => (isHero.has(G[g][j]) ? -1 : 1) : null, move: (j, o) => { const i = G[g][j];
       const p = items[i].p, h = i * 0.618, r = rank[i];
       o.y += Math.sin(t * 0.55 + h * 9) * 0.07; o.x += Math.sin(t * 0.43 + h * 5) * 0.04;
       if (sway) { const a = Math.sin(t * 5.2 - r * 2.5) * sway; o.x += a * 0.55; o.y += Math.abs(a) * 0.12; o.z += Math.cos(t * 4.4 - r * 3) * sway * 0.35; }
@@ -136,12 +138,12 @@ defineSet('lingxiao', (stage) => {
   const W = anchors.sill, hui = huiA([W.x, W.y, W.z], Math.PI);
   const cams = { 殿A: DIAN_A, 殿A推: { ...DIAN_A, p: [0, 2.2, 18.9], l: [0, 5.35, -22] }, 挥A: hui,
     '6-3': { a: { p: [-0.05, 3.42, -12.9], l: [0.16, 3.36, -20], fov: 11.5 } },
-    '6-5': { a: { p: [-0.62, 1.0, 3.2], l: [0.5, 4.9, -6], fov: 40 }, deng: { p: [-4.0, 4.75, 2.3], l: [-6.15, 7.0, 4.8], fov: 25 }, deng2: { p: [-4.25, 4.7, 2.5], l: [-6.15, 7.12, 4.8], fov: 24 }, b: { p: [-0.62, 1.1, 3.1], l: [0.35, 3.3, -8], fov: 31 }, c: { p: [0.06, 2.35, -2.9], l: [0, 3.42, -8], fov: 17 } },
+    '6-5': { a: { p: [-0.62, 1.0, 3.2], l: [0.5, 4.9, -6], fov: 40 }, deng: { p: [-4.1, 6.55, 2.2], l: [-5.95, 7.40, 4.5], fov: 25 }, deng2: { p: [-4.25, 6.62, 2.35], l: [-5.95, 7.44, 4.5], fov: 24 }, b: { p: [-0.62, 1.1, 3.1], l: [0.35, 3.3, -8], fov: 31 }, c: { p: [0.06, 2.35, -2.9], l: [0, 3.42, -8], fov: 17 } },
     '6-6': { a: { p: [-2.75, 2.75, -4.35], l: [0.42, 3.05, -7.55], fov: 30 }, b: { p: [-3.5, 3.0, -3.5], l: [0.12, 3.22, -7.6], fov: 31 }, c: { p: [2.6, 2.3, -4.6], l: [0.4, 3.6, -6.6], fov: 40 }, d: { p: [2.0, 2.4, -2.2], l: [0.15, 27, -5.7], fov: 58 }, e: { p: [1.5, 6.4, -3.2], l: [0.1, 27, -5.6], fov: 58 } },
     '6-7': { p: [[0, [1.6, 2.6, 3.2]], [1.1, [3.8, 9, 0.6]], [2.0, [4.2, 23.5, -2.0]], [2.8, [9, 35, 14]], [4.0, [11, 42, 42]], [8.5, [13, 48, 66]]], l: [[0, [0, 24, -6.0]], [1.1, [0, 32, -6]], [2.0, [0, 52, -14]], [2.8, [1, 50, -30]], [4.0, [1, 47, -60]], [8.5, [-6, 52, -120]]], fov: 54 },
     '6-9': { a: { p: [-0.66, 3.66, -23.95], l: [0.08, 3.62, -22.5], fov: 30 }, a2: { p: [-0.52, 3.68, -23.75], l: [0.06, 3.60, -22.5], fov: 29 }, b: { p: [0.0, 4.42, -23.0], l: [0, -43, -23.9], fov: 38 }, b2: { p: [1.9, -40.3, -17.6], l: [0.35, -42.55, -22.1], fov: 40 }, c: { p: [-0.5, 3.7, -18.7], l: [0.35, 3.85, -26], fov: 34 }, d: { p: [-0.7, 3.5, -14.8], l: [0.5, 6.7, -30], fov: 46 } },
     '7-1': { a: pullBack(0), b: pullBack(1) },
   };
   console.log(`# 构建 lingxiao ${(performance.now() - T0).toFixed(0)} ms　${tk.join(' ')}`);
-  return { root, look: DAY, NIGHT, anchors, cams, outside, sky, tree, lampsKit: Ls, S, stage, reset() { Object.assign(st, def); outside.visible = true; hall.visible = true; }, set(o, c) { Object.assign(st, o); apply(c); } };
+  return { root, look: DAY, NIGHT, anchors, cams, outside, sky, tree, NEAR, lampsKit: Ls, S, stage, reset() { Object.assign(st, def); outside.visible = true; hall.visible = true; }, set(o, c) { Object.assign(st, o); apply(c); } };
 });

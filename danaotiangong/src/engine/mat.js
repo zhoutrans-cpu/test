@@ -86,7 +86,7 @@ ${o.surf || ''}
     .replace('#include <color_fragment>', `#include <color_fragment>
 	Surf S; S.col = diffuseColor.rgb; S.rough = roughness; S.metal = metalness; S.emit = vec3(0.); S.h = 0.; S.a = diffuseColor.a; S.ao = 1.; S.sss = uSss; S.rim = 1.;
 	surf(S, vPos, vWPos, normalize(vNW), vUv0, vId, vBake);
-	S.col = mix(S.col, uTint.rgb, uTint.a);
+	S.col = mix(S.col, uTint.rgb, uTint.a); S.sss *= 1. - uTint.a; // 染成剪影时连透肉光一起收掉
 	diffuseColor = vec4(max(S.col, vec3(0.)), S.a);
 	if (uDissolve > 0.) { float dn = fbm3(vPos * 5. + 3.) * .75 + vnoise(vPos * 31.) * .25; float dk = dn - uDissolve * 1.12 + .06; if (dk < 0.) discard; S.emit += uDissolveCol * exp(-dk * 38.); }`)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n	roughnessFactor = clamp(S.rough, .03, 1.);')

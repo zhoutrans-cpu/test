@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { defineActor } from '../engine/registry.js';
 import { fx } from '../engine/mat.js';
-import { Q } from '../engine/globals.js';
+import { Q, U } from '../engine/globals.js';
 import { decodeMesh } from '../lib/meshbin.js';
 import { BONES } from '../lib/skeleton.js';
 import { rng, clamp, smooth } from '../lib/util.js';
@@ -64,7 +64,7 @@ class Nvwa {
     this.hands = { R: new Foshou(stage), L: new Foshou(stage, { flip: true }) }; this.root.add(this.hands.R.root, this.hands.L.root); this.reset();
   }
   reset() {
-    this.pos = V(); this.eul = new THREE.Euler(0, 0, 0, 'YXZ'); this.sc = 1; this.R = { torso: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0] }; this.reachT = {}; this.windV = V(-1, 0.25, -0.35); this.hl = 1.9; this.tailD = { dir: V(-0.5, -1, -0.25), len: 3.0, curl: 1 }; this.sk = 1; this.shawlK = 1; this.t = 0;
+    this.pos = V(); this.eul = new THREE.Euler(0, 0, 0, 'YXZ'); this.sc = 1; this.R = { torso: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0] }; this.reachT = {}; this.windV = V(-1, 0.25, -0.35); this.hl = 1.9; this.tailD = { dir: V(-0.5, -1, -0.25), len: 3.0, curl: 1 }; this.sk = 1; this.shawlK = 1; this.st = null;
     this.u.uNk.value.set(1, 1, 1, 4.0); this.u.uSt.value.set(0, 0, 0, 0); this.u.uStC.value.set(0xffe9c4); this.u.uDark.value = 0; for (const s of ['L', 'R']) { const h = this.hands[s]; h.reset(); h.mode('nebula').pose('relax'); } return this;
   }
   // —— 摆放（世界坐标；scale 1 = 真人大小，补天那几镜请给几百上千）
@@ -99,7 +99,7 @@ class Nvwa {
   }
   arm(s) {
     const h = this.hands[s], R = this.reachT[s], b = this.by, hs = HAND * this.sc, A = b['arm' + s], F = b['fore' + s], W = b['hand' + s], pa = V(), pf = V(), pw = V(); h.scale(hs);
-    const restDir = (n, c) => V(...this.J[c]).sub(V(...this.J[n])).normalize(), wq = new THREE.Quaternion(), figQ = this.fig.quaternion;
+    const restDir = (n, c) => V(...this.J[c]).sub(V(...this.J[n])).normalize(), figQ = this.fig.quaternion;
     // 让骨 n（静止时指向 c）指向世界方向 dir
     const pointAt = (n, c, dir) => { const B = b[n], pq = B.parent.getWorldQuaternion(new THREE.Quaternion()), r = restDir(n, c), l = dir.clone().applyQuaternion(pq.clone().invert()); B.quaternion.setFromUnitVectors(r, l.normalize()); B.updateMatrixWorld(true); };
     if (R) {
@@ -109,10 +109,10 @@ class Nvwa {
       const l1 = this.rest['fore' + s].length() * this.sc, l2 = this.rest['hand' + s].length() * this.sc, to = tw.clone().sub(pa), dd = Math.min(to.length(), (l1 + l2) * 0.997); to.normalize(); const c = clamp((l1 * l1 + dd * dd - l2 * l2) / (2 * l1 * dd), -1, 1), pole = R.pole.clone().addScaledVector(to, -R.pole.dot(to)); if (pole.lengthSq() < 1e-8) pole.set(0, -1, 0.01); pole.normalize();
       const e = pa.clone().addScaledVector(to, l1 * c).addScaledVector(pole, l1 * Math.sqrt(1 - c * c)), w = pa.clone().addScaledVector(to, dd); pointAt('arm' + s, 'fore' + s, e.clone().sub(pa)); pointAt('fore' + s, 'hand' + s, w.clone().sub(e)); h.at(w); h.forearm(e.clone().sub(w));
     } else { F.getWorldPosition(pf); W.getWorldPosition(pw); const dir = pw.clone().sub(pf).normalize(), fq = figQ, palm = V(s === 'L' ? -0.8 : 0.8, -0.2, -0.1).applyQuaternion(fq); h.aim(dir, palm).at(pw); h.forearm(dir.clone().negate()); }
-    if (this.st) h.lamp(this.st[1], { at: this.st[0], r: 0 }).lampColor(this.st[2]); wq.identity();
+    if (this.st) h.lamp(this.st[1], { at: this.st[0], r: 0 }).lampColor(this.st[2]);
   }
   commit() {
-    this.solve(); const s = this.sc, u = this.u, t = U_time(); u.uS.value = s; const k = u.uNk.value; for (const h of [this.hands.L, this.hands.R]) { h.nk = clamp(k.x); h.dark?.(u.uDark.value); h.commit(); }
+    this.solve(); const s = this.sc, u = this.u, t = U.uTime.value; u.uS.value = s; const k = u.uNk.value; for (const h of [this.hands.L, this.hands.R]) { h.nk = clamp(k.x); h.commit(); }
     const nv = V(), wd = this.windV.clone().normalize(), side = V().crossVectors(wd, V(0, 0, 1)); if (side.lengthSq() < 1e-4) side.set(0, 1, 0); side.normalize();
     // 发：从后脑往风里去，走一条缓缓摆的 S
     const hm = this.by.head.matrixWorld, y0 = this.J.head[1], P = this.hu.uP.value, a = V(0, 1.76 - 0.2286 * 0.42 - y0, -0.075).applyMatrix4(hm), b1 = V(0, 1.76 - 0.2286 * 0.62 - y0, -0.17).applyMatrix4(hm), d0 = b1.clone().sub(a).normalize(); P[0].copy(a); P[1].copy(b1); for (let i = 2; i < NP; i++) { const x = (i - 1) / (NP - 2); P[i].copy(b1).addScaledVector(d0, s * 0.35 * Math.sin(x * 1.57)).addScaledVector(wd, s * this.hl * x).addScaledVector(side, s * 0.20 * x * Math.sin(x * 5.2 - t * 0.35)).addScaledVector(V(0, -1, 0), s * 0.35 * x * (1 - x) * 1.6); }
@@ -125,7 +125,5 @@ class Nvwa {
     const M = this.tu.uP.value; for (let i = 0; i < NP; i++) cv.getPoint(0.06 + 0.94 * (i / (NP - 1)), M[i]);
   }
 }
-import { U } from '../engine/globals.js';
-const U_time = () => U.uTime.value;
 defineActor('nvwa', (stage) => new Nvwa(stage));
 export { Nvwa };

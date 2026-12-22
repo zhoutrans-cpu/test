@@ -11,13 +11,12 @@ export default ({ fast } = {}) => {
   const F = renlian({ J, u, cy, cz, fast, P: {
     skull: [[.385, .385, .42], [0, .11, -.045]], mid: [[.325, .3, .3], [0, -.12, .055]], max: [[.15, .135, .12], [.145, -.19, .19]], cheek: .016, hollow: .004, temple: 0,
     jaw: [[.272, -.12, -.03, .06], [.196, -.29, .045, .064], [.1, -.375, .172, .055], [0, -.402, .238, .05]], chin: [[.05, .038, .05], [0, -.405, .262]],
-    eye: [.162, -.032, .2], er: .1, lid: .012, socket: -.022, ap: { wi: .84, wo: .9, ci: -.13, co: .18, up: .58, lo: -.42, pk: -.02 }, foldH: .16, fold: .0045, bag: .003,
+    eye: [.162, -.032, .2], er: .1, lid: .0145, socket: -.022, ap: { wi: .84, wo: .9, ci: -.13, co: .18, up: .58, lo: -.42, pk: -.02 }, foldH: .16, fold: .0045, bag: .003,
     brow: [[.05, .085, .318], [.14, .118, .31], [.23, .11, .262], [.3, .07, .175]], browR: [.024, .028, .026, .02], browIn: [[.06, .098, .35], [.12, .134, .345], [.19, .168, .315], [.262, .17, .25]], browW: [.013, .017, .0155, .005], browN: 13, browL: .06,
     nose: [[0, .03, .325, .016], [0, -.045, .342, .017], [0, -.105, .368, .0205], [0, -.15, .394, .027]], ala: [[.021, .0165, .024], [.0275, -.16, .37]], nostril: [[.0085, .006, .02], [.018, -.175, .385]],
-    mouth: { y: -.268, w: .088, z: .35, curve: -.004, up: .0125, lo: .0155, gap: .0026 }, ear: [.372, -.06, -.04, .95], blush: .42, blushN: .38, lip: .7, lash: 1.1,
+    mouth: { y: -.268, w: .088, z: .35, curve: -.004, up: .0125, lo: .0155, gap: .0038 }, ear: [.372, -.06, -.04, .95], blush: .42, blushN: .38, lip: .7, lash: .8,
     hairline: (X, Y, Z) => .9 * sstep(.27 - .16 * sstep(.24, .34, X), .33 - .16 * sstep(.24, .34, X), Y) } }), h = F.h, r3 = (a) => a.map((x) => x * u);
   const nk = J.neck[1], neck = S.tube([[0, nk - .05, -.014], [0, nk + .02, -.01], [0, cy - .28 * u, 0]], [.05, .036, .036]);
-  const head = F.head.add(neck, .022).inter(S.plane([0, -1, 0], -(nk - .03)), .002);
 
   // —— 头发：贴头一层，前额碎发成簇，两团髻
   const nz = S.noise, comb = (x, y, z) => { const a = Math.atan2(x, (y - cy) * .8 + .1 * u); return .006 * u * (.6 * Math.sin(a * 34 + 3 * nz(x * 25, y * 25, z * 25)) + .4 * Math.sin(a * 15)); };
@@ -34,6 +33,8 @@ export default ({ fast } = {}) => {
   // —— 身
   const A = J.armL, El = J.foreL, W0 = J.handL, dU = v3.norm(v3.sub(El, A)), dF = v3.norm(v3.sub(W0, El)), pn = v3.norm([dF[1], -dF[0], 0]), al = (a, b, t, o = [0, 0, 0]) => v3.add(v3.mix(a, b, t), o);
   const T = S.union(.04, S.ellipsoid([.094, .112, .074], [0, .865, -.004]), S.ellipsoid([.086, .1, .073], [0, .71, .006]), S.ellipsoid([.1, .08, .082], [0, .59, -.002]), S.capsule([0, .92, -.01], [0, 1.0, -.008], .038, .027), S.tube([[0, .985, -.012], A], [.034, .038]).mirrorX(.02));
+  // 头连着颈根一片薄皮，一直铺到项圈底下：头身接缝藏在金圈后面
+  const head = F.head.add(neck, .022).add(T.round(.0028).inter(S.ellipsoid([.079, .06, .068], [0, .998, -.006]), .001), .014).inter(S.plane([0, -1, 0], -.955), .002);
   const arm = S.tube([v3.add(A, [-.03, .012, 0]), al(A, El, .3), al(A, El, .8), El, al(El, W0, .3), al(El, W0, .75), al(El, W0, 1), al(El, W0, 1.1)], [.037, .036, .029, .028, .031, .024, .0185, .019], { seg: 40 });
   const Hd = renshou({ W0, dir: dF, pn, kk: .06 * H, fat: 1.12 }), hands = Hd.hand;
   const L = J.legL, Kn = J.shinL, Ft = J.footL, f = (x, y, z) => [Ft[0] + x, y, Ft[2] + z];
@@ -55,8 +56,8 @@ export default ({ fast } = {}) => {
   const skP = (a0, L0, W0_, r0, fl, up) => leaf((s, v) => { const x = s * 2 - 1, a = a0 + x * W0_ * prof(v) * (1 - .25 * v), r = r0 + fl * v + .012 * (1 - x * x) * Math.sin(Math.PI * v) - .02 * x * x * v, y = .648 - L0 * (v - up * v ** 3.4) + .018 * x * x * v; return [Math.sin(a) * r, y, Math.cos(a) * r * .93]; }, true);
   const lotus = merge([...Array.from({ length: 8 }, (_, i) => skP((i + .5) * 45 * D2, .285, .5, .099, .115, .16)), ...Array.from({ length: 8 }, (_, i) => skP(i * 45 * D2, .205, .46, .108, .115, .22))]);
   // 云肩：花瓣披在肩头
-  const shP = (m, az, L0, W1, el, lift) => { const d = v3.norm([Math.cos(az * D2) * m, 0, Math.sin(az * D2)]), sd = v3.cross([0, 1, 0], d), p0 = [m * .05, .997 + lift, -.006]; return leaf((s, v) => { const x = s * 2 - 1, w = W1 * prof(v), t = v * L0, y = -el * v * v * L0 + .035 * Math.pow(v, 4) - .38 * x * x * w; return v3.add(v3.add(v3.add(p0, d, t), sd, x * w), [0, 1, 0], y + .012 * Math.sin(Math.PI * v)); }, m > 0 ? false : false); };
-  const yoke = merge([1, -1].flatMap((m) => [shP(m, 0, .185, .068, .36, .012), shP(m, 48, .14, .054, .8, .003), shP(m, -48, .14, .054, .7, .003)]));
+  const shP = (m, az, L0, W1, el, lift) => { const d = v3.norm([Math.cos(az * D2) * m, 0, Math.sin(az * D2)]), sd = v3.cross([0, 1, 0], d), p0 = [m * .05, .989 + lift, -.006]; return leaf((s, v) => { const x = s * 2 - 1, w = W1 * prof(v), t = v * L0, y = -el * v * v * L0 + .035 * Math.pow(v, 4) - .38 * x * x * w; return v3.add(v3.add(v3.add(p0, d, t), sd, x * w), [0, 1, 0], y + .012 * Math.sin(Math.PI * v)); }, m > 0 ? false : false); };
+  const yoke = merge([1, -1].flatMap((m) => [shP(m, 0, .185, .068, .46, .012), shP(m, 48, .14, .054, .8, .003), shP(m, -48, .14, .054, .7, .003)]));
 
   // —— 金件：项圈（乾坤圈）、腰带莲座、臂钏、手镯、脚环、髻环
   const ringA = (c, d, r, k, fl = 1) => { const y = v3.norm(d), x = v3.norm(v3.cross(y, [0, 0, 1])), z = v3.cross(x, y); return S.tube(Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return v3.add(v3.add(c, x, Math.cos(a) * r), z, Math.sin(a) * r); }), [[k, k * fl]], { closed: true, seg: 48, up: d }); };
@@ -83,7 +84,7 @@ export default ({ fast } = {}) => {
   return {
     H, joints: J, meta: { eyeR: F.er, heads, spear: QL, arm: A, bun: bunB, bunN: bunR }, occluder: S.union(0, skinS, vest, pants, F.head, cap, gold),
     parts: {
-      head: { sdf: head, voxel: .0012, tris: 5400, dense: [{ at: F.faceBox, tris: 1700 }, { at: F.eyeBox, tris: 2600 }], m1: F.m1, m2: F.m2, skin: { bones: ['head', 'neck', 'chest'], over: (x, y, z) => (y < cy - .43 * u ? null : F.skin(x, y, z)) } },
+      head: { sdf: head, voxel: fast ? .0012 : .0009, tris: 5400, dense: [{ at: F.faceBox, tris: 1700 }, { at: F.eyeBox, tris: 2600 }], m1: F.m1, m2: F.m2, skin: { bones: ['head', 'neck', 'chest'], over: F.skinNeck } },
       ...F.parts, dot: { sdf: dot, voxel: .0009, tris: 120, skin: 'head' },
       hair: { sdf: hairS, voxel: .002, tris: 3000, skin: 'head' }, locks: { mesh: locks, skin: 'head', ao: { dist: .03 } }, bow: { mesh: bow, skin: 'head' },
       body: { sdf: skinS, voxel: .0014, tris: 6400, dense: [{ at: handBox, tris: 2800 }, { at: footBox, tris: 1500 }], skin: { bones: B.body ?? [...B.torso, ...B.arms, ...B.hands, ...B.legs] }, m2: (x, y, z) => { const p = [Math.abs(x), y, z], g = (c, r) => Math.exp(-((v3.dist(p, c) / r) ** 2)); let k = .35 * g(El, .03) + .35 * g(Kn, .035) + (y < .03 ? .35 : 0); for (const [c, r] of Hd.nails) k = Math.max(k, .5 * (1 - sstep(r * .8, r * 2.4, v3.dist(p, c)))); return Math.min(.8, k); } },

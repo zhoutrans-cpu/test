@@ -68,10 +68,10 @@ function buildNear(stage, cube) {
 defineSet('longgong', (stage) => {
   const T0 = performance.now(), root = new THREE.Group(), out = new THREE.Group(); root.add(out);
   const sky = makeSky(stage, SKY); root.add(sky.root); const cube = bakeSky(stage, sky.root);
-  const ball = seaBall(cube); ball.root.scale.setScalar(R); const drops = seaDrops(cube, R), ring = iceRing(), PERCH = V(0, 7, 152), huddle = D.dragonCoil({ path: Array.from({ length: 40 }, (_, i) => { const u = i / 39, a = -2.2 + u * TAU * 2.35, r = 1.5 - 0.62 * u; return V(Math.cos(a) * r, 0.24 + 0.62 * u * u, Math.sin(a) * r); }), R: 0.27, seg: 170, neck: 0.6, scale: 13 }), up = climb(), ENTRY = V(-0.2, 0.93, 0.31).normalize().multiplyScalar(R), crown = crownDrops(cube, ENTRY, R); up.root.visible = false; out.add(up.root, ring.floe, huddle, crown.root, ball.root, drops.root, ring.root);
+  const ball = seaBall(cube); ball.root.scale.setScalar(R); const drops = seaDrops(cube, R), ring = iceRing(), PERCH = V(0, 7, 152), up = climb(), ENTRY = V(-0.2, 0.93, 0.31).normalize().multiplyScalar(R), crown = crownDrops(cube, ENTRY, R); up.root.visible = false; out.add(up.root, ring.floe, crown.root, ball.root, drops.root, ring.root);
   const north = goldLine(), south = goldLine(), lance = goldLine(); out.add(north.root, south.root, lance.root);
   const inn = buildInner(stage), near = buildNear(stage, cube); root.add(inn.root, near.root);
-  const def = { seaTint: 0xffffff, foot: 0, footR: 4.2, pr: 30, zf: -0.42, span: [-4, 92], glow: 1, dim: null, throne: true, coil: false, lamps: 1, shafts: 1, jelly: 1, mode: 'out', t: null, float: 0, ring: 0, heal: 0, pillar: 1, wave: 1, jig: 0, lance: null, beam: 1, splash: 0, at: [0, 0, 0], near: false, nearGo: 1, fish: null, heroes: null, glowAt: null, treas: 0, column: 0, columnAt: [0, 0, 0], huddle: false, climb: null };
+  const def = { seaTint: 0xffffff, foot: 0, footR: 4.2, pr: 30, zf: -0.42, span: [-4, 92], glow: 1, dim: null, throne: true, coil: false, lamps: 1, shafts: 1, jelly: 1, mode: 'out', t: null, float: 0, ring: 0, heal: 0, pillar: 1, wave: 1, jig: 0, lance: null, beam: 1, splash: 0, at: [0, 0, 0], near: false, nearGo: 1, fish: null, heroes: null, glowAt: null, treas: 0, column: 0, columnAt: [0, 0, 0], perch: false, climb: null };
   function setInner(p, t, c) {
     c.look(INN); const r = pillarR(p.pillar, p.pr), z = p.zf - r, thin = r < 0.06, dim = p.dim ?? smooth(1 - p.pillar / 0.3), g = 1 - 0.55 * dim;
     inn.pil.root.visible = p.pillar >= 0 && !thin; inn.pil.set({ r, z, y: p.span[0], h: p.span[1] - p.span[0], glow: p.glow, hot: p.hot ?? 0, foot: p.foot, footR: p.footR, zf: p.zf }); inn.fm.userData.u.uPl.value.set(0, z, r, p.pillar >= 0 ? p.glow * smooth(r / 0.5) : 0);
@@ -83,7 +83,19 @@ defineSet('longgong', (stage) => {
   }
   console.log(`# 构建 longgong ${(performance.now() - T0).toFixed(0)} ms`);
   return {
-    root, look: OUT, sky, cube, R, anchors: { north: V(0, R, 0), south: V(0, -R, 0), ringMid: V(0, 0, 0), entry: ENTRY.clone(), perch: PERCH.clone() }, cams: {},
+    root, look: OUT, sky, cube, R, anchors: { north: V(0, R, 0), south: V(0, -R, 0), ringMid: V(0, 0, 0), entry: ENTRY.clone(), perch: PERCH.clone(), /* 以下为殿内 */ pillarFoot: V(0, 0, 0), dragon: V(-0.52, 0, 30), hang: V(0.44, 1.52, 30.06), lamp: V(0.78, 3.12, 30), throne: V(0, 0, 8), staff: V(0, 1.02, -0.44) },
+    // 起幅 a / 落幅 b。中间的急缓与绕行看 labs/s_longgong.js 同号镜头
+    cams: {
+    '2-1': { a: { p: [-59.9,109.96,429.01], l: [-14.01,16.19,0.05], fov: 38.0, roll: -0.10 }, b: { p: [-22.35,96.45,53.63], l: [-19.69,89.15,17.67], fov: 51.0 } }, // 太空俯冲
+    '2-1b': { a: { p: [1.34,18.71,51.47], l: [-4.37,3.39,22.71], fov: 58.0, roll: 0.16 }, b: { p: [-0.01,1.78,33.9], l: [0,1.74,30], fov: 22.5 } }, // 入水急停 → 照面
+    '2-2': { a: { p: [-16.05,1.2,43.96], l: [0,8.4,-0.12], fov: 33.0 }, b: { p: [-1.24,1.5,16.95], l: [0,3.4,-0.12], fov: 36.0 } }, // 远 → 第一次缩后
+    '2-2b': { a: { p: [-1.24,1.5,16.95], l: [0,3.4,-0.12], fov: 36.0 }, b: { p: [1.53,1.36,1.04], l: [0.03,1.26,-0.12], fov: 27.0 } }, // → 贴脸
+    '2-3': { a: { p: [0,0.05,2.6], l: [-0.1,0.05,-2], fov: 36.0 }, b: { p: [-0.1,0.12,8.44], l: [0,0.02,-2], fov: 28.0 } },
+    '2-4': { a: { p: [3.96,0.22,5.06], l: [1.62,1.6,1.1], fov: 40.0 }, b: { p: [7.88,979.38,2.84], l: [1.62,994.58,1.1], fov: 62.0, roll: 0.35 } },
+    '6-2': { a: { p: [-0.92,7.8,156.79], l: [0.1,7.72,152], fov: 38.0 }, b: { p: [9.62,7.15,168.24], l: [239.09,-56.94,193.64], fov: 38.0, roll: -0.08 } },
+    '6-7': { a: { p: [1.1,7.54,156.01], l: [-15.8,13,0], fov: 46.0 }, b: { p: [372.72,62.37,10.04], l: [0,0,0], fov: 38.0 } },
+    '8-4': { a: { p: [66.75,96,444.47], l: [44,38,0], fov: 37.0 }, b: { p: [73.84,96,459.65], l: [44,38,0], fov: 37.0 } },
+    },
     reset() {},
     set(o, c) {
       const p = { ...def, ...o }, t = p.t ?? c.t; out.visible = p.mode === 'out'; sky.root.visible = p.mode !== 'in'; inn.root.visible = p.mode === 'in'; near.root.visible = p.near && p.mode === 'out'; if (near.root.visible) near.set(p, t); if (p.mode === 'in') return setInner(p, t, c);
@@ -96,7 +108,7 @@ defineSet('longgong', (stage) => {
         ball.set({ t, amp: p.wave * (h > 0 ? 1 + 1.5 * (1 - h) : 1), lump, jig: p.jig, bub: bub > 0.002 ? [0.62, 0.38, 0.72, bub] : null, brk, pil: 0.021 * Math.max(p.pillar, 0.0001), pilK: p.pillar > 0.002 ? smooth(p.pillar * 4) : 0, haze: h > 0 ? grow : 1 });
         ball.root.scale.setScalar(R * Math.max(0.02, h > 0 ? 0.25 + 0.75 * grow : 1 - 0.12 * brk)); if (alive <= 0) ball.root.visible = false;
         drops.set({ t, go: h > 0 || rg >= 1 ? 0 : at(f, 0.1, 1, 'lin'), heal: h > 0 ? clamp(h / 0.95) : 0, grow: h > 0 ? 1 : 1 - rg, wob: 0.02 + 0.16 * (1 - at(f, 0.2, 0.75)), ball: [0, 0, 0, R], cov: 0.09, drift: 1, org: O, tint: p.seaTint });
-        ring.floe.visible = p.huddle > 0; ring.floe.position.set(O[0] + PERCH.x, O[1] + PERCH.y - 0.62, O[2] + PERCH.z); huddle.visible = p.huddle > 0; huddle.position.set(O[0] + PERCH.x, O[1] + PERCH.y, O[2] + PERCH.z); huddle.scale.setScalar(p.huddle || 1);
+        ring.floe.visible = p.perch; ring.floe.position.set(O[0] + PERCH.x, O[1] + PERCH.y - 0.62, O[2] + PERCH.z);
         ring.set({ k: hr, melt: smooth((h - 0.08) / 0.5), t });
         const w = R * 0.021 * p.pillar, k = p.pillar > 0.002 ? p.beam : 0; north.set({ a: off([0, R * 0.985, 0]), b: off([0, R * 2.6, 0]), w, k, halo: 5, fade: [0.0, 0.92], speed: 3 }); south.set({ a: off([0, -R * 0.985, 0]), b: off([0, -R * 2.6, 0]), w, k, halo: 5, fade: [0.0, 0.92], speed: 3 });
         up.root.visible = !!p.climb; if (p.climb) up.set(p.climb);

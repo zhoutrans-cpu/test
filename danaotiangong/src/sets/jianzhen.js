@@ -46,7 +46,7 @@ defineSet('jianzhen', (stage) => {
     anchors: { lead: V(LEAD[0], LEAD[1], LEAD[2]), leadBeak: V(LEAD[0], LEAD[1] + BEAK[1], LEAD[2] + BEAK[2]), finger: V(...FINGER), pier: V(...PIER), deck: V(...DECK) }, cams: {
       '5-1': { a: { p: [10, 66, -560], l: [10, 67, -620], fov: 40 }, b: { p: [0.4, 62.2, 91], l: [2.4, 64.4, 31], fov: 40 } },
       '5-2': { a: { p: [6.5, 62.6, 85], l: [0.2, 61.6, 76], fov: 38 }, top: { p: [0, 2450, 34.01], l: [0, 0, 34], up: [0, 0, -1], fov: 40 } },
-      '5-3': { p: [DECK[0] + 0.3, DECK[1] + 1.15, DECK[2] + 6.4], l: [DECK[0] - 0.1, DECK[1] + 1.3, DECK[2]], fov: 22 },
+      '5-3': { p: [DECK[0] + 0.3, DECK[1] + 1.15, DECK[2] + 6.4], l: [DECK[0] - 0.1, DECK[1] + 1.02, DECK[2]], fov: 25 },
       '5-4': { hold: { p: [FINGER[0] + 0.5, FINGER[1] - 0.1, FINGER[2] + 0.95], l: [...FINGER], fov: 27 }, low: { p: [PIER[0] + 1.5, PIER[1] + 0.22, PIER[2] + 3.2], l: [PIER[0] + 0.2, PIER[1] + 0.25, PIER[2]], fov: 34 }, up: { p: [PIER[0] + 1.5, PIER[1] + 0.22, PIER[2] + 3.2], l: [PIER[0] - 0.1, PIER[1] + 1.55, PIER[2]], fov: 34 } },
     },
     reset() { fleet.reset(); O = { hero: null, heroLean: 0, heroLamp: 0.42, heroDir: [0, 1], deck: false, pier: false }; },

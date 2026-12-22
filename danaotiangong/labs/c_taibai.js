@@ -18,6 +18,8 @@ export default castLab('taibai', { prep: (w) => w.mood('体面'), poses: {
   write: (w, t, c) => { w.write(t).expr({ open: talk(t) * 0.6 }); near(c, w, 'chest', 0.62, 8); },
   // 6-3：说不下去
   sad: (w, t, c) => { w.hat(1).hang(1); near(c, w, 'head', 0.42, 18, 0); LIGHTS.night(c); },
+  // 4-5：赴宴坐着
+  sit: (w, t, c) => { w.sit(); near(c, w, 'hips', 0.95, 40); },
   // 3-4：马刚过去
   after: (w, t, c) => { w.hat(-0.9).cradle(1).mood('装没看见'); near(c, w, 'chest', 0.55, -20); LIGHTS.hall(c); },
 } });

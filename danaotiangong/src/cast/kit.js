@@ -77,7 +77,7 @@ export const skinMat = (o = {}) => mat({
 });
 /**
  * 眼睛。几何 uv = 眼球正前方为原点、眼球半径为 1 的投影坐标（用 xiaohou 的 eyeUv）。
- * iris 虹膜色，r 虹膜半径，pupil 瞳孔半径，sclera 眼白。导演可调：uEye 0..1 发光，uCore 0..1 从虹膜色烧成橘红（火眼金睛），uPu 瞳孔大小
+ * iris 虹膜色，r 虹膜半径，pupil 瞳孔半径，sclera 眼白。导演可调：uEye 0..1 发光（虹膜亮、瞳仁始终是深的，再亮也看得出他在看哪儿），uCore 0..1 从虹膜色烧成橘红（火眼金睛），uPu 瞳孔大小
  */
 export const eyeMat = (o = {}) => mat({
   color: 0xffffff, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.03, bake: true, rim: 0.15,
@@ -85,10 +85,10 @@ export const eyeMat = (o = {}) => mat({
   surf: `float r=length(uv), a=atan(uv.y,uv.x+1e-5), aa=fwidth(r)+.012; float k=r/uIr;
     float fib=vnoise(vec3(cos(a)*9.,sin(a)*9.,k*1.6))*.6+vnoise(vec3(cos(a)*22.,sin(a)*22.,k*2.5))*.4;
     vec3 ic=mix(uIris,vec3(1.,.2,.045),uCore*smoothstep(1.1,.2,k-uCore*.7)); vec3 ir=ic*(.45+1.1*fib*smoothstep(.35,.8,k)); ir=mix(ir,ic*vec3(2.6,2.2,1.4),smoothstep(.55,-.75,uv.y/uIr)*.55*smoothstep(.4,.75,k)*(1.-smoothstep(.8,1.,k)));
-    ir*=1.-.85*smoothstep(.74,1.,k)*(1.-uEye*.6); float pu=smoothstep(uPu-aa,uPu+aa,r); ir=mix(mix(vec3(.004),ic*1.5,uEye*.35),ir,pu);
+    ir*=1.-.85*smoothstep(.74,1.,k)*(1.-uEye*.6); float pu=smoothstep(uPu-aa,uPu+aa,r); ir=mix(mix(vec3(.004),ic*1.5,uEye*.08),ir,pu);
     vec3 sc=uScl*mix(vec3(1.),uSclR,smoothstep(.75,1.,r)); float inI=1.-smoothstep(uIr-aa*1.4,uIr+aa*1.4,r);
     s.col=mix(sc,ir,inI); s.col*=mix(.35,1.,smoothstep(1.02,.35,uv.y))*mix(.5,1.,bk.x); s.rough=.3;
-    s.emit+=ic*uEye*(inI*(1.6+3.4*fib)*mix(.55,1.,pu)+exp(-max(k-1.,0.)*7.)*.55*(1.-inI));
+    s.emit+=ic*uEye*(inI*(1.1+2.8*fib)*mix(.06,1.,pu)+exp(-max(k-1.,0.)*9.)*.24*(1.-inI));
     vec3 nv=normalize((viewMatrix*vec4(n,0.)).xyz); s.emit+=uSpark*vec3(1.,.95,.88)*(3.2*smoothstep(.9925,.9965,dot(nv,normalize(vec3(-.24,.36,.9))))+.3*smoothstep(.988,.996,dot(nv,normalize(vec3(.3,-.26,.91)))));`,
 });
 /** 眼睑：m1 = 睑缘的深色线（睫毛线）。color 与周围皮肤一致 */

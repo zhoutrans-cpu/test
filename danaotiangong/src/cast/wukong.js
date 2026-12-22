@@ -20,13 +20,16 @@ import { v3, qt, vsub, vadd, vset, qmul, qaxis, qrot, qeul, D2R } from '../engin
 import bytes from '../assets/mesh/wukong.bin';
 import * as K from './kit.js';
 import { gear } from './wukong_gear.js';
+import { bigHead } from './bighead.js';
 
+/** 头的比例：雕刻是 5.2 头身，上戏时放大到这个倍数，表情在小画面里才看得清（见 bighead.js） */
+const HEAD_K = +(globalThis.__HEADK ?? 1.13);
 export const FACE = ['head', 'ear', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue', 'browL', 'browR', 'lockM', 'f_head'];
 export const BARE = [...FACE, 'trunk', 'hand', 'foot', 'tail', 'nail', 'tuft', 'f_trunk', 'f_hand', 'f_tail'];
 export const MOODS = {
   平静: { smile: 0.25, lid: 0.06 }, 得意: { smile: 0.95, squint: 0.35, brow: 0.3, L: { brow: 0.6, smile: 0.35 } }, 坏笑: { smile: 0.6, squint: 0.5, brow: -0.35, R: { smile: -0.3 }, L: { smile: 0.75, brow: 1.1 } }, 大笑: { smile: 1.15, open: 0.85, squint: 0.75, brow: 0.55 },
-  憋笑: { smile: 0.75, squint: 0.6, brow: 0.7, pucker: 0.9, mouthY: 0.3 }, 愣: { brow: 0.8, wide: 0.6, open: 0.16, smile: -0.1 }, 疑惑: { brow: 0.1, browIn: 0.3, squint: 0.2, smile: -0.2, L: { brow: 1.3, lid: -0.08 }, R: { brow: -0.6, lid: 0.12 } }, 馋: { brow: 0.7, wide: 0.45, smile: 0.7, open: 0.2 },
-  心疼: { brow: 1.25, browIn: 0.7, lid: 0.18, smile: -0.7 }, 强笑: { brow: 1.15, browIn: 0.6, smile: 0.6, lid: 0.12, open: 0.05 }, 怒: { brow: -1.4, browIn: -0.7, squint: 0.35, smile: -1.1 }, 困: { lid: 0.55, brow: 0.45, smile: 0.1 }, 睡: { lid: 1, brow: 0.2, smile: 0.35, blink: false },
+  憋笑: { smile: 1.0, squint: 0.85, brow: 1.0, pucker: 0.75, mouthY: 0.35, open: -0.03, L: { smile: 0.3 }, R: { smile: 0.3 } }, 愣: { brow: 0.8, wide: 0.6, open: 0.16, smile: -0.1 }, 疑惑: { brow: 0.1, browIn: 0.3, squint: 0.2, smile: -0.2, L: { brow: 1.3, lid: -0.08 }, R: { brow: -0.6, lid: 0.12 } }, 馋: { brow: 0.7, wide: 0.45, smile: 0.7, open: 0.2 },
+  心疼: { brow: 1.2, browIn: 0.95, lid: 0.2, smile: -1.0 }, 强笑: { brow: 1.1, browIn: 0.85, smile: 0.7, lid: 0.12, open: 0.05 }, 怒: { brow: -1.4, browIn: -0.7, squint: 0.35, smile: -1.1 }, 困: { lid: 0.55, brow: 0.45, smile: 0.1 }, 睡: { lid: 1, brow: 0.2, smile: 0.35, blink: false },
   喷嚏: { lid: 1, squint: 0.6, brow: 1, browIn: 0.7, open: 0.4, smile: -0.4, blink: false }, 用力: { squint: 0.5, brow: -0.6, smile: 0.3, open: 0.06 },
 };
 
@@ -52,24 +55,29 @@ function rebind(geo, meta, ears) {
 /** 毛流：脸周向后上方梳（颊毛像火），身上往下，尾巴往梢。一条式子管全身，好共用一个着色程序 */
 const COMB = `mix(mix(vec3(0.,-1.,-.25),vec3(0.,.35,-1.),smoothstep(-.1,-.16,p.z)), vec3(p.x*7.,mix(-1.1,.55,smoothstep(-.09,.02,p.z)),-.9), smoothstep(1.13,1.2,p.y))`;
 
-export function wukongDef(stage) {
-  const d = decodeMesh(bytes), { meta, joints: J } = d, G0 = d.geos, H = 1.5, o = { color: 0xa8641f, pale: 0xe2b26a, skin: 0xdc8058, blush: 0xb8361c, cheekC: 0x8a5a30, chestP: [0, 0.98, 0.1], cheekP: [-0.055, meta.HC[1] - 0.058, 0.09] };
-  const body = K.bodyMat(o), lid = K.lidMat({ ...o, color: 0xb2482c, line: 0x140604 }), eye = K.eyeMat({ iris: 0xd98a10, r: 0.62, pupil: 0.24, sclera: 0xd8c3a2 }); eye.clearcoat = 0.45; const bone = K.mouthMat(0xeadfc6), nail = K.jadeMat({ color: 0x9a5a40, rough: 0.35, sss: 0x501a0c });
+/** 头部部件与五官关节：换头时整套替换，身体不动 */
+export const HEAD_PARTS = ['head', 'ear', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue', 'browL', 'browR', 'lockM', 'tuft', 'p_head'];
+const HEAD_BONES = ['jaw', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'browL', 'browR', 'mouthL', 'mouthR'];
+/** tw（可选）：{ head: 另一份只含头部部件的网格, skin: 皮毛颜色, eye: 眼睛参数, lid: 眼睑颜色, brow / tuft: 须发参数, headFur: [毛长, 密度, 其他], moods, face } */
+export function wukongDef(stage, tw = {}) {
+  const d = decodeMesh(bytes); if (tw.head) { const h = decodeMesh(tw.head); for (const k of HEAD_PARTS) if (h.geos[k]) d.geos[k] = h.geos[k]; for (const b of HEAD_BONES) if (h.joints[b]) d.joints[b] = h.joints[b]; for (const k of ['eyeR', 'HD', 'HC', 'ear', 'cheek']) if (h.meta[k] !== undefined) d.meta[k] = h.meta[k]; }
+  const { meta, joints: J } = d, G0 = d.geos, H = 1.5, o = { color: 0xa8641f, pale: 0xd6a55e, skin: 0xdc8058, blush: 0xb8361c, cheekC: 0x8a5a30, chestP: [0, 0.98, 0.1], cheekP: [-0.055, meta.HC[1] - 0.058, 0.09], ...tw.skin };
+  const body = K.bodyMat(o), lid = K.lidMat({ ...o, color: 0xb2482c, line: 0x140604, ...tw.lid }), eye = K.eyeMat({ iris: 0xd98a10, r: 0.62, pupil: 0.24, sclera: 0xd8c3a2, ...tw.eye }); eye.clearcoat = 0.45; const bone = K.mouthMat(0xeadfc6), nail = K.jadeMat({ color: 0x9a5a40, rough: 0.35, sss: 0x501a0c });
   const hand = rebind(G0.hand, meta), nailG = rebind(G0.nail, meta), ear = rebind(G0.ear, meta, true), pHand = rebind(G0.p_hand, meta);
   const furry = (g) => { const w = g.attributes.bake.array; return pick(g, (x, y, z, a, b, c) => w[a * 4 + 2] + w[b * 4 + 2] + w[c * 4 + 2] > 12); }; // 裸皮上的三角不进毛层
-  const fur = (g, length, density = 560, k = {}) => { const m = K.furOn(furry(g), body, { length, density, comb: COMB, tip: 0xf2b95e, clump: 0.75, lean: 0.75, rim: 1.35, ...k }); return m; };
-  const f = { f_head: fur(G0.p_head, 0.02, 700, { clump: 0.35 }), f_trunk: fur(G0.p_trunk, 0.02, 560, { clump: 0.25 }), f_hand: fur(pHand, 0.009, 760, { clump: 0.3 }), f_tail: fur(G0.tail, 0.026, 560, { clump: 0.45 }) };
+  const fur = (g, length, density = 560, k = {}) => { const m = K.furOn(furry(g), body, { length, density, comb: COMB, tip: 0xe0a64e, clump: 0.75, lean: 0.75, rim: 1.35, ...k }); return m; };
+  const f = { f_head: fur(G0.p_head, ...(tw.headFur || [0.02, 700, { clump: 0.35 }])), f_trunk: fur(G0.p_trunk, 0.02, 560, { clump: 0.25 }), f_hand: fur(pHand, 0.009, 760, { clump: 0.3 }), f_tail: fur(G0.tail, 0.026, 560, { clump: 0.45 }) };
   const el = (x, y, z) => { const A = J.armL, E = J.foreL, W = J.handL, ax = Math.abs(x), pr = (a, b) => ((ax - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2); return ax < A[0] - 0.03 || y < 0.6 ? -1 : pr(E, W) > -0.02 ? 2 : pr(A, E) > 0.12 ? 1 : -1; };
   const cut = { torso: (x, y, z) => el(x, y, z) < 0 && y >= 0.62, uarm: (x, y, z) => el(x, y, z) === 1, farm: (x, y, z) => el(x, y, z) === 2, thigh: (x, y) => y < 0.62 && y >= J.shinL[1] && Math.abs(x) < 0.3, shin: (x, y) => y < J.shinL[1] && Math.abs(x) < 0.3 };
   const geos = { head: G0.head, trunk: G0.trunk, hand, foot: G0.foot, tail: G0.tail, ear, nail: nailG, tuft: G0.tuft, ...Object.fromEntries(['browL', 'browR', 'lockM', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue'].map((k) => [k, G0[k]])), ...f };
   const mats = { head: body, trunk: body, hand, foot: body, tail: body, ear: body, eyeL: eye, eyeR: eye, lidUL: lid, lidUR: lid, lidDL: lid, lidDR: lid, teethU: bone, teethD: bone, tongue: K.mouthMat(0xa8403a), nail }; mats.hand = body;
-  const brow = K.hairMat({ color: 0x4a220a, tip: 0xb87024, gloss: 0.6, streak: 24, fray: 0.55, sss: 0x3a1c06, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP, cheekC: o.cheekC }); mats.tuft = mats.lockM = K.hairMat({ color: 0x8a4c14, tip: 0xffc468, gloss: 0.7, streak: 24, fray: 0.8, sss: 0x7a3c0a, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP, cheekC: o.cheekC }); mats.browL = mats.browR = brow;
+  const brow = K.hairMat({ color: 0x4a220a, tip: 0xb87024, gloss: 0.6, streak: 24, fray: 0.55, sss: 0x3a1c06, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP, cheekC: o.cheekC, ...tw.brow }); mats.tuft = mats.lockM = K.hairMat({ color: 0x8a4c14, tip: 0xffc468, gloss: 0.7, streak: 24, fray: 0.8, sss: 0x7a3c0a, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP, cheekC: o.cheekC, ...tw.tuft }); mats.browL = mats.browR = brow;
   for (const k in cut) { geos[k] = pick(G0.trunk, cut[k]); mats[k] = body; const q = pick(f.f_trunk.geometry, cut[k]), m = new THREE.SkinnedMesh(q, f.f_trunk.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos['f_' + k] = m; }
   return {
-    name: 'wukong', joints: J, meta, height: H, headH: meta.HD, geos, mats, moods: MOODS, defaultLook: 'bare', looks: { bare: BARE },
+    name: 'wukong', joints: J, meta, height: H, headH: meta.HD, geos, mats, moods: tw.moods ? { ...MOODS, ...tw.moods } : MOODS, defaultLook: 'bare', looks: { bare: BARE },
     strands: { tail: { bones: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => 'tail' + i), stiff: [26, 10] } },
     sockets: { chestP: { bone: 'chest', pos: [0, 0.98, 0.17] }, cheekR: { bone: 'head', pos: [-0.06, meta.HC[1] - 0.06, 0.1] }, earR: { bone: 'head', pos: [-meta.ear[0] - 0.004, meta.ear[1] - 0.012, meta.ear[2] - 0.012] }, earL: { bone: 'head', pos: [meta.ear[0] + 0.004, meta.ear[1] - 0.012, meta.ear[2] - 0.012] }, nose: { bone: 'head', pos: [0, meta.HC[1] - 0.026, 0.145] }, mouth: { bone: 'head', pos: [0, meta.HC[1] - 0.079, 0.13] }, palmL: { bone: 'handL', pos: palmAt(J, 1) }, palmR: { bone: 'handR', pos: palmAt(J, -1) } },
-    face: { lidClose: 62, lidCloseD: 10, brow: 15, jaw: 24 }, body: { hips: 0.066, spine: 0.06, chest: 0.075, head: 0.082, arm: 0.032, fore: 0.026, leg: 0.046, shin: 0.032 },
+    face: { lidClose: 62, lidCloseD: 10, brow: 15, jaw: 24, ...tw.face }, body: { hips: 0.066, spine: 0.06, chest: 0.075, head: 0.082, arm: 0.032, fore: 0.026, leg: 0.046, shin: 0.032 },
   };
 }
 const palmAt = (J, m) => { const a = J.foreL, b = J.handL, d = [b[0] - a[0], b[1] - a[1], 0], l = Math.hypot(d[0], d[1]); d[0] /= l; d[1] /= l; return [m * (b[0] + d[0] * 0.055 + d[1] * 0.024), b[1] + d[1] * 0.055 - d[0] * 0.024, b[2]]; };
@@ -97,7 +105,9 @@ export function wukongSkills(w) {
     for (let i = 1; i < ts.n; i++) { s += ts.seg[i - 1] * ts.sc; const p = s <= L ? C.getPointAt(s / L) : C.getPointAt(1).addScaledVector(C.getTangentAt(1), s - L); for (let j = 0; j < 3; j++) g[i * 3 + j] += (p.getComponent(j) - g[i * 3 + j]) * X.pk; }
   };
   w.tailHook = (at, k = 1, r = 0.05) => { X.path = () => { const g = ts.g, c = w.pt(at).clone(), out = []; const f = w.dir('hips', [1, 0, 0]); const fwd = new THREE.Vector3(-f.z, 0, f.x).normalize(); for (let i = 0; i <= 9; i++) { const a = -0.5 + (i / 9) * 5.4; out.push(c.clone().addScaledVector(fwd, -Math.cos(a) * r).add(new THREE.Vector3(f.x * 0.012 * i, Math.sin(a) * r, f.z * 0.012 * i))); } return out; }; X.pk = k; return w; };
-  w.tailNose = (k = 1) => { X.path = () => { const h = w.dir('hips', [0, 0, -1]), n = w.point('nose').clone(), up = w.dir('head', [0, 0, 1]), sx = w.dir('head', [1, 0, 0]), a = w.point('hips').clone(); const o = [a.clone().addScaledVector(h, 0.16), n.clone().addScaledVector(up, 0.12).addScaledVector(sx, -0.2), n.clone().addScaledVector(up, 0.045).addScaledVector(sx, -0.07), n.clone().addScaledVector(up, 0.05).addScaledVector(sx, 0.05)]; return o; }; X.pk = k; return w; };
+  /** 尾巴从朝天的那一侧绕过胯与大腿，梢搭在鼻子上；side 是朝上的那侧（向左侧躺时右侧朝上） */
+  w.tailNose = (k = 1, side = 'R') => { X.path = () => { const m = side === 'R' ? -1 : 1, b = w.dir('hips', [0, 0, -1]).clone(), r = w.dir('hips', [m, 0, 0]).clone(), n = w.point('nose').clone(), f = w.dir('head', [0, 0, 1]).clone(), q = w.dir('head', [m, 0, 0]).clone(), a = w.point('hips').clone(), at = (o, ...l) => { const v = o.clone(); for (let i = 0; i < l.length; i += 2) v.addScaledVector(l[i], l[i + 1]); return v; };
+    return [at(a, b, 0.1, r, 0.06), at(a, b, 0.01, r, 0.13), at(a, b, -0.14, r, 0.14), at(n, f, 0.05, q, 0.09), at(n, f, 0.02, q, 0.02), at(n, f, 0.02, q, -0.06), at(n, f, 0, q, -0.12)]; }; X.pk = k; return w; };
 
   const add = (b, dx, dy, dz, rx = 0, rz = 0) => { const h = I.head, i = I[b], hd = w.hd; vset(t1, dx * hd, dy * hd, dz * hd); qrot(t1, Q[h], t1); vadd(P[i], P[i], t1); if (rx || rz) { qeul(q1, rx, 0, -rz); qmul(q1, Q[h], q1); const c = [-Q[h][0], -Q[h][1], -Q[h][2], Q[h][3]]; qmul(q2, c, Q[i]); qmul(Q[i], q1, q2); } };
   const child = (o, par, i, pi) => { vsub(t1, rest[i], rest[pi]); qrot(t1, Q[par], t1); vadd(o, P[par], t1); };
@@ -128,8 +138,10 @@ export function wukongSkills(w) {
 
 /** 只有真身、不带披挂（试戏与检查身体用） */
 defineActor('wukongBare', (stage) => { const w = wukongSkills(new Actor(stage, wukongDef(stage))); w.reset(); return w; });
-defineActor('wukong', (stage) => {
-  const a = wukongDef(stage), def = { ...a }; let g = {}; try { g = gear(stage, { J: a.joints, body: a.mats.head, H: a.height, HD: a.headH, def: a }) || {}; } catch (e) { console.error('悟空的披挂没装上：', e); }
+/** 真身加披挂。tw 见 wukongDef */
+export function makeWukong(stage, tw = {}) {
+  const a = wukongDef(stage, tw), def = { ...a }; let g = {}; try { g = gear(stage, { J: a.joints, body: a.mats.head, H: a.height, HD: a.headH, def: a }) || {}; } catch (e) { console.error('悟空的披挂没装上：', e); }
   for (const k of ['geos', 'mats', 'parts', 'strands', 'cloths', 'props', 'sockets', 'looks', 'moods', 'body', 'face']) if (g[k]) def[k] = { ...a[k], ...g[k] };
-  const w = wukongSkills(new Actor(stage, def)); g.setup?.(w); w.reset(); return w;
-});
+  const grow = bigHead(def, tw.headK ?? HEAD_K, EXTRA.slice(0, 2).map((b) => XI[b])), w = grow(wukongSkills(new Actor(stage, def))); g.setup?.(w); w.reset(); return w;
+}
+defineActor('wukong', (stage) => makeWukong(stage));

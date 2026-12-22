@@ -18,7 +18,7 @@ defineActor('baima', (stage) => {
     looks: { pack: ['tail', ...Object.keys(d.geos)], bare: ['tail', 'body', 'hooves', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'mane', 'tailhair', 'halter'] }, face: { lidClose: 64, lidCloseD: 16, brow: 7, jaw: 14, eyeMax: 14, smile: 0.03 },
     strands: { tail: { bones: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => 'tail' + i), stiff: [12, 5], gravity: 0.6 } }, sockets: { chin: { bone: 'jaw', pos: d.meta.chin }, saddle: { bone: 'spine', pos: [0, 1.72, -0.1] } },
     moods: { 温顺: { lid: 0.28, smile: 0.2, ears: { fwd: 0.1, droop: 0.08 } }, 困: { lid: 0.6, ears: { fwd: -0.2, droop: 0.3 } }, 留神: { lid: 0.05, wide: 0.2, ears: { fwd: 0.9 } } },
-    gaits: { walk: { ...QGAITS.walk, nod: 6, stride: 1.45 } }, poses: { follow: { ...QPOSES.stand, neck: [14, 0, 0], head: [2, 0, 0] } },
+    gaits: { walk: { ...QGAITS.walk, nod: 6, stride: 1.45 } }, poses: { graze: { ...QPOSES.stand, lean: [5, 0, 0], neck: [86, 0, 0], head: [-46, 0, 0], FL: { p: [0, 0, 0.2] }, FR: { p: [0, 0, -0.14] } }, follow: { ...QPOSES.stand, neck: [14, 0, 0], head: [2, 0, 0] } },
   });
   // 缰绳：两端给定，中间按松紧自然下垂，全在顶点着色器里
   const u = { uA: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uSag: { value: 0.3 } }, tube = new THREE.CylinderGeometry(1, 1, 1, 6, 28, true), rm = mat({ color: 0x8a744e, roughness: 0.9, uniforms: u, vdecl: 'uniform vec3 uA,uC; uniform float uSag;', vert: 'float s=uv.y; vec2 q=p.xz; vec3 c=mix(uA,uC,s); c.y-=uSag*4.*s*(1.-s); vec3 T=normalize(uC-uA+vec3(0.,-uSag*4.*(1.-2.*s),1e-4)); vec3 X=normalize(cross(T,vec3(.13,.2,1.))+1e-5), Y=cross(X,T); n=X*q.x+Y*q.y; p=c+n*.0085;', surf: 's.col*=.7+.5*step(.5,fract(uv.y*40.+uv.x*2.));' });

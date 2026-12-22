@@ -15,6 +15,8 @@ export default castLab('pangma', { poses: {
     c.orbit([-0.35, 0.35, 0.1], 4.2, -48 * D, 12 * D, 26); c.shadow([0, 0.3, 0], 1.6); },
   rump(w, t, c) { w.look('braided').pose('sit').mood('不情愿').gaze([-3, 1.3, -2.4], 1); c.orbit([0, 0.6, 0], 4.2, -118 * D, 7 * D, 26); },
   gside(w, t, c) { w.gallop(t * 3).mood('惊'); c.orbit([0, 0.6, 0], 5, 90 * D, 3 * D, 24); }, tside(w, t, c) { w.trot(t * 1.6); c.orbit([0, 0.6, 0], 5, 90 * D, 3 * D, 24); }, wside(w, t, c) { w.walk(t * 0.7); c.orbit([0, 0.6, 0], 5, 90 * D, 3 * D, 24); },
+  rolling(w, t, c) { const p = t * 0.55; w.at(0, 0, (p - 0.93) * w.rollLen()).roll(p).mood('惊'); c.orbit([0, 0.6, 0], 6, 80 * D, 4 * D, 26); },
+  big(w, t, c) { w.at(-0.9, 0, 0).fat(1).mood('平静'); c.actor('pangma', 1).at(1.3, 0, 0.3).pose('sit').mood('困惑').gaze(w, 0.8); c.orbit([0, 0.8, 0], 7, 20 * D, 5 * D, 26); },
   walk(w, t) { w.walk(t * 0.6); }, trot(w, t) { w.trot(t * 1.6); }, gallop(w, t) { w.gallop(t * 3); },
   wow(w) { w.mood('惊').ears({ fwd: 1 }); }, braid(w, t, c) { w.look('braided'); c.orbit([0, 0.6, 0], 4, 200 * D, 8 * D, 24); },
 } });

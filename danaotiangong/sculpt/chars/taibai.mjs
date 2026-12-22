@@ -29,7 +29,7 @@ export default ({ fast } = {}) => {
   // —— 腰带：对他来说大了一号的官带，前低后高，嵌玉
   const wy = yB, ring = e.waist(robe0, wy, 0.012).map(([x, y, z]) => [x * 1.04, y - 0.012 * (z / 0.09), z * 1.04 + 0.004]);
   const belt = S.tube(ring, [[0.0065, 0.0225]], { closed: true, seg: 120, up: [0, 1, 0] }), bs = along(ring, 13, { closed: true });
-  const pl = meshOf(S.box([0.034, 0.034, 0.009], 0.003).add(S.box([0.027, 0.027, 0.012], 0.004), 0.001), { voxel: 0.0015, tris: 70 }), plq = ring.length && Array.from({ length: 12 }, (_, i) => { const a = ((i + 0.0) / 12) * Math.PI * 2, d = [Math.sin(a), 0, Math.cos(a)], p = belt.hit([d[0] * 0.5, wy - 0.012 * Math.cos(a), d[2] * 0.5], [-d[0], 0, -d[2]]); return p && { p: v3.add(p, d, 0.002), n: d, up: [0, 1, 0], s: 1 }; }).filter(Boolean);
+  const pl = meshOf(S.box([0.034, 0.034, 0.009], 0.003).add(S.box([0.027, 0.027, 0.012], 0.004), 0.001), { voxel: 0.0015, tris: 24 }), plq = ring.length && Array.from({ length: 12 }, (_, i) => { const a = ((i + 0.0) / 12) * Math.PI * 2, d = [Math.sin(a), 0, Math.cos(a)], p = belt.hit([d[0] * 0.5, wy - 0.012 * Math.cos(a), d[2] * 0.5], [-d[0], 0, -d[2]]); return p && { p: v3.add(p, d, 0.002), n: d, up: [0, 1, 0], s: 1 }; }).filter(Boolean);
   // —— 乌纱帽：前矮后高两截；轮廓圆润，前沿压到抬头纹上
   const by = (z) => 0.285 + (z - 0.3) * 0.26; // 帽口：前高后低
   const cap = S.union(0.03 * u, S.ellipsoid(r3(0.365, 0.27, 0.42), h(0, 0.3, -0.05)), S.extrude([[-0.27, -0.2], [-0.285, 0.1], [-0.27, 0.27], [-0.215, 0.35], [-0.12, 0.375], [0, 0.35], [0.12, 0.375], [0.215, 0.35], [0.27, 0.27], [0.285, 0.1], [0.27, -0.2]].map(([a, b]) => [a * u, b * u]), 0.36 * u, { smooth: true, round: 0.05 * u, curve: 0.55 * u }).rot(-7, 0, 0).at(h(0, 0.42, -0.17)));
@@ -42,15 +42,15 @@ export default ({ fast } = {}) => {
   const jade = S.box([0.05 * u, 0.056 * u, 0.02 * u], 0.007 * u, [0, 0, 0]).add(S.sphere(0.019 * u, [0, 0, 0.008 * u]), 0.004).rot(-14, 0, 0).at(h(0, 0.385, 0.352));
   const vAlong = (y0, len) => (x, y, z) => [Math.atan2(x, z - 0.02) * 0.35 + 0.5, clamp((y0 - y) / len)];
   return { H, joints: J, occluder: S.union(0, headS, robe2, hat), meta: { ...e.meta, waist: ring, beltY: wy, hatPivot: h(0, 0.25, -0.05), wing: h(0.2, 0.42, -0.36), brow: h(0.276, 0.07, 0.212), stache: h(0.163, -0.37, 0.288) }, parts: {
-    head: e.headPart(headS), ...e.eyes, ...e.mouth, hands: e.handPart(), boots: { sdf: e.boots(), voxel: 0.0025, tris: 1700, skin: { bones: B.legs }, m1: (x, y) => (y < 0.024 * H ? 1 : 0) },
-    beard: { sdf: beard, voxel: 0.0016, tris: 6800, eps: 0.0009, skin: bSkin, uv: vAlong(root[1], 0.49), ao: { dist: 0.03, self: true } },
-    stache: { sdf: stache, voxel: 0.0011, tris: 2400, uv: vAlong(cy - 0.18 * u, 0.1), ao: { dist: 0.015, self: true }, skin: (x, y, z) => { const X = Math.abs(x) / u, w = sstep(0.0, 0.12, X) * 0.75; return { ['mouth' + (x > 0 ? 'L' : 'R')]: w, head: 1 - w }; } },
-    brows: { sdf: brows, voxel: 0.001, tris: 2000, uv: (x, y, z) => [y * 30, clamp((Math.abs(x) / u - 0.05) / 0.25)], ao: { dist: 0.015, self: true }, skin: (x) => ({ ['brow' + (x > 0 ? 'L' : 'R')]: 1 }) },
-    hair: { sdf: hair, voxel: 0.0016, tris: 3200, uv: vAlong(cy + 0.2 * u, 0.2), ao: { dist: 0.02, self: true }, skin: (x, y, z) => { const j = sstep(cy - 0.2 * u, cy - 0.36 * u, y) * (z > cz ? 0.6 : 0); return { jaw: j, head: 1 - j }; } },
-    robe: { sdf: robe2, voxel: 0.0024, eps: 0.0018, tris: 5200, skin: { bones: [...B.torso.slice(0, 4), 'clavL', 'clavR', 'armL', 'armR'] }, m1: (x, y, z) => (nk.d([x, y, z]) < 0.0018 ? 1 : 0) },
+    head: e.headPart(headS), ...e.eyes, ...e.mouth, hands: e.handPart(), boots: { sdf: e.boots(), voxel: 0.0025, tris: 800, skin: { bones: B.legs }, m1: (x, y) => (y < 0.024 * H ? 1 : 0) },
+    beard: { sdf: beard, voxel: 0.0016, tris: 3500, eps: 0.0009, skin: bSkin, uv: vAlong(root[1], 0.49), ao: { dist: 0.03, self: true } },
+    stache: { sdf: stache, voxel: 0.0011, tris: 1000, uv: vAlong(cy - 0.18 * u, 0.1), ao: { dist: 0.015, self: true }, skin: (x, y, z) => { const X = Math.abs(x) / u, w = sstep(0.0, 0.12, X) * 0.75; return { ['mouth' + (x > 0 ? 'L' : 'R')]: w, head: 1 - w }; } },
+    brows: { sdf: brows, voxel: 0.001, tris: 1000, uv: (x, y, z) => [y * 30, clamp((Math.abs(x) / u - 0.05) / 0.25)], ao: { dist: 0.015, self: true }, skin: (x) => ({ ['brow' + (x > 0 ? 'L' : 'R')]: 1 }) },
+    hair: { sdf: hair, voxel: 0.0016, tris: 1600, uv: vAlong(cy + 0.2 * u, 0.2), ao: { dist: 0.02, self: true }, skin: (x, y, z) => { const j = sstep(cy - 0.2 * u, cy - 0.36 * u, y) * (z > cz ? 0.6 : 0); return { jaw: j, head: 1 - j }; } },
+    robe: { sdf: robe2, voxel: 0.0024, eps: 0.0018, tris: 2600, skin: { bones: [...B.torso.slice(0, 4), 'clavL', 'clavR', 'armL', 'armR'] }, m1: (x, y, z) => (nk.d([x, y, z]) < 0.0018 ? 1 : 0) },
     badge: { mesh: () => e.badge(robe0, yN - 0.115 * H), m1: e.badgeM1(yN - 0.115 * H), ao: false, skin: { from: 'robe' } },
-    inner: { sdf: inner, voxel: 0.0018, tris: 2000, skin: { bones: ['neck', 'chest', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR'] } },
-    belt: { sdf: belt, voxel: 0.0018, tris: 1500, skin: () => ({ hips: 0.35, spine: 0.65 }) }, plaque: { mesh: scatter(pl, plq), skin: () => ({ hips: 0.35, spine: 0.65 }), m2: (x, y, z) => { const p = plq.reduce((b, q) => { const d = v3.dist(q.p, [x, y, z]); return d < b[0] ? [d, q] : b; }, [9, null])[1], t = v3.sub([x, y, z], p.p), s = v3.dot(t, [p.n[2], 0, -p.n[0]]); return Math.max(Math.abs(s), Math.abs(t[1])) < 0.0128 ? 1 : 0; } },
-    hat: { sdf: hat, voxel: 0.0018, tris: 2800, skin: 'head', occlude: true }, hattrim: { sdf: pipe, voxel: 0.0009, tris: 900, skin: 'head', ao: false }, hatjade: { sdf: jade, voxel: 0.0009, tris: 260, skin: 'head', ao: false },
+    inner: { sdf: inner, voxel: 0.0018, tris: 1200, skin: { bones: ['neck', 'chest', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR'] } },
+    belt: { sdf: belt, voxel: 0.0018, tris: 700, skin: () => ({ hips: 0.35, spine: 0.65 }) }, plaque: { mesh: scatter(pl, plq), skin: () => ({ hips: 0.35, spine: 0.65 }), m2: (x, y, z) => { const p = plq.reduce((b, q) => { const d = v3.dist(q.p, [x, y, z]); return d < b[0] ? [d, q] : b; }, [9, null])[1], t = v3.sub([x, y, z], p.p), s = v3.dot(t, [p.n[2], 0, -p.n[0]]); return Math.max(Math.abs(s), Math.abs(t[1])) < 0.0128 ? 1 : 0; } },
+    hat: { sdf: hat, voxel: 0.0018, tris: 1400, skin: 'head', occlude: true }, hattrim: { sdf: pipe, voxel: 0.0009, tris: 500, skin: 'head', ao: false }, hatjade: { sdf: jade, voxel: 0.0009, tris: 100, skin: 'head', ao: false },
   } };
 };

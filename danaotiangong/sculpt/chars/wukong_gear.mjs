@@ -132,7 +132,7 @@ export default ({ fast }) => {
     .displace((x, y, z) => { const a = Math.atan2(x, z + 0.012), n = S.noise(x * 11, y * 11, z * 11); return 0.0026 * Math.sin(y * 300 + a * 2.2 + 3.4 * n) * (0.6 + 0.4 * S.noise(x * 30 + 4, y * 9, z * 30)); }, 0.0035);
 
   // ═══════════════════════ 束腿裤与步云履
-  const Lp = (b, c, t) => v3.mix(J[b], J[c], t), pant = S.tube([v3.add(J.legL, [-0.012, 0.03, 0]), Lp('legL', 'shinL', 0.25), Lp('legL', 'shinL', 0.6), Lp('legL', 'shinL', 0.95), Lp('shinL', 'footL', 0.18), Lp('shinL', 'footL', 0.36), Lp('shinL', 'footL', 0.46), Lp('shinL', 'footL', 0.9)], [0.076, 0.084, 0.08, 0.069, 0.066, 0.058, 0.0425, 0.036], { seg: 60 });
+  const Lp = (b, c, t) => v3.mix(J[b], J[c], t), pant = S.tube([v3.add(J.legL, [-0.012, 0.03, 0]), Lp('legL', 'shinL', 0.25), Lp('legL', 'shinL', 0.6), Lp('legL', 'shinL', 0.95), Lp('shinL', 'footL', 0.18), Lp('shinL', 'footL', 0.36), Lp('shinL', 'footL', 0.46), Lp('shinL', 'footL', 0.62), Lp('shinL', 'footL', 0.9)], [0.076, 0.084, 0.08, 0.069, 0.066, 0.058, 0.0415, 0.034, 0.028], { seg: 60 });
   const seat = R.torso.round(0.0125).inter(S.box([0.4, 0.16, 0.4], 0, [0, 0.705, 0]), 0.002), wrapY = [J.shinL[1] - 0.112, 0.17];
   let ku = S.union(0.02, seat, pant.mirrorX(0.02));
   const yk = J.shinL[1]; ku = ku.stroke2([[0.13, yk + 0.05, 0.05], [0.09, yk + 0.02, 0.08], [0.045, yk + 0.045, 0.05]], 0.013, -0.006, { sharp: true }).stroke2([[0.14, yk - 0.02, -0.03], [0.09, yk + 0.0, -0.06], [0.04, yk - 0.015, -0.03]], 0.014, -0.007, { sharp: true }).stroke2([[0.13, yk - 0.05, 0.05], [0.09, yk - 0.035, 0.085], [0.05, yk - 0.06, 0.06]], 0.012, -0.005, { sharp: true }).stroke2([[0.03, 0.64, 0.06], [0.08, 0.6, 0.08], [0.14, 0.61, 0.04]], 0.015, -0.006, { sharp: true });
@@ -181,20 +181,23 @@ export default ({ fast }) => {
 
   // ═══════════════════════ 尾声：灰褐短直裰（上身雕刻，下摆交给布料）
   const Ap = (t) => (t < 1 ? v3.mix(J.armL, J.foreL, t) : v3.mix(J.foreL, J.handL, t - 1));
-  const sleeve = S.tube([v3.add(J.armL, armD, -0.03), Ap(0.25), Ap(0.7), Ap(1.0), Ap(1.35), Ap(1.7), Ap(1.94)], [0.064, 0.064, 0.056, 0.054, 0.051, 0.049, 0.052], { seg: 60 });
-  let bu = S.union(0.03, R.torso.round(0.017).inter(S.box([0.6, 0.42, 0.6], 0, [0, 0.95, 0]), 0.002), sleeve.mirrorX(), S.tube(loop(0.066, 1.166, 0.004, 0.012), [[0.011, 0.02]], { closed: true, seg: 90, up: [0, 1, 0] }));
-  bu = bu.sub(S.capsule(Ap(1.8), Ap(2.3), 0.043).mirrorX(), 0.004);
+  const sleeve = S.tube([v3.add(J.armL, armD, -0.03), Ap(0.25), Ap(0.7), Ap(1.0), Ap(1.35), Ap(1.7), Ap(1.94)], [0.068, 0.07, 0.064, 0.062, 0.06, 0.06, 0.064], { seg: 60 });
+  let bu = S.union(0.035, R.torso.round(0.016).inter(S.box([0.6, 0.42, 0.6], 0, [0, 0.95, 0]), 0.002), R.torso.round(0.031).inter(S.box([0.6, 0.27, 0.6], 0, [0, 0.98, 0]), 0.03), sleeve.mirrorX());
+  bu = bu.sub(S.capsule(Ap(1.8), Ap(2.3), 0.054).mirrorX(), 0.004);
   for (const [i, w] of [[0, 0.02], [1, 0.024], [2, 0.018]]) bu = bu.stroke2([[0.135 - i * 0.01, 1.07 - i * 0.045, 0.05], [0.08, 0.99 - i * 0.04, 0.1], [0.02, 0.95 - i * 0.04, 0.1]], w, -0.007, { sharp: true });
   bu = bu.stroke2([[0.13, 1.06, -0.05], [0.07, 0.98, -0.12], [0.02, 0.96, -0.12]], 0.022, -0.007, { sharp: true });
   for (const t of [0.86, 0.96, 1.07]) { const q = Ap(t); bu = bu.stroke2([v3.add(q, [0.03, 0.045, 0.02]), v3.add(q, [0.0, 0.0, 0.055]), v3.add(q, [-0.03, -0.045, 0.03])], 0.013, -0.006, { sharp: true }); }
   bu = bu.displace((x, y, z) => { const g = sstep(0.86, 0.79, y) * (Math.abs(x) < 0.15 ? 1 : 0), a = Math.atan2(x, z); return 0.0045 * S.noise(x * 16, y * 9, z * 16) + 0.0035 * g * Math.sin(a * 17 + 3 * S.noise(x * 9, y * 9, z * 9)); }, 0.009);
-  const skB = R.torso.round(0.0195), lap = (pts, w, t, l) => S.tube(pts.map((p) => skB.snap(p, l)), [[w, t]], { up: [0, 0.2, 1], seg: 40 });
-  const lapO = lap([[0.03, 1.176, -0.06], [0.064, 1.172, -0.005], [0.06, 1.142, 0.05], [0.025, 1.09, 0.08], [-0.012, 1.02, 0.1], [-0.055, 0.93, 0.09], [-0.095, 0.82, 0.04]], 0.0175, 0.0042, 0.0062), lapU = lap([[-0.03, 1.176, -0.06], [-0.064, 1.172, -0.005], [-0.06, 1.142, 0.05], [-0.028, 1.095, 0.08], [0.0, 1.045, 0.1], [0.02, 1.0, 0.1]], 0.0175, 0.004, 0.0036);
-  const buA = S.union(0.0015, bu, lapO, lapU), lapB = S.union(0, lapO, lapU), OCB = S.union(0, buA, ku, R.head);
+  // 交领：一条顺着胸口走的宽边，左襟压右襟，绕到颈后合拢
+  const bandO = (pts, w) => { const L = [], Q = []; pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); L.push([p[0] - dy / l * w, p[1] + dx / l * w]); Q.unshift([p[0] + dy / l * w, p[1] - dx / l * w]); }); return S.extrude([...L, ...Q], 0.4, { smooth: false }).at(0, 0, 0.19); };
+  const lapS = (o, t0, t1) => R.torso.round(t1).inter(o, 0.0025).sub(R.torso.round(t0), 0.0005), lapO = lapS(bandO([[0.064, 1.176], [0.058, 1.15], [0.036, 1.085], [0.0, 1.01], [-0.045, 0.93], [-0.092, 0.855], [-0.13, 0.8]], 0.0165), 0.022, 0.0415), lapU = lapS(bandO([[-0.064, 1.176], [-0.058, 1.15], [-0.036, 1.085], [0.0, 1.01], [0.03, 0.955]], 0.0165), 0.022, 0.0385);
+  const nape = S.tube(loop(0.069, 1.165, 0.012, 0.03), [[0.01, 0.021]], { closed: true, seg: 90, up: [0, 1, 0] }), cuffB = S.cylinder(0.0668, 0.026, 0.002).sub(S.cylinder(0.058, 0.2)).rot(MF).at(Ap(1.93)).mirrorX();
+  const ling = S.union(0.002, lapO, lapU, nape, cuffB), buA = bu, OCB = S.union(0, buA, ling, ku, R.head);
   Object.assign(parts, {
     ye: { mesh: skirtL, skin: hangSkin(0.77, 0.63, 0.8), ao: { occluder: R.body, dist: 0.06 } },
     cao: { mesh: cao, skin: skinOf, ao: { occluder: R.body, dist: 0.04 } },
-    bu: { sdf: buA, voxel: 0.0028, eps: 0.0018, tris: 7600, skin: skinOf, ao: { occluder: OCB, dist: 0.08 }, m1: (x, y, z) => (Math.abs(x) < 0.12 && lapB.d([x, y, z]) < 0.0012 ? 1 : 0), m2: 0 },
+    bu: { sdf: buA, voxel: 0.0028, eps: 0.0018, tris: 6000, skin: skinOf, ao: { occluder: OCB, dist: 0.08 }, m1: 0, m2: 0 },
+    ling: { sdf: ling, voxel: 0.0022, eps: 0.0014, tris: 2600, skin: skinOf, ao: { occluder: OCB, dist: 0.05 }, m1: 1, m2: 0 },
   });
   return { H, joints: J, meta: { pipe: v3.add(pipeB, pipeD, 0.03), pipeD, pearl }, parts };
 };

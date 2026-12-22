@@ -109,10 +109,10 @@ defineSet('huaguo', (stage) => {
   const cams = {
     '捏A': n1, '捏A坐': n2,
     '全貌': { p: [-134, -2, 60], l: [7, -13, -27], fov: 52 },
-    '0-3': { a: { p: [-104, 16, 58], l: [-10, 6, -14], fov: 40 }, b: { p: [-4.9, height(-4.9, 5.6) + 0.5, 5.6], l: [1.9, 3.95, -8], fov: 46 } },
-    '1-2': { p: [0.9, height(0.9, 7.0) + 1.15, 7.0], l: [-4.0, 1.75, -9], fov: 36 },
+    '0-3': { a: { p: [-104, 16, 58], l: [-10, 6, -14], fov: 40 }, b: { p: [-4.9, height(-4.9, 5.6) + 0.5, 5.6], l: [0.9, 4.9, -8], fov: 46 } },
+    '1-2': { p: [0.75, height(0.75, 5.9) + 1.0, 5.9], l: [-3.4, 1.85, -9], fov: 36 },
     '1-3': { p: [-2.2, height(-2.2, 4.9) + 0.55, 4.9], l: [0.75, 3.95, -1.4], fov: 54 },
-    '8-1': { p: [-0.7, height(-0.7, 5.4) + 0.95, 5.4], l: [0.9, 3.6, -9], fov: 40 },
+    '8-1': { p: [-1.05, height(-1.05, 3.7) + 0.95, 3.7], l: [0.9, 3.3, -9], fov: 44 },
   };
   let st;
   const S0 = { mode: 'day', sun: null, sunAt: null, sunR: 1.6, sweep: 0, frost: 0, thaw: 0, lamp: 0, years: 0.45, season: null, stars: 0, seeds: 0, seedAt: null, laugh: 0, crack: 0, burst: 99, heart: 0, pop: -1, eggUp: 0, rain: 0, rainT: 0, petals: 1, dust: 1, mist: 1, air: 1, key: true, orb: true, twig: 1, moteAt: null, wish: 0, wishAt: null };
@@ -127,7 +127,7 @@ defineSet('huaguo', (stage) => {
       const at = st.sunAt ? V(...(st.sunAt.isVector3 ? st.sunAt.toArray() : st.sunAt)) : SUN.clone(), frost = m === 'frost' && !('frost' in o) ? 1 : st.frost, lampK = m === 'lamp' && !('lamp' in o) ? 1 : st.lamp, sk = st.sun ?? ({ day: 1, dusk: 0.8, night: 0, frost: 0, lamp: 0, stars: 0.75 }[m] ?? 1), k = Math.max(sk, lampK);
       E.sunPos = at; E.k = k;
       // 太阳、昼的气泡、银丝枝
-      sun.set({ p: at, r: st.sunR, k: st.orb ? k : 0, laugh: st.laugh, t }); air.u.uSp.value.copy(at); air.u.uAir.value = k * st.air * (m === 'day' ? 1.55 : m === 'lamp' ? 0.62 : m === 'stars' ? 0.16 : 1); air.u.uAirT.value.setRGB(...(m === 'day' ? [0.045, 0.165, 0.20] : [0.018, 0.088, 0.125])); air.root.visible = air.u.uAir.value > 0.001; tw.root.visible = st.twig > 0; tw.u.uTk.value = st.twig * (0.35 + 0.65 * sk); 
+      sun.set({ p: at, r: st.sunR, k: st.orb ? k : 0, laugh: st.laugh, t }); air.u.uSp.value.copy(at); air.u.uAir.value = k * st.air * (m === 'day' ? 1.55 : m === 'lamp' ? 0.62 : m === 'stars' ? 0.16 : 1); air.u.uAirW.value = m === 'day' ? 1.6 : 1; air.u.uAirT.value.setRGB(...(m === 'day' ? [0.036, 0.18, 0.225] : [0.018, 0.088, 0.125])); air.root.visible = air.u.uAir.value > 0.001; tw.root.visible = st.twig > 0; tw.u.uTk.value = st.twig * (0.35 + 0.65 * sk); 
       if (c && st.key && k > 0.001 && m !== 'night' && m !== 'frost') { const d = at.clone(); d.y = Math.max(d.y, 4); const q = (m === 'stars' ? LOOKS.stars : LOOKS[m]).key.int; c.key({ dir: d, int: m === 'stars' ? q : q * k }); }
       // 天时
       const y = st.years; let bl = 0.95, lf = 0.22, au = 0, sn = 0;
@@ -144,15 +144,16 @@ defineSet('huaguo', (stage) => {
       const dk = { day: [0.9, 0.5, 0.26], dusk: [0.6, 0.3, 0.15], night: [0.05, 0.065, 0.09], frost: [0.05, 0.075, 0.1], lamp: [0.42, 0.18, 0.07], stars: [0.14, 0.17, 0.24] }[m]; mote.set({ c: st.moteAt || [0, 1.8, 1], col: dk.map((x) => x * st.dust * (m === 'day' ? k : 1)) });
       L.root.visible = st.seeds > 0; if (st.seeds > 0) L.set({ k: 1, cone: 0.9, breath: 0.35, each: (i) => smooth((st.seeds * 1.12 - rank[i]) / 0.05) });
       // 五百年后的满天星：第一次用到才烘
-      if (st.stars > 0) { if (!stars) { stars = makeSky(stage, { ...SKIES['天宫夜'], top: 0x03060f, mid: 0x0a1730, bot: 0x03050c, seed: 12, stars: 11000, nebula: { ...SKIES['天宫夜'].nebula, c4: 0x8a7a9a, c3: 0xe8d8c0, band: [0.62, 0.7, 0.42], width: 0.2, amount: 1.05, cores: [[0.55, 0.42, -0.8, 0.7, 0.4], [-0.6, 0.55, -0.7, 0.5, 0.4]] } }); stars.root.renderOrder = -1000; root.add(stars.root); } stars.root.visible = true; stars.u.uStarK.value = 1.25 * st.stars; stars.u.uNebK.value = 0.95 * st.stars; stars.u.uGain.value = st.stars; } else if (stars) stars.root.visible = false;
+      if (st.stars > 0) { if (!stars) { stars = makeSky(stage, { ...SKIES['天宫夜'], top: 0x03060f, mid: 0x0a1730, bot: 0x03050c, seed: 12, stars: 24000, nebula: { ...SKIES['天宫夜'].nebula, c4: 0x8a7a9a, c3: 0xe8d8c0, band: [0.62, 0.7, 0.42], width: 0.2, amount: 1.05, cores: [[0.55, 0.42, -0.8, 0.7, 0.4], [-0.6, 0.55, -0.7, 0.5, 0.4]] } }); stars.root.renderOrder = -1000; root.add(stars.root); } stars.root.visible = true; const g1 = Math.min(1, st.stars); stars.u.uStarK.value = 1.25 * st.stars; stars.u.uNebK.value = 0.8 * g1; stars.u.uGain.value = g1; } else if (stars) stars.root.visible = false;
       // 黑影像盖子一样从左扫到右：交界面立在相机的左右方向上，略斜
-      if (c && st.sweep > 0) { const cp = st.sweepFrom ? V(...st.sweepFrom) : V(-46, 0, -20), ce = st.sweepTo ? V(...st.sweepTo) : V(46, 0, -4), n = ce.clone().sub(cp); const l = n.length(); n.normalize(); n.y = -0.22; n.normalize(); U.uLid.value.set(n.x, n.y, n.z, n.dot(cp.clone().lerp(ce, st.sweep))); U.uLidK.value.set(1, 1.6 + l * 0.012, 0.0, 0.55); }
+      if (c && st.sweep > 0) { const cp = st.sweepFrom ? V(...st.sweepFrom) : V(-46, 0, -20), ce = st.sweepTo ? V(...st.sweepTo) : V(46, 0, -4), n = ce.clone().sub(cp); const l = n.length(); n.normalize(); n.y = -0.22; n.normalize(); U.uLid.value.set(n.x, n.y, n.z, n.dot(cp.clone().lerp(ce, st.sweep))); U.uLidK.value.set(1, 1.6 + l * 0.012, 0.0, 0.18); }
       return E;
     },
   };
   /** 人在山顶时，山腰以下看不见，不画；从外面看时，草叶石子看不见，也不画 */
-  E.commit = () => { const d = stage.camPos.distanceTo(V(0, 2, 0)), near = st.near ?? (d < 24), far = near ? 0 : 1; for (const o of NEARS) o.visible = !far; for (const o of FARS) o.visible = !near; gN.sync(far); gM.sync(far ? smooth((d - 60) / 60) : 0); mote.root.visible &&= near; };
-  E.reset(); console.log(`# 构建 花果山 ${(performance.now() - t0).toFixed(0)}ms  桃花 ${gN.count + gM.count}`); return E;
+  E.commit = () => { const d = stage.camPos.distanceTo(V(0, 2, 0)), near = st.near ?? (d < 24), far = near ? 0 : 1; for (const o of NEARS) o.visible = !far; for (const o of FARS) o.visible = !near; for (const o of NOCAST) o.castShadow = !far; gN.sync(far); gM.sync(far ? smooth((d - 60) / 60) : 0); mote.root.visible &&= near; };
+  const NOCAST = [gN.root.children[1], lipR.root, lipL.root]; pine[0].castShadow = false; base2.root.castShadow = false;
+  E.reset(); console.log(`# 构建 花果山 ${(performance.now() - t0).toFixed(0)}ms`); return E;
 });
 /** 山顶那块石头要单独一份材质（带草皮） */
 function cloneInto(m) { m.material = cloneMat(m.material); return m.material; }

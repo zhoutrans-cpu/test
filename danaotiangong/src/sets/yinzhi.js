@@ -40,13 +40,13 @@ defineSet('yinzhi', (stage) => {
   const L = add(lamps({ items: NL, detail: 0 })), W = add(worlds({ items: NW, detail: 0, smoke: false }));
 
   // —— 路边歇脚的石头
-  const ST = V(1.62, 0, -0.12), stone = N.rock({ size: 0.44, seed: 7, n: 2, detail: 18, flat: 0.8, look: { gold: 0.05, pig: 0.15, moss: 0, qing: 0x8a98ae, zhe: 0x6c7488 } }); ST.y = sp.at(uOf(ST.x)).y; stone.root.position.copy(ST).add(V(0, 0.06, 0)); add(stone);
+  const ST = V(1.62, 0, -0.12), stone = N.rock({ size: 0.44, seed: 7, n: 2, detail: 9, flat: 0.8, look: { gold: 0.05, pig: 0.15, moss: 0, qing: 0x8a98ae, zhe: 0x6c7488 } }); ST.y = sp.at(uOf(ST.x)).y; stone.root.position.copy(ST).add(V(0, 0.06, 0)); add(stone);
   // —— 背光的山谷：两列石峰夹着路
   const GD = 66, gp = onRoad(GD), gy = yawAt(GD), gu = new THREE.Group(); gu.position.copy(gp); gu.rotation.y = gy; add(gu); const GM = { gold: 0.12, pig: 0.35, moss: 0.2, qing: 0x33506e, zhe: 0x3c4252 };
-  const pk = N.peaks({ list: [[-9.5, -16, 34, 6], [-8.2, -2, 27, 5], [-10.5, 12, 38, 7], [-15, 2, 52, 9], [9.2, -13, 30, 5.5], [8.6, 3, 25, 4.6], [11, 17, 41, 7], [16, -2, 56, 9], [-13, 30, 30, 6], [14, 34, 34, 6]].map(([x, z, H, R0], i) => ({ p: [x, -13, z], H, R: R0, yaw: i * 1.3, tone: 0.5 })), eye: [0, 0], lod: [60, 200], details: [2, 1, 1], variants: 4, look: GM, scale: 0.34 }); gu.add(pk.root);
+  const pk = N.peaks({ list: [[-9.5, -16, 34, 6], [-8.2, -2, 27, 5], [-10.5, 12, 38, 7], [-15, 2, 52, 9], [9.2, -13, 30, 5.5], [8.6, 3, 25, 4.6], [11, 17, 41, 7], [16, -2, 56, 9], [-13, 30, 30, 6], [14, 34, 34, 6]].map(([x, z, H, R0], i) => ({ p: [x, -13, z], H, R: R0, yaw: i * 1.3, tone: 0.5 })), eye: [0, 0], lod: [60, 200], details: [1, 1, 1], variants: 3, look: GM, scale: 0.34 }); gu.add(pk.root);
 
   // —— 家：一座小青山，头顶一盏橘红的小太阳
-  const SUN = { s: 1, at: V(0, 0, 0) }, hm = new THREE.Group(); add(hm); const hl = lamps({ items: [{ p: [0, -0.5, 0], s: 0.2, tint: 'home', len: 2.1, w: 1.5, seed: 0.4 }], detail: 2, twig: false }), hw = worlds({ items: [{ p: [0, -2.75, 0], s: 1.45, kind: 'shan', seed: 1, yaw: 0.3, tint: [1, 0.62, 0.36] }], detail: 2, smoke: false }); hm.add(hl.root, hw.root);
+  const SUN = { s: 1, at: V(0, 0, 0) }, hm = new THREE.Group(); add(hm); const hl = lamps({ items: [{ p: [0, -0.5, 0], s: 0.2, tint: 'home', len: 2.1, w: 1.5, seed: 0.4 }], detail: 2, twig: false }), hw = worlds({ items: [{ p: [0, -2.75, 0], s: 1.45, kind: 'shan', seed: 1, yaw: 0.3, tint: [1, 0.62, 0.36] }], detail: 1, smoke: false }); hm.add(hl.root, hw.root);
 
   const W7 = onRoad(21), hui = huiA([W7.x, W7.y, W7.z], 0.35);
   const inCam = (k, d, sx, sy) => { const p = V(...k.p), f = V(...k.l).sub(p).normalize(), r = V().crossVectors(f, V(0, 1, 0)).normalize(), u = V().crossVectors(r, f), h = Math.tan((k.fov * Math.PI) / 360) * d; return p.addScaledVector(f, d).addScaledVector(r, sx * h * 2.2).addScaledVector(u, sy * h); };

@@ -19,14 +19,15 @@ defineActor('xiabing', (stage) => {
   const w = new Actor(stage, { ...d, name: 'xiabing', height: 1.45, headH: 0.32, mats: { default: shell, eyeL: eye, eyeR: eye, lidUL: lid, lidUR: lid, lidDL: lid, lidDR: lid, vest: K.clothMat({ color: 0x24434a, silk: 0.2, lining: 0x24434a, hemGold: 0 }), scales: silver, pads: silver, belt: K.clothMat({ color: 0x5a2f3a, trim: 0x5a2f3a, silk: 0.5, hemGold: 0 }) },
     strands: { ...strands, tail: { bones: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => 'tail' + i), stiff: [30, 16], gravity: 0.3 } }, props: { fork }, looks: { armed: all, bare: all.filter((k) => !['vest', 'scales', 'pads', 'belt'].includes(k)) }, defaultLook: 'armed', face: { lidClose: 62, lidCloseD: 24, brow: 20, jaw: 18 }, body: { hips: 0.075, spine: 0.078, chest: 0.08 },
     moods: { 端着: { lid: 0.18, brow: -0.15, smile: -0.35 }, 慌: { wide: 1, brow: 0.9, browIn: 0.8, open: 0.55, smile: -0.4 }, 懵: { wide: 0.4, brow: 0.6, browIn: 0.5, open: 0.18 } } });
-  const reset = w.reset.bind(w); w.reset = () => { reset(); w.tail({ lift: -22, curl: -92, wave: 0.25, stiff: 1 }); return w; };
+  const reset = w.reset.bind(w), commit = w.commit.bind(w), tail0 = w.tail.bind(w); let tl = {}; // 虾尾往下往前卷；猴子姿态里自带的翘尾巴一律不听
+  w.reset = () => { reset(); tl = { lift: -22, curl: -92, side: 0, wave: 0.25, stiff: 1 }; return w; }; w.tail = (o) => { Object.assign(tl, o); return w; }; w.commit = () => { tail0(tl); return commit(); };
   /** 站岗：挺胸、三叉拄地，努力端着 */
   w.guard = (k = 1) => { w.pose('stand', k).pose({ spine: [-5, 0, 0], head: [-4, 0, 0] }, k).mood('端着', k); return w.arm('R', { p: [0.2, -0.3, 0.42], pole: [1, -0.6, -0.2], hand: 'grip' }, k).hold('fork', 'R', { aim: [0.03, 1, 0.02], grip: 0.52, two: false, plant: 1 }); };
   /** 浮起来了：四肢乱划，三叉脱手（自己给 o.fork 世界坐标则叉子飘在那里）。t 秒，k 融入，o.seed 错开相位 */
   w.panic = (t, k = 1, o = {}) => {
     const q = t * 2.1 + (o.seed ?? w.seed) * 2.3, s = Math.sin, c = Math.cos; w.pose('float', k).hover(t, k).tilt([12 * s(q * 0.45) * k, 0, 16 * s(q * 0.37 + 1) * k]).mood('慌', k).head({ yaw: 32 * s(q * 0.8) * k, pitch: -8 * k });
     w.arm('L', { p: [0.75 + 0.15 * s(q * 2), 0.35 + 0.42 * s(q * 2.2), 0.3 + 0.35 * c(q * 2.2)], hand: 'claw' }, k).arm('R', { p: [0.75 + 0.15 * s(q * 2 + 2), 0.35 + 0.42 * s(q * 2.2 + 2.6), 0.3 + 0.35 * c(q * 2.2 + 2.6)], hand: 'claw' }, k);
-    w.leg('L', { p: [0.08, 0.28 + 0.18 * s(q * 2.4), 0.3 * c(q * 2.4)], air: 1 }, k).leg('R', { p: [0.08, 0.28 + 0.18 * s(q * 2.4 + 3), 0.3 * c(q * 2.4 + 3)], air: 1 }, k); w.tail({ lift: -10 + 30 * s(q * 1.8), curl: -60 }, k); if (o.fork) w.hold('fork', 'R', { mode: 'free', pos: o.fork, dir: o.dir || [0.5, 0.8, 0.2] }); return w;
+    w.leg('L', { p: [0.08, 0.28 + 0.18 * s(q * 2.4), 0.3 * c(q * 2.4)], air: 1 }, k).leg('R', { p: [0.08, 0.28 + 0.18 * s(q * 2.4 + 3), 0.3 * c(q * 2.4 + 3)], air: 1 }, k); w.tail({ lift: -10 + 30 * s(q * 1.8), curl: -60 }); if (o.fork) w.hold('fork', 'R', { mode: 'free', pos: o.fork, dir: o.dir || [0.5, 0.8, 0.2] }); return w;
   };
   w.reset(); return w;
 });

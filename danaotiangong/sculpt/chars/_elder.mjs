@@ -68,13 +68,13 @@ export function elder(P) {
   const side = (s, m) => { const q = s.rot(0, E.yaw, E.tilt).at(J.eyeL); return m > 0 ? q : new S.SDF((g, x, y, z) => q.gen(g, g.v(`-${x}`), y, z), [[-q.bb[1][0], q.bb[0][1], q.bb[0][2]], [-q.bb[0][0], q.bb[1][1], q.bb[1][2]]]); };
   const lm = S.rotMat([0, E.yaw, E.tilt]), edge = (m, a, sg) => (x, y, z) => { const p = [x * m - J.eyeL[0], y - J.eyeL[1], z - J.eyeL[2]], q = [0, 1, 2].map((i) => lm[i] * p[0] + lm[3 + i] * p[1] + lm[6 + i] * p[2]); return (1 - sstep(0.0004, 0.0024, Math.abs(sg * q[1] * Math.cos(a) - q[2] * Math.sin(a) + k))) * (P.lash ?? 0.55); };
   const lv = 0.0009, eyes = {
-    eyeL: { sdf: eye.at(J.eyeL), voxel: 0.0012, tris: 600, skin: 'eyeL', uv: eyeUv(J.eyeL) }, eyeR: { sdf: eye.at(J.eyeR), voxel: 0.0012, tris: 600, skin: 'eyeR', uv: eyeUv(J.eyeR) },
-    lidUL: { sdf: side(lidU, 1), voxel: lv, tris: 440, skin: 'lidUL', ao: false, m1: edge(1, E.up, 1) }, lidUR: { sdf: side(lidU, -1), voxel: lv, tris: 440, skin: 'lidUR', ao: false, m1: edge(-1, E.up, 1) },
-    lidDL: { sdf: side(lidD, 1), voxel: lv, tris: 360, skin: 'lidDL', ao: false }, lidDR: { sdf: side(lidD, -1), voxel: lv, tris: 360, skin: 'lidDR', ao: false },
+    eyeL: { sdf: eye.at(J.eyeL), voxel: 0.0012, tris: 420, skin: 'eyeL', uv: eyeUv(J.eyeL) }, eyeR: { sdf: eye.at(J.eyeR), voxel: 0.0012, tris: 420, skin: 'eyeR', uv: eyeUv(J.eyeR) },
+    lidUL: { sdf: side(lidU, 1), voxel: lv, tris: 320, skin: 'lidUL', ao: false, m1: edge(1, E.up, 1) }, lidUR: { sdf: side(lidU, -1), voxel: lv, tris: 320, skin: 'lidUR', ao: false, m1: edge(-1, E.up, 1) },
+    lidDL: { sdf: side(lidD, 1), voxel: lv, tris: 240, skin: 'lidDL', ao: false }, lidDR: { sdf: side(lidD, -1), voxel: lv, tris: 240, skin: 'lidDR', ao: false },
   };
   // —— 齿、舌
   const arch = (y, r) => S.tube([h(-M.w * 0.72, y, M.z - 0.17), h(-M.w * 0.5, y, M.z - 0.075), h(0, y, M.z - 0.05), h(M.w * 0.5, y, M.z - 0.075), h(M.w * 0.72, y, M.z - 0.17)], [[r * u, r * 1.6 * u]], { up: [0, 1, 0] });
-  const mouth = { teethU: { sdf: arch(M.y + 0.024, 0.011), voxel: 0.0012, tris: 300, skin: 'head' }, teethD: { sdf: arch(M.y - 0.032, 0.01), voxel: 0.0012, tris: 260, skin: 'jaw' }, tongue: { sdf: S.tube([h(0, M.y - 0.04, M.z - 0.24), h(0, M.y - 0.027, M.z - 0.14), h(0, M.y - 0.034, M.z - 0.075)], [[0.05 * u, 0.024 * u], [0.05 * u, 0.018 * u], [0.03 * u, 0.01 * u]]), voxel: 0.0014, tris: 260, skin: 'jaw' } };
+  const mouth = { teethU: { sdf: arch(M.y + 0.024, 0.011), voxel: 0.0012, tris: 160, skin: 'head' }, teethD: { sdf: arch(M.y - 0.032, 0.01), voxel: 0.0012, tris: 140, skin: 'jaw' }, tongue: { sdf: S.tube([h(0, M.y - 0.04, M.z - 0.24), h(0, M.y - 0.027, M.z - 0.14), h(0, M.y - 0.034, M.z - 0.075)], [[0.05 * u, 0.024 * u], [0.05 * u, 0.018 * u], [0.03 * u, 0.01 * u]]), voxel: 0.0014, tris: 120, skin: 'jaw' } };
   // —— 脸的遮罩与蒙皮
   const mouthIn = (X, Y, Z) => Math.hypot(X / (M.w * 0.85), (Y - M.y) / 0.05, (Z - (M.z - 0.16)) / 0.11) < 1.13 || (Math.abs(X) < M.w * 1.02 && Math.abs(Y - seamY(X)) < 0.0075 && Z > 0.1 && Z < M.z - 0.012 - X * X * 3);
   const g2 = (X, Y, a, b, r) => Math.exp(-((Math.abs(X) - a) ** 2 + (Y - b) ** 2) / (r * r));
@@ -84,7 +84,8 @@ export function elder(P) {
   const face = faceSkin(J, { mouth: { y: cy + M.y * u, z: cz + M.z * u, w: M.w * u }, gap: (x) => cy + seamY(x / u) * u, back: cz + 0.02 * u, soft: 0.09 * u, low: cy - 0.52 * u, cornerR: 0.1 * u, browR: r3(0.13, 0.1, 0.16) });
   const skin = (x, y, z) => { const o = face(x, y, z); let s = 0; for (const b in o) s += o[b]; const yy = y + Math.max(0, z - cz) * 0.3, a = sstep(cy - 0.62 * u, cy - 0.42 * u, yy), c = sstep(J.neck[1] - 0.045 * H, J.neck[1] + 0.02 * H, y); o.head = Math.max(0, 1 - s); for (const b in o) o[b] *= a; o.neck = (1 - a) * c; o.chest = (1 - a) * (1 - c); return o; };
   const faceBox = (x, y, z) => { const [X, Y, Z] = loc(x, y, z); return Y > -0.44 && Y < 0.24 && Z > 0.03 && Math.abs(X) < 0.27 ? 1 : 0; }, earBox = (x, y, z) => { const [X, Y] = loc(x, y, z); return Math.abs(X) > 0.29 && Y > -0.24 ? 1 : 0; };
-  const headPart = (s, o = {}) => ({ sdf: s, voxel: 0.0013, tris: P.headTris ?? 11500, dense: P.dense ?? [{ at: faceBox, tris: 7400 }, { at: earBox, tris: 1200 }], m1, m2, skin, ...o });
+  const neckBox = (x, y, z) => { const [X, Y] = loc(x, y, z); return Y <= -0.44 && Math.abs(X) < 0.3 ? 1 : 0; };
+  const headPart = (s, o = {}) => ({ sdf: s, voxel: 0.0013, tris: P.headTris ?? 8300, dense: P.dense ?? [{ at: faceBox, tris: 5400 }, { at: earBox, tris: 800 }, { at: neckBox, tris: 800 }], m1, m2, skin, ...o });
 
   // —— 手：骨节分明的文人手，指甲压平
   const W0 = J.handL, dir = v3.norm(v3.sub(W0, J.foreL)), pn = v3.norm([dir[1], -dir[0], 0]), kk = 0.06 * H, hp = (a, z, n = 0) => v3.add(v3.add(v3.add(W0, dir, a * kk), pn, n * kk), [0, 0, z * kk]);
@@ -97,7 +98,7 @@ export function elder(P) {
     for (const z of [0.3, 0.0, -0.26]) s = s.stroke([hp(0.35, z * 0.6, -0.12), hp(0.88, z, -0.1)], 0.0035, 0.0012); // 手背的筋
     return s;
   }
-  const handPart = () => ({ sdf: hand().mirrorX(), voxel: 0.0016, tris: P.handTris ?? 4600, m2: (x, y, z) => { const a = v3.dot(v3.sub([Math.abs(x), y, z], W0), dir) / kk; return 0.4 * sstep(1.55, 1.95, a) + 0.18 * Math.exp(-(((a - 0.95) / 0.12) ** 2)) + 0.16 * Math.exp(-(((a - 1.36) / 0.1) ** 2)); }, skin: { bones: ['foreL', 'foreR', 'handL', 'handR', 'thumbL1', 'thumbL2', 'thumbR1', 'thumbR2', 'indexL1', 'indexL2', 'indexR1', 'indexR2', 'fingL1', 'fingL2', 'fingR1', 'fingR2'], k: 0.6 } });
+  const handPart = () => ({ sdf: hand().mirrorX(), voxel: 0.0016, tris: P.handTris ?? 2700, m2: (x, y, z) => { const a = v3.dot(v3.sub([Math.abs(x), y, z], W0), dir) / kk; return 0.4 * sstep(1.55, 1.95, a) + 0.18 * Math.exp(-(((a - 0.95) / 0.12) ** 2)) + 0.16 * Math.exp(-(((a - 1.36) / 0.1) ** 2)); }, skin: { bones: ['foreL', 'foreR', 'handL', 'handR', 'thumbL1', 'thumbL2', 'thumbR1', 'thumbR2', 'indexL1', 'indexL2', 'indexR1', 'indexR2', 'fingL1', 'fingL2', 'fingR1', 'fingR2'], k: 0.6 } });
 
   /** 厚底官靴。m1 = 靴底（白） */
   function boots() {
@@ -135,7 +136,7 @@ export function elder(P) {
   /** 腰线一圈的真实半径，给腰带和下裳布料用 */
   const waist = (s, y, lift = 0) => Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2, p = s.hit([Math.sin(a) * 0.5, y, Math.cos(a) * 0.5], [-Math.sin(a), 0, -Math.cos(a)]) || [0, y, 0], l = Math.hypot(p[0], p[2]) || 1; return [p[0] * (1 + lift / l), y, p[2] * (1 + lift / l)]; });
   /** 补子：胸前背后各一方绣片，贴着袍面。m1 = 边框 */
-  const badge = (s, yc, half = 0.052 * H, lift = 0.0035) => { const f = (sg) => sheet((a, b) => { const x = (a - 0.5) * 2 * half * sg, y = yc - (0.5 - b) * 2 * half, p = s.hit([x, y, 0.4 * sg], [0, 0, -sg]) || [x, y, 0.05 * sg]; return v3.add(p, s.normal(p), lift); }, { nu: 14, nv: 14, thick: 0.002 }); return merge([f(1), f(-1)]); };
+  const badge = (s, yc, half = 0.052 * H, lift = 0.0035) => { const f = (sg) => sheet((a, b) => { const x = (a - 0.5) * 2 * half * sg, y = yc - (0.5 - b) * 2 * half, p = s.hit([x, y, 0.4 * sg], [0, 0, -sg]) || [x, y, 0.05 * sg]; return v3.add(p, s.normal(p), lift); }, { nu: 10, nv: 10, thick: 0.002 }); return merge([f(1), f(-1)]); };
   const badgeM1 = (yc, half = 0.052 * H) => (x, y) => (Math.max(Math.abs(x), Math.abs(y - yc)) > half * 0.8 ? 1 : 0);
   /** 交领：左衽压右衽，两条镶边沿领口贴着袍面走。sg=1 是在外面的那条（从他左肩斜到右腰）。返回曲面函数 (u 沿长 0..1, v 横 0..1) */
   const lapel = (s, sg, lift, w = 1) => {
@@ -145,7 +146,7 @@ export function elder(P) {
     const pick = (C, u) => { const f = clamp(u) * (C.length - 1), i = Math.min(C.length - 2, Math.floor(f)); return v3.mix(C[i], C[i + 1], f - i); };
     return (u, v) => { const a = pick(A, u), b = pick(Bb, u), t = 0.5 + (v - 0.5) * w, p = v3.mix(a, b, t), f = sstep(0.12, 0.32, u); return [p[0], p[1], p[2] + f * 0.0035 * Math.sin(Math.PI * clamp(v))]; };
   };
-  return { H, J, lapel, badge, badgeM1, robe, neckRing, waist, yN, yB, yS, u, cy, cz, h, r3, loc, er, E, M, F, No, seamY, head, headPart, eyes, mouth, handPart, W0, dir, pn, kk, hp, boots, beardChain, meta: { eyeR: er, headH: u, cy, cz, heads } };
+  return { H, J, lapel, badge, badgeM1, robe, neckRing, waist, yN, yB, yS, u, cy, cz, h, r3, loc, neckBox, er, E, M, F, No, seamY, head, headPart, eyes, mouth, handPart, W0, dir, pn, kk, hp, boots, beardChain, meta: { eyeR: er, headH: u, cy, cz, heads } };
 }
 /** 乌纱帽（无翅）。返回 { hat, pipe 金线, jade 帽正, wing 翅根, pivot } */
 export function wusha(e) {

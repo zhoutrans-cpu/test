@@ -48,7 +48,7 @@ vec3 lhP(vec3 r, vec3 d, vec3 f, float L, float s, float id, float k, float fl){
       p=lhP(r,d,f,L,s,id,k,fl); vec3 p2=lhP(r,d,f,L,min(s+.04,1.),id,k,fl), p1=lhP(r,d,f,L,max(s-.04,0.),id,k,fl); vec3 T=normalize(p2-p1+1e-6), vv=normalize(cameraPosition-p); vec3 S=cross(T,vv); S/=max(length(S),.25);
       float ww=vBake.y*sc*uLh.z*pow(max(1.-s,0.),.55)*(.35+.65*smoothstep(0.,.22,s)); p+=S*uv.x*ww; n=vv;`,
       decl: 'uniform vec3 uIce, uDeep; uniform vec4 uLh; uniform float uGlow;',
-      fs: `float x=abs(vUv.x), s=vUv.y; float st=vnoise2(vec2(vUv.x*3.2+vBake.w*30.,s*2.4-uTime*.9+vBake.w*9.)); float e=1.-smoothstep(.25+.5*st,1.,x); a=e*smoothstep(0.,.08,s)*pow(max(1.-s,0.),.7)*(.35+.75*st)*mix(1.,.16,smoothstep(.14,.3,vBake.y));
+      fs: `float x=abs(vUv.x), s=vUv.y; float st=vnoise2(vec2(vUv.x*3.2+vBake.w*30.,s*2.4-uTime*.9+vBake.w*9.)); float e=1.-smoothstep(.25+.5*st,1.,x); a=e*smoothstep(0.,.08,s)*pow(max(1.-s,0.),.7)*(.35+.75*st)*mix(1.,.08,smoothstep(.14,.3,vBake.y));
       float hot=pow(max(1.-x,0.),2.)*(1.-s*.7)*(.5+.8*st); col=mix(uDeep,uIce,clamp(.25+hot*1.1,0.,1.))*(.55+hot*uLh.w)*(.25+.9*uGlow);` });
     const x = this.mesh = new THREE.Mesh(g, m); x.frustumCulled = false; x.matrixAutoUpdate = false; x.matrixWorldAutoUpdate = false; x.castShadow = false; x.renderOrder = order; x.name = name; this.reset(); actor.track(m); actor.root.add(x);
     this.flow = new THREE.Vector3();

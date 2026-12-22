@@ -327,7 +327,7 @@ export const POSES = {
     legL: { p: [0.2, -0.02, 0.92], pole: [0.8, 1, 0], foot: [40, 0], air: 1 }, legR: { p: [0.12, 0, 0.5], pole: [0.3, 1, 0.1], foot: [0, 16] }, tail: { lift: -60, curl: 30, side: 60 },
   },
   curlUp: { // 蜷成一团侧睡：膝顶胸口，两手拢在颌下，头埋下来（尾巴另用 tailNose 盖鼻子）
-    hips: [0, -0.86, 0], lean: [0, 0, 82], spine: [58, 0, -6], head: [22, 0, 6],
+    hips: [0, -0.86, 0], lean: [0, 0, 82], spine: [88, 0, -6], head: [26, 0, 6],
     armL: { p: [-0.12, -0.2, 0.44], pole: [-0.1, -1, 0.1], fingers: [-0.4, 0.8, 0.1], palm: [-0.4, 0, -1], hand: 'relax' }, armR: { p: [-0.1, -0.14, 0.46], pole: [-0.1, -1, 0.1], fingers: [-0.4, 0.8, 0.1], palm: [-0.4, 0, -1], hand: 'relax' },
     legL: { p: [-0.42, 0.06, 0.34], pole: [0.6, 0.1, 1], foot: [40, 0], air: 1 }, legR: { p: [0.3, -0.02, 0.42], pole: [-0.6, 0.1, 1], foot: [40, 0], air: 1 }, tail: { lift: 0, curl: 200, side: 30 },
   },

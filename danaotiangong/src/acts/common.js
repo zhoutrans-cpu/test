@@ -1,0 +1,89 @@
+// 导演公用件：连戏、复用机位、捏与挥、笑抖。各幕都从这里取，同一样东西全片只有一种做法。
+import * as THREE from 'three';
+import { V, at, clamp, lerp, smooth, win, wob } from '../lib/util.js';
+import { nieA } from '../sets/huaguo.js';
+import { huiA, HUI_A, DIAN_A } from '../sets/lingxiao.js';
+export { nieA, huiA, HUI_A, DIAN_A };
+
+export const ORANGE = 0xff7a3c;      // 灯本身的颜色（全片独占）
+export const ORANGE_LIT = 0xff9458;  // 同一盏灯照在别人身上时的灯色：稍浅，受光面才不发红
+const xyz = (p) => (Array.isArray(p) ? V(...p) : V(p.x, p.y, p.z));
+
+// ———————————————————————————————— 机位
+/** 直接用一份机位 { p, l, fov, roll } */
+export const cv = (c, m) => c.cam(m.p, m.l, m.fov, m.roll || 0);
+/** 两份机位之间 */
+export const mixCam = (a, b, k) => ({ p: xyz(a.p).lerp(xyz(b.p), k).toArray(), l: xyz(a.l).lerp(xyz(b.l), k).toArray(), fov: lerp(a.fov, b.fov, k), roll: lerp(a.roll || 0, b.roll || 0, k) });
+/** 几份机位连起来走：camSeq(c, t, [[0, 甲], [2, 乙, 'io'], [5, 丙, 'out']])；缓动写在到达的那一格 */
+export const camSeq = (c, t, ks) => { let i = 0; while (i < ks.length - 2 && t >= ks[i + 1][0]) i++; const [a, A] = ks[i], [b, B, e] = ks[Math.min(i + 1, ks.length - 1)]; cv(c, mixCam(A, B, at(t, a, b, e || 'io'))); };
+/** 主观镜头：相机在“目标 → 两指之间”的延长线上（捏A）。先摆好人和手，再调用；会藏掉自己的脸 */
+export const FACE_PARTS = ['head', 'f_head', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'browL', 'browR', 'tuft', 'lockM', 'ear', 'teethU', 'teethD', 'tongue', 'guan', 'zhu', 'guanw', 'zhuw', 'lingL', 'lingR', 'lingLw', 'lingRw'];
+export const pov = (c, w, target, gap, near = 0.19) => { w.hide(...FACE_PARTS.filter((k) => w.parts?.[k] || w.strands?.[k])); const r = V(target.x - gap.x, 0, target.z - gap.z).normalize(); cv(c, nieA(gap.clone().add(V(r.z, 0, -r.x).multiplyScalar(0.007)), target)); c.clip(near, 3000); };
+
+// ———————————————————————————————— 笑抖：灯（0-1、7-7）、星（5-6、8-8）、尾巴（1-2）用的是同一个抖法
+const G = [[0, 0.30, 0.45, 9], [0.40, 0.28, 0.65, 11], [0.76, 0.26, 0.85, 13], [1.08, 0.42, 1, 15]]; // [起, 长, 幅, 频率]：一下比一下急，最后一下最大，然后收住
+/** 笑抖的位移 -1..1，t0 起，全长 giggle.dur 秒。乘上你要的幅度，加到位置、角度或亮度上 */
+export const giggle = (t, t0) => { const x = t - t0; let v = 0; for (const [a, d, k, f] of G) { const q = (x - a) / d; if (q > 0 && q < 1) v += k * Math.sin((x - a) * f * 6.283) * Math.sin(q * Math.PI); } return v; };
+giggle.dur = 1.5;
+/** 笑抖的强弱 0..1（给亮度、光锥、表情用） */
+giggle.env = (t, t0) => { const x = t - t0; let v = 0; for (const [a, d, k] of G) { const q = (x - a) / d; if (q > 0 && q < 1) v = Math.max(v, k * Math.sin(q * Math.PI)); } return v; };
+
+// ———————————————————————————————— 连戏
+// chest 怀里的光  he 桃核在哪  eye 眼睛发光（.12 有神、看得见瞳仁；.3 灼灼；>.5 整只眼糊成一片光，只给一瞬间）  core 瞳心橘红  soot 烟灰  crack 裂纹  dust 石粉
+const S0 = { look: 'shihou' }, S1 = { look: 'dasheng' }, S2 = { look: 'dasheng', chest: 1, he: 'ear' }, S3 = { look: 'bagua', chest: 1, he: 'ear', eye: 0.12, core: 0.3, soot: 0.35 }, S4 = { ...S3, chest: 0 }, S5 = { ...S4, eye: 0.3, core: 1 }, S6 = { look: 'lu', core: 1 };
+export const WUKONG = {
+  '0-4': { ...S0, dust: 0.9 }, '1-1': S0, '1-2': S0, '1-3': S0, '2-1': S0, '2-2': S0, '2-3': S0, '3-2': S1, '3-3': S1, '3-4': S1, '4-1': S1, '4-2': S1, '4-3': { ...S1, chest: 1 }, '4-4': { ...S1, chest: 1 }, '4-5': S2,
+  '5-1': S2, '5-2': S2, '5-3': S2, '5-4': S2, '5-5': S2, '5-6': S2, '5-7': S2, '5-8': { ...S2, soot: 0.3 }, '5-9': S3, '5-10': S3, '5-11': S3,
+  '6-1': S3, '6-2': S3, '6-3': S3, '6-4': S3, '6-5': S3, '6-6': S3, '6-7': S3, '6-8': S3, '6-9': S3, '7-1': S4, '7-2': S4, '7-3': S5, '7-4': S5, '7-5': S5, '7-6': { ...S5, he: 'palmR' },
+  '8-2': { ...S5, he: false }, '8-3': { ...S5, he: false }, '8-4': S6, '8-5': S6, '8-6': S6, '8-7': S6, '8-8': S6,
+};
+/** 取悟空，并按连戏表穿好这一镜的衣服、点好眼睛与怀里的光。之后再写的 look / u / he 会盖掉它。key 区分同一镜里的两个悟空 */
+export const wk = (c, id = c.shot.id, key) => { const s = WUKONG[id] || S0, w = key === undefined ? c.actor('wukong') : c.actor('wukong', key); w.look(s.look); for (const [k, u] of [['chest', 'uChest'], ['eye', 'uEye'], ['core', 'uCore'], ['soot', 'uSoot'], ['crack', 'uCrack'], ['dust', 'uDust']]) if (s[k]) w.u(u, s[k]); if (s.he) w.he?.(s.he); return w; };
+/** 穿整套甲时露不出来的部件默认收起。要拍甲下的皮毛（特写手、尾）时用它补上 */
+export const bareHands = (w) => { for (const p of ['hand', 'nail', 'f_hand', 'tail', 'f_tail']) if (w.parts[p]) w.show(p); return w; };
+
+/** 小猴：按镜号给年龄与霜。8-6 是老猴，8-1 的年龄自己用 w.age(k) 推 */
+export const kid = (c, id = c.shot.id) => { const w = c.actor('xiaohou'); if (id === '6-4' || id === '7-6') w.u('uFrost', 0.55); if (id === '6-4' || id === '7-6' || id === '7-7') w.hide('tanzi'); if (id === '8-6') w.age(1); return w; };
+/** 太白的帽子：0 端正，1 歪到快掉。3-4 掉下来过一次，6-3 一直歪着 */
+export const taibai = (c, id = c.shot.id) => { const w = c.actor('taibai'); if (id === '4-4') w.hat?.(0.55); if (id[0] >= '6' && id[0] <= '7') w.hat?.(0.6); return w; };
+
+// ———————————————————————————————— 骑在肩上
+/** 小猴骑上悟空肩头：胯放到后颈上，朝向跟着悟空；两人的动作写完再调用。返回后颈的位置 */
+export const ride = (k, x) => { const n = k.point('neck'); x.at(n.x, n.y - 0.27, n.z).turn((k.w.yaw * 180) / Math.PI).pose('houRide').arm('LR', { p: [-0.12, 0.12, 0.72], pole: [1, -0.2, 0], fingers: [-0.5, -0.1, 0.8], palm: [0, -1, 0.1], hand: 'relax' }); return n; };
+
+// ———————————————————————————————— 捏：两根手指之间那道缝，准准地落在眼睛到太阳的连线上
+const PIN = [41, 29, 32, 40, 43, -30, 4, 12], NIP = [52, 31, 27, 62, 52, -26, 4, 12]; // 拇指食指捏着，另外三指向后张开，别挡住太阳
+export const gapOf = (w, s = 'R') => w.point('thumbTip' + s).add(w.point('indexTip' + s)).multiplyScalar(0.5);
+/** 右手举到肩前捏住远处的目标（小毛猴、小猴用；0 留缝 1 捏拢）。先摆好身体、gaze、wink 再调用；k 抬手进度。返回缝的位置，交给 pov() */
+export const nieHand = (x, target, { k = 1, nip = 0, hand = PIN, out = 0.13, fwd = 0.24, tw = 0.5 } = {}) => {
+  const sc = x.H * x.w.sc, sh = x.point('armR').clone(), d = xyz(target).sub(sh).normalize(), r = V().crossVectors(d, V(0, 1, 0)).normalize(), uu = V().crossVectors(r, d), g = sh.clone().addScaledVector(d, fwd * sc).addScaledVector(uu, 0.12 * sc).addScaledVector(r, out * sc), W = g.clone();
+  const e = Math.asin(d.y), cs = Math.cos(tw), sn = Math.sin(tw), U1 = [Math.cos(e), -Math.sin(e)], o = (p) => ({ p, space: 'world', pole: [0.5, -1, 0], fingers: [sn, cs * U1[0], cs * U1[1] + 0.12], palm: [-cs, sn * U1[0], sn * U1[1]] });
+  x.hand('R', hand.map((v, i) => lerp(v, NIP[i], nip)), k); for (let i = 0; i < 5; i++) { x.arm('R', o(W), 1); W.add(g).sub(gapOf(x)); } x.arm('R', o(W), k); return g;
+};
+/** 悟空的捏：两指准准搭在 eye → target 的视线上（reach 离眼多远，米） */
+export const nip = (w, eye, target, { side = 'R', k = 1, reach = 0.6 } = {}) => {
+  const e = xyz(eye), m0 = e.clone().add(xyz(target).sub(e).setLength(reach)).add(V(0.007, 0.024, 0)), W = m0.clone(), o = { space: 'world', pole: [0.9, -0.8, 0], fingers: [-0.3, 0.72, 0.62], palm: [-0.6, -0.25, 0.75] };
+  w.hand(side, 'pinch2', k); for (let i = 0; i < 4; i++) { w.arm(side, { p: W, ...o }, 1); const f = (n) => { const a = w.point(n + side + '2').clone(); return a.add(a.clone().sub(w.point(n + side + '1')).multiplyScalar(0.75)); }; W.add(m0).sub(f('thumb').add(f('index')).multiplyScalar(0.5)); }
+  return w.arm(side, { p: W, ...o }, k);
+};
+
+// ———————————————————————————————— 挥：镜 6-1 与镜 8-7 是同一个姿势、同一条弧线
+/**
+ * 左手拢嘴，右手高举挥动。cup 拢嘴进度，up 举手进度，a 挥到哪儿（-1 向外，0 正中，1 向里）。
+ * 6-1 停住的位置就是 WAVE_STOP；8-7 停在同一处顿一下，再挥完。
+ */
+export const WAVE_STOP = 0.35;
+export const wave = (w, { cup = 1, up = 1, a = 0 } = {}) => {
+  if (cup > 0) w.arm('L', { space: 'head', p: [0.78, -0.98, 1.02], pole: [1, -0.65, 0.1], fingers: [-0.18, 0.9, 0.22], palm: [-0.88, 0.06, -0.42], hand: 'palm' }, cup);
+  if (up > 0) { const s = a * 0.30; w.arm('R', { p: [0.40 - s, 0.86 - 0.05 * Math.abs(a), 0.18], pole: [1, -0.1, 0], fingers: [-a * 0.42, 1, 0.08], palm: [0, 0.08, 1], hand: 'wave' }, up); }
+  return w;
+};
+
+// ———————————————————————————————— 小零件
+/** 活着：站定的人也在呼吸、换重心。amp 1 平常，0.3 屏住 */
+export const idle = (w, t, amp = 1, seed = 0) => w.hips([0.012 * amp * wob(t * 0.45, seed), 0, 0.006 * amp * wob(t * 0.38, seed + 3)]).head({ yaw: 1.6 * amp * wob(t * 0.5, seed + 5), pitch: 1.1 * amp * wob(t * 0.42, seed + 8), roll: 1.2 * amp * wob(t * 0.36, seed + 11) });
+/** 眨一下眼，在 t0；返回 0..1，喂给 expr({ blink }) */
+export const blink = (t, t0, d = 0.16) => win(t, t0, t0 + d, d * 0.4);
+/** 把世界点投到画面上：返回 { x, y }（-1..1）与 z（>1 在镜头后面）。检查“这东西在不在画面里”用 */
+export const onScreen = (c, p) => { const q = xyz(p).project(c.film.stage.camera); return { x: q.x, y: q.y, z: q.z }; };
+export { V, at, clamp, lerp, smooth, win, THREE };
