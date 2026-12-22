@@ -146,7 +146,7 @@ export default {
     const dir = V(0.94, 0.26, -0.2).normalize(), off = dir.clone().multiplyScalar(-[60, 46, 32][i] * go), cam = [{ p: [-0.62, -1.42, 4.3], l: [-0.12, -1.08, 0], fov: 41 }, { p: [-0.5, -0.92, 3.7], l: [-0.38, -0.60, 0], fov: 35.5 }, { p: [-0.30, -2.62, 3.5], l: [-0.26, -2.52, 0], fov: 32 }][i], cp = P3(cam.p).add(off);
     s.set({ dash: Math.max(spd, 0.8 * leave) * [1, 0.7, 0.4][i], dashDir: dir, dashAt: cp }, c); c.cam(cp, P3(cam.l).add(off), cam.fov + 10 * spd); c.clip(0.05, 4000); c.post({ mblur: 0.5, radial: 0.06 * spd });
     // —— 他：从左边冲进画面，刹过一点再退回来
-    const stand = [[-0.70, -1.22, -0.05], [-1.02, -1.42, -0.06], [-0.84, 0, -0.08]][i], rel = kf(q, [[0, -1.9], [0.62, 0.16, 'out'], [1, 0, 'io']]), GY = i === 2 ? G.y + gy(z, stand[0] + 0.05, stand[2]) : 0;
+    const stand = [[-0.70, -1.22, -0.05], [-1.02, -1.42, -0.06], [-0.84, 0, -0.08]][i], rel = kf(q, [[0, -1.9], [0.62, 0.16, 'out'], [1, 0, 'io']]), GY = i === 2 ? G.y + gy(z, stand[0] + 0.02, stand[2]) - 0.02 : 0;
     const P = P3(stand).add(off).addScaledVector(dir, rel - 0.10 * wind + 7 * leave).add(V(0, 0.7 * leave, -1.6 * leave)); if (i === 2) P.y = GY + off.y + 0.55 * (1 - at(q, 0.55, 1)) + 0.42 * away * away; P.x -= 2.5 * away; P.z -= 3.4 * away; if (i < 2) P.y += 0.025 * Math.sin(t * 2.1);
     const w = wu(c).at(P).face([P.x + 1, 0, P.z + [0.62, 0.75, 0.45][i]]).pose('stand'); if (i < 2) w.pose('float', [0.6, 0.45][i]); w.pose('fly', fw); w.lean([38 * fw - 16 * win(q, 0.55, 1.0, 0.3), 0, 0]); w.mood('平静').mood('心疼', [0.35, 0.5, 0.45][i] * at(x, 0.1, 0.5)).expr({ browIn: 0.6, brow: 0.35, squint: 0, wide: 0.25 }, 0.8);
     const lamp = { i, at: Z, lit: 1, cone: [1.5, 1.5, 2.1][i], gain: [1.9, 1.6, 1.05][i] };
