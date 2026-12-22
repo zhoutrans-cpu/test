@@ -1,0 +1,89 @@
+// 仙官。两样东西：fx('xianguan') 一次画出满殿站班的（目视前方 / 齐刷刷抬头看天花板 / 被风刮）；actor('xianguan') 是能演戏的单人（端茶拦客、赴宴夹空气）。
+import { defineActor, defineFx } from '../engine/registry.js';
+import { decodeMesh } from '../lib/meshbin.js';
+import { mesh } from '../engine/mat.js';
+import { Crowd } from '../engine/crowd.js';
+import { hash } from '../lib/util.js';
+import bytes from '../assets/mesh/xianguan.bin';
+import lo from '../assets/mesh/xianguan_lo.bin';
+import { strandBake, K, Actor, sleeve, skirt, clothBake, wearHat, wing, handItem, elderMoves, carry, THREE } from './_elder.js';
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, V3 = (c) => ({ value: new THREE.Color(c) });
+/** 三种袍色：月白、浅青、淡金 */
+const ROBES = { yuebai: [0xc3ced6, 0x2f4a66], qing: [0x9fc4bc, 0x23504e], jin: [0xdcc48e, 0x6a4a22] }, NAMES = Object.keys(ROBES);
+
+// ————————————————————————————— 满殿站班
+defineFx('xianguan', (stage) => {
+  const d = decodeMesh(lo), H = 1.82, wind = { value: new THREE.Vector4() };
+  // 风：先算出世界风向在每个人自己坐标里的方向，再按柔软度把袖子、下摆、帽翅掀过去；高频抖动让布活起来
+  const blow = (amp, lift) => ({ uniforms: { uGust: wind }, vdecl: 'uniform vec4 uGust;', vert: `{ float fl=bk.w; vec3 wl=uGust.xyz*mat3(instanceMatrix); float g=length(wl); if(fl>.01&&g>.001){ float ph=id*40.+uTime*17.; float a=g*fl*(.82+.18*sin(ph+p.y*9.+p.x*14.)); p+=normalize(wl)*a*${amp.toFixed(3)}; p.y+=a*fl*${lift.toFixed(3)}*(1.+.25*sin(ph*1.3+p.x*20.+p.z*17.)); } }` });
+  const robe = { color: 0xffffff, roughness: 0.68, side: THREE.DoubleSide, sheen: 0.6, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xdfe8f0), rim: 0.8, ...blow(0.34, 0.3), surf: `
+    vec3 tr=mix(vec3(.028,.069,.133),vec3(.145,.069,.016),step(1.25,s.col.r/max(s.col.b,.01))); tr=mix(tr,vec3(.017,.08,.076),step(1.2,s.col.g/max(s.col.r,.01)));
+    float e=smoothstep(.45,.55,bk.z), ff=step(.03,p.z); vec2 bq=abs(p.xy-vec2(0.,${(H * 0.7).toFixed(3)})); 
+    vec2 q=vec2(atan(p.x,p.z+1e-5)*2.2,p.y*7.); float pa=yunwen(q)*lod(28.); s.col*=.86+.2*pa; s.col*=mix(vec3(.45,.44,.52),vec3(1.),smoothstep(.2,.62,bk.y))*mix(.62,1.,bk.x);
+    float hm=huiwen(vec2(q.x*4.,p.y*20.))*lod(140.); s.col=mix(s.col,tr,e); s.col=mix(s.col,vec3(.62,.36,.08),e*hm*.8); s.metal=e*hm*.7; s.rough=mix(s.rough,.4,pa*.3+e*hm*.5); s.sss=s.col*.12;` };
+  const un = 's.col/=max(vCrowd,vec3(.02));'; // 袍色只染袍子
+  const skin = { color: 0xeabf9e, roughness: 0.55, sss: 0x7a2412, rim: 0.8, surf: `${un} s.col*=.92+.12*vnoise(p*60.); s.col=mix(s.col,vec3(.62,.18,.12),bk.w*.6); s.col=mix(s.col,vec3(.018,.016,.02),smoothstep(.4,.6,bk.z)); s.col*=mix(vec3(.62,.45,.42),vec3(1.),smoothstep(.15,.5,bk.y)); s.rough=.5;` };
+  const dark = { color: 0x17161d, roughness: 0.6, rim: 1, ...blow(0.2, 0.35), surf: `${un} s.col=mix(s.col,vec3(.72,.68,.58),smoothstep(.4,.6,bk.z)); s.col*=.85+.3*vnoise(p*vec3(200.,20.,200.));` };
+  const eye = { color: 0x0c0706, roughness: 0.1, rim: 0.3, surf: 'float r=length(uv); s.col=mix(vec3(.006),vec3(.07,.035,.018),smoothstep(.24,.32,r)); s.col=mix(s.col,vec3(.62,.57,.5),smoothstep(.5,.56,r)); float g=1.-smoothstep(.1,.15,length(uv-vec2(-.2,.24))); s.emit+=vec3(.7)*g*(.2+uKeyCol*.1);' };
+  const belt = { color: 0x8e2014, roughness: 0.5, surf: `${un} float a=atan(p.x,p.z)*12./6.28318; vec2 c=vec2(fract(a+.5)-.5,0.); float k=1.-smoothstep(.3,.34,abs(c.x)); s.col=mix(s.col,vec3(.72,.46,.13),k); s.metal=k*.8; s.rough=.35;` };
+  const tab = { color: 0xe6d6b0, roughness: 0.42, sss: 0x4a3418, surf: `${un} s.col*=.86+.2*vnoise(p*vec3(90.,9.,90.));` }, lids = { color: 0xe4b896, roughness: 0.55, sss: 0x7a2412, surf: un };
+  const still = (w) => w.pose({ hips: [0, 0, 0], lean: [0, 0, 0], spine: [0, 0, 0], head: [2, 0, 0] }).expr({ blink: false });
+  const crowd = new Crowd(stage, { joints: d.joints, geos: d.geos, mats: { robe, skin, dark, eyeL: eye, eyeR: eye, belt, tab, lids }, height: H, headH: d.meta.headH, max: 64, clips: {
+    fwd: { dur: 4, frames: 2, pose: still }, up: { dur: 1, frames: 20, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ lean: [-2.5 * k, 0, 0], spine: [-5 * k, 0, 0], head: [2 - 40 * k, 0, 0] }); } },
+    nod: { dur: 1, frames: 14, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ spine: [5 * k, 0, 0], head: [2 + 24 * k, 0, 0] }); } } } });
+  const yawOf = (q) => (q.yaw !== undefined ? q.yaw : ((q.ry ?? 0) * 180) / Math.PI), P = (p) => (p.isVector3 ? [p.x, p.y, p.z] : p);
+  return { root: crowd.root, crowd,
+    reset() { crowd.reset(); wind.value.set(0, 0, 0, 0); }, commit() { crowd.commit(); },
+    /**
+     * places:[{ p|pos, ry 弧度|yaw 角度, robe 0..2 }]（可直接传 lingxiao 的 anchors.officials；list 同义），或 rows:{ n 每列人数, cols 每侧几列, x 过道半宽, dx 列距, dz 行距, z0 }。
+     * look 0..1 目视前方→一起抬头看天花板，stagger 个人快慢差；wind 0..1 被马群掀起；windDir 世界风向；bow 0..1 低头；sway 一人一点点的站姿差
+     */
+    set({ places, list, rows, look = 0, up, wind: g = 0, windDir = [1, 0, 0], stagger = 0.16, bow = 0, sway = 1 } = {}) {
+      let L = places || list; if (!L) { const r = { n: 8, cols: 2, x: 3.2, dx: 1.12, dz: 1.5, z0: -5, ...rows }; L = []; for (const s of [-1, 1]) for (let c = 0; c < r.cols; c++) for (let i = 0; i < r.n; i++) L.push({ p: [s * (r.x + c * r.dx), 0, r.z0 + i * r.dz], yaw: -s * 90 }); }
+      const k = up !== undefined ? clamp(up / 0.62) : clamp(look), v = new THREE.Vector3(...windDir).normalize().multiplyScalar(clamp(g, 0, 1.5)); wind.value.set(v.x, v.y, v.z, 0);
+      crowd.count = 0; L.slice(0, 64).forEach((q, i) => { const r = (n) => hash(i * 1.37 + n * 71.3 + 0.21), h = k * (1 + stagger) - r(1) * stagger, c = q.robe ?? i % 3; crowd.place(i, { pos: P(q.p || q.pos), yaw: yawOf(q) + (r(2) - 0.5) * 2.5 * sway, scale: q.scale ?? 0.985 + 0.03 * r(3), clip: bow > 0 ? 'nod' : 'up', phase: bow > 0 ? clamp(bow * (1 + stagger) - r(1) * stagger) : clamp(h), rate: 0, tint: ROBES[NAMES[c]][0] }); });
+      return this;
+    } };
+});
+
+// ————————————————————————————— 单人
+defineActor('xianguan', (stage) => {
+  const d = decodeMesh(bytes), J = d.joints, H = 1.82, mt = d.meta, { hat, hatjade, hattrim, ...geos } = d.geos;
+  const skin = K.skinMat({ color: 0xeec4a2, lip: 0xc06050, hair: 0x17151a, age: 0.2 }), lid = K.lidMat({ color: 0xeec2a0, line: 0x2a1814, sss: 0x8a2c18 }), eye = K.eyeMat({ iris: 0x3a2618, r: 0.52, pupil: 0.28, sclera: 0xefe6da }), ink = K.hairMat({ color: 0x1a171c, tip: 0x34303a, gloss: 0.5, streak: 24, bake: true });
+  const mk = ([c, t]) => { const o = { color: c, trim: t, lining: 0xefe6d2, gold: 0xd9a441, pat: K.PAT.yun, freq: 8, gilt: 0.2, silk: 0.75, hemFreq: 21, hemGold: 0.8, sss: 0x1c2630 }; return [K.clothMat(o), K.clothMat({ ...o, rest: true, uv: true }), K.clothMat({ color: t, trim: t, gold: 0xd9a441, hemFreq: 9, hemGold: 0.7, pat: K.PAT.tuan, freq: 1, gilt: 0.95, silk: 0.8, uv: true })]; }, sets = Object.fromEntries(NAMES.map((n) => [n, mk(ROBES[n])])), [robe, robeC, badge] = sets.yuebai;
+  const red = K.clothMat({ color: 0xb02a1c, trim: 0xd9a441, silk: 0.8, pat: K.PAT.hui, freq: 26, gilt: 0.5 }), black = K.clothMat({ color: 0x1b1a22, trim: 0x15141b, silk: 0.55, pat: K.PAT.gui, freq: 70, gilt: 0 }), blackS = K.clothMat({ color: 0x1b1a22, hemGold: 0, silk: 0.6, pat: K.PAT.gui, freq: 60, gilt: 0, rest: true }), gold = K.metalMat({ color: 0xd9a441, rough: 0.3 }), linen = K.clothMat({ color: 0xefe6d2, silk: 0.2 });
+  const wd = (u) => (u < 0.1 ? 0.005 : 0.007 + 0.009 * u), cloths = { skirt: skirt(J, H, mt.waist, { mat: robeC }), sleeveL: sleeve(J, H, 'L', { mat: robeC, wide: 0.26 }), sleeveR: sleeve(J, H, 'R', { mat: robeC, wide: 0.26 }) };
+  const w = new Actor(stage, { ...d, geos, name: 'xianguan', height: H, headH: mt.headH, seed: 31, cloths, strands: { wingL: wing(J, 1, mt.wing, 0.34, { width: wd, mat: blackS }), wingR: wing(J, -1, mt.wing, 0.34, { width: wd, mat: blackS }) },
+    mats: { default: skin, head: skin, hands: skin, eyeL: eye, eyeR: eye, lidUL: lid, lidUR: lid, lidDL: lid, lidDR: lid, teethU: K.mouthMat(0xe6d8bc), teethD: K.mouthMat(0xe6d8bc), tongue: K.mouthMat(), stache: ink, goat: ink, brows: ink, hair: ink, robe, badge, inner: linen, belt: red, plaque: K.metalMat({ color: 0xd9a441, inlay: 0xd9a441, inlayRough: 0.3 }), boots: K.clothMat({ color: 0x1b1a22, trim: 0xe8e2d2, hemGold: 0, silk: 0.3 }) },
+    face: { lidClose: 42, lidCloseD: 14, jaw: 18, brow: 14 }, body: { hips: 0.08, spine: 0.076, chest: 0.073, leg: 0.034, shin: 0.03 }, looks: Object.fromEntries(NAMES.map((n) => [n, { }])),
+    moods: { 客气: { smile: 0.45, squint: 0.3, brow: 0.3 }, 目不斜视: { lid: 0.12, brow: -0.05 }, 品味: { smile: 0.25, lid: 0.45, brow: 0.45, squint: 0.2 }, 吃惊: { brow: 0.9, wide: 0.8, open: 0.4, blink: false }, 茫然: { brow: 0.6, browIn: 0.6, open: 0.1, smile: -0.15 } } });
+  clothBake(w.cloths.skirt, (u, v) => [v > 0.93 ? 1 : 0, 0]); for (const s of 'LR') clothBake(w.cloths['sleeve' + s], (u, v) => [v > 0.9 ? 1 : 0, 0]); for (const n in w.strands) strandBake(w.strands[n]);
+  const setHat = wearHat(w, [[hat, black], [hatjade, K.jadeMat({ color: 0xd6e4d2 })], [hattrim, gold]], mt.hatPivot, ['wingL', 'wingR']);
+  // —— 道具：笏板、茶盏（带托、带热气的茶面）、筷子
+  const lathe = (p, n = 32) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n), tg = new THREE.BoxGeometry(0.056, 0.4, 0.009, 6, 1, 1), tp = tg.attributes.position; for (let i = 0; i < tp.count; i++) { const x = tp.getX(i) / 0.028, y = tp.getY(i); tp.setZ(i, tp.getZ(i) - 0.006 * x * x); tp.setX(i, tp.getX(i) * (y > 0 ? 0.86 : 1)); if (y > 0) tp.setY(i, y - 0.008 * x * x); } tg.computeVertexNormals();
+  const ivory = K.hairMat({ color: 0xe6d6b0, tip: 0xf0e4c4, gloss: 0.3, streak: 10 }); const hu = new THREE.Group(); hu.add(mesh(tg, ivory)); hu.userData.len = 0.4; w.addProp('hu', hu);
+  const cup = new THREE.Group(), por = K.jadeMat({ color: 0xe9eee6, bake: false }), tea = K.jadeMat({ color: 0x9a6a2a, bake: false }); cup.add(mesh(lathe([[0, 0.006], [0.024, 0.006], [0.028, 0], [0.032, 0.001], [0.058, 0.01], [0.062, 0.014], [0.058, 0.0145], [0.03, 0.008], [0, 0.008]]), por), mesh(lathe([[0, 0.009], [0.017, 0.009], [0.018, 0.014], [0.03, 0.024], [0.038, 0.042], [0.042, 0.06], [0.0405, 0.0605], [0.036, 0.043], [0.028, 0.027], [0, 0.022]]), por), mesh(new THREE.CircleGeometry(0.038, 32).rotateX(-Math.PI / 2).translate(0, 0.05, 0), tea)); w.addProp('tea', cup);
+  const ch = new THREE.Group(), cm = K.metalMat({ color: 0x3a1c12, trim: 0x3a1c12, inlay: 0x3a1c12, rough: 0.4, bake: false }), st = [0, 1].map((i) => { const m = mesh(new THREE.CylinderGeometry(0.0034, 0.0018, 0.25, 8).translate(0, -0.055, 0), cm), g = new THREE.Group(); g.add(m); g.position.x = i ? 0.006 : -0.006; ch.add(g); return g; }); const chop = handItem(w, ch, 'R', { a: 1.3, z: 0.42, n: 0.55, y: [-0.72, -0.12, -0.55], x: [0, 1, 0] });
+  const base = elderMoves(w); carry(w); const straight = (k = 1) => w.pose({ hips: [0, 0, 0], lean: [0, 0, 0], spine: [2, 0, 0], head: [0, 0, 0], legL: { p: [-0.01, 0, 0.0], foot: [0, 10] }, legR: { p: [-0.01, 0, 0.0], foot: [0, 10] } }, k);
+  /** 换袍色：'yuebai' 月白 | 'qing' 浅青 | 'jin' 淡金 */
+  w.robe = (n) => { const q = sets[n]; if (!q) throw new Error('仙官没有这种袍色：' + n); w.parts.robe.material = q[0]; w.parts.badge.material = q[2]; for (const c of ['skirt', 'sleeveL', 'sleeveR']) w.cloths[c].mesh.material = q[1]; return w; };
+  const look0 = w.look; w.look = function (n, ...a) { return typeof n === 'string' && sets[n] ? w.robe(n) : look0.call(w, n, ...a); };
+  w.hat = (k, o = {}) => { setHat(7 * Math.abs(k) + (o.pitch || 0), 10 * k + (o.yaw || 0), -19 * k, 0.004 * Math.abs(k) + (o.up || 0), 0.012 * k); return w; };
+  /** 捧笏肃立 */
+  w.attend = (k = 1) => { straight(k); return w.arm('R', { p: [0.035, -0.02, 0.5], space: 'mid', pole: [1, -1, -0.1], fingers: [-0.45, 0.55, 0.6], palm: [-0.8, 0, -0.4], hand: 'fist' }, k).arm('L', { p: [0.03, -0.05, 0.52], space: 'mid', pole: [1, -1, -0.1], fingers: [-0.5, 0.55, 0.55], palm: [-0.8, 0, -0.5], hand: 'fist' }, k).hold('hu', 'R', { aim: [0, 0.97, 0.22], grip: 0.16 }); };
+  /** 抬头看天花板 k */
+  w.gaze = (k = 1) => w.pose({ lean: [-2.5 * k, 0, 0], spine: [-5 * k, 0, 0], head: [-36 * k, 0, 0] });
+  /** 端茶拦客：左手托盏，右手礼貌地向前一拦。k 拦的手伸出多少 */
+  w.offerTea = (k = 1) => { straight(1); w.pose({ lean: [5 * k, 10 * k, 0], spine: [5 * k, 0, 0], head: [2, -8 * k, 5 * k] }); w.arm('L', { p: [0.14, -0.14, 0.56], space: 'mid', pole: [1, -1, 0], fingers: [-0.35, 0.05, 0.95], palm: [0, 1, 0], hand: 'palm' }); w.arm('R', { p: [0.16, -0.5, 0.3], pole: [1, -0.7, 0], hand: 'relax' }).arm('R', { p: [0.1, 0.02, 0.86], pole: [1, -0.8, 0], fingers: [0.05, 0.92, 0.3], palm: [-0.05, -0.25, 1], hand: 'flat' }, k); return w.holdTea(); };
+  /** 茶盏放在左掌上 */
+  w.holdTea = () => w.carry('tea', { hand: 'L', up: 0.012 });
+  /** 坐席 k；座面高 0.45 米左右 */
+  w.sit = (k = 1) => w.pose({ hips: [0, -0.5, -0.05], lean: [3, 0, 0], spine: [4, 0, 0], head: [2, 0, 0], legL: { p: [0.03, 0, 0.42], pole: [0.25, 0.3, 1], foot: [0, 10] }, legR: { p: [0.03, 0, 0.42], pole: [0.25, 0.3, 1], foot: [0, 10] } }, k).arm('L', { p: [0.02, -0.42, 0.42], pole: [1, -0.4, -0.2], fingers: [-0.4, -0.15, 0.9], palm: [0, -1, 0], hand: 'relax' }, k);
+  /** 夹空气吃：u 一轮 0..1（伸筷→夹→送到嘴边→抿进去→体面地嚼）。返回 w，表情也给了，可再叠 */
+  w.eatAir = (u, k = 1) => { u = ((u % 1) + 1) % 1; const go = smooth(u / 0.18) * (1 - smooth((u - 0.24) / 0.2)), up = smooth((u - 0.24) / 0.2) * (1 - smooth((u - 0.58) / 0.14)), nip = smooth((u - 0.12) / 0.08) * (1 - smooth((u - 0.52) / 0.05)), bite = smooth((u - 0.4) / 0.07) * (1 - smooth((u - 0.5) / 0.05)), chew = u > 0.56 ? Math.max(0, Math.sin((u - 0.56) * 60)) * (1 - smooth((u - 0.9) / 0.08)) : 0;
+    const R = { pole: [1, -0.6, 0], hand: 'pinch' }; w.arm('R', { p: [0.1, -0.24, 0.46], space: 'mid', fingers: [-0.45, -0.1, 0.85], palm: [-0.55, -0.75, 0], ...R }, k).arm('R', { p: [0.08, -0.2, 0.74], space: 'mid', fingers: [-0.3, -0.25, 0.9], palm: [-0.5, -0.8, 0], ...R }, go * k).arm('R', { p: [0.5, -0.36, 0.78], space: 'head', fingers: [-0.85, 0.3, -0.2], palm: [-0.2, -0.45, -0.85], ...R }, up * k);
+    w.pose({ spine: [4 + 5 * go - 2 * up, 0, 0], head: [2 + 10 * go - 3 * up, -6 * go, 0] }, k); const a = 7 * (1 - nip) + 1.5; st[0].rotation.z = -a * Math.PI / 360; st[1].rotation.z = a * Math.PI / 360; chop.visible = true; return w.mood('品味', k).expr({ open: Math.max(0.5 * bite, 0.12 * chew), pucker: 0.25 * chew }); };
+  const r0 = w.reset; w.reset = function () { r0.call(w); w.hat(0); w.robe('yuebai'); w.hatGroup.visible = true; for (const g of w.items) g.visible = false; return w; };
+  w.reset(); return w;
+});

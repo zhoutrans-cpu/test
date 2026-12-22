@@ -3,8 +3,10 @@ import { Q, setTier } from './globals.js';
 
 /** 建渲染器并判断画质档。返回 null 表示没有 WebGL2。 */
 export function createRenderer(canvas, tier) {
-  let r;
-  try { r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.__TOOL }); } catch { return null; }
+  const keep = window.__KEEP; let r = keep?.r; // 截图服务在同一个页面里反复装载新代码：沿用渲染器，编译好的着色器就不用重编
+  if (r) { r.setRenderTarget(null); r.resetState(); r.info.reset(); }
+  else try { r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.__TOOL }); } catch { return null; }
+  if (keep) keep.r = r;
   const gl = r.getContext();
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
   if (!tier) {

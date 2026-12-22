@@ -1,0 +1,21 @@
+// 女娲手里的石子：灰扑扑的卵石。gem 让五色矿纹显形，lit 让石心点着（col 默认橘红，就是悟空那块；补天时用星白）
+import * as THREE from 'three';
+import { defineFx } from '../../engine/registry.js';
+import { mat, fx, mesh } from '../../engine/mat.js';
+import { V, fbm3, noise3, clamp } from '../../lib/util.js';
+import { bakeCurv, geoOf } from './nature/core.js';
+
+export function pebbleGeo(det = 40, seed = 3, amp = 0.16) { const g = new THREE.IcosahedronGeometry(1, det), P = g.attributes.position, m = new Map(), pos = [], idx = []; for (let i = 0; i < P.count; i++) { const k = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => v.toFixed(4)).join(); let j = m.get(k); if (j === undefined) { j = pos.length / 3; m.set(k, j); const x = P.getX(i), y = P.getY(i), z = P.getZ(i), r = 1 + (fbm3(x * 1.3 + seed, y * 1.3, z * 1.3, 4) - 0.5) * amp * 3.2 + (noise3(x * 5 + seed, y * 5, z * 5) - 0.5) * 0.035 - 0.09 * clamp(noise3(x * 2.4 + 9, y * 2.4 + seed, z * 2.4) * 3 - 2); pos.push(x * r * 1.12, y * r * 0.9, z * r * 0.96); } idx.push(j); } return bakeCurv(geoOf(pos, idx), 2.2, 1); }
+const C5 = 'vec3 wu(float k){ k=fract(k)*5.; return k<1.?vec3(.06,.30,.62):k<2.?vec3(.07,.44,.27):k<3.?vec3(.62,.07,.035):k<4.?vec3(.72,.42,.09):vec3(.80,.76,.64); }';
+/** c.fx('shitou', { pos, r 半径(米), rot:[x,y,z], gem 0..1, lit 0..1, col 石心光色, glow 光晕大小(倍半径), dust 0..1 灰, star 0..1 十字芒 }) */
+defineFx('shitou', () => {
+  const root = new THREE.Group(), m = mat({ color: 0x77736c, roughness: 0.9, bake: true, uniforms: { uGem: { value: 0 }, uLit: { value: 0 }, uLc: { value: new THREE.Color(1, 0.195, 0.045) }, uDst: { value: 1 }, uEye: { value: V(0, 0, 1) } }, decl: `uniform float uGem,uLit,uDst; uniform vec3 uLc,uEye; ${C5}`,
+    surf: `float a=fbm3(p*2.4), b=vnoise(p*9.), g=vnoise(p*34.)*.6+vnoise(p*71.)*.4, cv=smoothstep(.25,.75,bk.y); vec3 c=mix(vec3(.075,.073,.070),vec3(.24,.23,.215),a*.65+g*.35)*mix(.45,1.25,cv); c=mix(c,vec3(.34,.33,.31)*(.8+.4*g),uDst*.35*smoothstep(-.2,.9,n.y)); 
+      vec3 w=p*1.15+(vec3(vnoise(p*1.9),vnoise(p*1.9+8.),vnoise(p*1.9+17.))-.5)*1.5; vec3 cw=worley(w*1.5); float e=cw.y-cw.x; float bd=sin((cw.x*6.+a*3.)*6.2831)*.5+.5; vec3 gm=wu(cw.z*1.37+.1)*mix(.35,1.15,bd)*(.7+.6*g); float sm=1.-smoothstep(.015,.05,e); gm=mix(gm,vec3(.95,.62,.20),sm); float gk=uGem*smoothstep(0.,.35,uGem*1.4-cw.x*.5); s.col=mix(c,gm,gk); s.rough=mix(.92,.34,gk*(1.-sm)); s.metal=sm*gk*.8; s.h=((a*.05+b*.018)+g*.006-sm*gk*.012)*length(vec3(dFdx(wp)))/max(length(dFdx(p)),1e-6);
+      float hr=exp(-dot(p-uEye*.55,p-uEye*.55)*2.6); float vein=smoothstep(.09,.0,e)*.9+.10+.25*bd; s.emit+=uLc*uLit*(hr*vein*3.4+.05)+gm*gk*uLit*.5*hr+vec3(1.,.66,.25)*sm*gk*.35; s.rim=.5;` });
+  const o = mesh(pebbleGeo(), m, {}); root.add(o); const gm = fx({ fog: 0, uniforms: { uC: { value: new THREE.Color(1, 0.195, 0.045) }, uB: { value: 0 }, uX: { value: 0 }, uR: { value: 1 } }, vdecl: 'uniform float uR;', vs: 'vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), u1=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); p=(rt*position.x+u1*position.y)*uR;', decl: 'uniform vec3 uC; uniform float uB,uX;', fs: 'vec2 q=(vUv-.5)*2.; float r=length(q); float s=(exp(-abs(q.x)*60.)*exp(-abs(q.y)*4.)+exp(-abs(q.y)*60.)*exp(-abs(q.x)*4.))*uX; vec3 wc=mix(uC,vec3(1.,.40,.13),step(.9,uC.r)*step(uC.g,.3)*.75); col=(wc*exp(-r*9.)*1.1+uC*exp(-r*3.6)*.10+mix(uC,vec3(1.),.75)*(exp(-r*r*900.)*5.+s*.9))*uB*(1.-smoothstep(.7,1.,r)); a=1.;' });
+  const gl = mesh(new THREE.PlaneGeometry(2, 2), gm, { cast: false, receive: false, cull: false, order: 6 }); root.add(gl); const q = new THREE.Quaternion();
+  return { root, mesh: o, set({ pos = [0, 0, 0], r = 0.09, rot = [0, 0, 0], gem = 0, lit = 0, col = [1, 0.195, 0.045], glow = 9, dust = 1, star = 0, halo = lit, eye }, c) {
+    const P = pos.isVector3 ? pos : V(...pos); root.position.copy(P); o.scale.setScalar(r); o.rotation.set(...rot); const u = m.userData.u; u.uGem.value = gem; u.uLit.value = lit; u.uLc.value.setRGB(...col); u.uDst.value = dust; const e = (eye ? V(...eye) : c.stage.camPos.clone().sub(P)).normalize(); u.uEye.value.copy(e).applyQuaternion(q.copy(o.quaternion).invert()); const k = gm.uniforms; k.uC.value.setRGB(...col); k.uB.value = halo; k.uX.value = star; k.uR.value = r * glow; gl.position.copy(e).multiplyScalar(r * 1.15); gl.visible = halo > 0.002;
+  } };
+});

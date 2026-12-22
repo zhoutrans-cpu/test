@@ -1,0 +1,63 @@
+// 天马系的光：冰蓝白的皮（iceMat）、发光绒毛（iceFur）、流动的光鬃与光尾（LightHair）。全系共用，颜色都走 uniform；一律冷色，不许有暖橙。
+import * as THREE from 'three';
+import { mat, fx } from '../engine/mat.js';
+import { fur } from '../engine/fur.js';
+import { U } from '../engine/globals.js';
+import { hash, clamp } from '../lib/util.js';
+import { INDEX } from '../lib/skeleton.js';
+
+const C = (c) => ({ value: new THREE.Color(c) }), F = (x) => ({ value: x });
+// 光从身体里透出来：正对镜头的厚处最亮，外缘再描一道菲涅尔；中间有缓缓流动的光脉
+const INNER = /* glsl */`
+uniform float uGlow; uniform vec3 uVein; uniform vec3 uIce, uDeep; uniform vec4 uCoreP;
+vec3 inner(vec3 p, vec3 wp, vec3 n, float thick){
+  vec3 V=normalize(cameraPosition-wp); float nv=clamp(dot(n,V),0.,1.); vec3 q=p*uVein.x; q.z+=uTime*.55; q.y-=uTime*.12;
+  float a=vnoise(q); vec3 q2=vec3(p.xy*uVein.x*2.4,p.z*uVein.x*.7+uTime*.8)+a*1.3; float b=vnoise(q2)*.65+vnoise(q2*2.3+4.)*.35; float vein=smoothstep(.5,.78,b)*uVein.y;
+  vec3 cd=(p-uCoreP.xyz)/uCoreP.w; float ck=mix(.16,2.3,exp(-dot(cd,cd))); float core=pow(max(nv,1e-3),1.5)*(.85+.18*a)*ck; vein*=ck; float fres=pow(max(1.-nv,0.),2.6);
+  return uGlow*1.25*(uIce*(core*.62*thick+vein*thick)+mix(uDeep,uIce,.45)*fres*uVein.z+uDeep*.2); }
+`;
+/** 冰蓝白的皮。color 皮色，ice 亮处，deep 深处；bare 裸皮（鼻唇耳内）。m1 毛区 m2 裸皮红润(这里是藕灰紫)；alpha<1 则半透明 */
+export const iceMat = (o = {}) => mat({
+  color: o.color ?? 0xa9cdf2, roughness: o.rough ?? 0.55, bake: true, sss: 0x4a86c8, rim: o.rim ?? 0.8, transparent: o.alpha !== undefined, depthWrite: o.depthWrite ?? true,
+  uniforms: { uGlow: F(o.glow ?? 0.6), uVein: { value: new THREE.Vector3(...(o.vein || [7, 0.5]), o.fres ?? 0.55) }, uIce: C(o.ice ?? 0xbfe4ff), uDeep: C(o.deep ?? 0x2f6fd0), uCoreP: { value: new THREE.Vector4(...(o.core || [0, 0.6, 0, 0.6])) }, uBare: C(o.bare ?? 0x8f9ac8), uAlpha: F(o.alpha ?? 1), uThick: F(o.thick ?? 1), uShow: F(1) },
+  decl: `uniform vec3 uBare; uniform float uAlpha, uThick, uShow;${INNER}`,
+  surf: `if(uShow<.999&&vnoise(p*60.)>uShow*1.02) discard; float bare=0.; vec3 c=s.col*(.8+.3*vnoise(p*26.)); vec3 sk=uBare*(.85+.25*vnoise(p*80.)); sk=mix(sk,uBare*vec3(1.05,.85,1.1),bk.w*.6); sk=mix(sk,vec3(.05,.05,.13),smoothstep(.85,.95,bk.w)); float fk=smoothstep(.12,.4,bk.z); c=mix(sk,c,fk); bare=1.-fk;
+    c*=mix(vec3(.3,.42,.66),vec3(1.),smoothstep(0.,.85,bk.x))*mix(.8,1.1,smoothstep(.3,.65,bk.y)); s.col=c; s.rough=mix(s.rough,.4,bare); s.h=vnoise(p*600.)*.00008;
+    vec3 e=inner(p,wp,n,mix(uThick,.18,bare))*mix(.45,1.,bk.x); s.emit+=e*(1.-smoothstep(.85,.95,bk.w)*bare); s.sss*=.5+uGlow;
+    if(uAlpha<.999){ float nv=clamp(dot(n,normalize(cameraPosition-wp)),0.,1.); s.a=clamp(uAlpha+(1.-uAlpha)*pow(1.-nv,1.6)+dot(e,vec3(.12)),0.,1.); }`,
+});
+/** 给 iceMat 的几何长发光绒毛；gm 对应的 iceMat 实例，亮度跟着它走 */
+export const iceFur = (geo, gm, o = {}) => {
+  const u = gm.userData.u; return fur(geo, { color: gm.color.getHex(), tip: o.tip ?? 0xf2faff, length: 0.016, density: 300, sss: 0x3a78c0, rim: 1.1, dark: 0.45, clump: 0.12, comb: 'vec3(0.,-.55,-1.)', mask: 'bk.z', ...o, uniforms: { uGlow: u.uGlow, uVein: u.uVein, uIce: u.uIce, uDeep: u.uDeep, uCoreP: u.uCoreP }, frag: INNER, stateGLSL: 's.emit+=inner(p,wp,normalize(vFn),.9)*(.35+.9*h)*smoothstep(.1,.6,bk.z); s.col*=mix(vec3(.45,.6,.85),vec3(1.),smoothstep(0.,.8,bk.x));' });
+};
+/**
+ * 光发：一束束会流动的光。每束是一条面朝镜头的带子，根钉在骨头上，形状是“从根长出 → 顺气流弯过去”的二次曲线加行波，全在顶点着色器里算，无状态。
+ * locks: [{ bone, p:[静止姿态模型坐标], dir:[…], len, w, k:顺气流程度 0..1 }]
+ * 每帧 set：flow 气流方向与强度（世界向量，长度=强度）、len 总长倍率、amp 摆幅、k 亮度
+ */
+export class LightHair {
+  constructor(actor, { locks, bones, seg = 20, ice = 0xd6eeff, deep = 0x3f86e8, int = 1.5, order = 3, add = false, name = 'lh' }) {
+    this.a = actor; this.bones = bones.map((b) => INDEX[b]); this.rest = this.bones.map((i) => actor.rest[i]); const n = locks.length, V = n * (seg + 1) * 2, pos = new Float32Array(V * 3), nor = new Float32Array(V * 3), uv = new Float32Array(V * 2), bk = new Float32Array(V * 4), idx = [];
+    let v = 0; locks.forEach((l, i) => { const b = bones.indexOf(l.bone), r = hash(i * 3.17 + 0.5), dl = Math.hypot(...l.dir) || 1; for (let s = 0; s <= seg; s++) for (let e = 0; e < 2; e++) { pos.set(l.p, v * 3); nor.set(l.dir.map((x) => x / dl), v * 3); uv.set([e * 2 - 1, s / seg], v * 2); bk.set([l.len, l.w, b + (l.k ?? 0.7) * 0.9, r], v * 4); if (s < seg && e === 0) idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); v++; } });
+    const g = this.geo = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('bake', new THREE.BufferAttribute(bk, 4)); g.setIndex(idx);
+    this.u = { uB: { value: bones.map(() => new THREE.Matrix4()) }, uFlow: { value: new THREE.Vector3(0, -0.2, -1) }, uLh: { value: new THREE.Vector4(1, 1, 1, int) }, uIce: C(ice), uDeep: C(deep), uGlow: F(1), uPh: F(hash(actor.seed) * 9) };
+    const m = fx({ add, fog: 1, side: THREE.DoubleSide, bake: true, uniforms: this.u, vdecl: `uniform mat4 uB[${bones.length}]; uniform vec3 uFlow; uniform vec4 uLh; uniform float uPh;
+vec3 lhP(vec3 r, vec3 d, vec3 f, float L, float s, float id, float k, float fl){ float q=k*clamp(.25+fl,0.,1.); vec3 e=normalize(mix(d,f,q)+1e-4); vec3 c=r+d*L*.36; vec3 z=r+e*L; vec3 p=mix(mix(r,c,s),mix(c,z,s),s);
+  vec3 sd=normalize(cross(e,vec3(.31,.9,.17))+1e-4), up=cross(sd,e); float t=uTime*(1.6+2.6*fl)+uPh, w=uLh.y*L*s*(.05+.075*s); float ph=id*41.; p+=sd*w*sin(s*(5.+3.*id)-t*1.7+ph)+up*w*sin(s*(4.+4.*id)-t*1.3+ph*1.7); return p; }`,
+      vs: `int bi=int(floor(vBake.z)); mat4 B=uB[bi]; float sc=length(B[0].xyz); vec3 r=(B*vec4(position,1.)).xyz, d=normalize(mat3(B)*normal), f=uFlow; float fl=clamp(length(f),0.,1.); f=normalize(f+1e-5); id=vBake.w; float k=fract(vBake.z)/.9, s=uv.y, L=vBake.x*uLh.x*sc*(.75+.5*id);
+      p=lhP(r,d,f,L,s,id,k,fl); vec3 p2=lhP(r,d,f,L,min(s+.04,1.),id,k,fl), p1=lhP(r,d,f,L,max(s-.04,0.),id,k,fl); vec3 T=normalize(p2-p1+1e-6), vv=normalize(cameraPosition-p); vec3 S=cross(T,vv); S/=max(length(S),.25);
+      float ww=vBake.y*sc*uLh.z*pow(max(1.-s,0.),.55)*(.35+.65*smoothstep(0.,.22,s)); p+=S*uv.x*ww; n=vv;`,
+      decl: 'uniform vec3 uIce, uDeep; uniform vec4 uLh; uniform float uGlow;',
+      fs: `float x=abs(vUv.x), s=vUv.y; float st=vnoise2(vec2(vUv.x*3.2+vBake.w*30.,s*2.4-uTime*.9+vBake.w*9.)); float e=1.-smoothstep(.25+.5*st,1.,x); a=e*smoothstep(0.,.08,s)*pow(max(1.-s,0.),.7)*(.35+.75*st)*mix(1.,.16,smoothstep(.14,.3,vBake.y));
+      float hot=pow(max(1.-x,0.),2.)*(1.-s*.7)*(.5+.8*st); col=mix(uDeep,uIce,clamp(.25+hot*1.1,0.,1.))*(.55+hot*uLh.w)*(.25+.9*uGlow);` });
+    const x = this.mesh = new THREE.Mesh(g, m); x.frustumCulled = false; x.matrixAutoUpdate = false; x.matrixWorldAutoUpdate = false; x.castShadow = false; x.renderOrder = order; x.name = name; this.reset(); actor.track(m); actor.root.add(x);
+    this.flow = new THREE.Vector3();
+  }
+  reset() { this.u.uLh.value.set(1, 1, 1, this.u.uLh.value.w); this.on = true; }
+  show(v) { this.mesh.visible = v; return this; }
+  /** 渲染前：把骨骼世界矩阵写进 uniform。气流 flow 为世界向量 */
+  commit(flow) { const a = this.a, M = a.root.matrixWorld; this.bones.forEach((i, j) => { this.u.uB.value[j].fromArray(a.bm, i * 16).premultiply(M); }); if (flow) this.u.uFlow.value.copy(flow); }
+}
+/** 双遍半透明：先只写深度，再画颜色，自己不会透出自己的另一条腿 */
+export const depthTwin = (geo) => { const m = new THREE.MeshBasicMaterial({ colorWrite: false }); const x = new THREE.SkinnedMesh(geo, m); x.castShadow = false; x.receiveShadow = false; x.renderOrder = 1; return x; };
+export { clamp, U };

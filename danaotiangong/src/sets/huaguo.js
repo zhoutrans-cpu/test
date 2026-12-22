@@ -1,0 +1,175 @@
+// 花果山：宇宙最边上一座悬浮的小青山，全片的“家”。
+// 坐标：原点 = 山顶平台中心，y=0 地面；小太阳在 [16,44,-58]；碎石壳在 [-2.4,0,.6]；瀑布从左后方的峰腰出来，一直落到山底以下，碎成亮珠。
+// 全貌请从左侧看（相机在 -x 一侧，看向 +x）：小太阳在画左上，山在画右下，瀑布正对镜头。
+import * as THREE from 'three';
+import { defineSet, defineFx } from '../engine/registry.js';
+import { makeSky, SKIES } from '../engine/sky.js';
+import { U } from '../engine/globals.js';
+import { V, clamp, lerp, smooth, rng, noise3, TAU } from '../lib/util.js';
+import { mesh } from '../engine/mat.js';
+import * as N from './kit/nature.js';
+import { lamps } from './kit/lamp.js';
+import { HG, weather, weatherAll } from './kit/hg_state.js';
+import { grove } from './kit/hg_tree.js';
+import { littleSun, airBubble, twig, beads, iceFall, stoneEgg, starRain, dust, glint, bamboo, dustRing, silverTwig, miniIsle } from './kit/hg_parts.js';
+
+export const SUN = V(16, 44, -58);
+const FP = V(-16, 1.4, -11.5), FD = V(-0.62, 0, 0.78).normalize(), FY = Math.atan2(FD.x, FD.z); // 瀑布口、冲出的方向
+const ROCK = { jin: 0xd9a443, zhe: 0x7d4c36, gold: 0.75 }; // 这个金色只有花果山用：借它让材质缓存与别的布景分开
+
+// ———————————————————————————————————— 捏A：转肩后的主观。小太阳落在画面正中略偏上，两根手指从左右夹住它
+/** gap 两根手指之间那一点（世界坐标），target 要捏的那盏灯。返回机位 { p, l, fov }：目标正好落在 gap 里、画面正中略偏上。
+ *  第一幕、第四幕、尾声三次都从这里取，构图与焦段才会重合。近裁剪面请设 .19（把自己的脸裁掉） */
+export function nieA(gap, target) {
+  const e = V(...(gap.isVector3 ? gap.toArray() : gap)), T = V(...(target.isVector3 ? target.toArray() : target)), d = T.clone().sub(e).normalize(), r = V().crossVectors(d, V(0, 1, 0)).normalize(), u = V().crossVectors(r, d);
+  return { p: e.clone().addScaledVector(d, -0.30).toArray(), l: e.clone().addScaledVector(d, 40).addScaledVector(u, -1.2).toArray(), fov: 16 };
+}
+
+const LOOKS = {
+  day: { key: { dir: SUN.toArray(), col: 0xffcb98, int: 6.4 }, fill: { dir: [-0.7, 0.25, 0.6], col: 0x7fb4d0, int: 0.85 }, hemi: { sky: 0x78b0b8, gnd: 0x4a3656, int: 1.15 }, env: { id: 'studio', k: 0.22 }, fog: { col: 0x0c2026, sun: [0.55, 0.2, 0.07], dens: 0.0022, hk: 0, hy: 0, max: 0.8 }, rim: { col: 0xffb27e, int: 0.85, dir: [0.25, 0.5, -1], p: 3 }, bg: 0x000000, post: { exposure: 1.22, bloom: 0.5, sat: 1.12, con: 1.05, vig: 0.26 } },
+  dusk: { key: { dir: SUN.toArray(), col: 0xff9a66, int: 3.4 }, fill: { dir: [-0.7, 0.25, 0.6], col: 0x5a78b8, int: 0.4 }, hemi: { sky: 0x4a6a90, gnd: 0x2c2440, int: 0.5 }, env: { id: 'studio', k: 0.14 }, fog: { col: 0x0a1420, sun: [0.42, 0.13, 0.05], dens: 0.0022, hk: 0, hy: 0, max: 0.8 }, rim: { col: 0xff9868, int: 0.8, dir: [0.25, 0.5, -1], p: 3 }, bg: 0x000000, post: { exposure: 1.04, bloom: 0.55 } },
+  night: { key: { dir: [0.35, 0.7, -0.6], col: 0x8fb0e0, int: 0.16 }, fill: { dir: [-0.7, 0.2, 0.5], col: 0x6f8fd0, int: 0.05 }, hemi: { sky: 0x5f7fb0, gnd: 0x1c2030, int: 0.055 }, env: { id: 'studio', k: 0.012 }, fog: { col: 0x02040a, sun: [0, 0, 0], dens: 0.006, hk: 0, hy: 0, max: 0.9 }, rim: { col: 0x9fc0f0, int: 0.16, dir: [0.2, 0.6, -1], p: 2.6 }, bg: 0x000000, post: { exposure: 1.1, bloom: 0.4, sat: 1.0, lift: [0.002, 0.003, 0.006], grain: 0.034, vig: 0.3 } },
+  stars: { key: { dir: [0.2, 0.7, -0.65], col: 0xa8c4f4, int: 0.75 }, fill: { dir: [-0.7, 0.3, 0.5], col: 0x7f9ad8, int: 0.16 }, hemi: { sky: 0x6f8fd0, gnd: 0x2a2840, int: 0.22 }, env: { id: 'studio', k: 0.05 }, fog: { col: 0x060a18, sun: [0.03, 0.03, 0.05], dens: 0.003, hk: 0, hy: 0, max: 0.8 }, rim: { col: 0xa8c4ff, int: 0.5, dir: [0.2, 0.6, -1], p: 2.8 }, bg: 0x000000, post: { exposure: 1.08, bloom: 0.55 } },
+};
+LOOKS.frost = { ...LOOKS.night, hemi: { sky: 0x6f94c4, gnd: 0x1c2434, int: 0.075 }, key: { dir: [-0.3, 0.75, -0.55], col: 0x9cc0f0, int: 0.2 }, rim: { col: 0xa8d0ff, int: 0.2, dir: [0.2, 0.6, -1], p: 2.6 } };
+/** 五行山的灯：全黑里唯一的橘红，从指缝里漏下来 */
+LOOKS.lamp = { key: { dir: SUN.toArray(), col: 0xffb078, int: 4.2 }, fill: { dir: [-0.7, 0.25, 0.6], col: 0x5a80b8, int: 0.22 }, hemi: { sky: 0x4a6f98, gnd: 0x241c34, int: 0.26 }, env: { id: 'studio', k: 0.07 }, fog: { col: 0x050b14, sun: [0.32, 0.1, 0.035], dens: 0.0022, hk: 0, hy: 0, max: 0.8 }, rim: { col: 0xff9a66, int: 0.6, dir: [0.25, 0.5, -1], p: 3 }, bg: 0x000000, post: { exposure: 1.06, bloom: 0.6, sat: 1.1, con: 1.07 } };
+
+defineSet('huaguo', (stage) => {
+  const t0 = performance.now(), root = new THREE.Group(), NEARS = [], FARS = [], add = (o, w = true, lod = 0) => { const x = o.root || o; if (w) weatherAll(x); root.add(x); if (lod) (lod > 0 ? NEARS : FARS).push(x); return o; }, R = rng(77);
+
+  // —— 天
+  const air = add(airBubble(), false), sun = add(littleSun(), false), tw = add(twig(SUN), false); let stars = null;
+
+  // —— 山顶平台：略有起伏，朝太阳的那边高起一道石埂
+  const lift = (x, z) => 0.55 * smooth((Math.hypot(x - 6.5, z + 6) < 9 ? 1 - Math.hypot(x - 6.5, z + 6) / 9 : 0)) + 0.5 * Math.max(0, 1 - Math.hypot(x + 7, z + 5) / 4.5) - 0.28 * Math.max(0, 1 - Math.hypot(x, z) / 5) + 0.1;
+  const top = N.cliff({ r: [11, 10], drop: 45, seed: 6, relief: 0.32, cut: 0.34, buttress: 12, lift, look: { ...ROCK, moss: 1 }, scale: 0.42 }), H = top.height; weather(cloneInto(top.root), 1); add(top, false);
+  const h0 = H(0, 0), height = (x, z) => H(x, z) - h0; top.root.position.y = -h0;
+
+  // —— 群峰与台地。左后方的高峰挂瀑布；右边一级级低下去
+  const pk = (p, H, R0, seed, style, detail = 2, extra = {}) => { const o = add(N.peak({ H, R: R0, seed, style, detail, scale: 0.36, look: { ...ROCK, ...extra } }), true, H > 50 ? 0 : -1); o.root.position.set(...p); o.root.rotation.y = seed; return o; };
+  const peaks = [pk([-13.5, -46, -20.5], 60, 7.6, 3, 'needle', 3, { hue: 0.12 }), pk([15, -46, -13], 41, 6.4, 8, 'needle', 2), pk([19, -46, 5], 33, 6.6, 12, 'dome', 2, { hue: -0.1 }), pk([3, -46, 19], 27, 6, 5, 'needle', 2), pk([-9, -46, 15], 19, 5, 21, 'dome', 2, { hue: -0.12 }), pk([16, -46, 17], 17, 5, 14, 'dome', 1), pk([1, -46, -18], 34, 5.4, 17, 'needle', 2)];
+  const ter = (p, r, drop, seed) => { const o = add(N.cliff({ r, drop, seed, relief: 0.4, cut: 0.4, buttress: 6, detail: 0.62, look: { ...ROCK, moss: 1, hue: -0.08 }, scale: 0.42 }), true, -1); o.root.position.set(...p); o.at = (x, z) => V(p[0] + x, p[1] + o.height(x, z), p[2] + z); return o; };
+  const T = [ter([-10.5, -15, 8], [6.5, 6], 28, 31), ter([-3, -25, 14.5], [8.5, 6], 19, 32), ter([11, -11, 9.5], [6, 5.5], 32, 33), ter([-13, -31, 6], [6, 6], 13, 34)];
+  // 山脚与悬空的岩根
+  const base = add(N.island({ r: [26, 23], depth: 36, seed: 4, relief: 1.6, cut: 0.42, spikes: 24, look: { ...ROCK, moss: 1 }, scale: 0.3, detail: 0.95 }), true, -1); base.root.position.set(7, -43.5, -1);
+  const base2 = add(N.island({ r: [11.5, 11], depth: 25, seed: 13, relief: 0.8, cut: 0.4, spikes: 12, look: { ...ROCK, moss: 1 }, scale: 0.36, detail: 0.7 }), true, -1); base2.root.position.set(-13.5, -44, -23);
+
+  // —— 石头：完整的石卵 / 裂开后的碎石壳
+  const EP = V(-2.4, height(-2.4, 0.6) - 0.1, 0.6), egg = add(stoneEgg({ back: [-0.9, 0.1] }), false); egg.root.position.copy(EP);
+  const onH = (o) => N.scatter({ height, area: { c: [0, 0], r: 10.2 }, slope: [0, 0.35], ...o }), clear = [[-2.4, 0.6, 1.5]];
+  add(N.pebbles({ points: onH({ n: 90, seed: 5, avoid: [[1.2, 1, 2]] }), size: [0.05, 0.2], look: { ...ROCK, scale: 1.4 }, cast: false }), true, 1);
+  for (const [x, z, s, q] of [[-8.2, -3.2, 1.1, 4], [6.8, 5.2, 0.9, 7], [8.6, -2.4, 1.2, 2], [-6.4, 5.6, 0.7, 9], [3.6, -8.2, 0.8, 11]]) { const o = add(N.rock({ size: s, seed: q, detail: 12, look: { ...ROCK, moss: 1 } })); o.root.position.set(x, height(x, z) - 0.15, z); }
+
+  // —— 草、灌木、蕨、垂藤
+  const G = { a: 0x0b2f28, b: 0x1f6a4c, c: 0x6fa050, sss: 0x1f4a24 };
+  add(N.grass({ points: onH({ n: 3200, clump: 0.62, clumpSize: 1.9, seed: 2, avoid: [[-2.4, 0.6, 1.1], [0.6, 1, 0.9]] }), h: [0.1, 0.34], blades: 5, seg: 2, color: G }), true, 1);
+  add(N.ferns({ points: onH({ n: 26, seed: 3, clump: 0.6, clumpSize: 2.4, avoid: [[0, 0.5, 3.6]] }), size: [0.3, 0.6], color: { a: 0x12331d, b: 0x35784a, c: 0x86b04c } }), true, 1);
+  add(N.shrubs({ points: onH({ n: 12, seed: 9, avoid: [[0, 1, 4.6]] }), size: [0.3, 0.65], color: { a: 0x0f2c1b, b: 0x2c6c4a, c: 0x7f9c42 } }), true, 1);
+  const rimV = []; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU + R() * 0.1, d = top.edge(a) * 0.99; rimV.push([Math.cos(a) * d, height(Math.cos(a) * d * 0.96, Math.sin(a) * d * 0.96) - 0.3, Math.sin(a) * d]); }
+  for (let i = 0; i < 44; i++) { const a = i / 44 * TAU + R() * 0.1, d = base.edge(a) * 0.985; rimV.push([7 + Math.cos(a) * d, -43.5 + base.height(Math.cos(a) * d * 0.95, Math.sin(a) * d * 0.95) - 0.5, -1 + Math.sin(a) * d]); }
+  add(N.vines({ from: rimV, len: [1.5, 9], leaf: 0.42, dens: 0.8, sway: 0.08, seed: 5, color: { a: 0x123824, b: 0x2f7048, c: 0x86a448 } }), true, -1);
+
+  // —— 远看的小松：山脚、台地、峰顶石台
+  const pine = []; { const f = N.farTreeGeo(1, { lite: true }), S = []; S.push(...N.onTop(base, { n: 120, seed: 3, clump: 0.5, clumpSize: 9 }).map((q) => ({ ...q, p: q.p.clone().add(base.root.position) }))); S.push(...N.onTop(base2, { n: 22, seed: 4 }).map((q) => ({ ...q, p: q.p.clone().add(base2.root.position) })));
+    peaks.forEach((o, i) => { o.root.updateMatrixWorld(true); S.push(...N.scatterOn(o.geo, 15, { seed: i + 3, up: [0.62, 1], y: [9, 200], m: o.root.matrixWorld })); }); const Q = N.strew(f, N.farTreeMat(), S, { scale: [1.5, 3.6], sink: 0.05, tilt: 0.3 }); Q.material = Q.material.clone(); pine.push(Q); }
+  pine[0].material = weather(cloneMat(N.farTreeMat())); root.add(pine[0]); FARS.push(pine[0]);
+
+  // —— 桃林：山顶几棵近的，山腰粉云，山脚散着。born 是哪一年长出来
+  const on = (x, z) => V(x, height(x, z) - 0.05, z), near = [{ p: on(6.4, -4.6), H: 4.6, S: 3.6, seed: 5, lean: [-0.32, 0.12] }, { p: on(-7.4, -4.4), H: 4.0, S: 3.2, seed: 8, lean: [0.3, 0.1] }, { p: on(7.6, 3.6), H: 3.6, S: 2.9, seed: 12, lean: [-0.3, 0] }, { p: on(-6.6, 6.0), H: 3.4, S: 2.8, seed: 15, lean: [0.2, -0.1], born: 0.45 }, { p: on(1.4, -8.4), H: 3.2, S: 2.6, seed: 19, born: 0.5 }, { p: on(-3.6, -7.6), H: 3.0, S: 2.5, seed: 23, born: 0.62 }, { p: on(3.8, -6.4), H: 2.6, S: 2.2, seed: 27, born: 0.72 }];
+  const mid = [], M = (o, x, z, H, born = 0) => mid.push({ p: o.at(x, z), H, S: H * 0.8, seed: mid.length * 3 + 40, det: 0.5, born });
+  M(T[0], -2, 0.5, 6.2); M(T[0], 1.6, 3, 5); M(T[0], -3.4, -3, 4.6); M(T[0], 0.4, -3.2, 5, 0.5); M(T[1], -5, 1, 6); M(T[1], -1, 2.4, 6.6); M(T[1], 3.4, 1.2, 5.6); M(T[1], 6, 2.4, 4.8, 0.5); M(T[2], 0, 1, 6.2); M(T[2], 3, -1.6, 5); M(T[2], -2.6, 3, 4.6, 0.6); M(T[3], -2.6, 0, 6); M(T[3], 0.4, 3.2, 5.4); M(T[3], -1, -3.4, 4.8);
+  base.at = (x, z) => V(7 + x, -43.5 + base.height(x, z), -1 + z); for (const [x, z, h, b] of [[-19, 6, 6.6, 0], [-14, 14, 6, 0], [-6, 19.5, 6.4, 0], [5, 19, 5.4, 0.45], [14, 15, 6, 0], [21, 5, 6, 0], [20, -8, 5.4, 0.5], [-20, 0.5, 5, 0.55], [-9, 18, 5, 0.6]]) M(base, x, z, h, b);
+  const gN = add(grove(near, { fs: 0.15, dens: 0.6 }), false), gM = add(grove(mid, { fs: 0.125, dens: 0.62 }), false, -1);
+
+  // —— 瀑布：峰腰出水，在山脚石沿上撞一下，再往太空里落
+  const FH = 74, ST = [[0.15, 0.6], [0.575, 4.6]], fg = new THREE.Group(); fg.position.copy(FP); fg.rotation.y = FY; root.add(fg);
+  const wf = N.waterfall({ w: 4.2, h: FH, out: 4.4, bow: 0.1, freq: 1.25, dens: 0.62, layers: 3, steps: ST, seed: 3, spread: 1.7, amb: 0.5, mist: 0 }); fg.add(wf.root);
+  const wm = wf.sheet.material; wm.fragmentShader = wm.fragmentShader.replace('a = clamp(a, 0., 1.) ;', 'a *= 1. - smoothstep(.55, 1., vUv.y + (cl - .5) * .5 + (st - .5) * .3); a *= smoothstep(uGate - .05, uGate, 1. - vUv.y + (cl - .5) * .06); a = clamp(a, 0., 1.);').replace('uniform float uDn', 'uniform float uGate; uniform float uDn'); wm.uniforms.uGate = { value: 0 };
+  const lipR = N.rock({ size: 1.5, seed: 21, n: 3, look: { ...ROCK, moss: 1, wet: 0.5 } }); lipR.root.position.set(-2.6, -0.5, -0.4); fg.add(weatherAll(lipR.root)); const lipL = N.rock({ size: 1.3, seed: 25, n: 3, look: { ...ROCK, moss: 1, wet: 0.5 } }); lipL.root.position.set(2.6, -0.4, -0.5); fg.add(weatherAll(lipL.root));
+  const ice = iceFall({ w: 5, h: 64, out: 3.6, steps: ST, spread: 1.5 }); fg.add(ice.root);
+  const mk = (at, size, k, col = 0xdfeaf0) => { const q = N.mistPuffs({ at, size, flat: 0.5, k, col, amb: 0.35, ambCol: 0x8fb4c8 }); q.k0 = k; return q; };
+  const mistF = mk([[0, -1.5, 3.4, 0.42], [0.4, -9, 5, 0.6], [0, -42, 7, 1.3], [1, -45, 10, 1.1]], 7, 0.3); fg.add(mistF.root); // 出水口的水雾，从山顶也看得见
+  const mistW = add(mk([[-24, -30, 6, 1], [-14, -37, 20, 1.3], [8, -33, 22, 1.2], [26, -30, 6, 1.1], [22, -22, -14, 0.9], [-6, -20, -26, 1], [-22, -46, -6, 1.2], [30, -46, 12, 1.4], [6, -48, 26, 1.4]], 13, 0.17), false);
+  const e0 = V(0, -FH * 0.66, 10.6), fw = (v) => v.applyAxisAngle(V(0, 1, 0), FY).add(FP), bd = add(beads([fw(e0.clone()), fw(V(0, -58, 11.6)), fw(V(-0.6, -67, 13.2)), fw(V(-3, -75, 16.5)), fw(V(-8, -80, 22)), fw(V(-16, -81.5, 28)), fw(V(-27, -78, 33)), fw(V(-40, -70, 36))], { n: 1500 }), false);
+
+  // —— 山边飘着的小石头：悬浮感
+  { const P = []; for (let i = 0; i < 46; i++) { const a = R() * TAU, d = 24 + R() * 16; P.push({ p: V(4 + Math.cos(a) * d, -48 - R() * 34, -2 + Math.sin(a) * d * 0.85), n: V(0, 1, 0), k: R() }); } add(N.strew(N.rockGeo({ seed: 6, detail: 4, flat: 1.1 }), N.rockMat({ ...ROCK, scale: 1.1, inst: true }), P, { scale: [0.25, 1.5], tilt: 2, seed: 8 }), true, -1); }
+
+  // —— 花瓣、雪、落叶、流星、微尘
+  const pt = add(N.petals({ n: 240, box: [22, 9, 20], size: 0.075, fall: 0.35, drift: [0.45, 0.15] }), false), rain = add(starRain(), false), mote = add(dust(), false), wish = add(glint(), false);
+
+  // —— 更远的黑里：当年乱吐的桃核
+  const SD = [], ra = rng(5); for (let i = 0; i < 26; i++) { const a = -Math.PI / 2 + (ra() - 0.5) * 2.6, d = 190 + ra() ** 1.4 * 620; SD.push({ p: [Math.cos(a) * d, lerp(-50, 190, ra()) * d / 420, Math.sin(a) * d], s: 1.1 + ra() * 1.0, tint: ['bai', 'qing', 'fen'][i % 3], len: 26 + ra() * 14, w: 5 + ra() * 3 }); }
+  const L = lamps({ items: SD, twig: false, cone: true, detail: 0 }); add(L, false); const order = SD.map((_, i) => i).sort((a, b) => N.hash(a * 3.7) - N.hash(b * 3.7)), rank = []; order.forEach((x, i) => (rank[x] = i / SD.length));
+
+  // —— 点位
+  const seat = EP.clone().add(egg.seat), foot = (x, z) => V(x, height(x, z), z), rider = V(0.4, height(0.35, 0.4) + 1.72, 0.2), n1 = nieA(rider, SUN), n2 = nieA(V(seat.x + 0.2, seat.y + 0.66, seat.z - 0.25), SUN);
+  const anchors = { sun: SUN, center: foot(0, 0), stone: EP, seat, fall: FP, fallDir: FD, fallBase: FP.clone().add(V(0, -42, 0)).addScaledVector(FD, 5), pool: foot(-8.6, -6.2), duo: foot(0.35, 0.4), rider, tower: foot(1.6, -1.6), group: foot(-0.6, 1.4), hand: V(16, 14, -58), behind: V(16, -6, -40), wish: V(10.2, 46.5, -58), islandC: V(2, -34, -2), trees: near.map((o) => o.p), crowd: [[-4.2, 3.2], [-5.2, 0.4], [2.8, 2.6], [4.6, 0.6], [-0.4, 4.4], [3.4, -3.4], [-4.6, -2.8], [5.4, -1.8]].map((q) => foot(...q)) };
+  const cams = {
+    '捏A': n1, '捏A坐': n2,
+    '全貌': { p: [-134, -2, 60], l: [7, -7, -27], fov: 45 },
+    '0-3': { a: { p: [-104, 16, 58], l: [-10, 6, -14], fov: 40 }, b: { p: [-4.9, height(-4.9, 5.6) + 0.5, 5.6], l: [1.9, 3.95, -8], fov: 46 } },
+    '1-2': { p: [0.9, height(0.9, 7.0) + 1.15, 7.0], l: [-4.0, 1.75, -9], fov: 36 },
+    '1-3': { p: [-2.2, height(-2.2, 4.9) + 0.55, 4.9], l: [1.0, 3.55, -1.6], fov: 58 },
+    '8-1': { p: [0.4, height(0.4, 8.4) + 1.5, 8.4], l: [2.2, 4.3, -10], fov: 38 },
+  };
+  let st;
+  const S0 = { mode: 'day', sun: null, sunAt: null, sunR: 1.6, sweep: 0, frost: 0, thaw: 0, lamp: 0, years: 0.45, season: null, stars: 0, seeds: 0, seedAt: null, laugh: 0, crack: 0, burst: 99, heart: 0, pop: -1, eggUp: 0, rain: 0, rainT: 0, petals: 1, dust: 1, mist: 1, air: 1, key: true, orb: true, twig: 1, moteAt: null, wish: 0, wishAt: null };
+  const E = {
+    root, height, anchors, egg, cams, sky: air, SUN, nieA,
+    look: LOOKS.day, LOOKS,
+    /** 从外面看全貌时的主光方向（作弊：比真太阳更靠左、更靠前，受光面才朝着镜头） */
+    FAR_KEY: [-0.42, 0.72, -0.55],
+    reset() { st = { ...S0 }; HG.uHgF.value.set(0, 0, 0, 0); HG.uHgL.value.set(0.95, 0.2, 0, 0.45); },
+    set(o = {}, c) {
+      Object.assign(st, o); const m = st.mode, t = c?.t ?? 0; if (m !== 'day') c?.look(LOOKS[m] || LOOKS.day);
+      const at = st.sunAt ? V(...(st.sunAt.isVector3 ? st.sunAt.toArray() : st.sunAt)) : SUN.clone(), frost = m === 'frost' && !('frost' in o) ? 1 : st.frost, lampK = m === 'lamp' && !('lamp' in o) ? 1 : st.lamp, sk = st.sun ?? ({ day: 1, dusk: 0.8, night: 0, frost: 0, lamp: 0, stars: 0.75 }[m] ?? 1), k = Math.max(sk, lampK);
+      E.sunPos = at; E.k = k;
+      // 太阳、昼的气泡、银丝枝
+      sun.set({ p: at, r: st.sunR, k: st.orb ? k : 0, laugh: st.laugh, t }); air.u.uSp.value.copy(at); air.u.uAir.value = k * st.air * (m === 'day' ? 1.3 : m === 'lamp' ? 0.62 : m === 'stars' ? 0.35 : 1); air.root.visible = air.u.uAir.value > 0.001; tw.root.visible = st.twig > 0; tw.u.uTk.value = st.twig * (0.35 + 0.65 * sk); 
+      if (c && st.key && k > 0.001 && m !== 'night' && m !== 'frost') { const d = at.clone(); d.y = Math.max(d.y, 4); const q = (m === 'stars' ? LOOKS.stars : LOOKS[m]).key.int; c.key({ dir: d, int: m === 'stars' ? q : q * k }); }
+      // 天时
+      const y = st.years; let bl = 0.95, lf = 0.22, au = 0, sn = 0;
+      if (st.season !== null) { const s = ((st.season % 4) + 4) % 4, w = (a) => { const d = Math.min(Math.abs(s - a), 4 - Math.abs(s - a)); return smooth(clamp(1.25 - d * 1.25)); }; bl = w(0.15) * 1.0; lf = clamp(w(1.1) + w(1.9) + 0.25 * w(0)); au = smooth((s - 1.5) / 0.6) * (s < 3.2 ? 1 : 0); sn = w(3); lf *= 1 - sn; }
+      const th = st.thaw, fr = th > 0 ? 1 : frost; if (fr > 0) { bl = th > 0 ? 0.1 : bl; lf = th > 0 ? 0.62 : lf; }
+      HG.uHgF.value.set(fr, th > 0 ? th * 118 : 0, sn, 0); HG.uHgL.value.set(bl, lf, au, y); HG.uHgC.value.copy(st.thawFrom ? V(...st.thawFrom) : V(5, 5, -9));
+       pt.root.visible = st.petals > 0 && fr < 0.5 && bl > 0.3; pt.root.position.set(0, -0.3, -1);
+      // 瀑布：冻住时没有水；化冻时冰先从上往下崩，水跟着落下来
+      const br = th > 0 ? clamp((th - 0.16) / 0.34) : 0, water = th > 0 ? smooth((th - 0.2) / 0.4) : 1 - fr; wf.sheet.visible = water > 0.01; wf.u.uAlp.value = th > 0 ? 1 : water; wm.uniforms.uGate.value = th > 0 ? 1.05 - water * 1.12 : -0.1; ice.root.visible = fr > 0.01 && br < 1; ice.u.uBrk.value = br;
+      const amb = { day: 1, dusk: 0.7, night: 0.05, frost: 0.05, lamp: 0.22, stars: 0.3 }[m] ?? 1; const aL = wf.u.uAmbL.value, aH = wf.u.uAmbH.value; aL.setRGB(0.055, 0.12, 0.17).multiplyScalar(amb * 1.2); aH.setRGB(0.3, 0.42, 0.5).multiplyScalar(amb * 1.1);
+      for (const q of [mistF, mistW]) { const kk = q === mistF ? water : 0.3 + 0.7 * water; q.set({ k: q.k0 * st.mist * kk }); q.u.uAmb.value.setRGB(0.10, 0.19, 0.24).multiplyScalar(amb * 1.25); q.root.visible = kk * st.mist > 0.01; }
+      bd.root.visible = water > 0.05; bd.u.uBk.value = water;
+      egg.root.position.copy(EP); egg.root.position.y += st.eggUp; egg.set({ crack: st.crack, burst: st.burst, heart: st.heart, pop: st.pop }); rain.set({ t: st.rainT, k: st.rain }); wish.set({ p: st.wishAt || anchors.wish, r: 0.42, k: st.wish });
+      const dk = { day: [0.9, 0.5, 0.26], dusk: [0.6, 0.3, 0.15], night: [0.05, 0.065, 0.09], frost: [0.05, 0.075, 0.1], lamp: [0.42, 0.18, 0.07], stars: [0.14, 0.17, 0.24] }[m]; mote.set({ c: st.moteAt || [0, 1.8, 1], col: dk.map((x) => x * st.dust * (m === 'day' ? k : 1)) });
+      L.root.visible = st.seeds > 0; if (st.seeds > 0) L.set({ k: 1, cone: 0.9, breath: 0.35, each: (i) => smooth((st.seeds * 1.12 - rank[i]) / 0.05) });
+      // 五百年后的满天星：第一次用到才烘
+      if (st.stars > 0) { if (!stars) { stars = makeSky(stage, { ...SKIES['天宫夜'], top: 0x03060f, mid: 0x0a1730, bot: 0x03050c, seed: 12, stars: 11000, nebula: { ...SKIES['天宫夜'].nebula, c4: 0x8a7a9a, c3: 0xe8d8c0, band: [0.62, 0.7, 0.42], width: 0.2, amount: 1.05, cores: [[0.55, 0.42, -0.8, 0.7, 0.4], [-0.6, 0.55, -0.7, 0.5, 0.4]] } }); stars.root.renderOrder = -1000; root.add(stars.root); } stars.root.visible = true; stars.u.uStarK.value = 1.25 * st.stars; stars.u.uNebK.value = 0.95 * st.stars; stars.u.uGain.value = st.stars; } else if (stars) stars.root.visible = false;
+      // 黑影像盖子一样从左扫到右：交界面立在相机的左右方向上，略斜
+      if (c && st.sweep > 0) { const cp = st.sweepFrom ? V(...st.sweepFrom) : V(-46, 0, -20), ce = st.sweepTo ? V(...st.sweepTo) : V(46, 0, -4), n = ce.clone().sub(cp); const l = n.length(); n.normalize(); n.y = -0.22; n.normalize(); U.uLid.value.set(n.x, n.y, n.z, n.dot(cp.clone().lerp(ce, st.sweep))); U.uLidK.value.set(1, 1.6 + l * 0.012, 0.0, 0.55); }
+      return E;
+    },
+  };
+  /** 人在山顶时，山腰以下看不见，不画；从外面看时，草叶石子看不见，也不画 */
+  E.commit = () => { const d = stage.camPos.distanceTo(V(0, 2, 0)), near = st.near ?? (d < 24), far = near ? 0 : 1; for (const o of NEARS) o.visible = !far; for (const o of FARS) o.visible = !near; gN.sync(far); gM.sync(far ? smooth((d - 60) / 60) : 0); mote.root.visible &&= near; };
+  E.reset(); console.log(`# 构建 花果山 ${(performance.now() - t0).toFixed(0)}ms  桃花 ${gN.count + gM.count}`); return E;
+});
+/** 山顶那块石头要单独一份材质（带草皮） */
+function cloneInto(m) { m.material = cloneMat(m.material); return m.material; }
+/** 材质按参数全局缓存；花果山要罩天时，得另起一份同样的 */
+function cloneMat(m) { const q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.userData = { u: m.userData.u, depth: m.userData.depth }; return q; }
+
+/** 猴塔用的竹竿。set({ from 根, dir 方向, len 长, r 粗, bend 弯向(长度=弯度 0..1), sway, cut:[0,1] 只留这一段 }) */
+defineFx('huaguo_gan', () => bamboo());
+/** 前景虚焦用的一枝桃花：枝从原点向 +x 探出去约 1.3 米。摆位直接改返回值的 root */
+defineFx('huaguo_zhi', () => { const g = grove([{ p: [0, 0, 0], H: 1.1, S: 0.95, seed: 33, lean: [2.6, 0.2], low: 0.5, boughs: 4, strands: 1, fs: 0.05 }], { dens: 0.55 }); g.root.traverse((o) => { o.castShadow = false; }); return { root: g.root, set() { g.sync(0); } }; });
+
+/** 一粒光点（星、灯笼、远处的流星）。set({ p, r 半径米, k, col }) */
+defineFx('huaguo_dian', () => glint());
+/** 石猴的喷嚏：石粉喷成一个逆光的金环。root 自己摆位、lookAt 喷的方向。set({ t 喷出后的秒数, r 环半径, k }) */
+defineFx('huaguo_huan', () => dustRing());
+/** 远处一根银白的枝。set({ pts, k })，返回值 .at(u) 取枝上的点 */
+defineFx('huaguo_yinzhi', () => silverTwig());
+/** 小号花果山（一次绘制 + 瀑布 + 小太阳，≤3 万三角）：给银河树下、云端回望用。原点=山顶，尺寸与真山相同，自己缩放 root。
+ *  set({ sun 0..1 小太阳, lamp 0..1 五指拢着的灯(只给山体染光，手另摆), green 0..1 绿不绿(0=枯冻), dark 0..1 只剩极淡轮廓 }) */
+defineFx('huaguo_mini', () => miniIsle());

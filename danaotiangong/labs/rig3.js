@@ -11,14 +11,8 @@ import { Crowd } from '../src/engine/crowd.js';
 import { makeStaff } from '../src/cast/mannequin.js';
 
 const SKIN = 's.col=mix(vec3(.62,.36,.24),vec3(.75,.24,.16),bk.w*(1.-bk.z)*.6); s.col=mix(s.col,mix(vec3(.2,.095,.035),vec3(.55,.36,.2),bk.w),bk.z); s.col*=.75+.35*bk.y;';
-// 只为实验台：现有小猴的尾巴上半截被绑到了 head（sculpt 的 over() 只看高度），这里在副本上改绑到最近的尾骨，好单独检验尾骨驱动。雕刻那边修好后删掉。
-const retail = (d) => { const g = d.geos.body.clone(), P = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, H = d.bones.indexOf('head'), T = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => [d.bones.indexOf('tail' + i), d.joints['tail' + i], d.joints['tail' + (i + 1)] || d.joints.tail8]); let n = 0;
-  for (let i = 0; i < P.count; i++) { if (P.getZ(i) > -0.19) continue; let h = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === H) h += sw.getComponent(i, k); if (h < 0.02) continue; n++;
-    const p = [P.getX(i), P.getY(i), P.getZ(i)], w = T.map(([b, a, c]) => { const e = c.map((x, q) => x - a[q]), L = e.reduce((s, x) => s + x * x, 0) || 1, u = Math.min(1, Math.max(0, e.reduce((s, x, q) => s + x * (p[q] - a[q]), 0) / L)); return [b, 1 / (0.0005 + a.reduce((s, x, q) => s + (x + e[q] * u - p[q]) ** 2, 0)) ** 2]; }).sort((a, b) => b[1] - a[1]).slice(0, 2), S = w[0][1] + w[1][1];
-    si.setXYZW(i, w[0][0], w[1][0], 0, 0); sw.setXYZW(i, w[0][1] / S, w[1][1] / S, 0, 0); }
-  return { ...d, geos: { ...d.geos, body: g }, fixed: n }; };
 defineActor('testMonkey', (stage) => {
-  const d = retail(decodeMesh(BIN)), geos = {}, mats = {}; for (const k in d.geos) { geos[k] = d.geos[k]; mats[k] = /eye/i.test(k) ? mat({ color: 0xf2e8d0, roughness: 0.1 }) : mat({ color: 0x9a5a34, roughness: 0.75, bake: true, sss: 0x4a1608, surf: SKIN }); }
+  const d = decodeMesh(BIN), geos = {}, mats = {}; for (const k in d.geos) { geos[k] = d.geos[k]; mats[k] = /eye/i.test(k) ? mat({ color: 0xf2e8d0, roughness: 0.1 }) : mat({ color: 0x9a5a34, roughness: 0.75, bake: true, sss: 0x4a1608, surf: SKIN }); }
   for (const k in d.geos) if (/body|head|tail|^skin/i.test(k) && d.geos[k].index.count / 3 > 4000) geos['fur_' + k] = fur(d.geos[k], { layers: 14, length: 0.017, density: 460, color: 0x7a4018, tip: 0xe0a050, colorGLSL: 'c=mix(c,c*1.2+vec3(.25,.17,.09),bk.w);' });
   return new Actor(stage, { name: 'testMonkey', joints: d.joints, height: 0.85, geos, mats, strands: { tail: { bones: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => 'tail' + i) } }, props: { staff: makeStaff({ len: 0.95, r: 0.009 }) } });
 });

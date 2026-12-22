@@ -38,11 +38,14 @@ void bodyState(inout Surf s, vec3 p, vec3 wp, vec3 n, vec4 bk, float fur){
 `;
 const stateU = (o = {}) => ({ uChest: F(0), uCrack: F(0), uDust: F(0), uFrost: F(0), uSoot: F(0), uCheek: F(0), uChestP: V(...(o.chestP || [0, 1, 0.1])), uCheekP: V(...(o.cheekP || [0.05, 1.2, 0.1])), uCheekC: C(o.cheekC ?? 0xffffff) });
 
+/* 猴脸的桃心形裸皮边界（头部坐标，1 = 头高），逐像素算，边缘不受网格疏密影响 */
+export const HEART = `
+float heartMask(vec3 f){ float ax=abs(f.x), a=length(vec2((ax-.155)/.19,(f.y-.06)/.17))-1., b=length(vec2(ax/.27,(f.y+.17)/.255))-1.; float h=max(.35-abs(a-b),0.)/.35; float d=min(a,b)-h*h*.35*.25; d+=(vnoise(f*26.)-.5)*.09; return 1.-(1.-smoothstep(-.12,.1,d))*smoothstep(.1,.2,f.z); }`;
 // —————————————————————————————————————————— 皮、毛、眼
 /** 猴子一类：毛与裸皮在同一张皮上。color 毛色，pale 浅毛，skin 裸皮，blush 红润处，rough */
 export const bodyMat = (o = {}) => mat({
   color: o.color ?? 0xb5692c, roughness: 0.8, bake: true, sss: 0x5a1c10, rim: o.rim ?? 1,
-  uniforms: { uSkin: C(o.skin ?? 0xe2a488), uPale: C(o.pale ?? 0xe9c48e), uBlush: C(o.blush ?? 0xb8453a), uGrey: F(0), uAge: F(0), uFace: V(...(o.face || [0, 1, 0, 1])), ...stateU(o) }, decl: `uniform vec3 uSkin, uPale, uBlush; uniform float uGrey, uAge; uniform vec4 uFace;${STATE}
+  uniforms: { uSkin: C(o.skin ?? 0xe2a488), uPale: C(o.pale ?? 0xe9c48e), uBlush: C(o.blush ?? 0xb8453a), uGrey: F(0), uAge: F(0), uFace: V(...(o.face || [0, 1, 0, 1])), uHeart: F(o.heart ? 1 : 0), ...stateU(o) }, decl: `uniform vec3 uSkin, uPale, uBlush; uniform float uGrey, uAge; uniform vec4 uFace; uniform float uHeart;${STATE}${HEART}
 /* 老态：抬头纹、鱼尾纹、眼袋、法令纹，按头部坐标（uFace: 头心与头高）直接刻在裸皮上。uAge 0 时不花钱 */
 float aged(vec3 p){ vec3 f=(p-uFace.xyz)/uFace.w; f.xy+=(vec2(vnoise(f*22.),vnoise(f*22.+7.))-.5)*.022; float ax=abs(f.x), fr=smoothstep(.05,.16,f.z);
   float b=sin((f.y+.045*cos(ax*9.))*118.); float w=smoothstep(.45,1.,b)*smoothstep(.09,.13,f.y)*(1.-smoothstep(.24,.3,ax));
@@ -50,7 +53,7 @@ float aged(vec3 p){ vec3 f=(p-uFace.xyz)/uFace.w; f.xy+=(vec2(vnoise(f*22.),vnoi
   vec2 c=vec2(ax-.24,f.y+.02); w=max(w,smoothstep(.55,1.,sin(atan(c.y,c.x+1e-4)*17.))*smoothstep(.09,.12,length(c))*(1.-smoothstep(.15,.24,length(c)))*step(0.,c.x));
   float nl=abs(ax-(.075+.42*(-.09-f.y)-.25*(f.y+.09)*(f.y+.09))); w=max(w,(1.-smoothstep(.004,.02,nl))*smoothstep(-.33,-.27,f.y)*(1.-smoothstep(-.12,-.08,f.y)));
   w=max(w,.5*smoothstep(.6,1.,sin(ax*210.))*(1.-smoothstep(.1,.15,ax))*smoothstep(-.28,-.26,f.y)*(1.-smoothstep(-.24,-.2,f.y))); return w*fr*uAge; }`,
-  surf: `float fk=smoothstep(.25,.75,bk.z+(vnoise(p*vec3(420.,160.,420.))-.5)*.5);
+  surf: `if(uHeart>0.) bk.z=min(bk.z,heartMask((p-uFace.xyz)/uFace.w)); float fk=smoothstep(.25,.75,bk.z+(vnoise(p*vec3(420.,160.,420.))-.5)*.5);
     float st=fbm2(p.xz*300.+p.y*60.)*lod(150.); vec3 fc=mix(s.col,uPale,bk.w*.8); fc=mix(fc,vec3(dot(fc,vec3(.3,.5,.2)))*vec3(1.5,1.52,1.56)+.12,uGrey); fc*=(.62+.7*st)*mix(.6,1.1,smoothstep(.3,.7,bk.y));
     vec3 sk=uSkin*(.9+.18*vnoise(p*90.)); sk=mix(sk,uBlush,bk.w*.75*(1.-smoothstep(.85,.95,bk.w))); sk=mix(sk,vec3(.3,.04,.04),smoothstep(.85,.95,bk.w)); sk*=mix(vec3(.55,.32,.28),vec3(1.),smoothstep(.2,.95,bk.x))*mix(.82,1.08,smoothstep(.3,.65,bk.y));
     float wr=0.; if(uAge>0.){ wr=aged(p)*(1.-fk); sk=mix(sk,vec3(dot(sk,vec3(.34,.5,.16)))*vec3(1.12,.98,.88),uAge*.35)*(1.-.3*wr); sk*=1.-uAge*.16*smoothstep(.62,.8,vnoise(p*260.)); }
@@ -60,8 +63,8 @@ float aged(vec3 p){ vec3 f=(p-uFace.xyz)/uFace.w; f.xy+=(vec2(vnoise(f*22.),vnoi
 /** 给 bodyMat 的几何长毛（壳层）。颜色随 bodyMat；mask 默认用 m1。gm = 对应的 bodyMat，状态量共用同一份 uniform */
 export const furOn = (geo, gm, o = {}) => {
   const u = gm.userData.u, share = {}; for (const k of ['uPale', 'uGrey', 'uChest', 'uCrack', 'uDust', 'uFrost', 'uSoot', 'uCheek', 'uChestP', 'uCheekP', 'uCheekC']) if (u[k]) share[k] = u[k];
-  return fur(geo, { color: gm.color.getHex(), tip: o.tip ?? 0xf0c078, length: 0.018, ...o, uniforms: { ...share, ...o.uniforms }, decl: `uniform vec3 uPale; uniform float uGrey;`, frag: STATE,
-    colorGLSL: `c=mix(c,uPale*(.8+.4*h),bk.w*.8); c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.5,1.52,1.56)+.1,uGrey); ${o.colorGLSL || ''}`, stateGLSL: 'bodyState(s,p,wp,normalize(vFn),bk,h);' });
+  return fur(geo, { color: gm.color.getHex(), tip: o.tip ?? 0xf0c078, length: 0.018, ...o, uniforms: { ...share, ...o.uniforms }, decl: `uniform vec3 uPale; uniform float uGrey;`, frag: STATE + (o.frag || ''),
+    colorGLSL: `c=mix(c,uPale*(.8+.4*h),bk.w*.8); c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.5,1.52,1.56)+.1,uGrey); ${o.colorGLSL || ''}`, stateGLSL: 'bodyState(s,p,wp,normalize(vFn),bk,h);' + (o.faceGLSL || '') });
 };
 /** 人的皮肤。color 肤色，lip 唇与红润，hair 画眉须的颜色，age 0..1 皱纹加深 */
 export const skinMat = (o = {}) => mat({
@@ -78,12 +81,12 @@ export const skinMat = (o = {}) => mat({
  */
 export const eyeMat = (o = {}) => mat({
   color: 0xffffff, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.03, bake: true, rim: 0.15,
-  uniforms: { uIris: C(o.iris ?? 0x8a4a14), uScl: C(o.sclera ?? 0xe6d9cc), uIr: F(o.r ?? 0.68), uPu: F(o.pupil ?? 0.36), uEye: F(0), uCore: F(0), uSpark: F(o.spark ?? 1) }, decl: 'uniform vec3 uIris, uScl; uniform float uIr, uPu, uEye, uCore, uSpark;',
+  uniforms: { uIris: C(o.iris ?? 0x8a4a14), uScl: C(o.sclera ?? 0xe6d9cc), uSclR: { value: new THREE.Color(...(o.scleraRim || [1, 0.72, 0.62])) }, uIr: F(o.r ?? 0.68), uPu: F(o.pupil ?? 0.36), uEye: F(0), uCore: F(0), uSpark: F(o.spark ?? 1) }, decl: 'uniform vec3 uIris, uScl, uSclR; uniform float uIr, uPu, uEye, uCore, uSpark;',
   surf: `float r=length(uv), a=atan(uv.y,uv.x+1e-5), aa=fwidth(r)+.012; float k=r/uIr;
     float fib=vnoise(vec3(cos(a)*9.,sin(a)*9.,k*1.6))*.6+vnoise(vec3(cos(a)*22.,sin(a)*22.,k*2.5))*.4;
     vec3 ic=mix(uIris,vec3(1.,.2,.045),uCore*smoothstep(1.1,.2,k-uCore*.7)); vec3 ir=ic*(.45+1.1*fib*smoothstep(.35,.8,k)); ir=mix(ir,ic*vec3(2.6,2.2,1.4),smoothstep(.55,-.75,uv.y/uIr)*.55*smoothstep(.4,.75,k)*(1.-smoothstep(.8,1.,k)));
     ir*=1.-.85*smoothstep(.74,1.,k)*(1.-uEye*.6); float pu=smoothstep(uPu-aa,uPu+aa,r); ir=mix(mix(vec3(.004),ic*1.5,uEye*.35),ir,pu);
-    vec3 sc=uScl*mix(vec3(1.),vec3(1.,.72,.62),smoothstep(.75,1.,r)); float inI=1.-smoothstep(uIr-aa*1.4,uIr+aa*1.4,r);
+    vec3 sc=uScl*mix(vec3(1.),uSclR,smoothstep(.75,1.,r)); float inI=1.-smoothstep(uIr-aa*1.4,uIr+aa*1.4,r);
     s.col=mix(sc,ir,inI); s.col*=mix(.35,1.,smoothstep(1.02,.35,uv.y))*mix(.5,1.,bk.x); s.rough=.3;
     s.emit+=ic*uEye*(inI*(1.6+3.4*fib)*mix(.55,1.,pu)+exp(-max(k-1.,0.)*7.)*.55*(1.-inI));
     vec3 nv=normalize((viewMatrix*vec4(n,0.)).xyz); s.emit+=uSpark*vec3(1.,.95,.88)*(3.2*smoothstep(.9925,.9965,dot(nv,normalize(vec3(-.24,.36,.9))))+.3*smoothstep(.988,.996,dot(nv,normalize(vec3(.3,-.26,.91)))));`,
@@ -98,11 +101,12 @@ export const PAT = { none: 0, tuan: 1, yun: 2, hui: 3, wave: 4, gui: 5, star: 6 
 /**
  * 绸、缎、布。color 底色，trim 镶边色(m1)，lining 第二色(m2)，gold 泥金线颜色；pat 花样 PAT.*，freq 每米几格，gilt 0..1 花样用金线的程度（0=同色暗纹），
  * silk 0..1 丝光（0 粗布 1 缎），wrap 没有 uv 时绕身一圈算几米。uv:true 表示用几何自带 uv（单位米）
+ * art 可选：手绘纹样贴图（royal_art.js 画的，r=泥金线 g=朱 b=石青绿）；artMap:[sx,sy,ox,oy] 坐标缩放偏移，artMode 0 用几何 uv，1 用静止姿态正面投影 p.xy（不写 art 时着色程序与从前完全一样）
  */
 export const clothMat = (o = {}) => mat({
   color: o.color ?? 0x3f8f6e, roughness: 0.75, side: THREE.DoubleSide, bake: o.bake ?? true, rest: o.rest, sss: o.sss ?? 0, rim: o.rim ?? 0.9, sheen: 0.7, sheenRoughness: 0.42, sheenColor: new THREE.Color(o.color ?? 0x3f8f6e).lerp(new THREE.Color(0xffffff), 0.35),
-  uniforms: { uB: C(o.trim ?? 0x14131a), uC: C(o.lining ?? 0xefe6d2), uG: C(o.gold ?? 0xd9a441), uPat: V(o.pat ?? 0, o.freq ?? 7, o.gilt ?? 0, o.silk ?? 0.6), uWrap: V(o.wrap ?? 1, o.uv ? 1 : 0), uHem: V(o.hemFreq ?? 26, o.hemGold ?? 0.9), uBurn: F(0), ...stateU(o) },
-  decl: `uniform vec3 uB, uC, uG; uniform vec4 uPat; uniform vec2 uWrap, uHem; uniform float uBurn;${STATE}
+  uniforms: { uB: C(o.trim ?? 0x14131a), uC: C(o.lining ?? 0xefe6d2), uG: C(o.gold ?? 0xd9a441), uPat: V(o.pat ?? 0, o.freq ?? 7, o.gilt ?? 0, o.silk ?? 0.6), uWrap: V(o.wrap ?? 1, o.uv ? 1 : 0), uHem: V(o.hemFreq ?? 26, o.hemGold ?? 0.9), uBurn: F(0), ...(o.art ? { uArt: { value: o.art }, uArtM: V(...(o.artMap || [1, 1, 0, 0])), uArtK: V(o.artMode ?? 0, o.artGold ?? 1), uArtR: C(o.artRed ?? 0xb02a1a), uArtB: C(o.artBlue ?? 0x2f7a86) } : {}), ...stateU(o) },
+  decl: `${o.art ? 'uniform sampler2D uArt; uniform vec4 uArtM; uniform vec2 uArtK; uniform vec3 uArtR, uArtB;' : ''}uniform vec3 uB, uC, uG; uniform vec4 uPat; uniform vec2 uWrap, uHem; uniform float uBurn;${STATE}
 float tuan(vec2 p){ p.x+=.5*mod(floor(p.y),2.); vec2 q=fract(p)-.5; float r=length(q), a=atan(q.y,q.x+1e-5); float ring=smoothstep(.02,.0,abs(r-.36)-.012); float pet=smoothstep(.02,-.02,r-.11-.1*abs(sin(a*4.))); float hole=smoothstep(.02,-.02,r-.05); float o2=smoothstep(.02,-.02,abs(r-.265)-.028*(.5+.5*cos(a*8.))); return clamp(max(max(ring,pet-hole),o2),0.,1.); }
 float gui(vec2 p){ p.y*=1.1547; p.x+=.5*mod(floor(p.y),2.); vec2 q=abs(fract(p)-.5); float d=abs(max(q.x*1.5+q.y,q.y*2.)-1.)*.5; vec2 c=fract(p)-.5; return max(1.-smoothstep(.02,.06,d),1.-smoothstep(.06,.1,length(c))); }
 float pattern(vec2 q){ int k=int(uPat.x+.5); if(k==1) return tuan(q); if(k==2) return yunwen(q); if(k==3) return huiwen(q); if(k==4){ vec3 l=lin(q); return l.y; } if(k==5) return gui(q); if(k==6){ vec2 c=floor(q); vec2 r=h22(c); return (1.-smoothstep(.05,.11,length(fract(q)-.2-.6*r)))*step(.45,r.x); } return 0.; }`,
@@ -111,7 +115,7 @@ float pattern(vec2 q){ int k=int(uPat.x+.5); if(k==1) return tuan(q); if(k==2) r
     vec3 c=base*mix(1.,.78+.34*pa,.5*uPat.w+.25); float gd=pa*uPat.z*(1.-smoothstep(.4,.6,bk.w));
     float hem=huiwen(m*uHem.x)*lod(uHem.x*7.)*uHem.y; c=mix(c,uB*(.85+.3*vnoise(p*40.)),tr); gd=mix(gd,hem,tr);
     float wf=1500.; float wv=(sin(m.x*wf)*.5+.5)*(sin(m.y*wf)*.5+.5)*lod(wf*.25); c*=.9+.16*wv; c*=.88+.2*vnoise(p*22.);
-    c*=mix(vec3(.42,.4,.48),vec3(1.),fold*.55+.45)*mix(.55,1.,smoothstep(0.,.75,bk.x)); c=mix(c,c*1.12+.012,smoothstep(.62,.85,bk.y));
+    c*=mix(vec3(.42,.4,.48),vec3(1.),fold*.55+.45)*mix(.55,1.,smoothstep(0.,.75,bk.x)); c=mix(c,c*1.12+.012,smoothstep(.62,.85,bk.y));${o.art ? 'vec3 ar=texture2D(uArt,(uArtK.x>.5?p.xy:uv)*uArtM.xy+uArtM.zw).rgb*(1.-tr); float sh=mix(.5,1.,fold)*mix(.55,1.,smoothstep(0.,.75,bk.x)); c=mix(c,uArtR*sh,ar.g*.9); c=mix(c,uArtB*sh,ar.b*.9); gd=max(gd,ar.r*uArtK.y*(.72+.4*vnoise(p*150.)));' : ''}
     c=mix(c,uG*(.8+.4*vnoise(p*300.)),gd*.92); s.col=c; s.metal=gd*.85; s.rough=mix(mix(.86,.5,uPat.w)-pa*.1*uPat.w,.36,gd); s.h=wv*.00008+gd*.0004+vnoise(p*46.)*.0007*(1.-uPat.w); s.sss=max(s.sss,c*.18);
     if(uBurn>0.){ float e=vnoise(p*34.)*.5+vnoise(p*90.)*.2+m.y*0.; float d=smoothstep(1.-uBurn,1.15-uBurn,e+uBurn*.2); s.col*=mix(1.,.08,d); }
     bodyState(s,p,wp,n,bk,0.);`,
@@ -138,11 +142,12 @@ export const metalMat = (o = {}) => mat({
     float ro=mix(s.rough,.27,tr)+.14*br+.16*dirt-.12*wear; vec3 ic=uC*(.8+.35*vnoise(p*50.)); ic=mix(ic,ic*1.4+.03,wear*.6)*mix(.5,1.,smoothstep(.1,.8,bk.x));
     s.col=mix(c,ic,inl); s.metal=mix(1.,.06,inl); s.rough=mix(ro,uE.w,inl); s.h=hh+br*.00008; s.rim=mix(1.,.8,inl); bodyState(s,p,wp,n,bk,0.);`,
 });
-/** 须、眉、发、翎毛。color 根色，tip 梢色；gloss 高光；band 0..1 雉鸡翎那样的横斑（bandCol，bandN 条） */
+/** 须、眉、发、翎毛。color 根色，tip 梢色；gloss 高光；fray 0..1 毛片梢部裂成细丝（uv.x 的整数部分当每片的随机数）；band 0..1 雉鸡翎那样的横斑（bandCol，bandN 条） */
 export const hairMat = (o = {}) => mat({
   color: o.color ?? 0xf2efe8, roughness: 0.55, side: THREE.DoubleSide, bake: o.bake ?? false, rest: o.rest, sss: o.sss ?? 0x3a3028, rim: o.rim ?? 1.5, transparent: o.alpha !== undefined, alphaTest: 0,
-  uniforms: { uTip: C(o.tip ?? o.color ?? 0xffffff), uHk: V(o.gloss ?? 0.5, o.band ?? 0, o.bandN ?? 16, o.streak ?? 60), uBand: C(o.bandCol ?? 0x1a120c), uBurn: F(0), ...stateU(o) }, decl: `uniform vec3 uTip, uBand; uniform vec4 uHk; uniform float uBurn;${STATE}`,
-  surf: `float st=vnoise2(vec2(uv.x*uHk.w,uv.y*3.))*.6+vnoise(p*vec3(420.,34.,420.))*.4; vec3 c=mix(s.col,uTip,smoothstep(.1,1.,uv.y)); c*=.62+.62*st;
+  uniforms: { uTip: C(o.tip ?? o.color ?? 0xffffff), uHk: V(o.gloss ?? 0.5, o.band ?? 0, o.bandN ?? 16, o.streak ?? 60), uBand: C(o.bandCol ?? 0x1a120c), uFray: F(o.fray ?? 0), uBurn: F(0), ...stateU(o) }, decl: `uniform vec3 uTip, uBand; uniform vec4 uHk; uniform float uBurn, uFray;${STATE}`,
+  surf: `if(uFray>0.){ float q=fract(uv.x), sd=vnoise2(vec2(uv.x*11.,uv.y*1.3+floor(uv.x)*7.))*.75+vnoise2(vec2(uv.x*27.+3.,uv.y*1.7))*.25; if(sd<smoothstep(.12,1.,uv.y)*uFray+(1.-smoothstep(0.,.12,min(q,1.-q)))*uv.y*.35) discard; }
+    float st=vnoise2(vec2(uv.x*uHk.w,uv.y*3.))*.6+vnoise(p*vec3(420.,34.,420.))*.4; vec3 c=mix(s.col,uTip,smoothstep(.1,1.,uv.y)); c*=.62+.62*st;
     if(uHk.y>0.){ float b=sin(uv.y*uHk.z*6.2831853+abs(uv.x-.5)*3.); c=mix(c,uBand,smoothstep(.1,.45,b)*uHk.y); }
     c*=mix(.5,1.,smoothstep(0.,.8,bk.x)); if(uBurn>0.) c*=1.-smoothstep(1.-uBurn,1.06-uBurn,uv.y)*.93; s.col=c; s.h=st*.0005*lod(200.); s.rough=mix(.75,.42,uHk.x*st); s.rim=1.; s.sss*=c; bodyState(s,p,wp,n,bk,0.);`,
 });

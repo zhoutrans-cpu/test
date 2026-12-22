@@ -1,0 +1,231 @@
+// 悟空的披挂：头冠、甲胄、衣服、围巾、翎子、官帽、桃核、金箍棒。归“悟空·装”。
+// wukong.js 调用 gear(stage, { J, body, H, HD })，把返回值并进真身的 def：
+//   { geos, mats, parts, strands, cloths, props, sockets, looks:{ shihou, dasheng, bagua, lu }, body, setup(w) }
+// 别的布景要用定海神针，直接 import { makeRuyi } 或 c.fx('ruyi', {…})。
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mat, mesh } from '../engine/mat.js';
+import { fur } from '../engine/fur.js';
+import { defineFx } from '../engine/registry.js';
+import { decodeMesh } from '../lib/meshbin.js';
+import { clamp, lerp, smooth } from '../lib/util.js';
+import * as K from './kit.js';
+import bin from '../assets/mesh/wukong_gear.bin';
+
+const D = Math.PI / 180, F = (x) => ({ value: x }), V2 = (a) => new THREE.Vector2(a[0], a[1]);
+const ss = (a, b, x) => smooth(clamp((x - a) / (b - a)));
+
+// ═══════════════════════════════════════════════════════════ 如意金箍棒
+// 三个网格同一个材质：棍身是单位圆柱，两头金箍以半径为单位建模，所以怎么拉长加粗，箍都不变形。
+// 云纹按“绕一圈几朵”铺，粗到十米时再叠上更细的几层，每层离远了自己淡掉。
+const RUYI = {
+  decl: `uniform vec4 uSz; uniform vec4 uRk; /* uSz: 半径, 长, 流光, 金 0..1   uRk: 热, 0, 0, 0 */
+float cloudy(vec2 q, float px, float f){ return yunwen(q)*(1.-smoothstep(.1,.32,px*f)); }
+/* 流云：把噪声的等高线当线描，缓缓往上淌。返回 x 线 y 疏密 */
+vec2 liuyun(vec3 c, float sc, float t){ vec3 q=c*sc; q+=(vec3(vnoise(q*.8+vec3(0.,-t*.5,0.)),vnoise(q*.8+vec3(7.,-t*.4,3.)),vnoise(q*.8+vec3(3.,-t*.6,9.)))-.5)*1.7; float f=vnoise(q-vec3(0.,t,0.))*.68+vnoise(q*2.1-vec3(4.,t*1.6,0.))*.32; float v=f*15.; float w=fwidth(v); float d=abs(fract(v)-.5); float th=.05+.15*vnoise(q*1.7+20.); return vec2((1.-smoothstep(th,th+max(w*1.2,.04),d))*(1.-smoothstep(.35,.9,w)),f); }`,
+  surf: `float R=uSz.x, cap=bk.z; vec3 pm=cap>.5?p*R:vec3(p.x*R,p.y*uSz.y,p.z*R); float px=length(fwidth(pm)); float a=atan(p.x,p.z+1e-6)/6.2831853; float C=6.2831853*R;
+    float n1=5., f1=n1/C; vec2 q=vec2(a*n1,pm.y*f1*1.05); float big=smoothstep(.12,1.6,R);
+    vec3 cy=vec3(cos(a*6.2831853),pm.y/R,sin(a*6.2831853)); float tt=uTime*.11; vec2 l1=liuyun(cy,1.15,tt), l2=liuyun(cy+11.,5.2,tt*1.7);
+    float c1=cloudy(q,px,f1)*(1.-big*.8), c2=max(cloudy(q*4.+vec2(0.,.37),px,f1*4.)*(1.-big),l1.x*big), c3=l2.x*big;
+    float g=vnoise(vec3(cos(a*6.2831853)*3.,sin(a*6.2831853)*3.,pm.y*f1*1.7)), g2=vnoise(vec3(p.xz*17.,pm.y/R*5.)), gr=vnoise(vec3(p.xz*60.,pm.y/R*1.5));
+    float hot=uRk.x; vec3 gold=vec3(.62,.4,.105);
+    if(cap<.5){
+      float rz=smoothstep(.0,.06,.5-abs(p.y)); float ln=max(c1,max(c2*(.32+.6*big),c3*(.22+.3*smoothstep(.45,.62,l1.y))));
+      vec3 iron=vec3(.024,.026,.033)*(.7+.7*g); float wear=smoothstep(.55,.85,g2)*.5; iron+=wear*vec3(.03,.028,.026);
+      vec3 inl=gold*(.55+.5*g2); s.col=mix(iron,inl,ln*mix(.62,.85,big)); s.col=mix(s.col,gold*(.75+.5*g)*(1.-.45*ln),uSz.w); s.metal=1.; s.rough=mix(.36+.16*gr,.3,ln); s.h=-(c1*.012+c2*.004+c3*.0012)*R*mix(1.,.6,big);
+      float fl=uSz.z; if(fl>0.){ float t=uTime*.16; float w=vnoise(vec3(cy.x*1.6,cy.y*.42-t*2.2,cy.z*1.6)); float band=smoothstep(.42,.75,w); s.emit+=vec3(1.,.71,.27)*fl*((c2*(.12+1.5*band)+c3*(.03+.5*band*band))*(.35+.9*g)+.05*band*l1.y); }
+      s.emit+=vec3(1.,.76,.36)*hot*(ln*4.2+.35+.7*pow(max(g,0.),2.));
+    } else {
+      float y=uv.y, lot=0.; float zone=smoothstep(1.95,2.1,y)*(1.-smoothstep(4.35,4.5,y)); /* 箍身：上下两圈莲瓣夹一带云 */
+      float k=a*12., pa=abs(fract(k)-.5)*2.; float e1=abs((y-2.1)-(.78*sqrt(max(0.,1.-pa*pa*.96)))), e2=abs((4.4-y)-(.78*sqrt(max(0.,1.-pa*pa*.96)))); float pw=px/R; float lk=1.-smoothstep(.05,.2,pw);
+      lot=max(1.-smoothstep(.02,.13,e1),1.-smoothstep(.02,.13,e2)); lot=max(lot,.55*max(1.-smoothstep(.02,.1,abs(e1-.24)),1.-smoothstep(.02,.1,abs(e2-.24)))*step(pa,.62)); float mid=smoothstep(2.85,2.95,y)*(1.-smoothstep(3.55,3.65,y)); float cl=yunwen(vec2(a*8.,(y-2.9)*1.35+.1))*mid; float ln=max(lot,cl)*zone*lk;
+      float fine=c3*big*.4; float dirt=1.-smoothstep(.2,.52,bk.y); float wear=smoothstep(.55,.75,bk.y);
+      s.col=vec3(.66,.43,.115)*(.8+.35*g)*(1.-.62*ln)*(1.-.4*fine); s.col*=mix(1.,.4,dirt); s.col+=wear*vec3(.2,.15,.06); s.metal=1.; s.rough=.24+.16*ln+.12*gr+.16*dirt; s.h=-(ln*.022+fine*.003)*R;
+      s.emit+=vec3(1.,.76,.36)*hot*(1.3+ln*3.)+vec3(1.,.71,.27)*uSz.z*ln*.35; }`,
+};
+let CAPG = null, BODYG = null;
+const CAP = [[0, 0], [0.62, 0], [0.9, 0.03], [1.04, 0.1], [1.12, 0.2], [1.15, 0.34], [1.15, 0.66], [1.12, 0.8], [1.05, 0.88], [1.01, 0.94], [1.01, 1.04], [1.06, 1.1], [1.18, 1.14], [1.26, 1.22], [1.29, 1.35], [1.26, 1.48], [1.18, 1.56], [1.08, 1.6], [1.03, 1.68], [1.03, 1.76], [1.08, 1.84], [1.09, 1.96], [1.075, 2.06], [1.075, 4.44], [1.09, 4.54], [1.09, 4.66], [1.04, 4.74], [1.04, 4.8], [1.12, 4.86], [1.26, 4.94], [1.31, 5.07], [1.26, 5.2], [1.12, 5.28], [1.05, 5.34], [1.05, 5.42], [1.12, 5.47], [1.15, 5.55], [1.12, 5.63], [1.03, 5.68], [0.99, 5.74]], CAPL = 5.7;
+function ruyiGeo() {
+  if (CAPG) return; const n = CAP.length, seg = 56, g = new THREE.LatheGeometry(CAP.map(V2), seg), N = g.attributes.position.count, bk = new Float32Array(N * 4), uv = g.attributes.uv;
+  // 曲率按剖面转折估算：箍棱磨亮、槽底积垢
+  const cv = CAP.map((p, i) => { const a = CAP[Math.max(0, i - 1)], b = CAP[Math.min(n - 1, i + 1)]; const k = (p[0] - (a[0] + b[0]) / 2) * 7; return clamp(0.5 + k * 0.5); });
+  for (let i = 0; i < N; i++) { const j = i % n; bk.set([lerp(0.55, 1, clamp((cv[j] - 0.2) / 0.3)), cv[j], 1, 0], i * 4); uv.setXY(i, i / N, CAP[j][1]); } g.setAttribute('bake', new THREE.BufferAttribute(bk, 4)); CAPG = g;
+  const b = new THREE.CylinderGeometry(1, 1, 1, 96, 1, true), m = b.attributes.position.count, bb = new Float32Array(m * 4); for (let i = 0; i < m; i++) bb.set([1, 0.5, 0, 0], i * 4); b.setAttribute('bake', new THREE.BufferAttribute(bb, 4)); BODYG = b;
+}
+/**
+ * 如意金箍棒。返回 THREE.Group（长轴 +Y，原点在正中），可直接交给 w.hold，也可放进布景。
+ * userData.setSize(len 米, thick 粗细倍率=直径/4.5厘米)；userData.set({ hot 0..1 发热发光, flow 0..1 流动的暗金云纹(默认随粗细自动), gold 0..1 通体变金 })；userData.reset()
+ */
+export function makeRuyi(stage, { len = 1.9, r = 0.0225 } = {}) {
+  ruyiGeo(); const g = new THREE.Group(), u = { uSz: F(new THREE.Vector4(r, len, 0, 0)), uRk: F(new THREE.Vector4()) }, m = mat({ color: 0xffffff, metalness: 1, roughness: 0.35, bake: true, rim: 0.8, uniforms: u, ...RUYI });
+  const b = mesh(BODYG, m), c = [mesh(CAPG, m), mesh(CAPG, m)]; g.add(b, ...c); c[1].rotation.x = Math.PI; g.name = 'ruyi'; let flow = null;
+  const ud = g.userData; ud.len = len; ud.r = r;
+  ud.setSize = (L, k = 1) => { const R = r * k, e = Math.min(R, L / (CAPL * 2.6)); b.scale.set(R, Math.max(L - e * CAPL * 1.9, 1e-4), R); c[0].position.y = -L / 2; c[1].position.y = L / 2; for (const x of c) x.scale.set(R, e, R); u.uSz.value.x = R; u.uSz.value.y = b.scale.y; u.uSz.value.z = flow ?? ss(0.15, 1.5, R); ud.size = [L, k]; };
+  ud.set = (o = {}) => { if (o.hot !== undefined) u.uRk.value.x = o.hot; if (o.gold !== undefined) u.uSz.value.w = o.gold; if (o.flow !== undefined) { flow = o.flow; u.uSz.value.z = flow; } return g; };
+  ud.reset = () => { flow = null; u.uRk.value.x = 0; u.uSz.value.w = 0; ud.setSize(len, 1); }; ud.reset(); return g;
+}
+/** 单独一根棍子（不在人手里时用）：c.fx('ruyi', { from:[x,y,z] 棍底, to:[…] 棍梢 } 或 { pos 中心, dir, len }, thick, spin 绕自身圈数, hot, flow, gold }) */
+defineFx('ruyi', (stage) => {
+  const root = new THREE.Group(), g = makeRuyi(stage), up = new THREE.Vector3(0, 1, 0), a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion(), V = (p, o) => (p.isVector3 ? o.copy(p) : o.set(...p)); root.add(g); g.traverse((x) => { x.frustumCulled = false; });
+  return { root, reset() { g.userData.reset(); g.position.set(0, 0.95, 0); g.quaternion.identity(); }, set(o) { let L = o.len ?? 1.9; if (o.from && o.to) { V(o.from, a); V(o.to, b); g.position.copy(a).add(b).multiplyScalar(0.5); b.sub(a); L = Math.max(b.length(), 1e-3); g.quaternion.setFromUnitVectors(up, b.normalize()); } else { if (o.pos) V(o.pos, g.position); if (o.dir) g.quaternion.setFromUnitVectors(up, V(o.dir, b).normalize()); } if (o.spin) g.quaternion.multiply(q.setFromAxisAngle(up, o.spin * Math.PI * 2)); g.userData.setSize(L, o.thick ?? 1); g.userData.set(o); return this; } };
+});
+
+// ═══════════════════════════════════════════════════════════ 官帽：大得能扣到肩膀的乌纱
+const HATY = 1.205; // 帽檐落在肩上的高度
+const sup = (a, e) => { const c = Math.cos(a), s = Math.sin(a), k = Math.pow(Math.pow(Math.abs(c), e) + Math.pow(Math.abs(s), e), -1 / e); return [s * k, c * k]; };
+function gridGeo(nu, nv, fn, { closeU = false, bake, flip = false } = {}) { // 参数曲面：fn(u,v)→[x,y,z]，uv 以米计
+  const P = [], UV = [], B = [], ix = [], W = nu + 1; const R = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = fn(i / nu, j / nv); R.push(p); }
+  for (let j = 0; j <= nv; j++) { for (let i = 0; i <= nu; i++) { const p = R[j * W + i], q = i ? R[j * W + i - 1] : p; P.push(...p); const l = i ? UV[(j * W + i - 1) * 2] + Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) : 0, up = j ? R[(j - 1) * W + i] : p; UV.push(l, j ? UV[((j - 1) * W + i) * 2 + 1] + Math.hypot(p[0] - up[0], p[1] - up[1], p[2] - up[2]) : 0); B.push(...(bake ? bake(i / nu, j / nv, p) : [1, 0.6, 0, 0])); if (i < nu && j < nv) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; flip ? ix.push(a, c, b, b, c, d) : ix.push(a, b, c, b, d, c); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('bake', new THREE.Float32BufferAttribute(B, 4)); g.setIndex(ix); g.computeVertexNormals();
+  if (closeU) { const N = g.attributes.normal; for (let j = 0; j <= nv; j++) { const a = j * W, b = a + nu, v = [N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)], l = Math.hypot(...v) || 1; N.setXYZ(a, v[0] / l, v[1] / l, v[2] / l); N.setXYZ(b, v[0] / l, v[1] / l, v[2] / l); } } return g;
+}
+const HATF = (u, v, inset = 0) => { // 前檐一圈（v 0 檐口 → 1 顶）
+  const a = u * Math.PI * 2, [x, z] = sup(a, 2.5), t = v * 1.0, R = 0.212 - inset, sh = t < 0.62 ? 0 : (t - 0.62) / 0.38, th = sh * Math.PI / 2, k = t < 0.62 ? 1 + 0.02 * Math.sin((t / 0.62) * Math.PI) - 0.03 * (t / 0.62) : 0.97 * Math.pow(Math.max(0, Math.cos(th)), 0.62), y = t < 0.62 ? (t / 0.62) * 0.235 : 0.235 + 0.108 * Math.pow(Math.sin(th), 0.9);
+  return [x * R * k, HATY + y + 0.012 * Math.max(0, z) * (1 - t) * 0, z * R * 0.97 * k + 0.004];
+};
+const HATB = (u, v) => { // 后山：方方正正立起来一截，往上略张
+  const a = u * Math.PI * 2, [x, z] = sup(a, 3.4), t = v < 0.72 ? 0 : (v - 0.72) / 0.28, th = t * Math.PI / 2, h = 0.4, k = (v < 0.72 ? 0.93 + 0.1 * (v / 0.72) : 1.03 * Math.pow(Math.max(0, Math.cos(th)), 0.42));
+  return [x * 0.152 * k, HATY + 0.12 + (v < 0.72 ? (v / 0.72) * (h - 0.05) : h - 0.05 + 0.062 * Math.pow(Math.sin(th), 0.8)), -0.088 + z * 0.093 * k - 0.05 * v];
+};
+/** 帽檐被扒开：离指尖越近的一段檐口往上卷、往外翻。返回位移 */
+const LIFT = { a: 0.24, w: 0.46, h: 0.2 };
+function hatLift(p, out) { // 以檐口方位角 a 为中心，掀起一个拱
+  const an = Math.atan2(p[0], p[2]) - LIFT.a * -1, k = Math.max(0, 1 - (an / LIFT.w) ** 2), y = p[1] - HATY, top = LIFT.h * Math.pow(k, 1.7); if (k <= 0 || p[2] < 0 || y > LIFT.h + 0.06) return vset3(out, 0, 0, 0);
+  const span = top + 0.035, f = clamp(1 - y / span), ny = top + (y / span) * (span - top) * 1, r = Math.hypot(p[0], p[2]) || 1, bul = f * k * 0.034 + Math.sin(f * Math.PI) * k * 0.016; return y < span ? vset3(out, (p[0] / r) * bul, ny - y, (p[2] / r) * bul) : vset3(out, 0, 0, 0);
+}
+const vset3 = (o, a, b, c) => { o[0] = a; o[1] = b; o[2] = c; return o; };
+function morph(g, fn) { const P = g.attributes.position, n = P.count, d = new Float32Array(n * 3), t = [0, 0, 0], P2 = new Float32Array(n * 3); for (let i = 0; i < n; i++) { fn([P.getX(i), P.getY(i), P.getZ(i)], t); d.set(t, i * 3); P2[i * 3] = P.getX(i) + t[0]; P2[i * 3 + 1] = P.getY(i) + t[1]; P2[i * 3 + 2] = P.getZ(i) + t[2]; } const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.BufferAttribute(P2, 3)); h.setIndex(g.index); h.computeVertexNormals(); const N = g.attributes.normal, M = h.attributes.normal, nd = new Float32Array(n * 3); for (let i = 0; i < n; i++) nd.set([M.getX(i) - N.getX(i), M.getY(i) - N.getY(i), M.getZ(i) - N.getZ(i)], i * 3); g.morphAttributes.position = [new THREE.BufferAttribute(d, 3)]; g.morphAttributes.normal = [new THREE.BufferAttribute(nd, 3)]; g.morphTargetsRelative = true; return g; }
+function makeHat() {
+  const root = new THREE.Group(), piv = new THREE.Group(); root.add(piv); piv.position.set(0, 0, 0);
+  const gauze = K.clothMat({ color: 0x131218, trim: 0x0c0b10, gold: 0xcfa04a, lining: 0x6a1410, pat: K.PAT.gui, freq: 58, gilt: 0.2, silk: 1, uv: true, hemFreq: 44, hemGold: 0.95, rim: 1.3 }), gold = K.metalMat({ color: 0xc79c3e, trim: 0xe6c56c, rough: 0.28 });
+  const tubeG = (pts, r, seg, rad = 8, closed = false, flat = 1) => { const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed), seg, r, rad, closed); return g; };
+  const bk = (g) => { const n = g.attributes.position.count, b = new Float32Array(n * 4); for (let i = 0; i < n; i++) b.set([1, 0.62, 0, 0], i * 4); g.setAttribute('bake', new THREE.BufferAttribute(b, 4)); return g; };
+  const front = morph(gridGeo(96, 34, HATF, { closeU: true, flip: false, bake: (u, v) => [ss(-0.1, 0.4, 1 - Math.max(0, v - 0.62) * 0), v < 0.02 ? 0.4 : 0.6, v < 0.085 ? 1 : 0, 0] }), hatLift);
+  const inner = morph(gridGeo(72, 16, (u, v) => HATF(u, v * 0.7, 0.004), { closeU: true, flip: true, bake: () => [0.5, 0.5, 0, 1] }), hatLift), backG = gridGeo(72, 26, HATB, { closeU: true });
+  // 檐口、束带、前后山交缝：细金线
+  const lip = (v, k) => Array.from({ length: 72 }, (_, i) => { const p = HATF(i / 72, v), r = Math.hypot(p[0], p[2]); return [p[0] * (1 + k / r), p[1], p[2] * (1 + k / r)]; });
+  const wire = mergeGeometries([tubeG(lip(0.0, 0.001), 0.0046, 160, 8, true), tubeG(lip(0.09, 0.001), 0.0021, 160, 6, true)].map((g) => bk(g))); morph(wire, hatLift);
+  // 交缝：后山每个方位向下找第一次穿进前帽的高度
+  const seam = []; const fr = (p) => { const r = Math.hypot(p[0], p[2]), a = Math.atan2(p[0], p[2]) / (Math.PI * 2); let lo = 0, hi = 1; const y = p[1]; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (HATF(a, m)[1] < y) lo = m; else hi = m; } const q = HATF(a, lo); return Math.hypot(q[0], q[2]) - r; };
+  for (let i = 0; i <= 60; i++) { const u = 0.25 - 0.5 * (i / 60); let v = 0.72, hit = null; for (; v > 0; v -= 0.004) if (fr(HATB(u, v)) > 0) { hit = HATB(u, v); break; } if (hit) seam.push([hit[0], hit[1] + 0.001, hit[2] + 0.002]); }
+  const top = mergeGeometries([tubeG(seam, 0.0028, 90, 6), tubeG(Array.from({ length: 48 }, (_, i) => { const p = HATB(i / 48, 0.735); return [p[0] * 1.004, p[1], p[2] + (p[2] + 0.13) * 0.01]; }), 0.0018, 120, 6, true)].map(bk));
+  // 帽正：一方白玉嵌在金框里
+  const fz = HATF(0, 0.27), jade = mesh(new THREE.BoxGeometry(0.034, 0.042, 0.012, 4, 4, 2).scale(1, 1, 1), K.jadeMat({ color: 0xdfe6d2, bake: false })), frame = mesh(bk(new THREE.TorusGeometry(0.031, 0.0042, 8, 4, Math.PI * 2).rotateZ(Math.PI / 4).scale(0.92, 1.1, 1)), gold); jade.position.set(0, 0, 0.004); frame.position.set(0, 0, 0.008); const badge = new THREE.Group(); badge.add(jade, frame); const bl = hatLift(fz, [0, 0, 0]);
+  // 帽翅：薄纱绷在金丝框里，长得离谱
+  const wingP = (u, v) => { const x = u * 0.47, w = 0.007 + 0.047 * Math.pow(ss(0.0, 0.8, u), 0.8), e = u > 0.86 ? Math.sqrt(Math.max(0, 1 - ((u - 0.86) / 0.14) ** 2)) : 1; return [x, (v - 0.5) * 2 * w * e + 0.03 * Math.sin(u * 2.6) - 0.012 * u, -0.1 * u * u]; };
+  const rimP = []; for (let i = 0; i <= 26; i++) rimP.push(wingP(i / 26, 1)); for (let i = 25; i >= 0; i--) rimP.push(wingP(i / 26, 0));
+  const wg = gridGeo(34, 6, wingP, { bake: () => [1, 0.6, 0, 0] }), wr = mergeGeometries([tubeG(rimP, 0.0026, 120, 6), tubeG([wingP(0, 0.5), wingP(0.3, 0.5), wingP(0.6, 0.5), wingP(0.93, 0.5)], 0.0019, 40, 6), new THREE.SphereGeometry(0.013, 14, 10).toNonIndexed ? new THREE.SphereGeometry(0.013, 14, 10) : null].filter(Boolean).map(bk));
+  const mo = [mesh(front, gauze), mesh(inner, gauze), mesh(wire, gold)], wings = [];
+  piv.add(...mo, mesh(backG, gauze), mesh(top, gold), badge);
+  for (const m of [1, -1]) { const w = new THREE.Group(); const a = mesh(wg, gauze), b = mesh(wr, gold); w.add(a, b); w.position.set(m * 0.198, HATY + 0.098, -0.092); w.scale.x = m; piv.add(w); wings.push(w); }
+  piv.traverse((o) => { o.frustumCulled = false; });
+  /** turn 度：左右转；lift 0..1 右前方帽檐被扒开；flap 度：帽翅上下扇；drop 米：还差多高没落到肩（默认 0） */
+  const set = ({ turn = 0, lift = 0, flap = 0, drop = 0, pitch = 0 } = {}) => { piv.rotation.set(pitch * D, turn * D, 0, 'YXZ'); piv.position.y = drop; badge.position.set(bl[0] * lift + 0.02 * lift, fz[1] + bl[1] * lift, fz[2] + bl[2] * lift); badge.rotation.set(-0.25 * lift, 0, -0.35 * lift); for (const x of mo) x.morphTargetInfluences[0] = lift; wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * flap * D; }); };
+  set(); return { root, piv, set, mats: [gauze, gold] };
+}
+
+/** 单独一顶官帽（太白手里托着、扣在马头上）。原点在帽口中心；c.fx('guanmao', { pos, rot:[度,度,度], scale, matrix, turn, lift, flap }) */
+defineFx('guanmao', () => {
+  const root = new THREE.Group(), h = makeHat(), box = new THREE.Group(); h.root.position.y = -HATY; box.add(h.root); root.add(box);
+  return { root, reset() { box.position.set(0, 0, 0); box.rotation.set(0, 0, 0); box.scale.setScalar(1); h.set(); }, set(o) { if (o.matrix) o.matrix.decompose(box.position, box.quaternion, box.scale); if (o.pos) o.pos.isVector3 ? box.position.copy(o.pos) : box.position.set(...o.pos); if (o.rot) box.rotation.set(o.rot[0] * D, o.rot[1] * D, o.rot[2] * D, 'YXZ'); if (o.scale) box.scale.setScalar(o.scale); h.set(o); return this; } };
+});
+
+// ═══════════════════════════════════════════════════════════ 翎子、绸带、虎皮
+/** 雉鸡翎：黑白褐横斑，中间一根浅色羽轴，边缘是一丝丝的羽枝 */
+const lingMat = (burn = 0) => mat({
+  color: 0xb08a5a, roughness: 0.5, rest: true, side: THREE.DoubleSide, sss: 0x4a3420, rim: 1.4, uniforms: { uBurn: F(burn), uSoot: F(0), uDust: F(0) }, decl: 'uniform float uBurn, uSoot;',
+  surf: `float x=(uv.x-.5)*2., ax=abs(x), y=p.y; float bn=vnoise2(vec2(y*46.,x>0.?3.:9.)); float barb=vnoise2(vec2((y-ax*.03)*900.,x>0.?1.:7.));
+    float edge=1.-.1*bn-.2*barb*smoothstep(.45,1.,ax); edge*=1.-.75*step(.86,vnoise2(vec2((y-ax*.02)*150.,x>0.?21.:41.)))*smoothstep(.35,.8,ax);
+    if(ax>edge) discard; if(uBurn>0.){ float cut=1.-uBurn*(.1+.16*vnoise2(vec2(x*7.,3.))+.1*vnoise2(vec2(x*30.,9.))); if(uv.y>cut) discard; }
+    float f=y*26.-ax*ax*1.1-ax*.35; float fr=fract(f+.12*(bn-.5)); float blk=smoothstep(.0,.05,fr)*(1.-smoothstep(.3,.36,fr)); float wh=smoothstep(.3,.36,fr)*(1.-smoothstep(.47,.55,fr))+smoothstep(.93,1.,fr);
+    vec3 tan=mix(vec3(.4,.24,.11),vec3(.2,.085,.035),smoothstep(.3,.95,ax)); tan=mix(tan,vec3(.52,.4,.25),smoothstep(.55,1.,uv.y)*.5); vec3 c=mix(tan,vec3(.78,.73,.62),wh*.92); c=mix(c,vec3(.018,.013,.012),blk);
+    c*=.72+.5*barb*lod(400.)+.14; float ra=1.-smoothstep(.05,.1,ax); c=mix(c,vec3(.62,.5,.33),ra*.9); c=mix(c,c*.5,smoothstep(.1,.12,ax)*(1.-smoothstep(.12,.2,ax)));
+    if(uBurn>0.) c*=mix(1.,.06,smoothstep(.55,.82,uv.y+.12*bn)); c*=1.-.7*uSoot*vnoise(vec3(uv.x*4.,y*30.,1.));
+    s.col=c; s.rim=.22; s.rough=.46; s.h=(barb*.0003+ra*.0012)*lod(300.); s.sss=c*.3;`,
+});
+/** 朱红绸带（围巾飘带、丝绦）：斜纹、织金边、褶里发暗；uBurn 梢头烧焦成参差的破口 */
+const chouMat = ({ color = 0xa81d12, gold = 0xcf9f45, hem = 1, burn = 0, tassel = 0, fray = 0, sheen = 0xa03020, sss = 0x5a0c06 } = {}) => mat({
+  color, roughness: 0.62, rest: true, side: THREE.DoubleSide, sss, rim: 1.1, sheen: 0.3, sheenRoughness: 0.45, sheenColor: new THREE.Color(sheen), uniforms: { uG: F(new THREE.Color(gold)), uCk: F(new THREE.Vector4(hem, burn, tassel, fray)), uSoot: F(0), uChest: F(0) }, decl: 'uniform vec3 uG; uniform vec4 uCk; uniform float uSoot;',
+  surf: `float x=(uv.x-.5)*2., ax=abs(x), v=uv.y; float m=vnoise2(vec2(x*2.3,p.y*7.)), n2=vnoise2(vec2(x*9.,p.y*22.));
+    float ta=uCk.z>0.?smoothstep(1.-uCk.z,1.-uCk.z*.92,v):0.; if(ta>.5){ float th=abs(fract(x*7.+.2*sin(p.y*40.))-.5); if(th>.4-.1*n2||v>.985-.03*n2) discard; }
+    if(uCk.y>0.){ float cut=1.-uCk.y*(.05+.2*m+.16*n2+.1*vnoise2(vec2(x*31.,p.y*60.))); if(v>cut) discard; s.col*=mix(1.,.05,smoothstep(cut-.16,cut-.015,v)); if(vnoise2(vec2(x*5.+4.,p.y*24.))>.8&&v>.45) discard; }
+    if(uCk.w>0.){ float th=vnoise2(vec2(p.x*210.,4.)), cut=1.-uCk.w*(.35+.65*th)*(.5+.8*vnoise2(vec2(p.x*24.,1.))); if(v>cut) discard; s.col*=mix(1.,1.35,smoothstep(cut-.09,cut,v)); s.col*=.78+.34*vnoise2(vec2(p.x*230.,p.y*60.))*vnoise2(vec2(p.x*60.,p.y*230.))*2.*lod(120.); }
+    float tw=sin((p.x+p.y)*2200.)*.5+.5; s.col*=.84+.16*tw*lod(420.)+.1*m; s.col*=mix(.55,1.1,smoothstep(.1,.75,vnoise2(vec2(x*3.1+1.,p.y*3.))*.6+.4*m));
+    float hm=(smoothstep(.8,.83,ax)-smoothstep(.93,.96,ax))*uCk.x*(1.-ta); float mt=huiwen(vec2(p.y*34.,ax*7.))*lod(120.); s.col=mix(s.col,uG*(.6+.6*n2),hm*(.45+.5*mt)); s.metal=hm*.75; s.rough=mix(.62,.36,hm);
+    s.col*=1.-.75*uSoot*smoothstep(.3,.7,n2+.2*v); s.h=tw*.00004*lod(500.); s.sss*=.6*(1.-hm); s.rim=.25;`,
+});
+const TIGER = /* glsl */`
+/* 虎皮：黄底，黑纹从两边往里收成楔形，断断续续；下缘与襟边泛白 */
+vec3 tiger(vec3 p, vec2 uv, out float blk){ vec2 q=p.xy; float w=vnoise2(q*vec2(7.,5.))*1.1+vnoise2(q*vec2(21.,14.))*.32; float y=q.y*17.+w*1.5+abs(fract(q.x*2.1+.3)-.5)*1.4; float id=floor(y); float f=abs(fract(y)-.5)*2.; float wd=.2+.42*vnoise2(vec2(q.x*6.+id*3.7,id*5.1)); float brk=smoothstep(.2,.42,vnoise2(vec2(q.x*11.+id*7.3,id*2.3)));
+  blk=(1.-smoothstep(wd-.12,wd+.08,f))*brk; vec3 y0=mix(vec3(.4,.225,.035),vec3(.56,.35,.08),vnoise2(q*5.+3.)); float e=smoothstep(.8,1.,uv.y+.06*vnoise2(q*vec2(26.,8.))); float s=smoothstep(.06,.0,min(uv.x,1.-uv.x)); y0=mix(y0,vec3(.72,.62,.44),max(e*.85,s*.7)); blk*=1.-.35*max(e,s); return mix(y0,vec3(.022,.014,.01),blk); }`;
+const huMat = () => mat({ color: 0xffffff, roughness: 0.9, rest: true, side: THREE.DoubleSide, rim: 0.6, sss: 0x2a1404, uniforms: { uSoot: F(0) }, decl: `uniform float uSoot;${TIGER}`, surf: 'float b; vec3 c=tiger(p,uv,b); float st=vnoise(vec3(p.x*700.,p.y*120.,0.))*lod(300.); c*=.7+.5*st; if(!gl_FrontFacing) c=vec3(.17,.11,.065)*(.8+.4*vnoise(p*40.)); s.col=c*(1.-.6*uSoot*vnoise(p*30.)); s.h=st*.0006;' });
+
+// ═══════════════════════════════════════════════════════════ 装配
+const strip = (g) => { const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'bake', 'uv']) if (g.attributes[k]) o.setAttribute(k, g.attributes[k]); o.setIndex(g.index); return o; };
+const turned = (g, m) => { const o = g.clone(); o.applyMatrix4(m); return o; };
+/** 只换索引，把网格按三角形重心留下一部分 */
+function trim(geo, keep) {
+  const g = geo.isInstancedBufferGeometry ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry(), P = geo.attributes.position.array, I = geo.index.array, out = []; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+  for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; if (keep((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3)) out.push(I[i], I[i + 1], I[i + 2]); }
+  g.setIndex(out); g.boundingSphere = geo.boundingSphere; if (geo.instanceCount !== undefined) g.instanceCount = geo.instanceCount; return g;
+}
+export function gear(stage, base = {}) {
+  const d = decodeMesh(bin), J = base.J || d.joints, G = d.geos, H = base.H || 1.5, st = { chestP: base.chestP || [0, J.chest[1] + 0.055, 0.12] };
+  const def = base.def || {}, BG = def.geos || {}, BARE = def.looks?.bare || ['rough'], FACE = BARE.filter((k) => !/^(f_)?(trunk|hand|foot|tail|nail|tuft|rough)$/.test(k)), LIMB = BARE.length > 1 ? ['hand', 'nail', 'tail', 'f_hand', 'f_tail'] : BARE;
+  // —— 材质。金甲：泥金偏黄偏暗，嵌色是绛紫（冠）与墨革（甲）
+  const mats = {}, geos = {}, parts = {}, put = (k, m, o) => { if (!G[k]) return; geos[k] = G[k]; mats[k] = m; if (o) parts[k] = o; };
+  const jin = K.metalMat({ color: 0xcc9636, trim: 0xefc862, inlay: 0x2a1218, rough: 0.3, wear: 0.75, ...st }), guanM = K.metalMat({ color: 0xc89c3c, trim: 0xf0d27c, inlay: 0x3a1230, inlayRough: 0.24, rough: 0.24, wear: 0.8, ...st });
+  const suo = K.metalMat({ color: 0x9a7229, trim: 0xe0b656, inlay: 0x1a1210, etch: 'suozi', freq: 96, rough: 0.4, wear: 0.4, ...st });
+  const hong = K.clothMat({ color: 0xa81d12, trim: 0x7c120c, lining: 0x7a130c, gold: 0xcf9f45, pat: K.PAT.yun, freq: 16, gilt: 0, silk: 0.85, hemGold: 0.9, hemFreq: 40, sss: 0x3a0804, ...st }), hei = K.clothMat({ color: 0x17161b, trim: 0x8a1a10, lining: 0x2a272c, gold: 0xb98d32, pat: K.PAT.gui, freq: 34, gilt: 0, silk: 0.35, hemGold: 0.5, ...st });
+  const lv = K.clothMat({ color: 0xb0958a, trim: 0xa9823a, lining: 0xe6ddcb, gold: 0xc79c3e, pat: K.PAT.yun, freq: 26, gilt: 0.25, silk: 0.8, hemGold: 0.95, hemFreq: 60, ...st }), pearl = K.jadeMat({ color: 0xa30b18, rough: 0.08, bake: false, sss: 0x500408, freq: 60 });
+  put('guan', guanM); put('zhu', pearl); put('jia', suo); put('jin', jin); put('jian', jin); put('dai', hong); put('jinzi', hong); put('ku', hei); put('lv', lv);
+  // 冠歪：第五幕末以后换成转过一点的同一顶
+  const tilt = new THREE.Matrix4().makeTranslation(0, 1.44, 0).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-5 * D, 6 * D, -9 * D))).multiply(new THREE.Matrix4().makeTranslation(0.006, -1.438, 0)), tv = (p) => new THREE.Vector3(...p).applyMatrix4(tilt).toArray();
+  if (G.guan) { geos.guanw = turned(G.guan, tilt); mats.guanw = guanM; geos.zhuw = turned(G.zhu, tilt); mats.zhuw = pearl; }
+  hong.sheen = 0.25; hong.sheenColor.set(0xa03020);
+  put('ye', K.clothMat({ color: 0x4d6b2a, trim: 0x8a6f3c, lining: 0x8a7a2e, silk: 0.3, hemGold: 0, sss: 0x33480e, rim: 0.7, ...st })); mats.ye.sheen = 0.25; if (G.cao) { geos.cao = G.cao; mats.cao = mats.ye; }
+  put('bu', K.clothMat({ color: 0x7a6248, trim: 0x3f3226, silk: 0, hemGold: 0, ...st }));
+  if (G.dai) { geos.budai = G.dai; mats.budai = K.clothMat({ color: 0x9a8c76, silk: 0, hemGold: 0, ...st }); geos.kulu = G.ku; mats.kulu = K.clothMat({ color: 0x4a4238, lining: 0x8f8270, silk: 0, hemGold: 0, ...st }); }
+  // —— 翎子
+  const strands = {}, cloths = {}, pipe = d.meta.pipe, mir = (p, m) => [p[0] * m, p[1], p[2]], plume = [pipe, [0.085, 1.79, -0.085], [0.165, 2.02, -0.24], [0.25, 2.11, -0.48], [0.33, 2.03, -0.74], [0.39, 1.83, -0.96]];
+  const wid = (u) => 0.029 * Math.min(1, 0.3 + u * 2.2) * Math.pow(Math.max(0, 1 - Math.pow(u, 3.2)), 0.55), ling = lingMat(0), lingB = lingMat(1), FS = { bone: 'head', n: 15, kind: 'feather', width: wid, stiff: [36, 7.5], zeta: 0.32, gravity: 0.22, drag: 1.1, collide: false, flutter: 0.35, seg: 4 };
+  for (const [s, m] of [['L', 1], ['R', -1]]) strands['ling' + s] = { ...FS, sideDir: [0.75, 0, m * 0.66], pts: plume.map((p) => mir(p, m)), mat: ling };
+  strands.lingRw = { ...FS, sideDir: [0.75, 0, -0.66], pts: plume.map((p) => tv(mir(p, -1))), mat: ling };
+  strands.lingLw = { ...FS, sideDir: [0.75, 0, 0.66], n: 8, pts: [[0, 1], [1, 0.5], [2, 0.12]].map(([i, k]) => tv(i === 2 ? [0.14, 1.95, -0.17] : plume[i])), width: (u) => wid(u * 0.45), stiff: [38, 22], mat: lingB };
+  // —— 围巾两条飘带
+  const RB = { bone: 'chest', n: 18, kind: 'ribbon', seg: 3, stiff: [9, 0.6], zeta: 0.35, gravity: 0.62, drag: 2.6, carry: 0.5, flutter: 0.9, pad: 0.042, skip: ['head', 'neck', 'armL', 'armR', 'foreL', 'foreR'], width: (u) => 0.03 + 0.03 * ss(0, 0.25, u) };
+  const tail = (m, k) => [[m * 0.032, 1.13, -0.124], [m * 0.07, 1.06, -0.2], [m * 0.115, 0.8, -0.36], [m * 0.15, 0.42, -0.5 - 0.06 * m], [m * 0.24, 0.1, -0.78 - 0.1 * m]].slice(0, k), red = chouMat({}), redB = chouMat({ burn: 1 });
+  strands.jinL = { ...RB, pts: tail(1), mat: red }; strands.jinR = { ...RB, pts: tail(-1), mat: red };
+  strands.jinLb = { ...RB, n: 9, pts: tail(1, 3), mat: redB }; strands.jinRb = { ...RB, n: 10, pts: [...tail(-1, 3), [-0.12, 0.62, -0.42]], mat: redB };
+  // —— 丝绦：腰结垂下两条，梢上打穗
+  const tao = chouMat({ hem: 0.6, tassel: 0.24 }); for (const [k, x, l] of [['taoA', 0.075, 0.36], ['taoB', 0.1, 0.29]]) strands[k] = { bone: 'hips', n: 8, kind: 'ribbon', seg: 3, pts: [[x, 0.765, 0.098], [x + 0.018, 0.765 - l * 0.4, 0.142], [x + 0.03, 0.765 - l, 0.15]], width: (u) => 0.011 + 0.005 * u, stiff: [16, 4], zeta: 0.5, gravity: 1, drag: 1.4, carry: 0.8, pad: 0.05, skip: ['hips', 'spine', 'chest', 'armL', 'armR', 'foreL', 'foreR', 'head', 'neck'], mat: tao };
+  // —— 虎皮裙：一整张皮围一圈，襟口开在左前；毛是真的壳层毛
+  const A0 = 0.42, SPAN = Math.PI * 2 + 0.16, hem = (u) => { const e = Math.min(u, 1 - u); return 0.232 + 0.075 * Math.exp(-e * e * 260) + 0.014 * Math.sin(u * 23) + 0.012 * Math.sin(u * 41 + 1); };
+  const hupi = (R0, len, rOut) => ({ nu: 41, nv: 9, iter: 4, sub: 2, at: (u, v) => { const a = A0 + u * SPAN, k = 0.018 * (u - 0.5), ov = Math.min(u, 1 - u) < 0.06 ? (u > 0.5 ? 0.009 : -0.004) : 0, r = lerp(R0, rOut, Math.pow(v, 0.8)) + ov + k * 0.2 + 0.011 * v * Math.cos(a * 7 + 1.2), y = 0.792 - v * len(u); return [Math.sin(a) * r, y, Math.cos(a) * r * lerp(0.94, 0.9, v) - 0.004]; }, bone: (u, v) => { const x = Math.sin(A0 + u * SPAN), k = 0.62 * Math.pow(v, 0.8); return [['hips', 1 - k], ['legL', k * (0.5 + 0.5 * clamp(x * 1.6, -1, 1))], ['legR', k * (0.5 - 0.5 * clamp(x * 1.6, -1, 1))]]; }, hold: [26, 7], gravity: 0.8, drag: 1.1, pad: 0.024, bend: 0.3, skip: ['chest', 'spine', 'hips', 'armL', 'armR', 'foreL', 'foreR', 'head', 'neck'], mat: huMat() });
+  cloths.hupi = hupi(0.112, hem, 0.158);
+  cloths.buT = { ...hupi(0.105, (u) => 0.37 + 0.012 * Math.sin(u * 19), 0.152), nu: 37, nv: 11, hold: [22, 3], pad: 0.01, gravity: 0.9, bend: 0.16, mat: chouMat({ color: 0x775f46, hem: 0, fray: 0.07, sheen: 0x5a5048, sss: 0x120e0a }) };
+  const buD = chouMat({ color: 0x94866f, hem: 0, fray: 0.1, sheen: 0x5a5048, sss: 0x120e0a }); strands.buA = { ...strands.taoA, width: (u) => 0.012 + 0.003 * u, mat: buD }; strands.buB = { ...strands.taoB, width: (u) => 0.012 + 0.003 * u, mat: buD };
+  // 甲下、护腕下的皮毛一律剪掉：只留肘弯那一段，免得毛从金甲里扎出来
+  const along = (a, b) => (x, y) => ((Math.abs(x) - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), tA = along(J.armL, J.foreL), tF = along(J.foreL, J.handL), elbow = [];
+  for (const [k, from, keep] of [['zhou', 'uarm', (x, y) => tA(x, y) > 0.2], ['wan', 'farm', (x, y) => tF(x, y) < 0.3 || tF(x, y) > 0.8], ['f_zhou', 'f_uarm', (x, y) => tA(x, y) > 0.4], ['f_wan', 'f_farm', (x, y) => tF(x, y) < 0.12 || tF(x, y) > 0.95]]) {
+    const src = BG[from]; if (!src) continue; const g = trim(src.isMesh ? src.geometry : src, keep); elbow.push(k); mats[k] = src.isMesh ? src.material : def.mats[from];
+    if (src.isMesh) { const m = new THREE.SkinnedMesh(g, src.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos[k] = m; } else geos[k] = g;
+  }
+  const props = { staff: makeRuyi(stage) };
+  const DS = ['guan', 'zhu', 'jia', 'jin', 'jian', 'dai', 'jinzi', 'ku', 'lv', 'hupi', 'hupiF', 'taoA', 'taoB', 'lingL', 'lingR', 'jinL', 'jinR'], swap = { guan: 'guanw', zhu: 'zhuw', lingL: 'lingLw', lingR: 'lingRw', jinL: 'jinLb', jinR: 'jinRb' };
+  const looks = { shihou: [...BARE, 'ye', 'cao'], dasheng: [...FACE, ...LIMB, ...elbow, ...DS], bagua: [...FACE, ...LIMB, ...elbow, ...DS.map((k) => swap[k] || k)], lu: [...FACE, ...LIMB, 'tuft', 'foot', 'bu', 'budai', 'kulu', 'hupi', 'hupiF', 'buT', 'buA', 'buB'] };
+  function setup(w) {
+    const HU = w.cloths.hupi; { const m = HU.mesh, f = fur(m.geometry, { rest: true, length: 0.0125, density: 300, color: 0xffffff, tip: 0xd9c49a, mask: 'mix(.55,1.15,smoothstep(.75,1.,uv.y))', comb: 'vec3(0.,-1.,0.)', lean: 0.85, clump: 0.6, rim: 0.7, dark: 0.42, frag: TIGER, colorGLSL: 'float bb; c=tiger(p,uv,bb)*(.8+.5*id)*(.75+.5*h);', stateGLSL: '' }); f.matrixAutoUpdate = f.matrixWorldAutoUpdate = false; f.frustumCulled = false; w.addPart('hupiF', f, f.material, { cast: false }); }
+    const hat = makeHat(); w.attach('head', hat.root); let hatOn = false, hatO = {};
+    const heG = strip(G.he), heM = K.jadeMat({ color: 0x7a4424, rough: 0.55, bake: false, sss: 0x3a1408, freq: 260 }), pits = {};
+    const pit = (k, bone, pos, rot) => { const m = mesh(heG, heM); m.rotation.set(...rot); const h = new THREE.Group(); h.add(m); w.attach(bone, h, { pos }); pits[k] = h; };
+    const es = def.sockets?.earR?.pos || [-0.148, 1.352, -0.03]; pit('ear', 'head', [es[0] - 0.004, es[1] + 0.012, es[2] - 0.012], [0.3, 0, 0.5]);
+    const g = w.R.armR.grip; pit('palmR', 'handR', def.sockets?.palmR?.pos || [J.handR[0] + g[0] * 0.86, J.handR[1] + g[1] * 0.86, J.handR[2] + g[2]], [0.4, 0, 0.75]);
+    /** 官帽。on 戴上；turn 左右转角度；lift 0..1 右眼前的帽檐被扒开；flap 帽翅扇动角度；drop 离落到肩还差几米；lift 时右手两指自动搭到檐口，hand:false 不搭。写在 pose() 之后 */
+    w.hat = (o = {}) => { hatO = o; hatOn = o.on !== false && o.on !== 0; hat.root.visible = hatOn; if (hatOn) { hat.set(o); if (!(o.drop > 0.12)) w.hide('guan', 'zhu', 'guanw', 'zhuw', 'lockM'); const k = ss(0, 0.6, o.lift || 0); if (k > 0 && o.hand !== false) w.arm('R', { p: w.point('maoyan'), space: 'world', pole: [1, -0.8, 0.3], fingers: [0.35, 0.92, -0.1], palm: [0.5, 0, -0.85], hand: 'pinch2' }, k); } return w; };
+    /** 桃核放哪：'ear' 右耳后 / 'palmR' 右掌心 / false 收起；k 大小 */
+    w.he = (where = 'ear', k = 1) => { for (const q in pits) { pits[q].visible = q === where; pits[q].scale.setScalar(Math.max(k, 1e-3)); } return w; };
+    const r0 = w.reset.bind(w); w.reset = () => { r0(); w.hat({ on: false }); w.he(false); props.staff.userData.reset(); return w; }; w.reset();
+  }
+  return { geos, mats, parts, strands, cloths, props, looks, sockets: { maoyan: { bone: 'head', pos: [-0.135, HATY + 0.045, 0.235] } }, body: { hips: 0.078 }, setup };
+}

@@ -4,16 +4,20 @@
 //   node danaotiangong/tools/shot.mjs --lab wukong a@1.2 b     指定镜头与镜内秒数（省略 @ 取 55% 处）
 //   node danaotiangong/tools/shot.mjs 3-2@1.5 3-4 act:2        正片镜头（来自 src/acts），act:2 = 第二幕全部
 //   选项：--w 960（宽，高按 2.2:1）  --h 436  --q draft|low|mid|high  --out 目录  --cols 3  --frames 3-2:6（一个镜头均匀取 6 帧）  --one（不拼图） --dsf 1
+//   默认交给常驻的截图进程（shotd.mjs，自动拉起）：第一次慢，之后改代码再看只要几秒。--fresh 另开一个全新的浏览器。
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, openSync, closeSync, unlinkSync, statSync, readdirSync } from 'node:fs';
+import net from 'node:net';
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync, readFileSync, rmSync, openSync, closeSync, unlinkSync, statSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ARGS, page0, listen, runJobs } from './shot-run.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..');
 const av = process.argv.slice(2), opt = {}, ids = [];
-for (let i = 0; i < av.length; i++) { const a = av[i]; if (a === '--one') opt.one = true; else if (a.startsWith('--')) opt[a.slice(2)] = av[++i]; else ids.push(a); }
+for (let i = 0; i < av.length; i++) { const a = av[i]; if (a === '--one' || a === '--fresh') opt[a.slice(2)] = true; else if (a.startsWith('--')) opt[a.slice(2)] = av[++i]; else ids.push(a); }
 const w = +(opt.w || 960), h = +(opt.h || Math.round(w / 2.2)), q = opt.q || 'draft', out = resolve(opt.out || join(root, 'shots', opt.lab || 'film'));
 mkdirSync(out, { recursive: true });
 
@@ -45,38 +49,39 @@ ${use.map((f, i) => `import a${i} from ${JSON.stringify(join(root, 'src/acts', f
 const R = Object.assign({}, ${use.map((_, i) => 'a' + i).join(', ') || '{}'}); window.__go = boot(SHOTS.map((s) => ({ ...s, run: (R[s.id]?.run || R[s.id]) || (() => {}) , missing: !R[s.id] })), {});`;
 }
 const t0 = Date.now(), lap = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s ${s}`);
-await build({ stdin: { contents: entry, resolveDir: root, loader: 'js' }, bundle: true, format: 'iife', outfile: join(work, 'app.js'), loader: { '.bin': 'binary', '.mp3': 'empty', '.woff2': 'empty' }, logLevel: 'error', sourcemap: 'inline', minify: false });
-writeFileSync(join(work, 'index.html'), `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style><canvas id="view"></canvas><script>window.__TOOL={q:${JSON.stringify(q)}};onerror=onunhandledrejection=()=>{window.__fail=window.__fail||'脚本出错'}</script><script src="app.js"></script>`);
-await acquire(); lap('轮到');
-let browser, bad = 0;
-try {
-  const { chromium } = createRequire(import.meta.url)('playwright');
-  browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: +(opt.dsf || 1) });
-  const seen = new Set();
-  page.on('console', (m) => { const s = m.text(); if (/GPU stall|swiftshader/i.test(s)) return; if (m.type() === 'error' || m.type() === 'warning') { const k = s.slice(0, 160); if (seen.has(k)) return; seen.add(k); if (m.type() === 'error') bad++; console.log(`[${m.type()}]`, s.slice(0, 2600)); } else if (s.startsWith('#')) console.log(s); });
-  page.on('pageerror', (e) => { bad++; console.log('[pageerror]', String(e.stack || e).slice(0, 1500)); });
-  await page.goto('file://' + join(work, 'index.html')); await page.waitForFunction('window.__film||window.__fail', null, { timeout: 25000 });
-  if (!(await page.evaluate('!!window.__film'))) { await new Promise((r) => setTimeout(r, 300)); throw new Error('页面没启动起来：' + (await page.evaluate('window.__fail'))); }
-  const list = await page.evaluate(() => window.__film.shots.map((s) => ({ id: s.id, start: s.start, dur: s.dur, missing: s.missing })));
-  lap('载入');
-  let jobs = [];
-  const add = (s, t) => jobs.push({ id: s.id, t, T: s.start + t });
-  if (opt.frames) for (const f of String(opt.frames).split(',')) { const [id, n] = f.split(':'); const s = list.find((x) => x.id === id); if (!s) throw new Error('没有镜头 ' + id); for (let i = 0; i < +n; i++) add(s, s.dur * ((i + 0.5) / +n)); }
-  if (!ids.length && !opt.frames) list.filter((s) => !s.missing).forEach((s) => add(s, s.dur * 0.55));
-  for (const id of ids) { if (id.startsWith('act:')) { list.filter((s) => s.id.startsWith(id.slice(4) + '-')).forEach((s) => add(s, s.dur * 0.55)); continue; } const [n, t] = id.split('@'); const s = list.find((x) => x.id === n); if (!s) throw new Error(`没有镜头 ${n}；有：${list.map((x) => x.id).join(' ')}`); add(s, t !== undefined ? +t : s.dur * 0.55); }
-  const pics = [];
-  for (const j of jobs) {
-    const s0 = Date.now(); const info = await page.evaluate((T) => { window.__film.show(T); const r = window.__film.stage.r.info; return { tri: r.render.triangles, calls: r.render.calls, prog: r.programs.length }; }, j.T);
-    const buf = await page.screenshot({ type: 'png' }); const name = `${j.id}_${j.t.toFixed(1)}.png`; writeFileSync(join(out, name), buf); pics.push({ name, buf });
-    lap(`${name}  渲染 ${((Date.now() - s0) / 1000).toFixed(1)}s  ${(info.tri / 1000).toFixed(0)}k 三角 ${info.calls} 次绘制 ${info.prog} 个着色程序`);
-  }
-  if (!opt.one && pics.length > 1) {
-    const cols = +(opt.cols || Math.min(3, Math.ceil(Math.sqrt(pics.length)))), cw = Math.min(w, Math.floor(1920 / cols)), rows = Math.ceil(pics.length / cols);
-    const p2 = await browser.newPage({ viewport: { width: cols * (cw + 4), height: rows * (Math.round((cw * h) / w) + 22) } });
-    await p2.setContent(`<style>body{margin:0;background:#111;color:#ccc;font:12px sans-serif;display:grid;grid-template-columns:repeat(${cols},${cw}px);gap:0 4px}figure{margin:0}img{width:100%;display:block}</style>` + pics.map((p) => `<figure><img src="data:image/png;base64,${p.buf.toString('base64')}">${p.name}</figure>`).join(''));
-    await p2.waitForTimeout(150); const sheet = join(out, opt.sheet || '_sheet.png'); await p2.screenshot({ path: sheet, fullPage: true }); lap('拼图 ' + sheet);
-  }
-  console.log('输出目录 ' + out);
-} catch (e) { bad++; console.log('[失败]', e.message); } finally { await browser?.close(); rmSync(work, { recursive: true, force: true }); release(); }
-process.exit(bad ? 1 : 0);
+// 常驻进程里 three 只有一份（window.__T3），代码包里不再带
+const share = { name: 'three', setup(b) { b.onResolve({ filter: /^three$/ }, () => ({ path: 'three', namespace: 't3' })); b.onLoad({ filter: /.*/, namespace: 't3' }, () => ({ contents: 'module.exports = window.__T3', loader: 'js' })); } };
+const pack = (file, plugins) => build({ stdin: { contents: entry, resolveDir: root, loader: 'js' }, bundle: true, format: 'iife', outfile: join(work, file), loader: { '.bin': 'binary', '.mp3': 'empty', '.woff2': 'empty' }, logLevel: 'error', sourcemap: 'inline', minify: false, plugins });
+const req = { key: opt.lab ? 'lab:' + opt.lab : 'act:' + [...new Set(ids.map((x) => (x.startsWith('act:') ? x.slice(4) : x.split('-')[0])))].sort().join(), ids, frames: opt.frames, w, h, q, dsf: +(opt.dsf || 1), cols: opt.cols, one: opt.one, sheet: opt.sheet, out };
+
+// —— 常驻进程：优先找上次给同一份代码截过图的，其次新开一个，再其次借用最久没用的
+const MAXD = +(process.env.SHOT_SERVERS || 8), sdir = join(tmpdir(), 'dntg-srv'), alive = (p) => { try { process.kill(p, 0); return true; } catch { return false; } }, nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const servers = () => { const o = []; for (let i = 0; i < MAXD; i++) try { const s = JSON.parse(readFileSync(join(sdir, `s${i}.json`), 'utf8')); if (alive(s.pid)) o.push({ i, ...s }); else rmSync(join(sdir, `s${i}.json`), { force: true }); } catch { /* 没有 */ } return o; };
+const freeMB = () => +/MemAvailable:\s+(\d+)/.exec(readFileSync('/proc/meminfo', 'utf8'))[1] / 1024;
+async function hatch(have) { for (let i = 0; i < MAXD; i++) { if (have.some((s) => s.i === i)) continue; const l = join(sdir, `s${i}.lock`); try { closeSync(openSync(l, 'wx')); } catch { try { if (Date.now() - statSync(l).mtimeMs > 30000) unlinkSync(l); } catch { /* 刚好被删 */ } continue; }
+  spawn(process.execPath, [join(here, 'shotd.mjs'), 's' + i], { detached: true, stdio: 'ignore' }).unref(); for (let k = 0; k < 100; k++) { await nap(200); const s = servers().find((x) => x.i === i); if (s) { rmSync(l, { force: true }); return s; } } rmSync(l, { force: true }); return null; } return null; }
+const ask = (s) => new Promise((res) => { // 返回退出码；null = 没接上或正忙
+  let buf = '', got = false, code = null; const c = net.connect(join(sdir, `s${s.i}.sock`), () => c.write(JSON.stringify({ ...req, app: join(work, 'app.js'), t: (Date.now() - t0) / 1000 }) + '\n'));
+  c.on('error', () => res(got ? 1 : null)); c.on('close', () => res(code ?? (got ? 1 : null)));
+  c.on('data', (d) => { buf += d; for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) { const l = buf.slice(0, i); if (l[0] === 'G') got = true; else if (l[0] === 'L') console.log(JSON.parse(l.slice(1))); else if (l[0] === 'X') code = +l.slice(1); } });
+});
+const quit = (s) => net.connect(join(sdir, `s${s.i}.sock`), function () { this.end('{"quit":1}\n'); }).on('error', () => {});
+async function viaServer() {
+  mkdirSync(sdir, { recursive: true });
+  for (let k = 0; k < 6; k++) {
+    const all = servers(), idle = all.filter((s) => !s.busy).sort((a, b) => a.last - b.last), same = idle.find((s) => s.keys.includes(req.key));
+    if (freeMB() < 2200) { const x = idle.find((s) => s !== same); if (x) { quit(x); idle.splice(idle.indexOf(x), 1); all.splice(all.indexOf(x), 1); await nap(700); } } // 内存吃紧，先请走最久没用的
+    const s = same || (all.length < MAXD && freeMB() > 4000 ? await hatch(all) : null) || idle[0]; if (s) { const code = await ask(s); if (code !== null) return code; } await nap(300 + 400 * k);
+  } return null;
+}
+let bad = 0, code = null;
+if (!opt.fresh) { await pack('app.js', [share]); await acquire(); lap('轮到'); code = await viaServer(); }
+if (code === null) { // 一次性：全新的浏览器，最干净
+  await pack('app.js', []); writeFileSync(join(work, 'index.html'), page0(q, 'app.js')); if (!lock) { await acquire(); lap('轮到'); } let browser;
+  try {
+    const { chromium } = createRequire(import.meta.url)('playwright'); browser = await chromium.launch({ args: ARGS }); const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: req.dsf }), S = listen(page, (s) => console.log(s));
+    await page.goto('file://' + join(work, 'index.html')); await runJobs(page, req, lap, () => browser.newPage()); bad = S.bad;
+  } catch (e) { bad++; console.log('[失败]', e.message); } finally { await browser?.close(); }
+  console.log('输出目录 ' + out); code = bad ? 1 : 0;
+}
+rmSync(work, { recursive: true, force: true }); release(); process.exit(code);

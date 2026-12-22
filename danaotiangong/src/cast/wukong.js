@@ -1,0 +1,136 @@
+// 孙悟空。真身（脸、毛、手、脚、尾、眼）在这里；披挂由 wukong_gear.js 并进来。
+//
+// 部件：head trunk hand foot tail ear nail eyeL/R lid* teethU/D tongue tuft(头顶那撮毛，戴冠时收起)，毛：f_head f_trunk f_hand f_tail
+//   衣甲盖住身子时别列 trunk/f_trunk，改列用得着的碎块：torso uarm(上臂) farm(前臂) thigh shin 与对应的 f_torso f_uarm f_farm f_thigh f_shin
+// 专属方法（都可链式、逐帧无状态）：
+//   w.wink('L'|'R', k)            闭一只眼（连带那侧的颧、嘴角、眉）
+//   w.side('L'|'R', {brow,lid,smile}, k)  单侧神态，破对称
+//   w.ears({L,R}|数, {spread})     转耳朵，角度，正=往后贴，负=往前竖
+//   w.tremble(t, k)               憋笑：尾巴尖发抖
+//   w.tailTo([世界点…], k)         尾巴沿折线走（钩树枝、盖鼻子）；w.tailNose(k) 蜷睡时盖住鼻子；w.tailHook(世界点, k) 倒挂时勾住横枝
+//   w.toes(角度|{L,R})             脚趾翘起（抖脚尖）
+//   w.chew(t, k)                  嚼东西：腮帮鼓、下颌错动
+import * as THREE from 'three';
+import { defineActor } from '../engine/registry.js';
+import { Actor, CH } from '../engine/actor.js';
+import { decodeMesh } from '../lib/meshbin.js';
+import { INDEX } from '../lib/skeleton.js';
+import { clamp, smooth } from '../lib/util.js';
+import { v3, qt, vsub, vadd, vset, qmul, qaxis, qrot, qeul, D2R } from '../engine/ik.js';
+import bytes from '../assets/mesh/wukong.bin';
+import * as K from './kit.js';
+import { gear } from './wukong_gear.js';
+
+export const FACE = ['head', 'ear', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue', 'browL', 'browR', 'lockM', 'f_head'];
+export const BARE = [...FACE, 'trunk', 'hand', 'foot', 'tail', 'nail', 'tuft', 'f_trunk', 'f_hand', 'f_tail'];
+export const MOODS = {
+  平静: { smile: 0.25, lid: 0.06 }, 得意: { smile: 0.95, squint: 0.35, brow: 0.3, L: { brow: 0.6, smile: 0.35 } }, 坏笑: { smile: 0.6, squint: 0.5, brow: -0.35, R: { smile: -0.3 }, L: { smile: 0.75, brow: 1.1 } }, 大笑: { smile: 1.15, open: 0.85, squint: 0.75, brow: 0.55 },
+  憋笑: { smile: 0.75, squint: 0.6, brow: 0.7, pucker: 0.9, mouthY: 0.3 }, 愣: { brow: 0.8, wide: 0.6, open: 0.16, smile: -0.1 }, 疑惑: { brow: 0.1, browIn: 0.3, squint: 0.2, smile: -0.2, L: { brow: 1.3, lid: -0.08 }, R: { brow: -0.6, lid: 0.12 } }, 馋: { brow: 0.7, wide: 0.45, smile: 0.7, open: 0.2 },
+  心疼: { brow: 1.25, browIn: 0.7, lid: 0.18, smile: -0.7 }, 强笑: { brow: 1.15, browIn: 0.6, smile: 0.6, lid: 0.12, open: 0.05 }, 怒: { brow: -1.4, browIn: -0.7, squint: 0.35, smile: -1.1 }, 困: { lid: 0.55, brow: 0.45, smile: 0.1 }, 睡: { lid: 1, brow: 0.2, smile: 0.35, blink: false },
+  喷嚏: { lid: 1, squint: 0.6, brow: 1, browIn: 0.7, open: 0.4, smile: -0.4, blink: false }, 用力: { squint: 0.5, brow: -0.6, smile: 0.3, open: 0.06 },
+};
+
+/** 同一份顶点，只换索引：把一件网格按三角形重心切成几件，接缝处绝对无缝 */
+function pick(geo, keep) {
+  const g = geo.isInstancedBufferGeometry ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry(), P = geo.attributes.position.array, I = geo.index.array, out = []; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+  for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; if (keep((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3, I[i], I[i + 1], I[i + 2])) out.push(I[i], I[i + 1], I[i + 2]); }
+  g.setIndex(out); g.boundingSphere = geo.boundingSphere; if (geo.instanceCount !== undefined) g.instanceCount = geo.instanceCount; return g;
+}
+const X0 = 52; // 骨骼贴图 16×16 能放 64 块，人形用掉 52，余下的给耳朵与无名指、小指
+const EXTRA = ['earL', 'earR', 'ringL1', 'ringL2', 'pinkL1', 'pinkL2', 'ringR1', 'ringR2', 'pinkR1', 'pinkR2'], XI = Object.fromEntries(EXTRA.map((b, i) => [b, X0 + i]));
+/** 雕刻时中指、无名指、小指都绑在 fing 上；这里按离哪根手指近改绑到后缀骨，三根手指就能各自弯 */
+function rebind(geo, meta, ears) {
+  const g = geo.clone(); g.setAttribute('skinIndex', geo.attributes.skinIndex.clone()); g.userData = {}; const si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, P = g.attributes.position.array, n = P.length / 3, F = meta.FG;
+  const segd = (p, a, b) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], t = clamp(((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)); return Math.hypot(p[0] - a[0] - d[0] * t, p[1] - a[1] - d[1] * t, p[2] - a[2] - d[2] * t); };
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], s = x > 0 ? 'L' : 'R', p = [Math.abs(x), P[i * 3 + 1], P[i * 3 + 2]]; if (ears) { si[i * 4] = XI['ear' + s]; si[i * 4 + 1] = si[i * 4 + 2] = si[i * 4 + 3] = 0; continue; }
+    let f = -1; for (let j = 0; j < 4; j++) { const b = si[i * 4 + j]; if (!sw[i * 4 + j] || (b !== INDEX['fing' + s + '1'] && b !== INDEX['fing' + s + '2'])) continue; if (f < 0) { let m = 9; for (let q = 1; q < 4; q++) { const d = Math.min(segd(p, F[q][0], F[q][1]), segd(p, F[q][1], F[q][2])); if (d < m) { m = d; f = q; } } } if (f > 1) si[i * 4 + j] = XI[(f === 2 ? 'ring' : 'pink') + s + (b === INDEX['fing' + s + '1'] ? 1 : 2)]; }
+  }
+  return g;
+}
+
+/** 毛流：脸周向后上方梳（颊毛像火），身上往下，尾巴往梢。一条式子管全身，好共用一个着色程序 */
+const COMB = `mix(mix(vec3(0.,-1.,-.25),vec3(0.,.35,-1.),smoothstep(-.1,-.16,p.z)), vec3(p.x*7.,mix(-1.1,.55,smoothstep(-.09,.02,p.z)),-.9), smoothstep(1.13,1.2,p.y))`;
+
+export function wukongDef(stage) {
+  const d = decodeMesh(bytes), { meta, joints: J } = d, G0 = d.geos, H = 1.5, o = { color: 0xa8641f, pale: 0xe2b26a, skin: 0xd67a54, blush: 0xb03018, chestP: [0, 0.98, 0.1], cheekP: [-0.055, meta.HC[1] - 0.058, 0.09] };
+  const body = K.bodyMat(o), lid = K.lidMat({ ...o, color: 0xb2482c, line: 0x140604 }), eye = K.eyeMat({ iris: 0xd98a10, r: 0.62, pupil: 0.24, sclera: 0xd8c3a2 }); eye.clearcoat = 0.45; const bone = K.mouthMat(0xeadfc6), nail = K.jadeMat({ color: 0x9a5a40, rough: 0.35, sss: 0x501a0c });
+  const hand = rebind(G0.hand, meta), nailG = rebind(G0.nail, meta), ear = rebind(G0.ear, meta, true), pHand = rebind(G0.p_hand, meta);
+  const furry = (g) => { const w = g.attributes.bake.array; return pick(g, (x, y, z, a, b, c) => w[a * 4 + 2] + w[b * 4 + 2] + w[c * 4 + 2] > 12); }; // 裸皮上的三角不进毛层
+  const fur = (g, length, density = 560, k = {}) => { const m = K.furOn(furry(g), body, { length, density, comb: COMB, tip: 0xf2b95e, clump: 0.75, lean: 0.75, rim: 1.35, ...k }); return m; };
+  const f = { f_head: fur(G0.p_head, 0.02, 700), f_trunk: fur(G0.p_trunk, 0.016, 560, { clump: 0.4 }), f_hand: fur(pHand, 0.009, 760), f_tail: fur(G0.tail, 0.026) };
+  const el = (x, y, z) => { const A = J.armL, E = J.foreL, W = J.handL, ax = Math.abs(x), pr = (a, b) => ((ax - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2); return ax < A[0] - 0.03 || y < 0.6 ? -1 : pr(E, W) > -0.02 ? 2 : pr(A, E) > 0.12 ? 1 : -1; };
+  const cut = { torso: (x, y, z) => el(x, y, z) < 0 && y >= 0.62, uarm: (x, y, z) => el(x, y, z) === 1, farm: (x, y, z) => el(x, y, z) === 2, thigh: (x, y) => y < 0.62 && y >= J.shinL[1] && Math.abs(x) < 0.3, shin: (x, y) => y < J.shinL[1] && Math.abs(x) < 0.3 };
+  const geos = { head: G0.head, trunk: G0.trunk, hand, foot: G0.foot, tail: G0.tail, ear, nail: nailG, tuft: G0.tuft, ...Object.fromEntries(['browL', 'browR', 'lockM', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue'].map((k) => [k, G0[k]])), ...f };
+  const mats = { head: body, trunk: body, hand, foot: body, tail: body, ear: body, eyeL: eye, eyeR: eye, lidUL: lid, lidUR: lid, lidDL: lid, lidDR: lid, teethU: bone, teethD: bone, tongue: K.mouthMat(0xa8403a), nail }; mats.hand = body;
+  const brow = K.hairMat({ color: 0x4a220a, tip: 0xb87024, gloss: 0.6, streak: 24, fray: 0.75, sss: 0x3a1c06, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP }); mats.tuft = mats.lockM = K.hairMat({ color: 0x8a4c14, tip: 0xffc468, gloss: 0.7, streak: 24, fray: 0.8, sss: 0x7a3c0a, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP }); mats.browL = mats.browR = brow;
+  for (const k in cut) { geos[k] = pick(G0.trunk, cut[k]); mats[k] = body; const q = pick(f.f_trunk.geometry, cut[k]), m = new THREE.SkinnedMesh(q, f.f_trunk.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos['f_' + k] = m; }
+  return {
+    name: 'wukong', joints: J, meta, height: H, headH: meta.HD, geos, mats, moods: MOODS, defaultLook: 'bare', looks: { bare: BARE },
+    strands: { tail: { bones: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => 'tail' + i), stiff: [26, 10] } },
+    sockets: { chestP: { bone: 'chest', pos: [0, 0.98, 0.17] }, cheekR: { bone: 'head', pos: [-0.06, meta.HC[1] - 0.06, 0.1] }, earR: { bone: 'head', pos: [-meta.ear[0] - 0.004, meta.ear[1] - 0.012, meta.ear[2] - 0.012] }, earL: { bone: 'head', pos: [meta.ear[0] + 0.004, meta.ear[1] - 0.012, meta.ear[2] - 0.012] }, nose: { bone: 'head', pos: [0, meta.HC[1] - 0.026, 0.145] }, mouth: { bone: 'head', pos: [0, meta.HC[1] - 0.079, 0.13] }, palmL: { bone: 'handL', pos: palmAt(J, 1) }, palmR: { bone: 'handR', pos: palmAt(J, -1) } },
+    face: { lidClose: 62, lidCloseD: 10, brow: 15, jaw: 24 }, body: { hips: 0.066, spine: 0.06, chest: 0.075, head: 0.082, arm: 0.032, fore: 0.026, leg: 0.046, shin: 0.032 },
+  };
+}
+const palmAt = (J, m) => { const a = J.foreL, b = J.handL, d = [b[0] - a[0], b[1] - a[1], 0], l = Math.hypot(d[0], d[1]); d[0] /= l; d[1] /= l; return [m * (b[0] + d[0] * 0.055 + d[1] * 0.024), b[1] + d[1] * 0.055 - d[0] * 0.024, b[2]]; };
+
+/** 把真身独有的本事挂到演员上 */
+export function wukongSkills(w) {
+  const { meta } = w.def, P = w.pos, Q = w.rot, I = INDEX, rest = w.rest, q1 = qt(), q2 = qt(), t1 = v3(), sd = (s) => (s === 'L' ? 1 : -1);
+  const ring = [], M3 = (p, m) => [p[0] * m, p[1], p[2]];
+  for (const b of EXTRA) { let r; if (b.startsWith('ear')) r = M3(meta.ear, sd(b[3])); else r = M3(meta.FG[b.startsWith('ring') ? 2 : 3][+b[5] - 1], sd(b[4])); rest.push(r); P.push(v3()); Q.push(qt()); ring.push(b); }
+  const X = { wink: { L: 0, R: 0 }, side: { L: {}, R: {} }, ear: { L: 0, R: 0, sp: 0 }, trem: 0, tt: 0, path: null, pk: 1, toe: { L: 0, R: 0 }, chew: 0 }; w.X = X;
+  const base = { reset: w.reset, commit: w.commit, mood: w.mood };
+  w.reset = function () { base.reset.call(w); if (X) { X.wink.L = X.wink.R = 0; X.side.L = {}; X.side.R = {}; X.ear.L = X.ear.R = X.ear.sp = 0; X.trem = 0; X.path = null; X.pk = 1; X.toe.L = X.toe.R = 0; X.chew = 0; } return w; };
+  w.wink = (s, k = 1) => { X.wink[s] = k; return w; };
+  w.side = (s, o, k = 1) => { for (const a in o) X.side[s][a] = (X.side[s][a] || 0) * (1 - k) + o[a] * k; return w; };
+  w.mood = function (n, k = 1) { base.mood.call(w, n, k); const m = w.def.moods?.[n]; for (const s of 'LR') { const o = m?.[s] || {}; for (const a of ['brow', 'lid', 'smile']) if (o[a] || X.side[s][a]) w.side(s, { [a]: o[a] || 0 }, k); } return w; };
+  w.ears = (a, o = {}) => { if (typeof a === 'number') a = { L: a, R: a }; X.ear.L = a.L ?? X.ear.L; X.ear.R = a.R ?? X.ear.R; X.ear.sp = o.spread ?? X.ear.sp; return w; };
+  w.tremble = (t, k = 1) => { X.trem = k; X.tt = t; return w; };
+  w.toes = (a) => { if (typeof a === 'number') a = { L: a, R: a }; X.toe.L = a.L || 0; X.toe.R = a.R || 0; return w; };
+  w.chew = (t, k = 1) => { const c = Math.sin(t * 13); w.expr({ open: 0.05 + 0.09 * Math.max(0, c) * k, pucker: 0.25 * k }); X.chew = k * (0.6 + 0.4 * Math.sin(t * 6.5)); return w; };
+  // —— 尾巴走指定的线：替换尾巴链的目标形状
+  const ts = w.strands.tail, follow = ts.follow; w.tailTo = (pts, k = 1) => { X.path = pts.map((p) => w.pt(p).clone()); X.pk = k; return w; };
+  const c0 = new THREE.Vector3(), C = new THREE.CatmullRomCurve3([], false, 'centripetal');
+  ts.follow = function () {
+    follow.call(ts); if (!X.path) return; let pts = typeof X.path === 'function' ? X.path() : X.path; const g = ts.g; c0.set(g[0], g[1], g[2]); C.points = [c0.clone(), ...pts]; C.arcLengthDivisions = 60; C.updateArcLengths(); const L = C.getLength(); let s = 0; ts.ks = 1.6;
+    for (let i = 1; i < ts.n; i++) { s += ts.seg[i - 1] * ts.sc; const p = s <= L ? C.getPointAt(s / L) : C.getPointAt(1).addScaledVector(C.getTangentAt(1), s - L); for (let j = 0; j < 3; j++) g[i * 3 + j] += (p.getComponent(j) - g[i * 3 + j]) * X.pk; }
+  };
+  w.tailHook = (at, k = 1, r = 0.05) => { X.path = () => { const g = ts.g, c = w.pt(at).clone(), out = []; const f = w.dir('hips', [1, 0, 0]); const fwd = new THREE.Vector3(-f.z, 0, f.x).normalize(); for (let i = 0; i <= 9; i++) { const a = -0.5 + (i / 9) * 5.4; out.push(c.clone().addScaledVector(fwd, -Math.cos(a) * r).add(new THREE.Vector3(f.x * 0.012 * i, Math.sin(a) * r, f.z * 0.012 * i))); } return out; }; X.pk = k; return w; };
+  w.tailNose = (k = 1) => { X.path = () => { const h = w.dir('hips', [0, 0, -1]), n = w.point('nose').clone(), up = w.dir('head', [0, 0, 1]), sx = w.dir('head', [1, 0, 0]), a = w.point('hips').clone(); const o = [a.clone().addScaledVector(h, 0.16), n.clone().addScaledVector(up, 0.12).addScaledVector(sx, -0.2), n.clone().addScaledVector(up, 0.045).addScaledVector(sx, -0.07), n.clone().addScaledVector(up, 0.05).addScaledVector(sx, 0.05)]; return o; }; X.pk = k; return w; };
+
+  const add = (b, dx, dy, dz, rx = 0, rz = 0) => { const h = I.head, i = I[b], hd = w.hd; vset(t1, dx * hd, dy * hd, dz * hd); qrot(t1, Q[h], t1); vadd(P[i], P[i], t1); if (rx || rz) { qeul(q1, rx, 0, -rz); qmul(q1, Q[h], q1); const c = [-Q[h][0], -Q[h][1], -Q[h][2], Q[h][3]]; qmul(q2, c, Q[i]); qmul(Q[i], q1, q2); } };
+  const child = (o, par, i, pi) => { vsub(t1, rest[i], rest[pi]); qrot(t1, Q[par], t1); vadd(o, P[par], t1); };
+  w.commit = function (t, c) {
+    w.resolve();
+    for (const s of 'LR') {
+      const m = sd(s), k = X.wink[s], o = X.side[s], sm = (o.smile || 0) + k * 0.35, br = (o.brow || 0) - k * 0.55;
+      if (k) { const e = CH.expr, open = 1 - clamp(w.S[e + 2] + w.S[e + 3] * 0.35); add('lidU' + s, 0, 0, 0, k * open * 56); add('lidD' + s, 0, 0, 0, -k * 15); }
+      if (o.lid) add('lidU' + s, 0, 0, 0, o.lid * 60); if (br) add('brow' + s, 0, br < 0 ? br * 0.03 : br * 0.026, 0, 0, m * -br * 12); if (sm) add('mouth' + s, m * sm * 0.03, sm * 0.045, -sm * 0.01, 0, m * sm * 10);
+      if (X.chew && s === 'R') add('mouth' + s, m * 0.03 * X.chew, -0.012 * X.chew, 0.012);
+      if (X.toe[s]) { const i = I['toe' + s]; qaxis(q1, [1, 0, 0], -X.toe[s] * D2R); qmul(Q[i], Q[I['foot' + s]], q1); }
+      // 耳
+      const ei = XI['ear' + s]; child(P[ei], I.head, ei, I.head); qeul(q1, 0, m * (X.ear[s] + X.ear.sp), m * X.ear[s] * 0.25); qmul(Q[ei], Q[I.head], q1);
+      // 无名指、小指：握得越紧跟得越紧；张开时依次舒展、外撇
+      const h = CH['hand' + s], S = w.S, R = w.R['arm' + s], f1 = S[h + 5], f2 = S[h + 6], sp = S[h + 7], fan = smooth((sp - 3) / 7), hi = I['hand' + s];
+      const tight = (x) => x + Math.max(0, x - 50) * 0.55; for (const [nm, k2] of [['index', 4], ['fing', 6]]) { qaxis(q1, R.flex, tight(S[h + k2]) * D2R); qmul(Q[I[nm + s + 2]], Q[I[nm + s + 1]], q1); } // 只有两节骨头：攥紧时末节多卷一些，指尖才埋进掌心
+      for (const [nm, a, b, sx] of [['ring', 1.1 - 0.5 * fan, 1.0 - 0.35 * fan, 0.55], ['pink', 1.2 - 0.95 * fan, 1.02 - 0.6 * fan, 1.35]]) {
+        const i1 = XI[nm + s + 1], i2 = XI[nm + s + 2], cap1 = Math.min(f1 * a, 92), cap2 = tight(Math.min(f2 * b, 100)); child(P[i1], hi, i1, hi); qaxis(q1, R.flex, cap1 * D2R); qaxis(q2, R.P, -m * sp * (0.7 + sx) * D2R); qmul(q1, q2, q1); qmul(Q[i1], Q[hi], q1); child(P[i2], i1, i2, i1); qaxis(q1, R.flex, cap2 * D2R); qmul(Q[i2], Q[i1], q1);
+      }
+    }
+    base.commit.call(w, t, c); for (let i = X0; i < X0 + EXTRA.length; i++) w.writeBone(i); w.tex.needsUpdate = true;
+    if (X.trem) tremble();
+  };
+  // 憋笑的尾巴：在柔体之上再叠一层快抖，只抖后半截
+  const drive = ts.drive; ts.drive = function () { drive.call(ts); };
+  function tremble() { const t = X.tt, env = 0.45 + 0.55 * Math.max(0, Math.sin(t * 7.3)) ** 2; for (let i = 5; i <= 8; i++) { const b = I['tail' + i], p = i === 5 ? b : I['tail' + (i - 1)], a = Math.sin(t * 46 - i * 0.9) * X.trem * env * (i - 4) * 2.6 * D2R; qaxis(q1, [1, 0, 0], a); if (i > 5) { vsub(t1, rest[b], rest[p]); qrot(t1, Q[p], t1); vadd(P[b], P[p], t1); } qmul(Q[b], Q[b], q1); w.writeBone(b); } w.tex.needsUpdate = true; }
+  return w;
+}
+
+/** 只有真身、不带披挂（试戏与检查身体用） */
+defineActor('wukongBare', (stage) => { const w = wukongSkills(new Actor(stage, wukongDef(stage))); w.reset(); return w; });
+defineActor('wukong', (stage) => {
+  const a = wukongDef(stage), def = { ...a }; let g = {}; try { g = gear(stage, { J: a.joints, body: a.mats.head, H: a.height, HD: a.headH, def: a }) || {}; } catch (e) { console.error('悟空的披挂没装上：', e); }
+  for (const k of ['geos', 'mats', 'parts', 'strands', 'cloths', 'props', 'sockets', 'looks', 'moods', 'body', 'face']) if (g[k]) def[k] = { ...a[k], ...g[k] };
+  const w = wukongSkills(new Actor(stage, def)); g.setup?.(w); w.reset(); return w;
+});

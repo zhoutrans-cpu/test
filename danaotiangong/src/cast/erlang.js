@@ -1,0 +1,71 @@
+// 二郎神：雕刻部件接材质，披风、战袍、发尾、冠带交给柔体，天眼开合与发光在这里。
+import * as THREE from 'three';
+import { defineActor } from '../engine/registry.js';
+import { Actor } from '../engine/actor.js';
+import { decodeMesh } from '../lib/meshbin.js';
+import { mesh, fx } from '../engine/mat.js';
+import { U } from '../engine/globals.js';
+import { clamp, lerp, smooth } from '../lib/util.js';
+import bytes from '../assets/mesh/erlang.bin';
+import * as K from './kit.js';
+
+const SILVER = 0xc4ccd6, TRIM = 0xeef1f4, AZURE = 0x1d4e78, INK = 0x0d1118;
+
+/** 引擎的飘带三角绕向与法线相反：双面材质会把法线翻进去，整条被轮廓光点亮。这里只翻自己角色的索引；引擎若已修正则不动 */
+export const fixStrands = (w) => { for (const k in w.strands) { const g = w.strands[k].mesh?.geometry, a = g?.index?.array; if (!a || a[1] !== 1) continue; for (let i = 0; i < a.length; i += 3) { const x = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = x; } } return w; };
+
+/** 天眼的眼皮：雕刻时是睁开的，这里绕竖轴把两片合到中线。uE3 = 眼心 + 开合，uE3r = 半径、半高、半宽 */
+const E3V = `uniform vec4 uE3; uniform vec3 uE3r;`, E3 = /* glsl */`
+{ vec3 q=p-uE3.xyz; float Y=min(abs(q.y)/uE3r.y,1.), R=length(q.xz)/uE3r.x;
+  if(q.z>0. && R<2.6 && R>.05){ float te=uE3r.z*pow(max(1.-pow(Y,1.9),0.),.9), th=atan(q.x,q.z), w=(1.-smoothstep(te,te+.95,abs(th)))*(1.-smoothstep(1.6,2.6,R));
+    float a=-sign(th)*w*te*1.06*(1.-uE3.w), c=cos(a), s=sin(a); p.x=uE3.x+c*q.x+s*q.z; p.z=uE3.z-s*q.x+c*q.z; n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z); } }`;
+
+export function makeErlang(stage) {
+  const d = decodeMesh(bytes), J = d.joints, H = 2.05, hd = H / 7.2, cy = H - hd / 2, e = d.meta.eye3, st = { chestP: [0, 1.46, .16] };
+  const h = (x, y, z) => [x * hd, cy + y * hd, z * hd + .008];
+  const uE3 = { value: new THREE.Vector4(...e.c, 0) }, uE3r = { value: new THREE.Vector3(e.r[0], e.r[1], e.pw) };
+  const skin = K.skinMat({ ...st, color: 0xf0d2bc, lip: 0xb0605a, hair: 0x14141a, sss: 0x5a2820, vert: E3, vdecl: E3V, uniforms: { uE3, uE3r } });
+  const metal = (o = {}) => K.metalMat({ ...st, color: SILVER, trim: TRIM, inlay: AZURE, rough: .3, wear: .7, ...o });
+  const armor = metal(), lame = metal({ etch: 'lin', freq: 26, rough: .34 }), scale = metal({ color: 0x8f9cab, etch: 'lin', freq: 42, rough: .36 }), boot = metal({ inlay: 0x10141d, inlayRough: .5 }), eye = K.eyeMat({ iris: 0x6f8296, r: .45, pupil: .19, sclera: 0xdcd8d4 }), eye3 = K.eyeMat({ iris: 0x86bcff, r: .8, pupil: .2, sclera: 0xbfd4ee, spark: .6 });
+  const robe = K.clothMat({ ...st, color: 0x20304a, trim: 0xb9c4d2, gold: 0xc9d2dc, pat: K.PAT.gui, freq: 16, gilt: .12, silk: .6 }), white = K.clothMat({ ...st, color: 0xdfe3e8, silk: .4 }), apron = K.clothMat({ ...st, color: AZURE, trim: 0xd5dbe2, gold: 0xd9e0e8, pat: K.PAT.yun, freq: 9, gilt: .55, silk: .9 });
+  const hair = K.hairMat({ ...st, color: 0x0c0d12, tip: 0x1a1d28, gloss: .75, sss: 0x0a0c12, rim: 1.1, bake: true }), tail = K.hairMat({ ...st, color: 0x0c0d12, tip: 0x20242f, gloss: .75, sss: 0x0a0c12, rim: 1.1, rest: true });
+  const cape = K.clothMat({ ...st, color: INK, silk: .85, pat: K.PAT.yun, freq: 5, bake: false, rest: true, rim: 1.3 }), skirt = K.clothMat({ ...st, color: 0x1a2740, silk: .7, pat: K.PAT.none, bake: false, rest: true }), rib = K.gauzeMat({ ...st, color: 0xcfd8e2, gold: 0x8fa3b8, sss: 0x5a6a80, rest: true, alpha: .96 });
+  const gem = K.jadeMat({ color: 0xa8d4ff, sss: 0x4a7ab0, rough: .12, glow: .25 }), teeth = K.mouthMat(0xe8dcc8);
+  const { dao, ...geos } = d.geos, dg = new THREE.Group(); dg.add(mesh(dao, metal({ inlay: 0x182a44, rough: .24, wear: .9 }), { cull: false })); dg.userData.len = d.meta.dao;
+  const tubeR = (k) => (u) => k * (1 - .15 * u) * Math.sqrt(Math.max(.002, 1 - Math.pow(u, 5))) * (0.75 + .45 * Math.sin(Math.PI * Math.min(1, u * 1.15 + .12)));
+  const pony = (x, z, L, k) => ({ bone: 'head', pts: [h(x * .3, .56, -.2), h(x * .6, .6, -.42), h(x * 1.1, .3, -.66), h(x * 1.6, -.35 * L, -.74 + z), h(x * 2, -1.15 * L, -.7 + z), h(x * 2.2, -2.05 * L, -.62 + z)], n: 13, kind: 'tube', sides: 7, r: tubeR(k), stiff: [22, 5], gravity: .5, drag: 1.4, flutter: .4, pad: .03, mat: tail });
+  const ribbon = (m) => ({ bone: 'head', pts: [h(m * .3, .36, -.2), h(m * .42, .3, -.5), h(m * .5, -.2, -.8), h(m * .62, -1.1, -.95), h(m * .7, -2.1, -.9)], n: 13, kind: 'ribbon', width: (u) => .03 + .012 * u, stiff: [12, 2.4], gravity: .5, drag: 3, flutter: .9, mat: rib });
+  const ink = K.hairMat({ color: 0x0b0b10, gloss: .3, rim: .25, sss: 0 });
+  const w = new Actor(stage, {
+    ...d, name: 'erlang', geos, height: H, headH: hd, seed: 21,
+    mats: { default: armor, head: skin, hands: skin, eyeL: eye, eyeR: eye, eye3, lash: ink, brows: ink, teethU: teeth, teethD: teeth, tongue: K.mouthMat(), hair, locks: tail2(hair), crown: armor, mount: armor, gem, under: white, robe, cuirass: armor, belly: scale, belt: armor, tasset: lame, apron, pauldron: armor, bracer: armor, boots: boot },
+    parts: { lash: { cast: false }, eyeL: { cast: false }, eyeR: { cast: false }, eye3: { cast: false } },
+    face: { lidClose: 33, lidCloseD: 10, brow: 13, jaw: 13 }, body: { chest: .088, spine: .072, hips: .082, arm: .036, fore: .03, leg: .037, shin: .041 },
+    sockets: { eye3: { bone: 'head', pos: [e.c[0], e.c[1], e.c[2] + e.r[0] * 1.15] } },
+    props: { dao: dg },
+    strands: { ponyA: pony(0, 0, 1, .036), ponyB: pony(.055, .03, .9, .026), ponyC: pony(-.06, .02, .84, .026), ribL: ribbon(1), ribR: ribbon(-1) },
+    cloths: {
+      cape: { nu: 21, nv: 17, bone: 'chest', at: (a, v) => { const X = a * 2 - 1, ax = Math.abs(X), wd = lerp(.205, .5, Math.pow(v, .75)); return [X * wd, lerp(1.735 - .055 * ax * ax, .07, v), -.085 - .06 * (1 - ax * ax) * (1 - v) - .02 * Math.sin(Math.PI * v) - .13 * v + .1 * ax * ax * v + Math.cos(a * Math.PI * 10) * (.006 + .034 * v)]; }, hold: [6, .4], gravity: 1, drag: 1.7, pad: .03, bend: .2, skip: ['foreL', 'foreR', 'head', 'armL', 'armR'], mat: cape },
+      skirt: { nu: 36, nv: 9, wrap: true, at: (a, v) => { const q = a * Math.PI * 2, r = lerp(.13, .25, Math.pow(v, .85)) + .014 * v * Math.cos(q * 11); return [Math.sin(q) * r, 1.115 - .8 * v, Math.cos(q) * r * .88 - .006]; }, bone: (a, v) => { const x = Math.sin(a * Math.PI * 2), k = .6 * v; return [['hips', 1 - k], ['legL', k * (.5 + .5 * x)], ['legR', k * (.5 - .5 * x)]]; }, hold: [26, 7], gravity: .8, drag: 1.1, pad: .006, skip: ['chest', 'spine', 'hips', 'armL', 'armR', 'foreL', 'foreR', 'head'], mat: skirt },
+    },
+    moods: {
+      冷: { brow: -.35, browIn: -.1, squint: .22, smile: -.12 }, 审视: { brow: -.5, browIn: -.25, squint: .5, smile: -.1 }, 不屑: { brow: .1, lid: .25, squint: .15, smile: -.25 }, 怒: { brow: -.9, browIn: -.4, squint: .4, smile: -.4 },
+      软: { brow: .35, browIn: .4, lid: .14, smile: .08 }, 听见: { brow: .15, browIn: .1, wide: .15, smile: 0 },
+    },
+  });
+  // —— 天眼：冷光从竖缝里透出来
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), fx({ side: THREE.DoubleSide, fs: 'vec2 q=vUv*2.-1.; float r=length(q*vec2(2.2,1.)); float e=1.-smoothstep(.6,1.,length(q)); col=vec3(.5,.74,1.)*(exp(-r*4.2)*.9+exp(-abs(q.x)*46.)*exp(-abs(q.y)*3.2)*1.4+exp(-abs(q.y)*60.)*exp(-abs(q.x)*5.)*.5)*e; a=1.;' }));
+  halo.scale.set(hd * 1.5, hd * 1.7, 1); halo.position.set(e.c[0], e.c[1], e.c[2] + e.r[0] * 1.5); halo.renderOrder = 12; w.attach('head', halo);
+  const lid = eye3.userData.u; w.k3 = 0;
+  /** 睁天眼：k 0 闭（一道竖纹）..1 全睁；glow 光强倍率 */
+  w.eye3 = (k = 1, glow = 1) => { k = clamp(k); w.k3 = k; uE3.value.w = k * 1.04; lid.uEye.value = smooth(k * 3) * 1.6 * glow; halo.visible = k * glow > .004; halo.material.uniforms.uK.value = smooth(k * 1.6) * glow * .8; return w; };
+  fixStrands(w);
+  const R0 = w.reset.bind(w); w.reset = () => { R0(); w.eye3(0); return w; }; w.eye3(0);
+  /** 一指抵物：side 手，p 世界点（指尖停在这里），k 权重；手臂伸直、食指立起 */
+  w.poke = (side, p, k = 1) => { const q = w.pt(p).clone(), s = w.w.p, dx = new THREE.Vector3(q.x - s.x, 0, q.z - s.z).normalize(); q.addScaledVector(dx, -.215); return w.arm(side, { p: q, space: 'world', pole: [.5, -1, -.1], fingers: [0, .06, 1], palm: [0, -1, .06], hand: 'point' }, k); };
+  /** 背手：另一只手收在腰后 */
+  w.handBehind = (side, k = 1) => w.arm(side, { p: [-.12, -.62, -.34], pole: [1, -.15, -.75], fingers: [-.8, .1, -.25], palm: [0, .1, -1], hand: 'fist' }, k);
+  return w;
+}
+const tail2 = (m) => m;
+defineActor('erlang', makeErlang);

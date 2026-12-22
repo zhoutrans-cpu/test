@@ -58,7 +58,10 @@ vec3 toWorldN(vec3 n){
 /** 大气：指数雾 + 高度雾 + 朝太阳方向的暖色内散射。所有材质统一使用。 */
 export const FOG_PARS = /* glsl */`
 uniform vec3 uFogCol; uniform vec3 uFogSun; uniform vec3 uFogDir; uniform vec4 uFogK; /* 密度, 高度衰减, 高度基准, 最大不透明度 */
+/* 黑暗像盖子一样扫过（花果山 1-2）：uLid 平面(法线, 位置)，uLidK (强度 0 关, 软边米数, 残余亮度, 交界处的暖边) */
+uniform vec4 uLid, uLidK;
+vec3 lid(vec3 c, vec3 wp){ if(uLidK.x<=0.) return c; float s=smoothstep(-uLidK.y,uLidK.y,dot(wp,uLid.xyz)-uLid.w); return c*mix(1.,mix(uLidK.z,1.,s),uLidK.x)*(1.+vec3(1.5,.35,-.1)*(4.*s*(1.-s)*uLidK.w*uLidK.x)); }
 vec3 applyFog(vec3 c, vec3 wp){ vec3 d=wp-cameraPosition; float L=length(d); vec3 rd=d/max(L,1e-4);
   float hf=1.; if(uFogK.y>1e-5){ float a=uFogK.y; float y0=(cameraPosition.y-uFogK.z)*a; float dy=rd.y*L*a; float e=exp(-clamp(y0,-6.,40.)); hf=e*(abs(dy)>1e-3?(1.-exp(-clamp(dy,-12.,40.)))/dy:1.); }
-  float f=min(1.-exp(-L*uFogK.x*hf),uFogK.w); float s=pow(max(dot(rd,uFogDir),0.),6.); return mix(c,uFogCol+uFogSun*s,f); }
+  float f=min(1.-exp(-L*uFogK.x*hf),uFogK.w); float s=pow(max(dot(rd,uFogDir),0.),6.); return lid(mix(c,uFogCol+uFogSun*s,f),wp); }
 `;
