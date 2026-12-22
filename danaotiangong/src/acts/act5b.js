@@ -257,6 +257,9 @@ export default {
     const lz = two ? 4.15 : lerp(4.62 - 0.55 * step, 5.05, blow), lx = two ? 0.52 : 0;
     const lao = c.actor('laojun').at(lx, D, lz).floor(D).face(two ? 200 : 180).offer(1).carry('plate', { up: 0.03, roll: two ? -24 : 0 }).alive({ blink: 0 }); if (x < 0) lao.peer(0.15 + 0.95 * step); else lao.peer(two ? 0.35 * at(t, q0.at - 0.2, q0.at + 0.6) : 0);
     lao.mood('好奇').mood('贪看', x < 0 ? 0.8 * step : 0).mood('愣', at(x, 0, 0.05)).beard(at(x, 0.03, 0.22, 'out') * (1 - peel)).tilt([x > 0 ? -16 * blow + 13 * at(x, 0.34, 0.75, 'io') : 0, 0, 0]);
+    if (x < 0) { // 凑近是小步挪过去的：一只脚先出，另一只跟上，踩实了的那只不滑
+      const G = [[X - 2.05, X - 1.7, 0.35], [X - 1.3, X - 0.95, 0.35], [X - 0.75, X - 0.2, 0.30]]; ['L', 'R'].forEach((sd, k) => { let go = 0, up = 0; for (const [a0, a1, w0] of G) { const h = (a1 - a0) * 0.5, b0 = a0 + k * h, v = at(t, b0, b0 + h, 'io'); go += w0 * v; up += Math.sin(Math.PI * v); } const q = lao.point('foot' + sd).clone(); lao.leg(sd, { p: V(q.x, q.y + 0.045 * up, q.z - 0.55 * (go - step)), space: 'world' }); });
+    } else if (!two) lao.at(lx, D + 0.22 * Math.sin(Math.PI * at(x, 0.02, 0.36)), lz); // 被气浪掀得两脚离地
     const wp = V(0, D + 0.18, 2.35), ey = wp.clone().add(V(0, 1.26, 0.1)); lao.gaze(x < 0 ? s.anchors.doorOut : two ? ey : [0, D + 1.6, 1]).expr({ blink: x < 0 ? blink(t, 0.7) : Math.max(1 - at(x, 0.72, 0.8), blink(t, X + 1.0, 0.14)) }); c.say(lao, '太上老君');
     if (!two && t < C1) { // 侧面：他往前凑，炉子往里吸；气浪把镜头也掀回去
       const back = at(x, 0, 0.34, 'out3'), A = { p: [6.0, 2.9, 7.6], l: [0.1, 3.0, 2.1], fov: 31 }, B = { p: [4.3, 2.75, 5.5], l: [0.1, 2.85, 3.25], fov: 24 }, W = { p: [8.0, 3.2, 13.2], l: [0.1, 4.3, 0.8], fov: 46 };
@@ -366,7 +369,7 @@ export default {
       x.head({ pitch: 9 * win(t, L0.at + 0.1, L0.end + 0.05, 0.16) }); c.say(x, '仙官', i);
       const E = V(...g.stand).add(V(0, 1.62, 0)), d = [2.35, 3.0, 4.3][i], th = [58, 54, 50][i] * DEG, q = at(t, L0.at - 0.1, L0.end);
       const cp = E.clone().addScaledVector(er, -d * Math.cos(th) - 0.25).addScaledVector(et, d * Math.sin(th)).add(V(0, -0.10, 0)), cl = E.clone().addScaledVector(er, lerp([-1.05, -1.2, -1.5][i], [-0.35, -0.7, -1.3][i], q)).add(V(0, -0.12, 0));
-      const k = at(t, L0.at - 0.20, L0.at - 0.02, 'out') * (1 - at(t, L0.end - 0.02, L0.end + 0.2, 'in')); if (k > kk) { kk = k; CM = { p: cp.toArray(), l: cl.toArray(), fov: [34, 34, 33][i], roll: 0.03 * sd }; }
+      const k = at(t, L0.at - 0.20, L0.at - 0.02, 'out') * (1 - at(t, L0.end - 0.02, L0.end + (i === 2 ? 0.10 : 0.2), 'in')); if (k > kk) { kk = k; CM = { p: cp.toArray(), l: cl.toArray(), fov: [34, 34, 33][i], roll: 0.03 * sd }; }
       c.light(1, E.clone().addScaledVector(er, -1.5).addScaledVector(et, 1.0).add(V(0, 0.5, 0)), 0xfff2dc, 3.2, 7); c.light(2, E.clone().addScaledVector(er, 0.9).addScaledVector(et, -0.8).add(V(0, 0.9, 0)), COLS[i + 1], 6, 6);
       if (i < 2 && by) w.gaze(E, 1, { head: 0.7 });
     });
@@ -376,7 +379,7 @@ export default {
     if (pour > 0 && fight < 4) c.fx('tianbing', { mode: 'pour', t: T * 1.0, n: Math.round((fight === 3 ? 40 : 70) * pour), pos: [0, y, 0], top: 26, bottom: -16, r: [5.6, 8.6], speed: 26, scale: 1.1, arc: [a / DEG + 60, a / DEG + 300], cast: false }); // 远处的人瀑：离他三米以外，绕到柱子那一侧，不挡在他跟前
     c.light(0, [Math.sin(ca + 1) * 4, y + 3, Math.cos(ca + 1) * 4], 0xffe8c0, 40, 30); if (fight) c.light(3, L(-1.5, 1.7, 2.0), 0xffeccc, 7, 7).light(1, L(1.3, 1.5, -1.3), 0xcfe2ff, 9, 5).focus(P, 0.22); c.shadow([f[0], y, f[2]], 7);
     c.fx('a5b_fengxian', { p: V(...M.p), r: [1.2, 9], h: 40, v: vY(T) * Math.min(1.6, (tau(t + 0.01) - tau(t - 0.01)) / 0.02) * 0.6, k: (fight ? 0.28 : 0.5) * (1 - 0.8 * kk), col: 0xffe9c0 });
-    c.post({ radial: fight === 4 ? 0.05 * at(t, CD, c.dur) : fight ? 0.010 : 0.030 * (1 - kk), radialC: [0.5, 0.55], mblur: fight ? 0.45 : 0.9 * kk * (1 - kk) }); // 追着跑那几段人和镜头一起往上冲，只在甩镜头的几格开运动模糊；打起来以后对焦在他身上，他清楚、旁边的糊
+    c.post({ radial: fight === 4 ? 0.05 * at(t, CD, c.dur) : fight ? 0.010 : 0.030 * (1 - kk), radialC: [0.5, 0.55], mblur: fight === 3 ? lerp(0.08, 0.45, at(t, CC + 0.15, CC + 0.4)) : fight ? 0.45 : 0.9 * kk * (1 - kk) }); // 追着跑那几段人和镜头一起往上冲，只在甩镜头的几格开运动模糊；打起来以后对焦在他身上，他清楚、旁边的糊
   },
   // 0.05　殿A。地砖顶飞　0.42 金柱停在玉帝鼻尖前，满殿袖子往后一掀　　｜看：柱头
   // 0.92　切近：珠帘掀起一缕，玉帝眼睛都没眨　　　　　　　　　　　　　｜看：他的眼睛
@@ -385,7 +388,7 @@ export default {
   // 话1起-.55　切近：玉帝先不说话　话1“朕请他来的。”悟空脚尖停住，扭头，愣，嘴角压不住（接 6-1 大笑）
   '5-11': (t, u, c) => {
     const q0 = c.line(0), q1 = c.line(1), T0 = 0.05, STOP = 0.42, C1 = 0.92, C2 = q0.at - 0.90, CT = q0.at - 0.08, C3 = q1.at - 0.20, C4 = q1.end + 0.06, face = t >= CT && t < C3, lian = t >= C3 && t < C4, talk = t >= C4, near = (t >= C1 && t < C2) || talk, LAND = C1 + 0.34; // 殿A → 近 → 殿A（齐抬头）→ 太白的脸 → 3-1 那个珠帘正面 → 悟空
-    const s = c.set('lingxiao', { tile: tileToss(t, T0, q0.at - 0.32, { to: [-2.0, 2.4], up: 2.4 }), sway: 0.6 * hit(t, STOP, 0.9), wind: 0.8 * hit(t, STOP, 2.2), cut: 1 }), A = s.anchors, p = { ...A.pillar, b: A.pillar.b.clone().add(V(0, 0.235, -0.09)), sit: A.pillar.sit.clone().add(V(0, 0.19, 0)) }; if (lian) p.b.copy(A.pillar.b).add(V(0, 0.10, 0)); // 布景给的柱端对着胸口，抬到鼻尖前面
+    const s = c.set('lingxiao', { tile: tileToss(t, T0, q0.at - 0.32, { to: [-2.0, 2.4], up: 2.4 }), sway: 0.6 * hit(t, STOP, 0.9), wind: 0.8 * hit(t, STOP, 2.2), cut: 1 }), A = s.anchors, p = { ...A.pillar, b: A.pillar.b.clone().add(V(0, 0.235, -0.09)), sit: A.pillar.sit.clone().add(V(0, 0.19, 0)) }; if (lian) p.b.copy(A.pillar.b).add(V(0, 0.07, 0)); // 布景给的柱端对着胸口，抬到鼻尖前面
     // 金柱：冲得飞快，说停就停，只剩柱身嗡嗡地颤
     const ext = at(t, T0, STOP, 'in'), buzz = t > STOP ? 0.012 * Math.exp(-(t - STOP) * 5) * Math.sin((t - STOP) * 95) : 0, tip = p.a.clone().lerp(p.b, ext).add(V(buzz, 0, 0));
     if (t > T0) c.fx('ruyi', { from: p.a, to: tip, thick: p.r / 0.0225, gold: 1 }); c.shake(0.14 * hit(t, T0, 6) + 0.10 * hit(t, STOP, 8));

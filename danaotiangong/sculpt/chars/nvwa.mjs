@@ -18,7 +18,7 @@ export default ({ fast } = {}) => {
   // —— 发：额上中分、往后拢成高髻（双环），耳前垂一绺
   const line = (x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = (z - 0) / u; return .315 - .06 * Math.exp(-((X / .05) ** 2)) * -1 - .20 * sstep(.05, .30, X) - .30 * sstep(.24, .33, X) - .9 * sstep(.05, -.12, Z) - Y; };
   // 丝流：四面的发都朝头顶后上方那一点（髻根）收拢。侧面看是一把把往上掠的弧，正面看是往后梳的顺丝；浅沟两毫米
-  const wrapc = (v) => Math.exp(-((Math.sin(v) / .34) ** 2)), comb = (x, y, z) => { const X = x / u, Y = (y - cy) / u - .08, Z = z / u + .07, ax = Y * .92 - Z * .39, fw = Y * .39 + Z * .92, ph = Math.atan2(X, fw) * 26 + ax * 2.2 + .9 * S.noise(x * 20, y * 20, z * 20), far = sstep(.10, .26, Math.hypot(X, fw)); return -u * far * (.0060 * wrapc(ph) + .0030 * wrapc(ph * 3 + 1)); };
+  const wrapc = (v) => Math.exp(-((Math.sin(v) / .34) ** 2)), comb = (x, y, z) => { const X = x / u, Y = (y - cy) / u - .08, Z = z / u + .07, ax = Y * .92 - Z * .39, fw = Y * .39 + Z * .92, ph = Math.atan2(X, fw) * 13 + Math.sign(X) * ax * 1.6 + .7 * S.noise(x * 14, y * 14, z * 14), far = sstep(.10, .26, Math.hypot(X, fw)); return -u * far * (.0095 * Math.sin(ph) ** 8 + .0045 * Math.sin(ph * 2 + 1.1) ** 6); };
   const cap = S.ellipsoid(r3([.352, .40, .435]), h(0, .135, -.07)).add(S.ellipsoid(r3([.30, .27, .24]), h(0, -.08, -.2)), .1 * u);
   // 额前与两鬓松松地蓬起来一点，兜住半只耳朵：侧影从额头到髻是一条不断的弧线，没有台阶
   const wave = S.union(.16 * u, S.ellipsoid(r3([.27, .15, .20]), h(0, .37, .13)), S.ellipsoid(r3([.10, .20, .20]), h(.275, .10, -.02)).mirrorX());

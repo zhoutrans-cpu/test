@@ -175,8 +175,8 @@ export default {
   //  4.8–6.2    东海：金线抽出来，海晃了晃，自己圆住；龙王按着珠冠挥爪
   //  6.2–8.5    金线飞来，他早把耳朵凑过去了。叮。掏了掏，看看指头，两只手没处放了
   '8-4': (t, u, c) => {
-    const cB = 1.15, cC = 3.42, pull = 3.2, cD = 4.80, cE = 6.20;
-    if (t < cB) return leave(t, c, cB); if (t < cC) return bloom(t, c, cB, pull, cC); if (t < cD) return full(t, c, pull, cC, cD); if (t < cE) return sea(t - cD, c, cE - cD); return ear(t - cE, c);
+    const cB = 1.15, cS = 3.35, pull = 4.28, cC = 4.50, cD = 5.75, cE = 6.95;
+    if (t < cB) return leave(t, c, cB); if (t < cS) return bloom(t, c, cB, cS); if (t < cC) return bloom(3.3, c, cB, cS); if (t < cD) return full(t, c, pull, cC, cD); if (t < cE) return sea(t - cD, c, cE - cD); return ear(t - cE, c);
   },
 };
 
@@ -193,24 +193,25 @@ function leave(t, c, end) {
 }
 
 /** 五座峰各自让开的样子与先后：先外后内，一座一声 */
-const FIVE = [['thumb', [56, 16, 30], [18, 0, -6]], ['pinky', [73, 20, 28], [30, 2, -6]], ['index', [72, 19, 27], [36, 2, -8]], ['ring', [73, 19, 27], [36, 2, -8]], ['mid', [73, 18, 26], [40, 0, -8]]];
-const FENG = [1.40, 1.60, 1.80, 2.00, 2.20];
-const NEAR = (pm, S) => ({ p: [pm.x - 0.30 * S, pm.y + 0.20 * S, pm.z + 1.30 * S], l: [pm.x + 0.02 * S, pm.y + 0.33 * S, pm.z], fov: 38 });
-/** 8-4 乙：五峰让开，他站起来 */
-function bloom(t, c, a, pull, cC) {
-  const s = c.set('huaguo', { mode: 'lamp', twig: 0, seeds: 1, key: false, years: 1, near: false, air: lerp(0.35, 1, at(t, a + 0.6, pull)) }), S = WX.S, o = {}, open = at(t, FENG[0], FENG[4] + 0.6, 'io');
-  FIVE.forEach(([f, x, y], i) => { const k = kf(t, [[FENG[i] - 0.06, 0], [FENG[i] + 0.42, 1.06, 'io'], [FENG[i] + 0.70, 1, 'io']]); o[f] = x.map((v, j) => lerp(v, y[j], k)); });
-  const h = c.actor('wuxingshan').stand({ tilt: 6 * open }).age({ moss: 1 }).pose5(o), pm = h.point('palm').clone(), rise = at(t, a, a + 0.55, 'out3'), LP = pm.clone().add(V(0, lerp(0.02, 0.42, rise) * S, 0)).lerp(pm.clone().add(V(0, 0.66 * S, 0)), at(t, a + 0.5, 2.7, 'io')); h.open = open;
-  h.lamp(lerp(0.70, 0.95, open), { r: lerp(0.024, 0.042, at(t, a, 2.7)), at: LP, halo: 13 }); s.set({ sunAt: LP, sunR: 4.6, orb: false }, c); c.fx('wuxing_yun', { k: 0.4, fall: 1 - open, amb: 0.7 });
-  // 他跟山一般大（想多大就多大）：先蜷着，再站起来，最后一节一节伸开
-  const up = at(t, 1.95, 2.45, 'io'), st = at(t, 2.38, 2.95, 'io'), J = [2.52, 2.70, 2.88], jr = J.reduce((v, q) => v + hit(t, q, 12), 0), w = bareHands(wk(c)).scale(0.29 * S).at(pm.clone().add(V(0, -0.02 * S, 0.05 * S))).face([-40, 0, 330]).pose('squat').pose('stand', up);
-  w.arm('L', { p: [0.28, 0.98, 0.05], pole: [1, 0.2, -0.3], fingers: [-0.3, 1, 0], palm: [0, 0.5, 1], hand: 'fist' }, st).arm('R', { p: [0.42, 0.80, -0.15], pole: [1, 0.3, -0.4], fingers: [-0.6, 0.6, -0.2], palm: [0, 0.6, 0.8], hand: 'fist' }, st);
-  w.lean([lerp(14 * (1 - up), -10, st), 0, 5 * st + 2.5 * jr * st]).spine([-12 * st, 6 * st, 6 * st * Math.sin((t - 2.4) * 7)]).head({ pitch: lerp(30, -16, up) * (1 - 0.3 * st), roll: -10 * st, yaw: 0 }).hips([0.05 * st, 0.02 * jr, 0]).mood('困', 1 - st).mood('用力', st * 0.6).expr({ blink: st > 0.3 ? 1 : 0, open: 0.55 * st, smile: 0.3 * st }).tail({ lift: 40 * st, curl: 60, side: 20 });
-  // 五百年的石屑和青苔：站起来时落一层，每响一节再落一把
-  const g = w.point('chest'), hd = w.point('handL'); [[2.0, g, 150], ...J.map((q, i) => [q, [hd, g, w.point('handR')][i], 90])].forEach(([q, p, n], i) => c.fx('emitter', { key: '石屑' + i, pos: p, shape: 'ball', area: 0.10 * S, at: q, over: 0.35, until: q + 0.4, n, dir: [0, 0.4, 0.3], cone: 90, speed: [3, 20], drag: 0.5, life: [0.8, 1.8], size: [0.25, 1.0], colors: [0xa8a48c, 0x8c8470, 0x6f8458], sprite: 'flake', add: 0, lit: 1, grav: 30 }));
-  const N = NEAR(pm, S), far = at(t, pull - 0.12, cC + 0.02, 'in3'); const N0 = { ...N, l: [N.l[0], N.l[1] - 0.42 * S, N.l[2]] };
-  cv(c, mixCam(mixCam(N0, N, at(t, a - 0.02, a + 0.42, 'out3')), { p: [-150, 90, 1250], l: [LP.x, LP.y - 10, LP.z], fov: 44 }, far)); c.clip(4, 4500); c.fog({ dens: 0.00045 }); c.shadow(pm.clone().add(V(0, 20, 0)), 95); c.key({ dir: [-0.78, 0.52, 0.34], col: 0xf4e6dc, int: lerp(1.4, 4.4, open) }); c.fill({ dir: [0.6, 0.3, 0.7], col: 0x4f86c8, int: 0.7 }); c.hemi({ int: lerp(0.4, 0.6, open) });
-  const e = w.point('eye'); c.light(1, [e.x - 14, e.y + 6, e.z + 32], 0xffc090, 6000 * (0.4 + 0.6 * up), 130); c.fx('galaxy', { dir: [0.10, 0.16, -1], size: 1.25, axis: [0.42, 0.88, 0.14], int: 0.015 + 0.15 * open, halo: 0.2 }); c.rays(LP, 0.09 + 0.04 * open, [1, 0.45, 0.18], 0.95, 1.3); c.post({ mblur: 0.7 });
+const FIVE = [['thumb', [56, 16, 30], [14, -2, -8]], ['pinky', [73, 20, 28], [24, 0, -8]], ['index', [72, 19, 27], [30, 0, -10]], ['ring', [73, 19, 27], [30, 0, -10]], ['mid', [73, 18, 26], [34, -2, -10]]];
+const FENG = [1.98, 2.15, 2.32, 2.49, 2.66];
+/** 这一镜把五行山往前挪、收小一点：近景的花果山、远一层的五座峰、最上头的新太阳要在一张画里都看得清 */
+const SHAN = { at: [24, 66, -105], S: 95, A: -12 };
+/** 那粒光从哪儿升到哪儿（手长的几成，离掌心） */
+const UP0 = 0.10, UP1 = 0.86;
+/** 8-4 乙：光从指缝里升出来，停在山顶老地方，天亮了；五峰让开，掌心里有个小人站起来 */
+function bloom(t, c, a, b) {
+  const S = SHAN.S, dawn = at(t, 1.78, 2.75, 'io'), rise = at(t, a - 0.12, 2.12, 'out3');
+  const s = c.set('huaguo', { mode: 'day', sun: lerp(0.10, 1, dawn), twig: 0, seeds: 1, key: false, years: 1, near: false, orb: false, air: lerp(0.4, 1, dawn) }), o = {}, open = at(t, FENG[0], FENG[4] + 0.6, 'io');
+  c.look(s.LOOKS.lamp, 1 - dawn);
+  FIVE.forEach(([f, x, y], i) => { const k = kf(t, [[FENG[i] - 0.06, 0], [FENG[i] + 0.46, 1.06, 'io'], [FENG[i] + 0.74, 1, 'io']]); o[f] = x.map((v, j) => lerp(v, y[j], k)); });
+  const h = c.actor('wuxingshan').stand({ ...SHAN, tilt: 7 * open }).age({ moss: 1 }).pose5(o), pm = V(...SHAN.at), LP = pm.clone().add(V(-0.02 * S * rise, lerp(UP0, UP1, rise) * S, 0.04 * S * rise)); h.open = open;
+  h.lamp(lerp(0.75, 0.95, rise), { r: lerp(0.026, 0.052, at(t, a, 2.4)), at: LP, halo: 13 }); s.set({ sunAt: LP, sunR: 5 }, c); c.fx('wuxing_yun', { ...SHAN, k: 0.34, fall: 1 - 0.6 * open, amb: lerp(0.5, 1, dawn) });
+  const w = bareHands(wk(c)).scale(4).at(pm.clone().add(V(0, -0.02 * S, 0.05 * S))).face([-40, 0, 330]).pose('squat').pose('stand', at(t, 2.75, 3.15, 'io'));
+  const W0 = { p: [pm.x - 0.10 * S, pm.y + 0.02 * S, pm.z + 1.05 * S], l: [LP.x, LP.y, LP.z], fov: 32 }, W1 = { p: [-95, 8, 190], l: [6, 50, -50], fov: 44 }, q = at(t, a, 2.45, 'io');
+  cv(c, mixCam(W0, W1, q)); c.clip(2, 3500); c.fog({ dens: 0.0009 }); c.shadow([5, 0, -30], 90);
+  c.key({ dir: [-0.62, 0.62, 0.45], col: 0xffd2a4, int: lerp(0.9, 5.2, dawn) }).fill({ dir: [0.6, 0.3, 0.7], int: lerp(0.4, 0.9, dawn) });
+  c.fx('galaxy', { dir: [0.10, 0.16, -1], size: 1.25, axis: [0.42, 0.88, 0.14], int: 0.06, halo: 0.2 }); c.rays(LP, 0.10 + 0.05 * dawn, [1, 0.45, 0.18], 0.95, 1.3); c.post({ mblur: 0.5 });
 }
 
 /** 8-4 丙：全片最大、最满的一格 */

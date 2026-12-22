@@ -131,7 +131,8 @@ export function stoneEgg({ seed = 9, back = [-0.93, 0.36], hole = [0.85, 0.26, 0
       float cq=vnoise(p*vec3(6.,2.6,6.)+a)-.5; cq=sqrt(cq*cq+.0036);
       float ms=smoothstep(.52,.86,n.y*.55+a*.6+b*.12)*(1.-bk.z); /* 立了许多年以后（burst 很大）：苔从口沿往两面爬下来 */ ms=max(ms,step(20.,uSt.y)*smoothstep(.30,.58,n.y*.42+a*.45+b*.28)*(1.-.45*bk.z)*smoothstep(.2,.7,p.y)); vec3 mo=mix(vec3(.02,.085,.035),vec3(.10,.24,.06),c*lc+.35*b); s.col=mix(g,mo,ms); s.sss=vec3(.06,.13,.02)*ms; s.rough=mix(.86,1.,ms); s.h=a*.05+b*.014+c*.004*lc-cr*.025+ms*(.012+.010*c)+bk.z*(vnoise(p*4.3+3.)*.10+cq*.07); s.ao=bk.x*(1.-cr*.4);
       float hv=pow(1.-abs(vnoise(p*vec3(2.2,1.7,2.2)+a*2.)*2.-1.),9.); s.emit+=vec3(1.,.195,.045)*uSt.z*(hv*.8*(1.-bk.z)+bk.w*1.6+bk.z*(.15+.35*a))*(1.-ms*.6);` }));
-  return { root: mesh(g, m), u, lip, hole: HD, center: C0, set({ crack = 0, burst = -1, heart = 0, pop = -1 }) { u.uSt.value.set(crack, burst, heart, grav); u.uPop.value = pop; }, seat: V(0.10, 0.12, 0) };
+  const egg = mesh(g, m); egg.userData.lod = false; // 壳口那圈唇是在着色器里撑开的，网格上看是零面积：自动减面会把它整圈收掉，中等画幅下壳就破了
+  return { root: egg, u, lip, hole: HD, center: C0, set({ crack = 0, burst = -1, heart = 0, pop = -1 }) { u.uSt.value.set(crack, burst, heart, grav); u.uPop.value = pop; }, seat: V(0.10, 0.12, 0) };
 }
 
 // —————————————————— 上千道流星（被放跑的天马）

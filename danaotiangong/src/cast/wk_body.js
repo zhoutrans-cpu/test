@@ -51,12 +51,12 @@ const HAND_SURF = `void hand(inout Surf s, inout vec3 sk, vec3 p, vec4 bk, float
 const PRESS = `if(uPress>0.&&p.x<-.55&&p.y>.3) for(int i=0;i<2;i++){ vec3 A=i==0?vec3(-.6857,.4845,.0556):vec3(-.6341,.529,.0978), o=i==0?vec3(.9664,-.2488,-.0638):vec3(.8069,-.589,-.0432), q=p-A; float h=dot(q,o); vec3 l=q-o*h; float r=length(l), w=1.-smoothstep(.0045,.0088,r), a=-.0014*uPress, e=(r-.0056)/.0021;
   if(h>-.008){ float k=smoothstep(a-.0004,a+.0008,h)*w; p+=o*(max(h-a,0.)*-.9*w); p+=l/max(r,1e-4)*.0010*uPress*exp(-e*e)*smoothstep(-.006,-.001,h); n=normalize(mix(n,o,.8*k*uPress)); } }`;
 const skinM = (share, mu, o) => { const m = mat({
-  color: 0xffffff, roughness: 0.8, bake: true, sss: 0x5a1c10, uniforms: { ...share, ...mu, uSkin: C(o.skin), uBlush: C(o.blush), uPress: F(0) }, vdecl: 'uniform float uPress;', vert: PRESS, decl: `${K.STATE}${ZONE}${MAO}${K.KEEP}uniform vec3 uSkin, uBlush;${HAND_SURF}`,
+  color: 0xffffff, roughness: 0.8, bake: true, sss: 0x5a1c10, uniforms: { ...share, ...mu, uSkin: C(o.skin), uBlush: C(o.blush), uPress: F(0) }, vdecl: 'uniform float uPress;', vert: PRESS, decl: `${K.STATE}${ZONE}${MAO}${K.KEEP}${YIN}uniform vec3 uSkin, uBlush;${HAND_SURF}`,
   surf: `float fk=smoothstep(.25,.75,bk.z+(vnoise(p*vec3(620.,260.,620.))-.5)*.6+(vnoise(p*95.)-.5)*.35); float st=vnoise(p*vec3(300.,120.,300.))*lod(150.)+.5*(1.-lod(150.));
     vec3 fc=mao(p,0.,wPale(p,bk.w),.5)*(.5+.5*st);
     float bl=bk.w*(1.-smoothstep(.85,.95,bk.w)), cr=sr(.52,.3,bk.y), kn=smoothstep(.54,.74,bk.y); vec3 sk=mix(uSkin,uBlush,clamp(.08+bl*.34,0.,.6))*(.88+.2*vnoise(p*70.)); sk=mix(sk,uBlush*.36,cr*.85); sk=mix(sk,uSkin*vec3(1.04,.86,.76),kn*.42); sk*=mix(vec3(.46,.23,.2),vec3(.86),smoothstep(.12,.95,bk.x));
     s.rough=.5+.1*vnoise(p*240.); s.sss=uSkin*vec3(.32,.09,.06); float hw=smoothstep(.55,.62,abs(p.x))*step(.3,p.y); if(hw>0.) fk=mix(fk,smoothstep(.62,1.12,bk.z+.22*(vnoise(vec3(p.x*sign(p.x)*766.+p.y*643.,(p.x*sign(p.x)*.643-p.y*.766)*110.,p.z*900.))-.5)),hw); /* 毛从手腕到指节是一丝丝疏下去的 */ if(hw>0.) hand(s,sk,p,bk,cr,hw); s.col=mix(sk,fc,fk); s.rough=mix(s.rough,.92,fk); s.sss=mix(s.sss,fc*vec3(.35,.2,.1),fk); s.g*=1.-fk; s.h=st*.001*fk+(vnoise(p*760.)*.00007+vnoise(p*vec3(300.,300.,300.))*.00012)*(1.-fk)*(1.-.6*hw); s.rim=.4+.25*hw; bodyState(s,p,wp,n,bk,fk*.5);`,
-  fin: 'outgoingLight=keep(outgoingLight,totalEmissiveRadiance,S.col,.5,.015);',
+  fin: 'outgoingLight=keep(outgoingLight,totalEmissiveRadiance,S.col,.5*(1.-.85*uYin),.015*(1.-.7*uYin)); if(uYin>0.) outgoingLight=yue(outgoingLight,totalEmissiveRadiance,uYin);',
 }); delete m.userData.depth; return m; }; // 指腹压平一毫米，影子里看不出来：不为它多要一种影子材质
 
 // —————————————————————————————— 壳层毛
@@ -67,9 +67,9 @@ float maoLen(vec3 p, vec3 n, vec4 bk){ float ax=abs(p.x), tl=wTail(p); vec2 ad=v
   a=mix(a,.8,smoothstep(.585,.66,ax)*step(.3,p.y)); /* 手背上的毛软、伏着，要够长才看得出是丝，短了就是一片黑点 */a*=1.-.22*wPale(p,bk.w); a=mix(a,.42+.58*wTailU(p),tl); return a*(.82+.36*vnoise(p*34.)); }
 vec3 maoFlow(vec3 p){ float m=sign(p.x), arm=smoothstep(.17,.25,abs(p.x)); vec3 b=mix(vec3(p.x*3.,-1.,-.2),vec3(m*.64,-.77,-.16),arm); vec3 t=mix(vec3(0.,.7,-.72),vec3(0.,-.95,-.3),sr(-.42,-.7,p.z)); return mix(b,t,wTail(p)); }`;
 /** 守色：灯怎么照都还是金棕的猴，不跟着灯一块儿变橘 */
-const FINB = 'vec3 kp=keep(outgoingLight,totalEmissiveRadiance,S.col,.5,.012); outgoingLight=mix(keepFur(kp,totalEmissiveRadiance),kp,gStone);'; // 裹着石皮的地方不夹色相，灰就是灰
+const FINB = 'vec3 kp=keep(outgoingLight,totalEmissiveRadiance,S.col,.5*(1.-.9*uYin),.012*(1.-.7*uYin)); outgoingLight=mix(keepFur(kp,totalEmissiveRadiance),kp,max(gStone,.92*uYin)); outgoingLight=yue(outgoingLight,totalEmissiveRadiance,uYin);', YIN = 'uniform float uYin; vec3 yue(vec3 c, vec3 emit, float k){ vec3 r=max(c-emit,0.); float l=dot(r,vec3(.3,.55,.15)); return mix(r,l*vec3(.80,.98,1.18),.4*k)*(1.-.22*k)+emit; }'; // yue：与 wk_d.js 那条同一个意思 // 裹着石皮的地方不夹色相，灰就是灰
 const furM = (geo, share, mu, len, dens, clump) => K.furOn(geo, { color: new THREE.Color(0xffffff), userData: { u: share } }, {
-  length: len, density: dens, clump, lean: 0.95, rim: 2.6, dark: 0.52, sss: 0x8a4a18, tip: 0xffffff, comb: FLOW, mask: LEN, uniforms: mu, decl: FUR_DECL, frag: MAO + K.KEEP, fin: FINB, colorGLSL: 'c=mao(p,h*min(.9,.25+vFl*1.35),wPale(p,bk.w),id)*(.8+.36*id);', faceGLSL: `s.rim*=.3+1.*vFl;
+  length: len, density: dens, clump, lean: 0.95, rim: 2.6, dark: 0.52, sss: 0x8a4a18, tip: 0xffffff, comb: FLOW, mask: LEN, uniforms: { ...mu, uYin: share.uYin }, decl: FUR_DECL, frag: MAO + K.KEEP + YIN, fin: FINB, colorGLSL: 'c=mao(p,h*min(.9,.25+vFl*1.35),wPale(p,bk.w),id)*(.8+.36*id);', faceGLSL: `s.rim*=.3+1.*vFl;
     /* 手背：毛要稀下去，不是短下去。越往指头，留下的丝越少，丝之间露着皮；最底下那层实心的绒底也跟着让开，不然像长了一片苔 */
     float hq=smoothstep(.565,.63,abs(p.x))*step(.3,p.y); if(hq>0.){ float cv=smoothstep(.02,1.,bk.z); s.a*=mix(1.,h<.001?smoothstep(.72,1.,cv)*.85:1.-smoothstep(cv*.8,cv*.8+.1,t.g+.12*(1.-cv)),hq); if(s.a<.06) discard; float l=dot(s.col,vec3(.35,.5,.15)); s.col=mix(s.col,mix(vec3(l),s.col,.74)*mix(2.,1.15,smoothstep(0.,.7,h)),hq); s.ao=mix(s.ao,1.,.75*hq); s.a*=mix(1.,smoothstep(.55,.22,abs(dot(normalize(n),V))),hq*smoothstep(1.02,.9,cv)); if(s.a<.05) discard; }`,
 });
@@ -98,7 +98,7 @@ const HAIR_SURF = `if(vUp>3.) discard; float q=fract(uv.x), id0=floor(uv.x), v=u
   float belly=smoothstep(.02,.1,p.z)*(1.-smoothstep(.06,.12,abs(p.x)))*smoothstep(.6,.7,p.y); vec3 c=mao(p,v*.85*(1.-.35*vUp),belly*.62*(1.-.6*vUp),bk.y); c*=.78+.44*bk.y; float st=vnoise2(vec2(q*17.+id0*3.,v*2.)); c*=mix(1.,.66+.62*st,.8*fw); c*=mix(.45,1.,bk.x);
   vec3 T=normalize(vHt+1e-5), V=normalize(cameraPosition-wp), H=normalize(V+uKeyDir+1e-4); float tl=dot(T,uKeyDir), th=dot(T,H)+(st-.5)*.24; c*=.72+.42*sqrt(max(0.,1.-tl*tl)); c+=.4*(1.-.85*vUp)*(c+.02)*pow(max(0.,1.-th*th),22.)*smoothstep(.05,.45,v)*(1.-.4*v);
   s.col=c; s.rough=.74; s.ao=mix(.4,1.,bk.x); s.sss=c*vec3(.5,.3,.14)*smoothstep(.1,.8,v)*(1.-.7*vUp); s.rim=.4*bk.x*(.35+.65*v)*(1.-.75*vUp); bk=vec4(bk.x,.5,0.,0.); bodyState(s,p,wp,n,bk,v);`;
-const hairM = (share, mu, lag) => mat({ color: 0xffffff, roughness: 0.74, side: THREE.DoubleSide, bake: true, sss: 0x4a2408, uniforms: { ...share, ...mu, uLag: lag, uLimp: F(1), uPuff: F(1), uArmF: F(1) }, vdecl: HAIR_V, vert: HAIR_VERT, decl: `${K.STATE}${ZONE}${MAO}${K.KEEP}varying vec3 vHt; varying float vUp;`, surf: HAIR_SURF, fin: FINB });
+const hairM = (share, mu, lag) => mat({ color: 0xffffff, roughness: 0.74, side: THREE.DoubleSide, bake: true, sss: 0x4a2408, uniforms: { ...share, ...mu, uLag: lag, uLimp: F(1), uPuff: F(1), uArmF: F(1) }, vdecl: HAIR_V, vert: HAIR_VERT, decl: `${K.STATE}${ZONE}${MAO}${K.KEEP}${YIN}varying vec3 vHt; varying float vUp;`, surf: HAIR_SURF, fin: FINB });
 
 // —————————————————————————————— 藤叶。m1：0 叶 1 藤草；m2：每片叶的枯荣（小 = 新绿，中 = 老绿，大 = 枯黄）
 const leafM = (share, lag) => mat({
@@ -118,7 +118,7 @@ function join(...gs) { const g = new THREE.BufferGeometry(); for (const k in gs[
 
 /** 给身体换皮换毛。在 wukongDef 末尾调用：披挂会照着这里的部件与材质去裁肘弯 */
 export function shen(def, { o, body }) {
-  const G = decodeMesh(bytes).geos, bu = body.userData.u, share = {}; for (const k of ['uGrey', 'uChest', 'uCrack', 'uDust', 'uFrost', 'uSoot', 'uCheek', 'uChestP', 'uCheekP', 'uCheekC']) share[k] = bu[k];
+  const G = decodeMesh(bytes).geos, bu = body.userData.u, share = {}; for (const k of ['uGrey', 'uChest', 'uCrack', 'uDust', 'uFrost', 'uSoot', 'uCheek', 'uChestP', 'uCheekP', 'uCheekC']) share[k] = bu[k]; share.uYin = bu.uYin ??= { value: 0 }; // 夜里冷光下身上的毛放掉几成守色（wk_d.js 每帧按场子里的光来定）
   const mu = MU(), lag = { value: Array.from({ length: 7 }, () => new THREE.Vector3()) }, skin = skinM(share, mu, o), hair = hairM(share, mu, lag), leaf = leafM(share, lag), { geos, mats } = def;
   for (const k of ['trunk', 'hand', 'foot', 'tail', 'torso', 'uarm', 'farm', 'thigh', 'shin']) mats[k] = skin; mats.nail = mat({ color: 0x8a5a44, roughness: 0.4, specularIntensity: 0.45, rim: 0.3, bake: true, sss: 0x3a1a0c, uniforms: share, decl: K.STATE + K.KEEP, surf: `float al=bk.z, cx=bk.w*2.-1.; vec3 c=mix(vec3(.330,.170,.112),vec3(.215,.118,.074),smoothstep(.12,.70,al)); /* 甲床透着肉色，越往前角质越厚、越褐；再深就成了指尖上贴的一片黑瓜子 */
     c=mix(c,vec3(.44,.32,.21),smoothstep(.80,.93,al)*.75); c*=1.-.35*smoothstep(.55,1.,abs(cx)); float rd=vnoise2(vec2(bk.w*26.,al*1.5)); c*=.86+.28*rd; s.col=c; s.rough=.3+.16*rd; s.sss=vec3(.30,.115,.05)*(1.-.4*al); s.h=rd*.00006*lod(700.); bk=vec4(bk.x,.5,0.,0.); bodyState(s,p,wp,n,bk,0.);`, fin: 'outgoingLight=keep(outgoingLight,totalEmissiveRadiance,S.col,.5,.01);' }); // 半透的角质：顺着甲长有极细的纵纹，前缘一线发白

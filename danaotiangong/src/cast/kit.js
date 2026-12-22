@@ -31,9 +31,9 @@ float gStone=0.;
 void bodyState(inout Surf s, vec3 p, vec3 wp, vec3 n, vec4 bk, float fur){
   if(uDust>1.){ float k=uDust-1.; vec3 q=p*9.5+(vec3(vnoise(p*17.),vnoise(p*17.+9.),vnoise(p*17.+21.))-.5)*1.1, w=worley(q), w2=worley(q*2.3+4.); float n1=vnoise(p*46.), n2=vnoise(p*150.), n3=vnoise(p*7.+3.);
     float ln=k*2.35-.22-p.y+(w.z-.5)*.34+(n1-.5)*.07, cv=smoothstep(-.012,.012,ln), e=min(w.y-w.x,(w2.y-w2.x)*.75+.02), wd=.018+.05*smoothstep(.45,.75,n3), ck=(1.-smoothstep(wd*.35,wd,e))*(1.-.45*fur);
-    vec3 st=mix(vec3(.100,.098,.094),vec3(.300,.290,.265),clamp(n3*.55+n1*.5-.08+(w.z-.5)*.35,0.,1.))*(.72+.5*n2); st=mix(st,vec3(.47,.455,.415)*(.8+.35*n2),smoothstep(.25,.85,n.y*.75+n1*.45)*.62); st=mix(st,vec3(.085,.115,.045),smoothstep(.62,.80,vnoise(p*13.+31.)*.8+max(n.y,0.)*.2)*.6); st*=(.95+.30*fur)*mix(.45,1.,bk.x);
+    vec3 st=mix(vec3(.100,.098,.094),vec3(.300,.290,.265),clamp(n3*.55+n1*.5-.08+(w.z-.5)*.35,0.,1.))*(.72+.5*n2); st=mix(st,vec3(.47,.455,.415)*(.8+.35*n2),smoothstep(.25,.85,n.y*.75+n1*.45)*.62); st=mix(st,vec3(.085,.115,.045),smoothstep(.62,.80,vnoise(p*13.+31.)*.8+max(n.y,0.)*.2)*.6); st*=(fur>0.?mix(.50,1.55,smoothstep(.05,.95,fur)):.95)*mix(.45,1.,bk.x); /* 石粉落在毛梢上：根暗梢亮，一根根看得见；粉薄的地方透出底下的金 */ float go=fur>0.?.50*smoothstep(.95,.25,fur)*smoothstep(.30,.62,n3*.6+vnoise(p*23.+5.)*.4):0.;
     s.emit+=vec3(1.,.50,.17)*.55*(1.-smoothstep(0.,.05,abs(ln)))*step(k,.985)*(.3+n2); /* 正在脱落的那道边：被喷出来的金光扫亮 */
-    s.col=mix(s.col*(1.-.35*(1.-fur)*smoothstep(.0,.8,n.y)),mix(st,s.col*.55,ck*.85),cv); s.rough=mix(s.rough,1.,cv); s.sss*=1.-cv; s.rim*=1.-.72*cv; gStone=cv*(1.-ck*.7); }
+    s.col=mix(s.col*(1.-.35*(1.-fur)*smoothstep(.0,.8,n.y)),mix(st,s.col*.62,max(ck*.85,go)),cv); s.rough=mix(s.rough,1.,cv); s.sss*=1.-cv; s.rim*=1.-.72*cv; gStone=cv*(1.-ck*.7); }
   else if(uDust>0.){ float d=smoothstep(1.02-uDust*1.05,1.25-uDust*1.05,vnoise(p*38.)*.45+vnoise(p*9.)*.35+max(n.y,0.)*.35); s.col=mix(s.col,vec3(.42,.4,.37)*(.75+.4*vnoise(p*160.)),d*.92); s.rough=mix(s.rough,.98,d); s.sss*=1.-d*.8; }
   if(uSoot>0.){ float d=smoothstep(1.-uSoot*.8,1.3-uSoot*.8,vnoise(p*14.+7.)*.6+vnoise(p*47.)*.35+.15); s.col*=mix(1.,.16,d); 
     /* 毛梢先焦：越靠梢越黑，一片一片的；熏得重的时候（>.4，刚出炉）焦梢上还剩几点没灭的火星，淡米金，不是橘红 */

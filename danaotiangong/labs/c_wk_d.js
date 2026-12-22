@@ -14,9 +14,9 @@ for (const m of ['平静', '得意', '坏笑', '大笑', '憋笑', '愣', '疑�
 for (const l of ['shihou', 'dasheng', 'bagua', 'lu']) L.shots.push(S('身:' + l, (t, u, c) => { const w = get(c, l).face(18).mood('得意').pose('proud'); LIGHTS.day(c); c.cam([0, 1.0, 5.4], [0, 0.86, 0], 20); c.shadow([0, 0.8, 0], 1.2); void w; }));
 L.shots.push(S('睁合', (t, u, c) => { const w = get(c, 'shihou').mood('平静').alive(0).expr({ lid: Math.min(1, t / 3.3) }); near(c, w, 0.1, 15, 0, -0.01); LIGHTS.day(c, w); }));
 L.shots.push(S('官帽', (t, u, c) => { const w = get(c, 'bagua').mood('愣').alive(0).hat({}); near(c, c.actor('wkD'), 0.24, 24, 1, 0); LIGHTS.day(c, w); }));
-// 大表：一格画面排八张脸，同一种条件看不同神态，省得一张张渲。表甲 / 表乙 旧的十六种，表新 后补的四种与最容易混的四种，半新 同上只给一半。
+// 大表：一格画面排八张脸，同一种条件看不同神态，省得一张张渲。表甲 / 表乙 旧的十六种，表新 后补的五种与最容易混的三种，半新 同上只给一半；表混 憋笑与怔 跟它们各自最像的几张放一起，远看也得分得开。
 // 条件：正 斜 低头 仰头 倒挂 暖 冷 眼（只有自己眼里的光）
-const SETS = { 甲: ['平静', '得意', '坏笑', '大笑', '憋笑', '愣', '疑惑', '馋'], 乙: ['心疼', '强笑', '怒', '困', '睡', '喷嚏', '用力', '笑眼'], 新: ['认错', '舍不得', '听懂了', '释然', '心疼', '强笑', '平静', '憋笑'] };
+const SETS = { 甲: ['平静', '得意', '坏笑', '大笑', '憋笑', '愣', '疑惑', '馋'], 乙: ['心疼', '强笑', '怒', '困', '睡', '喷嚏', '用力', '笑眼'], 新: ['认错', '舍不得', '听懂了', '释然', '心疼', '怔', '强笑', '憋笑'], 混: ['憋笑', '坏笑', '疑惑', '得意', '怔', '愣', '笑眼', '平静'] };
 const dim = (c) => { c.key({ dir: [-0.6, 0.6, -0.5], col: 0x8fb4ff, int: 0.12 }); c.fill({ col: 0x3a5a8a, int: 0.05 }); c.hemi({ sky: 0x3a5a90, gnd: 0x141820, int: 0.05 }); c.rim({ col: 0x9cc4ff, int: 0.35, dir: [-0.5, 0.5, -0.7] }); c.env('studio', 0.02); };
 const COND = { 正: {}, 斜: { az: 34 }, 低头: { pitch: 22, az: 12, el: 3 }, 仰头: { pitch: -20, az: 16, el: -8 }, 倒挂: { flip: 180, az: 20 }, 暖: { az: 24, light: 'day' }, 冷: { az: 24, light: 'night', look: 'lu' }, 眼: { az: 18, light: 'dim', look: 'bagua' } };
 for (const [g, list] of Object.entries(SETS)) for (const k of g === '新' ? [1, 0.5] : [1]) for (const [q, o] of Object.entries(COND)) L.shots.push(S((k < 1 ? '半' : '表') + g + ':' + q, (t, u, c) => {
