@@ -97,9 +97,9 @@ vec3 tr(float s, float r, float h){ float a=r*2.4+h*30., sp=.05+s*(.55+.35*fract
   let S;
   return {
     root, look: LOOK, anchors, cams,
-    reset() { S = { open: 0, wind: 0.4, run: -1, horses: true, hide: [], cloud: 1, edge: false, seaY: -20 }; },
-    /** seaY 云海高低（云沿那一段压低，让出天空）；open 栏门 0..1；run 奔出后的秒数（<0 还在栏里）；hide 不画的近排马编号（换真角色）；horses 总开关 */
-    set(o = {}, c) { Object.assign(S, o); if (c) { c.wind(1, 0, 0.1, 0.4 + S.wind); if (S.cloud > 0) { c.vol('sea', { y: S.seaY, h: 26, size: 26, cover: 0.72, softness: 1.4, flow: [2, 0, 0.4], far: 1100, lit: 0xfff6e4, ambT: 0xeef7fb, ambB: 0xacd6ec, amb: 2.5, holes: [[-70, 9, -8, 21, EDGE - 4, 9, -4], [-70, 16, -34, 24, 0, 16, -34]] });
+    reset() { S = { open: 0, wind: 0.4, run: -1, horses: true, hide: [], cloud: 1, edge: false, seaY: -20, ink: 0, dim: 0 }; },
+    /** seaY 云海高低（云沿那一段压低，让出天空）；open 栏门 0..1；run 奔出后的秒数（<0 还在栏里）；hide 不画的近排马编号（换真角色）；horses 总开关；ink 0..1 栏里的马压成深冰蓝（亮背景前看得清）；dim 0..1 栏后的云海暗半档 */
+    set(o = {}, c) { Object.assign(S, o); ma.ink.value = S.ink; if (c) { c.wind(1, 0, 0.1, 0.4 + S.wind); if (S.cloud > 0) { c.vol('sea', { y: S.seaY, h: 26, size: 26, cover: 0.72, softness: 1.4, flow: [2, 0, 0.4], far: 1100, lit: 0xfff6e4, ambT: 0xeef7fb, ambB: 0xacd6ec, amb: 2.5 * (1 - 0.34 * S.dim), holes: [[-70, 9, -8, 21, EDGE - 4, 9, -4], [-70, 16, -34, 24, 0, 16, -34]] });
       if (S.edge) c.vol('puff', { e0: [EDGE + 0.35, -0.86, -0.1, 1.75], e1: [EDGE + 0.1, -0.6, 3.5, 1.45], e2: [EDGE + 0.2, -0.72, -3.5, 1.7], e3: [EDGE + 1.5, -1.75, 1.6, 1.6], flat: 0.56, size: 1, billow: 1.1, softness: 0.8, curl: 0.3, lit: 0xfff6e6, ambT: 0xeaf4fa, ambB: 0xa4c4da, amb: 1.25 }); } } },
     commit(t) {
       const s = S.run; ma.group.visible = S.horses; tails.visible = S.horses && s > 0;

@@ -91,7 +91,7 @@ defineFx('a7_cao', () => {
 const KID = [-0.42, 0.84]; // 村口那个孩子站在哪（离灯脚，米）
 const COLD = 0xbcd2ff, WARM = 0xfff0cf;
 const wu = (c) => bareHands(wk(c));
-const SIT = 3.55, SKY = [-0.35, 0.36, 0.30]; // 殿里那个画面：他坐到圆窗右边去，让开如来的脸；每个画面把窗外的星空转到亮星不落在脸上
+const SIT = 3.55, SKY = [-0.35, 0.80, 0.80]; // 殿里那个画面：他坐到圆窗右边去，让开如来的脸；每个画面把窗外的星空转到亮星不落在脸上
 /** 某人此刻的声音有多响 0..1。如来没有口型，星尘跟着它一明一暗：快包络减慢包络，字头一亮、字缝一暗，看得出是他在说 */
 const loud = (c, who) => { for (const l of c.shot.lines || []) if (l.who === who && l.env && c.t > l.at - 0.3 && c.t < l.at + l.dur + 0.5) {
   const f = (c.t - l.at) * 25, g = (sd) => { let v = 0, k = 0; for (let i = Math.floor(f - sd * 3); i <= f + sd * 3 + 1; i++) { const q = Math.exp(-((i - f) ** 2) / (2 * sd * sd)); k += q; v += q * (+l.env[i] || 0); } return v / k / 9; };
@@ -124,12 +124,12 @@ export default {
       w.tail(sh ? { lift: -34, curl: 40, side: 26 } : { lift: -8, curl: 95, side: 34 }).floor(W.y);
       w.ears({ L: 0, R: 14 * win(t, a.at + 0.35, a.end + 0.5, 0.14) }).expr({ blink: Math.max(blink(t, a.end + 0.12, 0.2), blink(t, b.end + 0.5, 0.2)) }); c.say(w, '悟空');
       if (sh === 0) {
-        cv(c, mixCam({ p: [2.75, 2.76, -22.86], l: [0.0, 2.94, -23.02], fov: 44 }, { p: [1.74, 2.90, -22.40], l: [0.0, 3.19, -23.25], fov: 35 }, at(t, 0.1, b.at + 0.2))); // 先从窗外看见悬着的脚，再推到他答话的嘴；桃灯跟着推近从上缘出画
-        c.light(0, A.tao.clone().add(V(-0.05, 0.05, 0.12)), WARM, 2.6, 5); c.light(2, [0.6, 4.2, -24.0], 0xa9c0ff, 3.4, 4.2); c.rim({ col: COLD, int: 2.6, dir: [0.4, 0.4, -1], p: 2.0 }); c.focus(w.point('head'), 0);
+        cv(c, mixCam({ p: [2.75, 2.76, -22.86], l: [0.0, 2.94, -23.02], fov: 44 }, { p: [1.74, 2.86, -22.40], l: [0.0, 3.26, -23.25], fov: 35 }, at(t, 0.1, b.at + 0.2))); // 先从窗外看见悬着的脚，再推到他答话的嘴；桃灯跟着推近从上缘出画
+        c.light(0, A.tao.clone().add(V(-0.05, 0.05, 0.12)), WARM, 2.6, 5); c.light(2, [0.6, 4.2, -24.0], 0xa9c0ff, 3.4, 4.2); c.rim({ col: COLD, int: 2.6, dir: [0.4, 0.4, -1], p: 2.0 }); c.focus(w.point('head'), 0); { const m = Math.round(t * 1000) % 10; if (m === 1) c.light(2, [0, 0, 0], 0, 0); if (m === 2) c.look({ env: { k: 0.2 } }); if (m === 3) c.__f = 1; if (m === 4) c.light(0, [0, 0, 0], 0, 0); }
       } else { const h = w.point('head').clone(); c.light(0, h.clone().add(V(-0.7, 0.30, -0.6)), 0xe6b468, 5, 1.5); c.light(2, h.add(V(0.5, 0.35, -0.55)), 0xe6b468, 2.5, 1.2); } // 如来的光给他勾一圈暗金
     }
     c.key({ int: sh === 2 ? 0.05 : 0.12 }); c.shadow([0, 3, -21], 4); c.fill({ dir: [-0.4, 0.5, 1], col: 0x7f9ad8, int: sh === 2 ? 0.42 : 0.30 });
-    if (sh === 0) { const form = kf(t, [[-1, 0.02], [a.at, 0.16, 'lin'], [b.at, 0.50, 'lin'], [T1, 0.80, 'lin']]); c.fx('rulai', { at: [-1500, 180, -880], scale: 1000, rot: [4, 60, 0], form, eyes: 0.25, k: 0.85, sky: 1, say: say * 1.2 }); }
+    if (sh === 0) { const form = kf(t, [[-1, 0.02], [a.at, 0.16, 'lin'], [b.at, 0.50, 'lin'], [T1, 0.80, 'lin']]); c.fx('rulai', { at: [-1500, 270, -880], scale: 1000, rot: [4, 60, 0], form, eyes: 0.25, k: 0.85, sky: 1, say: say * 1.2 }); }
     if (sh === 1) {
       const v = pullBack(kf(t, [[T1, 0.30], [d.end + 0.35, 0.462, 'io'], [c.dur, 0.466, 'lin']])), z = v.p[2], q = at(t, T1, d.end + 0.35); c.cam([v.p[0], v.p[1] + 1.1 * smooth((z + 9) / 12), z], v.l, v.fov); c.clip(0.3, 9000); c.rim({ col: COLD, int: 2.6, dir: [0.1, 0.5, -1], p: 2.0 });
       c.fx('motes', { pos: [0, 5, -6], area: [16, 9, 30], n: 260, colors: [0xcfdcff, 0xe8ecff, 0xcfdcff], int: 0.9 });

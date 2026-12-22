@@ -36,12 +36,13 @@ vec3 localView(vec3 p, vec3 wp, vec3 n, vec3 v){ vec3 a=dFdx(wp), b=dFdy(wp), a1
 /** 冰蓝白的皮。color 皮色，ice 亮处，deep 深处；bare 裸皮（鼻唇耳内）。m1 毛区 m2 裸皮红润(这里是藕灰紫)；alpha<1 则半透明 */
 export const iceMat = (o = {}) => mat({ // body: true 时用冰身（ICE_BODY：视差光脉 + 星点 + 亮边），与马群一模一样
   color: o.color ?? 0xa9cdf2, roughness: o.rough ?? 0.55, bake: true, sss: 0x4a86c8, rim: o.rim ?? 0.8, transparent: o.alpha !== undefined, depthWrite: o.depthWrite ?? true,
-  uniforms: { uGlow: F(o.glow ?? 0.6), uVein: { value: new THREE.Vector3(...(o.vein || [7, 0.5]), o.fres ?? 0.55) }, uIce: C(o.ice ?? 0xbfe4ff), uDeep: C(o.deep ?? 0x2f6fd0), uCoreP: { value: new THREE.Vector4(...(o.core || [0, 0.6, 0, 0.6])) }, uBare: C(o.bare ?? 0x8f9ac8), uAlpha: F(o.alpha ?? 1), uThick: F(o.thick ?? 1), uShow: F(1) },
-  decl: `uniform vec3 uBare; uniform float uAlpha, uThick, uShow;${INNER}${o.body ? ICE_BODY + LOCAL_VIEW : ''}`,
+  uniforms: { uGlow: F(o.glow ?? 0.6), uVein: { value: new THREE.Vector3(...(o.vein || [7, 0.5]), o.fres ?? 0.55) }, uIce: C(o.ice ?? 0xbfe4ff), uDeep: C(o.deep ?? 0x2f6fd0), uCoreP: { value: new THREE.Vector4(...(o.core || [0, 0.6, 0, 0.6])) }, uBare: C(o.bare ?? 0x8f9ac8), uAlpha: F(o.alpha ?? 1), uThick: F(o.thick ?? 1), uShow: F(1), ...(o.body ? { uInk: F(0) } : {}) },
+  decl: `uniform vec3 uBare; uniform float uAlpha, uThick, uShow;${INNER}${o.body ? 'uniform float uInk;' + ICE_BODY + LOCAL_VIEW : ''}`,
   surf: `if(uShow<.999&&vnoise(p*60.)>uShow*1.02) discard; float bare=0.; vec3 c=s.col*(.8+.3*vnoise(p*26.)); vec3 sk=uBare*(.85+.25*vnoise(p*80.)); sk=mix(sk,uBare*vec3(1.05,.85,1.1),bk.w*.6); sk=mix(sk,vec3(.05,.05,.13),smoothstep(.85,.95,bk.w)); float fk=smoothstep(.12,.4,bk.z); c=mix(sk,c,fk); bare=1.-fk;
     c*=mix(vec3(.3,.42,.66),vec3(1.),smoothstep(0.,.85,bk.x))*mix(.8,1.1,smoothstep(.3,.65,bk.y)); s.col=c; s.rough=mix(s.rough,.4,bare); s.h=vnoise(p*600.)*.00008;
     ${o.body ? 'vec3 vw=normalize(cameraPosition-wp); vec4 ib=iceBody(p,localView(p,wp,n,vw),clamp(dot(n,vw),0.,1.),.37,bk.x,1.); s.col=mix(s.col*.22,s.col*.6,bare); s.rough=.17+.1*vnoise(p*9.); vec3 e=ib.rgb*(.35+.8*uGlow);' : 'vec3 e=inner(p,wp,n,mix(uThick,.18,bare))*mix(.45,1.,bk.x);'} s.emit+=e*(1.-smoothstep(.85,.95,bk.w)*bare); s.sss*=.5+uGlow;
-    if(uAlpha<.999){ float nv=clamp(dot(n,normalize(cameraPosition-wp)),0.,1.); s.a=${o.body ? 'clamp(ib.a+(uAlpha-.42)*.8+.25*bare,0.,1.)' : 'clamp(uAlpha+(1.-uAlpha)*pow(1.-nv,1.6)+dot(e,vec3(.12)),0.,1.)'}; }`,
+    if(uAlpha<.999){ float nv=clamp(dot(n,normalize(cameraPosition-wp)),0.,1.); s.a=${o.body ? 'clamp(ib.a+(uAlpha-.42)*.8+.25*bare,0.,1.)' : 'clamp(uAlpha+(1.-uAlpha)*pow(1.-nv,1.6)+dot(e,vec3(.12)),0.,1.)'}; }${o.body ? `
+    if(uInk>.001){ float nq=clamp(dot(n,vw),0.,1.), ed=smoothstep(.46,.92,1.-nq), ik=uInk*(1.-bare); s.col=mix(s.col,vec3(.075,.25,.54)*mix(.45,1.,bk.x),ik); s.emit=mix(s.emit,ib.rgb*.34*(.4+.6*uGlow)+vec3(.010,.055,.15)+vec3(.60,.88,1.)*ed*ed*.85,ik); s.a=mix(s.a,clamp(.92+.08*ed,0.,1.),uInk); s.rough=mix(s.rough,.42,ik); } /* 与马群的 uInk 同一套：亮背景前的深冰蓝，w.u('uInk', k) */` : ''}`,
 });
 /** 给 iceMat 的几何长发光绒毛；gm 对应的 iceMat 实例，亮度跟着它走。after：各家自己最后再改 s 的语句 */
 export const iceFur = (geo, gm, o = {}) => {

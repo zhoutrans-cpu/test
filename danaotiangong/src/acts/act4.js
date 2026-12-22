@@ -33,8 +33,8 @@ defineFx('a4_deng', () => {
 defineFx('a4_jia', () => {
   const root = new THREE.Group(); let L, W;
   return { root, reset() { L?.reset(); W?.reset(); }, set({ p, w, s, on = 1, lit = 1, win = 1 }) {
-    if (!L) { L = lamps({ items: [{ p: V(...arr(p)), s: 0.115, tint: 'bai', len: 1, w: 0.1, seed: 0.31 }], detail: 2, cone: false }); W = worlds({ items: [{ p: V(...arr(w)), s, kind: 'cun', seed: 1, yaw: 0.4, tint: 'bai' }], detail: 2 }); root.add(L.root, W.root); }
-    L.set({ breath: 0.2, each: () => on, k: 1.25 }); W.set({ lit: 1, each: () => lit, win, spot: 0.75, spotR: 0.66, frost: 0.4, gain: 2.0, cold: 1.5, smoke: lit });
+    if (!L) { L = lamps({ items: [{ p: V(...arr(p)), s: 0.115, tint: 'bai', len: 1, w: 0.1, seed: 0.31 }], detail: 2, cone: false }); W = worlds({ items: [{ p: V(...arr(w)), s, kind: 'cun', seed: 1, yaw: -0.22, tint: 'bai' }], detail: 2 }); root.add(L.root, W.root); } // 转过来，让镜头看到的是 4-1 看过的那一面，窗都朝外
+    L.set({ breath: 0.2, each: () => on, k: 1.25 }); W.set({ lit: 1, each: () => lit, win, spot: 0.75, spotR: 0.66, frost: 0.4, gain: 2.1, cold: 0.95, smoke: lit });
   } };
 });
 /** 4-3 挂着那颗橘红的细枝：a 根，b 蒂；捏住往下拉就弯，断了就弹。r 根部粗细 */
@@ -312,7 +312,7 @@ export default {
     const dn = at(t, gulp + 0.08, gulp + 0.55, 'io'), glow = max(cud * (t < stopT ? 0.75 : 1.25), t > b3 ? at(t, b3 + 0.05, b3 + 0.2) * 1.25 * (1 - at(t, gulp + 0.25, gulp + 0.62)) : 0, 0.55 * doubt); x.u('uCheek', glow).u('uCheekC', ORANGE).u('uChest', 0.4); if (dn > 0) x.u('uCheekP', [lerp(CHEEK[0], 0, min(1, dn * 2)), lerp(CHEEK[1], 1.05, dn), lerp(CHEEK[2], 0.06, dn)]);
     x.he(t >= ear ? 'ear' : false);
     // 核：对着镜头停住，沟纹给一盏侧前的小灯打出来，沟底还剩一点余光
-    if (pinch && t < ear) { const g = gapWk(x), q = at(t, show0, show1), hp = g.clone().add(V(0, 0.020, 0)); c.fx('taohezi', { p: hp, s: 0.034, rot: [0.12, Math.atan2(o.x, o.z) + 0.55, 0.22], glow: 0.55, wet: lerp(1, 0.35, q) }); c.light(2, hp.clone().addScaledVector(o, 0.24).addScaledVector(camR, -0.20).add(V(0, 0.16, 0)), 0xfff0dc, 0.30 * at(t, b4 + 0.2, show0), 0.9); }
+    if (pinch && t < ear) { const g = gapWk(x), q = at(t, show0, show1), hp = g.clone().add(V(0, 0.020, 0)); c.fx('taohezi', { p: hp, s: 0.034, rot: [0.12, Math.atan2(o.x, o.z) + 0.55, 0.22], glow: 1, wet: lerp(1, 0.35, q) }); c.light(2, hp.clone().addScaledVector(o, 0.24).addScaledVector(camR, -0.20).add(V(0, 0.16, 0)), 0xfff0dc, 0.30 * at(t, b4 + 0.2, show0), 0.9); }
     // —— 太白：远远的一团云上，跟帽子过不去
     c.cam(C, l, 16); c.hand(0.003); c.clip(0.1, 4000);
     const TB = V(P.x - 6.45, P.y - 1.15, P.z - 8.7), b = taibai(c).at(TB).face(50).pose('stand').floor(TB.y); idle(b, t, 0.8, 3); b.hat(0.55 - 0.4 * at(t, 1.0, 1.7) + 0.55 * hit(t, 2.0, 3) + 0.3 * hit(t, 4.6, 2)).fixHat(max(win(t, 0.3, 1.9, 0.3), win(t, 2.4, 4.4, 0.4), win(t, 4.9, 7, 0.4))); c.vol('puff', { e0: [TB.x, TB.y - 0.5, TB.z, 0.85], e1: [TB.x + 0.9, TB.y - 0.45, TB.z + 0.2, 0.55], e2: [TB.x - 0.9, TB.y - 0.5, TB.z, 0.6], lit: [0.7, 0.78, 1], ambT: [0.16, 0.2, 0.32], ambB: [0.05, 0.06, 0.1] });

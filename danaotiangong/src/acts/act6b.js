@@ -28,10 +28,10 @@ defineFx('a6_xian', () => {
 /** 压在白玉里的那颗大桃灯：玉有多厚，光就糊多少。画在御座侧面的玉板上，桃身亮，断枝和两片叶子是透出来的影子。{ p 板心, yaw 朝外, w h 板的大小（米）, r 桃半径, k 亮度 } */
 defineFx('a6_yu', () => {
   const uS = { value: new THREE.Vector3(1, 1, 0.1) }, m = fx({ add: false, uniforms: { uS }, decl: 'uniform vec3 uS; float seg(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); } float leaf(vec2 p,vec2 a,float g,float l){ p-=a; float c=cos(g),s=sin(g); p=vec2(c*p.x+s*p.y,-s*p.x+c*p.y); float x=clamp(p.x/l,0.,1.); return abs(p.y)-l*.24*sin(3.1416*pow(x,.8))+max(0.,abs(p.x-l*.5)-l*.5); }',
-    fs: `vec2 q=(vUv-.5)*uS.xy/uS.z; q.y+=.16; q+=(vec2(vnoise(vec3(q*2.6,1.)),vnoise(vec3(q*2.6,7.)))-.5)*.10; float t=clamp(-q.y,0.,1.4); float d=length(vec2(q.x*(1.+.34*t*t),q.y*(1.-.12*t)))-1.; float body=1.-smoothstep(-.20,.12,d); float cr=exp(-pow((q.x-.10-.22*cos(q.y*1.5))*7.,2.))*smoothstep(-.9,.2,q.y)*body;
+    fs: `vec2 q=(vUv-.5)*uS.xy/uS.z; q.y+=.36; q+=(vec2(vnoise(vec3(q*2.6,1.)),vnoise(vec3(q*2.6,7.)))-.5)*.10; float t=clamp(-q.y,0.,1.4); float d=length(vec2(q.x*(1.+.34*t*t),q.y*(1.-.12*t)))-1.; float body=1.-smoothstep(-.20,.12,d); float cr=exp(-pow((q.x-.10-.22*cos(q.y*1.5))*7.,2.))*smoothstep(-.9,.2,q.y)*body;
       float tw=min(seg(q,vec2(.02,.92),vec2(.10,1.24)),seg(q,vec2(.10,1.24),vec2(-.52,1.40))); float lf=min(leaf(q,vec2(.10,1.22),.12,.95),leaf(q,vec2(-.16,1.30),2.75,.80)); float sh=max(1.-smoothstep(.02,.12,tw),1.-smoothstep(-.03,.07,lf));
       float v=.82+.36*fbm3(vec3(q*1.7,3.)); float edge=smoothstep(0.,.10,vUv.x)*smoothstep(0.,.10,1.-vUv.x)*smoothstep(0.,.10,vUv.y)*smoothstep(0.,.10,1.-vUv.y); float g=exp(-max(d,0.)*1.5);
-      col=(vec3(1.,.84,.55)*body*(.95+.65*exp(-dot(q,q)*1.6))*(1.-.34*cr)+vec3(1.,.72,.38)*g*.46*(1.-body))*(1.-.80*sh*(1.-body*.5))*v*edge; a=(.62*sh+.35*body)*edge;` }), q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); q.frustumCulled = false; q.renderOrder = 3;
+      col=(vec3(1.,.84,.55)*body*(.95+.65*exp(-dot(q,q)*1.6))*(1.-.34*cr)+vec3(1.,.72,.38)*g*.46*(1.-body))*(1.-.80*sh*(1.-body*.5))*v*edge; a=.55*sh*edge;` }), q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); q.frustumCulled = false; q.renderOrder = 3;
   return { root: q, set({ p, yaw = 0, w = 1, h = 0.3, r = 0.13, k = 1 }) { q.position.copy(p); q.rotation.y = yaw; q.scale.set(w, h, 1); uS.value.set(w, h, r); m.uniforms.uK.value = k; } };
 });
 /** 家那个方向的黑：一大团没有星的地方，盖住远处的星与灯，边上化开。{ p, s:[半宽,半高], k } */
@@ -138,7 +138,7 @@ export default {
     // 让开：重心先往左脚一沉，右脚迈，身子跟过去，左脚收；两步。袍摆慢半拍
     const bx = kf(t, [[side0 - 0.10, 0], [side0 + 0.06, -0.035, 'io'], [side0 + 0.42, 0.50, 'io'], [side0 + 0.56, 0.52], [side0 + 0.96, 1.015, 'io'], [side0 + 1.2, 1, 'io']]), fR = 0.54 * step(0.06, 0.30) + 0.46 * step(0.54, 0.32), fL = 0.50 * step(0.26, 0.30) + 0.50 * step(0.74, 0.30), lift = (a, d) => win(t, side0 + a, side0 + a + d, d * 0.5) * 0.05, bare = at(t, side0 + 0.10, side0 + 0.62);
     // 座下那盏灯一明一暗；坐着的人一走开，就再不暗了
-    const beat = 0.5 - 0.5 * Math.cos((t - se0 + 0.18) * Math.PI * 2 / 1.05), lampK = lerp(0.62 + 0.55 * beat, 1.05, bare);
+    const beat = 0.5 + 0.5 * Math.cos((t - se0 - 0.16) * Math.PI * 2 / 0.92), lampK = lerp(0.62 + 0.55 * beat, 1.05, bare);
     const s = c.set('lingxiao', { broken: at(t, hitT, hitT + 1.9, 'lin'), sway: 0.9 * hit(t, hitT, 0.35) * at(t, hitT, hitT + 0.2), cut: 1, seatLamp: 1.6 * lampK + 0.9 * bare }), A = s.anchors, q = s.cams['6-6']; c.look(DUSKY); c.mirror(0, 1);
     // —— 玉帝
     const y = yudi(c, s).rise(rise); if (sh === 2) { const fw = at(t, rise0, rise0 + 0.40, 'io') * (1 - at(t, push + 0.18, push + 0.7, 'io')), hd = at(t, rise0 - 0.3, rise0 + 0.05) * (1 - at(t, push + 0.25, push + 0.55, 'io')); if (fw > 0) y.lean([-3 + 24 * fw + 18 * Math.sin(Math.PI * rise) * (1 - fw), 0, 0]).head({ pitch: -9 * fw }); for (const m of [-1, 1]) y.arm(m > 0 ? 'L' : 'R', { p: A.throne.clone().add(V(0.86 * m, 1.20, 0.34)), space: 'world', pole: [1, -0.1, -0.7], fingers: [0.1, -0.35, 1], palm: [0, -1, -0.3], hand: 'flat' }, hd); }
@@ -149,7 +149,7 @@ export default {
     // —— 仙官：等陛下的脚落了地才反应过来
     if (sh === 3 || sh === 5) c.fx('xianguan', { places: A.officials, look: at(t, side0 + 0.36, side0 + 0.8), stagger: 0.5 });
     // 座下压着的灯：一颗大桃，柄上一截断枝（和 6-7 领头的是同一颗）
-    if (sh === 1) c.fx('a6_yu', { p: A.throne.clone().add(V(1.024, 0.258, -0.08)), yaw: Math.PI / 2, w: 0.84, h: 0.32, r: 0.112, k: 0.45 + 1.25 * beat });
+    if (sh === 1) c.fx('a6_yu', { p: A.throne.clone().add(V(1.026, 0.258, -0.08)), yaw: Math.PI / 2, w: 0.84, h: 0.32, r: 0.100, k: 0.55 + 0.95 * beat });
     // —— 悟空
     const F = A.front, w = wu(c);
     if (near || sh === 3) {
