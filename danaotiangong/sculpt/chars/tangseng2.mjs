@@ -12,23 +12,28 @@ export default ({ fast } = {}) => {
   const H = 1.78, heads = 5.5, u = H / heads, cy = H - u * .5, cz = .015 * H, J = humanoid({ H, heads, leg: .47, shoulder: .086, hip: .05, arm: .37, armDeg: 52 });
   J.head[2] += cz * .7; J.neck[2] += cz * .3; // 头往前探一点：认真听人说话的样子
   const F = renlian({ J, u, cy, cz, fast, P: {
-    skull: [[.35, .372, .4], [0, .13, -.05]], mid: [[.3, .3, .285], [0, -.08, .075]], max: [[.125, .13, .1], [.12, -.16, .235]], cheek: .012, hollow: .004, temple: -.002,
+    skull: [[.35, .372, .4], [0, .13, -.05]], mid: [[.3, .3, .285], [0, -.08, .075]], max: [[.125, .13, .1], [.12, -.16, .235]], cheek: .006, hollow: .006, temple: -.002,
     jaw: [[.272, -.1, -.03, .054], [.238, -.235, .035, .064], [.15, -.345, .165, .06], [0, -.39, .25, .056]], chin: [[.055, .045, .052], [0, -.392, .284]],
     eye: [.154, -.002, .198], er: .126, lid: .011, ap: { wi: .84, wo: 1.0, ci: -.17, co: -.26, up: .54, lo: -.45, pk: .02 }, socket: -.014, fold: .0042, foldH: .17, bag: .0028, lash: .16,
-    brow: [[.045, .1, .315], [.13, .125, .3], [.21, .115, .25], [.275, .075, .165]], browR: [.016, .02, .018, .012], browIn: [[.066, .142, .35], [.135, .162, .333], [.21, .157, .29], [.292, .112, .2]], browW: [.011, .017, .0155, .006], browL: .05, browN: 18,
+    brow: [[.045, .1, .315], [.13, .125, .3], [.21, .115, .25], [.275, .075, .165]], browR: [.016, .02, .018, .012], browIn: [[.066, .142, .35], [.135, .162, .333], [.21, .157, .29], [.292, .112, .2]], browW: [.011, .017, .0155, .006], browL: .06, browN: 14,
     nose: [[0, .075, .318, .017], [0, -.01, .341, .0165], [0, -.075, .372, .02], [0, -.124, .4, .0275]], ala: [[.0175, .0155, .025], [.0245, -.137, .372]], nostril: [[.007, .005, .013], [.0165, -.15, .384]],
-    mouth: { y: -.262, w: .098, z: .366, curve: .022, up: .0145, lo: .0205, bow: .02, gap: .0042 }, ear: [.342, -.03, -.03, 1.16], blush: .62, blushN: .4, lip: .62,
+    mouth: { y: -.262, w: .098, z: .366, curve: .013, up: .0145, lo: .0205, bow: .02, gap: .0042 }, ear: [.342, -.03, -.03, 1.16], blush: .62, blushN: .4, lip: .62,
     // 青茬：刚刮过的发根，边界软，比皮肤只暗一点、冷一点
     hairline: (X, Y, Z) => { const e = .3 - .1 * sstep(.12, .28, X) - .36 * sstep(.26, .35, X); return .4 * sstep(e - .07, e + .12, Y) * sstep(-.36, -.1, Y) * (1 - .75 * sstep(.31, .36, X) * (1 - sstep(.1, .2, Y))); },
   } }), h = F.h, r3 = (a) => a.map((x) => x * u), nz = S.noise;
   let head = F.head.add(S.ellipsoid(r3([.021, .058, .03]), h(.352, -.19, -.015), [0, 0, 5]).mirrorX(), .024 * u) // 大耳垂
-    .push2(h(.074, .035, .315), r3([.03, .04, .05]), .009 * u).push2(h(.138, -.238, .345), r3([.03, .036, .05]), -.0052 * u); // 嘴角浅浅一个窝
+    .push2(h(.074, .035, .315), r3([.03, .04, .05]), .009 * u).push2(h(.138, -.238, .345), r3([.034, .04, .05]), -.0046 * u).push2(h(.2, -.265, .2), r3([.085, .075, .1]), .009 * u); // 嘴角浅浅一个窝
   // 脖子一直雕到锁骨窝：交领敞着，露出来的是喉咙和一点锁骨，不是一片白布
   const yn = J.neck[1], neck = S.tube([[0, yn - .13, .002], [0, yn - .06, -.006], [0, yn + .03, -.003], [0, cy - .3 * u, .012]], [[.075, .062], [.062, .052], [.0405, .04], [.043, .043]], { up: [0, 0, 1] }).stroke2([[.012, yn - .052, .06], [.05, yn - .034, .045]], .012, .004, {}).push2([0, yn - .045, .055], [.014, .016, .02], -.006); head = head.add(neck, .026);
   const cut = yn - .115;
-  // 睫毛自己做：贴着上睑口的一道软边，越往眼尾越厚、收成一个下垂的小尖。通用的那条在这么大的眼睛上会扎进眼皮，露成一截截毛刺
-  const lash1 = (m) => { const A = F.P.ap, pts = [], w = []; for (let i = 0; i <= 18; i++) { const k = i / 18, X = lerp(-A.wi * .9, A.wo * 1.0, k), p = F.onLid(X, F.up(X) + .012, F.er + .0135 * u); pts.push([m * p[0], p[1], p[2]]); w.push([(.0035 + .0085 * Math.pow(k, .8)) * u * Math.min(1, k * 6 + .15), .0032 * u]); } const e = pts[18]; pts.push([e[0] + m * .014 * u, e[1] - .004 * u, e[2] - .008 * u]); w.push([.001 * u, .001 * u]); return tubeMesh(pts, w, { seg: 34, rad: 6, up: [0, .5, 1] }); };
-  F.parts.lash.mesh = merge([lash1(1), lash1(-1)]);
+  // 眼角处眼球的转动半径小，同样的开口要转更大的角才合得上；公用权重按开口高度线性给，这么长的眼睛闭上时眼尾会漏一条缝，这里补上
+  const lidFix = (x, o) => { const X = (Math.abs(x) - F.E[0]) / F.er; for (const b of ['lidUL', 'lidUR', 'lidDL', 'lidDR']) if (o[b]) { const w = Math.min(1, o[b] / Math.pow(Math.max(.16, 1 - X * X), b[3] === 'U' ? .6 : X < 0 ? .05 : .4)), k = (1 - w) / Math.max(1e-4, 1 - o[b]); for (const c in o) if (c !== b) o[c] *= k; o[b] = w; } return o; };
+  const skinF = (x, y, z) => lidFix(x, F.skin(x, y, z));
+  // 睫毛线已经是实物了，脸皮上就不再画：画的那道在眼尾会洇成一块黑
+  const m1F = (x, y, z) => { const X = (Math.abs(x) - F.E[0]) / F.er, Y = (y - F.E[1]) / F.er; return z > cz + .08 * u && Math.abs(X) < 1.5 && Y > -1 && Y < .74 ? 0 : F.m1(x, y, z); };
+  // 睫毛自己做：贴着上睑口的一道软边，越往眼尾越厚、收成一个下垂的小尖；跟眼睑用同一套权重，闭眼时才不会走散。通用的那条在这么大的眼睛上会扎进眼皮，露成一截截毛刺
+  const lash1 = (m) => { const A = F.P.ap, pts = [], w = []; for (let i = 0; i <= 16; i++) { const k = i / 16, X = lerp(-A.wi * .97, A.wo * 1.0, k), y = F.up(Math.min(X, A.wo)) + .034 + .03 * k, q = F.head.hit([F.E[0] + X * F.er, F.E[1] + y * F.er, .6], [0, 0, -1]) || F.onLid(X, y); pts.push([m * q[0], q[1], q[2] + .001 * u]); w.push([(.0062 + .0062 * Math.sin(Math.PI * Math.min(1, k * .62))) * u * Math.min(1, k * 9 + .2) * (1 - sstep(.8, 1, k) * .93), .0034 * u]); } return tubeMesh(pts, w, { seg: 26, rad: 5, up: [0, .5, 1] }); };
+  F.parts.lash.mesh = merge([lash1(1), lash1(-1)]); F.parts.lash.skin = (x, y, z) => skinF(x, y - .004 * u, z);
 
   // —— 直裰上身：从脖根顺着溜肩一直滑下去，腋下宽松，到腰带处才轻轻收一下、鼓出一圈
   const yN = J.neck[1], yB = J.spine[1] - .02, A = J.armL, El = J.foreL, W0 = J.handL, dF = v3.norm(v3.sub(W0, El)), pn = v3.norm([dF[1], -dF[0], 0]), al = (a, b, t, o = [0, 0, 0]) => v3.add(v3.mix(a, b, t), o);
@@ -73,8 +78,8 @@ export default ({ fast } = {}) => {
   const sock = S.tube([al(Kn, Ft, .85), f(0, .07, -.004), f(0, .05, .04)], [.034, .034, .03]);
 
   // —— 念珠：一串旧木珠，比从前大一号、少几颗，挂在领外
-  const bp = [[.074, yN + .008, .01], [.07, yN - .035, .076], [.05, yN - .1, .12], [.022, yN - .165, .13], [0, yN - .182, .135]], loop = [...bp, ...bp.slice(0, -1).reverse().map(([x, y, z]) => [-x, y, z]), [-.07, yN + .026, -.046], [-.045, yN + .034, -.084], [0, yN + .036, -.096], [.045, yN + .034, -.084], [.07, yN + .026, -.046]].map((p) => { if (p[2] < .05) return p; const q = robeS.hit([p[0], p[1], .6], [0, 0, -1]); return q ? [q[0], q[1], q[2] + .008] : p; });
-  const bead = meshOf(S.ellipsoid([.0098, .0088, .0098]), { voxel: .0018, tris: 40 }), beads = merge(scatter(bead, along(loop, 46, { closed: true })), meshOf(S.union(.002, S.sphere(.0145, [0, 0, 0]), S.sphere(.008, [0, -.021, 0])).at(...v3.add(loop[4], [0, -.014, .004])), { voxel: .002, tris: 140 }));
+  const bp = [[.074, yN + .008, .01], [.07, yN - .035, .076], [.05, yN - .1, .12], [.022, yN - .165, .13], [0, yN - .182, .135]], loop = [...bp, ...bp.slice(0, -1).reverse().map(([x, y, z]) => [-x, y, z]), [-.07, yN + .026, -.046], [-.045, yN + .034, -.084], [0, yN + .036, -.096], [.045, yN + .034, -.084], [.07, yN + .026, -.046]].map((p) => { if (p[2] < .05) return p; const q = robeS.hit([p[0], p[1], .6], [0, 0, -1]); return q ? [q[0], q[1], q[2] + .0105] : p; });
+  const bead = meshOf(S.ellipsoid([.0098, .0088, .0098]), { voxel: .0018, tris: 30 }), beads = merge(scatter(bead, along(loop, 44, { closed: true })), meshOf(S.union(.002, S.sphere(.0145, [0, 0, 0]), S.sphere(.008, [0, -.021, 0])).at(...v3.add(loop[4], [0, -.014, .004])), { voxel: .002, tris: 140 }));
 
   // —— 书箧：细竹篾编的方背篓，四根竹腿立得住；口上斜插两卷书，顶上横捆一卷蓝灰铺盖，边上挂只小葫芦
   const pk = [0, yN - .27, -.232], bw = .132, bh = .165, bd = .076;
@@ -89,19 +94,19 @@ export default ({ fast } = {}) => {
   // 两条背带：压过肩头，从腋下绕回背篓
   const strapOf = (m) => { const sp = [[.082, yN - .1, -.14], [.088, yN - .03, -.085], [.09, yN - .02, -.02], [.094, yN - .06, .07], [.108, yN - .15, .11], [.13, yN - .25, .09], [.155, yN - .31, .02], [.14, yN - .34, -.07], [.11, yN - .35, -.15]].map((p, i) => { const c = [p[0] * .55, Math.min(p[1], yN - .1), -.004], d = v3.norm(v3.sub(p, c)), q = robeS.hit(v3.add(c, d, .6), v3.mul(d, -1), .7); return q && i > 0 && i < 8 ? v3.add(q, d, .008) : p; });
     const c0 = S.spline(sp, 80), sc = c0.map((p, i) => { if (i < 7 || i > 72) return p; const c = [p[0] * .55, Math.min(p[1], yN - .1), -.004], d = v3.norm(v3.sub(p, c)), q = robeS.hit(v3.add(c, d, .6), v3.mul(d, -1), .7); return q ? v3.add(q, d, .0065) : p; }), at = (t) => { const i = clamp(t * 79, 0, 79), j = Math.floor(i), k = i - j, a = sc[j], b = sc[Math.min(79, j + 1)]; return a.map((x, q) => x + (b[q] - x) * k); };
-    return sheet((a, v) => { const P = at(v), T = v3.norm(v3.sub(at(Math.min(1, v + .02)), at(Math.max(0, v - .02)))), o = torso.normal(P), sd = v3.norm(v3.cross(T, o)), w = (a - .5) * .034, q = v3.add(v3.add(P, sd, w), o, .003 + .003 * Math.cos((a - .5) * 9)); return [q[0] * m, q[1], q[2]]; }, { nu: 4, nv: 44, thick: .007, flip: m < 0 }); };
+    return sheet((a, v) => { const P = at(v), T = v3.norm(v3.sub(at(Math.min(1, v + .02)), at(Math.max(0, v - .02)))), o = torso.normal(P), sd = v3.norm(v3.cross(T, o)), w = (a - .5) * .034, q = v3.add(v3.add(P, sd, w), o, .003 + .003 * Math.cos((a - .5) * 9)); return [q[0] * m, q[1], q[2]]; }, { nu: 4, nv: 32, thick: .007, flip: m < 0 }); };
 
   const near = (d, w) => 1 - sstep(w * .7, w * 1.2, d), chestSkin = { bones: [...B.torso.slice(0, 4), 'clavL', 'clavR', 'armL', 'armR'] }, onPack = () => ({ chest: .85, spine: .15 });
   return {
     H, joints: J, occluder: S.union(0, head, robeS, legs.mirrorX()), meta: { eyeR: F.er, heads, u, cy, cz, waist: ring, beltY: yB, knot: [kx, kY - .01, kz + .006], pack: pk, packH: bh, packD: bd, hat: h(0, .4, -.045), chin: h(0, -.44, .2) },
     parts: {
-      head: { sdf: head.inter(S.plane([0, -1, 0], -cut), .002), voxel: .0013, tris: 7600, dense: [{ at: F.faceBox, tris: 2600 }, { at: F.eyeBox, tris: 3800 }], m1: F.m1, m2: F.m2, skin: { bones: ['head', 'neck', 'chest'], over: (x, y, z) => (y < cy - .47 * u ? null : F.skin(x, y, z)) } },
+      head: { sdf: head.inter(S.plane([0, -1, 0], -cut), .002), voxel: .0013, tris: 7600, dense: [{ at: F.faceBox, tris: 2600 }, { at: F.eyeBox, tris: 3800 }], m1: m1F, m2: F.m2, skin: { bones: ['head', 'neck', 'chest'], over: (x, y, z) => (y < cy - .47 * u ? null : skinF(x, y, z)) } },
       ...F.parts,
-      hands: { sdf: hands.mirrorX(), voxel: .0013, tris: 4000, skin: { bones: [...B.arms, ...B.hands] }, m2: (x, y, z) => { const p = [Math.abs(x), y, z]; return .3 * Math.max(...Hd.nails.map(([c, r]) => 1 - sstep(r * .8, r * 2.2, v3.dist(p, c)))); } },
-      robe: { sdf: robeS, voxel: .0024, eps: .0016, tris: 5600, skin: chestSkin, m1: (x, y, z) => near(Math.abs(collar.d([x, y, z])), .004) },
+      hands: { sdf: hands.mirrorX(), voxel: .0013, tris: 3000, skin: { bones: [...B.arms, ...B.hands] }, m2: (x, y, z) => { const p = [Math.abs(x), y, z]; return .3 * Math.max(...Hd.nails.map(([c, r]) => 1 - sstep(r * .8, r * 2.2, v3.dist(p, c)))); } },
+      robe: { sdf: robeS, voxel: .0024, eps: .0016, tris: 4500, skin: chestSkin, m1: (x, y, z) => near(Math.abs(collar.d([x, y, z])), .004) },
       inner: { sdf: inner, voxel: .002, tris: 600, skin: { bones: ['neck', 'chest'] } }, cuff: { sdf: slv.mirrorX(), voxel: .0022, tris: 900, skin: { bones: ['armL', 'armR', 'foreL', 'foreR', 'handL', 'handR'] } },
-      belt: { sdf: belt, voxel: .0018, tris: 1300, skin: under },
-      legs: { sdf: S.union(0, legs, sock).mirrorX(), voxel: .003, tris: 1200, skin: { bones: B.legs } }, shoes: { sdf: S.union(.001, shoe, sole).mirrorX(), voxel: .002, tris: 1200, skin: { bones: B.legs }, m2: (x, y, z) => (sole.d([Math.abs(x), y, z]) < .001 ? 1 : 0) },
+      belt: { sdf: belt, voxel: .0018, tris: 1100, skin: under },
+      legs: { sdf: S.union(0, legs, sock).mirrorX(), voxel: .003, tris: 900, skin: { bones: B.legs } }, shoes: { sdf: S.union(.001, shoe, sole).mirrorX(), voxel: .002, tris: 1000, skin: { bones: B.legs }, m2: (x, y, z) => (sole.d([Math.abs(x), y, z]) < .001 ? 1 : 0) },
       beads: { mesh: beads, skin: { from: 'robe' }, ao: { dist: .03 } },
       pack: { sdf: box, voxel: .003, tris: 900, skin: onPack, uv: (x, y, z) => [x + z, y] }, packf: { sdf: frame, voxel: .0022, tris: 1500, skin: onPack }, roll: { sdf: roll, voxel: .0026, tris: 900, skin: onPack }, books: { sdf: books, voxel: .0022, tris: 420, skin: onPack, m2: 1 }, gourd: { sdf: S.union(0, gourd, kb), voxel: .0022, tris: 420, skin: onPack },
       strap: { mesh: merge([strapOf(1), strapOf(-1)]), skin: { from: 'robe' } },

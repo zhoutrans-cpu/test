@@ -14,7 +14,7 @@ import * as Lid from './wk_d_lids.js';
 import head from '../assets/mesh/wk_d.bin';
 
 const HEAD_K = 1.16, C = (c) => ({ value: new THREE.Color(c) }), F = (x) => ({ value: x });
-const PAL = { zhu: 0xa02a14, tao: 0xdc8f69, nai: 0xecb88c, line: 0x0d0403, brow: 0x1a0a05, browT: 0x54260c, furD: 0x8a4a14, furM: 0xb9741c, furL: 0xe0a444, furP: 0xf0c274 };
+const PAL = { zhu: 0xa02a14, tao: 0xdc8f69, nai: 0xecb88c, line: 0x0d0403, brow: 0x150804, browT: 0x3e1a08, furD: 0x8a4a14, furM: 0xb9741c, furL: 0xe0a444, furP: 0xf0c274 };
 
 /** 位置 → 颜色。f：头心为原点、头高为 1 的坐标 */
 const FACE_GLSL = /* glsl */`
@@ -45,14 +45,14 @@ vec3 wkCool(vec3 c){ return mix(c,c*vec3(.7,.84,1.05),uCore*.75); }
 `;
 const HEAD_SURF = `vec3 f=wkF(p); float d=wkHeart(f.xy), g=smoothstep(0.,.13,f.z), in0=smoothstep(.55,.9,bk.w);
   float fz=vnoise(vec3(f.x*60.,f.y*60.,f.z*18.))-.5; float fk=max(1.-g,smoothstep(-.06,.24,d+fz*.18))*(1.-in0);
-  { vec2 e=vec2(abs(f.x)-.18,f.y+.052); float ur=smoothstep(.25,.2,length(e))*step(.05,f.z); bk.x=mix(bk.x,1.,ur); bk.y=mix(bk.y,.5,ur*.9); } /* 眼眶边上不要烘出来的暗圈，那圈暗由眼皮自己画 */
+  { vec2 e=vec2(abs(f.x)-.18,f.y+.052); float b0=max(bk.x,.1), ur=smoothstep(.25,.2,length(e))*step(.05,f.z)*smoothstep(-.21,-.15,f.y+.5*max(0.,abs(f.x)-.06)); ur*=1.-smoothstep(.75,.2,length((vec2(abs(f.x),f.y)-vec2(.03,-.2))/vec2(.06,.05))); bk.x=mix(bk.x,1.,ur); bk.y=mix(bk.y,.5,ur); s.ao=mix(1.,1./b0,ur); } /* 眼眶边上不要烘出来的暗圈，那圈暗由眼皮自己画 */
   vec3 sk=wkSkin(p,f); sk=mix(sk,uZhu*.75,.35*exp(-pow((f.y+.052-.171*.7)/.028,2.))*smoothstep(.02,.09,abs(f.x))*(1.-smoothstep(.24,.33,abs(f.x)))*g); sk=mix(sk,uInk,wkWing(f)*.96);
   sk*=mix(vec3(.52,.3,.26),vec3(1.),smoothstep(.1,.9,bk.x))*mix(.86,1.06,smoothstep(.3,.65,bk.y)); sk=mix(wkCool(sk),vec3(.16,.02,.022)*(.35+.65*bk.x),in0);
   float st=fbm2(p.xz*300.+p.y*60.)*lod(150.), dn=vnoise(vec3(p.x*1500.,p.y*420.+p.z*300.,p.z*1500.))*lod(700.); vec3 fc=wkFur(p,f,.12)*(.6+.7*st);
   sk*=1.+.09*(dn-.5)*(1.-in0); s.col=mix(sk,fc,fk); float wet=wkG(f.xy,0.,-.165,.04,.03)*step(.3,f.z); s.rough=mix(mix(.56,.36,wet),.92,fk); s.sss=mix(sk*vec3(.5,.17,.12)+vec3(.04,.004,.0),fc*vec3(.4,.24,.1),fk)*(1.-in0)*(1.-.7*uCore);
   s.h=st*.0012*fk+(dn*.00007+vnoise(p*330.)*.00005)*(1.-fk)*(1.-in0); s.rim=mix(.62,.5,fk)*(1.-in0); bodyState(s,p,wp,n,bk,fk*.5);`;
 /* 眼皮：与皮同色；上睑再罩一层朱，越近眼线越沉；折里压暗；眼线是全脸最重的墨 */
-const LID_SURF = `vec3 f=wkF(p); vec3 f1=f; { vec2 e=vec2(abs(f.x)-.18,f.y+.052); float r=length(e)+1e-5; f1.xy+=e/r*max(0.,.122-r)*vec2(f.x<0.?-1.:1.,1.); } /* 颜色取眼眶边上那一圈的：笑起来下睑拱上去，是脸蛋顶上来，不是一片红布盖上来 */ vec3 c=wkSkin(p,f1); float v=uv.y/16.; c=mix(c,uZhu*.92,uUp*.92*(1.-smoothstep(.72,1.,v)));  c=mix(c,uZhu,(1.-uUp)*(1.-smoothstep(1.5,5.,uv.y))*.55); c=mix(c,uInk,wkWing(f)*.96*step(1.5,uv.y)); c*=mix(vec3(.4,.2,.17),vec3(1.),smoothstep(.2,1.,bk.x));
+const LID_SURF = `vec3 f=wkF(p); vec3 f1=f; { vec2 e=vec2(abs(f.x)-.18,f.y+.052); float r=length(e)+1e-5; f1.xy+=e/r*max(0.,.122-r)*vec2(f.x<0.?-1.:1.,1.); } /* 颜色取眼眶边上那一圈的：笑起来下睑拱上去，是脸蛋顶上来，不是一片红布盖上来 */ vec3 c=wkSkin(p,f1); float v=uv.y/16.; c=mix(c,uZhu*.92,uUp*.92*(1.-smoothstep(.72,1.,v)));  c=mix(c,mix(uTao,uZhu,.12+.4*smoothstep(.35,.95,uv.x/36.))*vec3(1.,.95,.92),(1.-uUp)*.85*(1.-smoothstep(4.5,10.,uv.y))); c=mix(c,uZhu,(1.-uUp)*(1.-smoothstep(1.5,5.,uv.y))*.5); c=mix(c,uInk,wkWing(f)*.96*step(1.5,uv.y)); c*=mix(vec3(.4,.2,.17),vec3(1.),smoothstep(.2,1.,bk.x));
   float ln=smoothstep(.35,.65,bk.z); float dl=(1.-uUp)*smoothstep(.55,.95,uv.x/36.)*(1.-smoothstep(2.2,3.2,uv.y)); ln=max(ln,dl*.9); float dn=vnoise(vec3(p.x*1500.,p.y*420.+p.z*300.,p.z*1500.))*lod(700.); s.col=mix(wkCool(c)*(1.+.09*(dn-.5)),uInk,ln);
   s.rough=mix(.56,.95,ln); s.sss=(s.col*vec3(.5,.17,.12)+vec3(.04,.004,.0))*(1.-ln)*(1.-.7*uCore); s.rim=.62*(1.-ln); s.h=dn*.00007*(1.-ln); bk=vec4(1.,.5,0.,0.); bodyState(s,p,wp,n,bk,0.);`;
 /** 眼：琥珀金虹膜占满眼裂，深色外圈，向心纹理，下半圈透亮；瞳仁大。uEye/uCore 点亮时只亮虹膜，瞳仁与外圈始终深。高光是画上去的，跟着眼珠走，永远不压在瞳仁正中 */
@@ -64,7 +64,7 @@ const EYE_SURF = `float sd=sign(p.x); uv.x-=sd*.055; vec2 L=sd>0.?uLm.xy:uLm.zw;
   float inI=1.-smoothstep(uIr-aa*1.2,uIr+aa*1.2,r); vec3 sc=uScl*mix(vec3(1.),uSclR,smoothstep(.6,.95,r)); sc=mix(sc,vec3(.3,.055,.04),smoothstep(-.55,-.72,uv.x*sd)); sc*=mix(1.,.45,smoothstep(.62,.9,uv.x*sd)); s.col=mix(sc,ir,inI);
   float sh=mix(.22,1.,smoothstep(.02,.3,L.x-uv.y))*mix(.75,1.,smoothstep(-.02,.1,uv.y-L.y)); s.col*=sh; s.rough=.42; s.ao=mix(.8,.35,inI);
   s.emit+=s.col*mix(.02,.2,inI); s.emit+=(ic*uEye*(.2+1.2*fib)*(.35+.9*low)*inI*pu*(1.-.95*ring)+ic*uEye*exp(-max(k-1.,0.)*9.)*.08*(1.-inI))*sh;
-  float gap=L.x-L.y, hy=clamp(L.x-.2,L.y+.1,.27), q1=length((uv-vec2(-.235,hy))/vec2(1.,1.12)), q2=length(uv-vec2(.2,hy-.4+.12*0.)); float hk=smoothstep(.16,.34,gap);
+  float gap=L.x-L.y, hy=clamp(L.x-.2,L.y+.1,.27), q1=length((uv-vec2(-.235-.13*smoothstep(.24,.04,hy),hy))/vec2(1.,1.12)), q2=length(uv-vec2(.2,hy-.4+.12*0.)); float hk=smoothstep(.16,.34,gap);
   s.emit+=uSpark*vec3(1.,.95,.86)*(2.1*(1.-smoothstep(.088-aa,.1+aa,q1))+.9*(1.-smoothstep(.035-aa,.045+aa,q2)))*hk;`;
 /** 鬃与眉的毛片：切向写在 bk.zw（八面体编码），法线来自整束火苗，所以整团毛一起受光，不是一根根稻草 */
 const HAIR_V = `varying vec3 vHt;
@@ -80,10 +80,10 @@ const HAIR_VERT = `vec2 oq=bk.zw*2.-1.; vec3 ht=vec3(oq,1.-abs(oq.x)-abs(oq.y));
   vHt=toWorldN(ht);`;
 const HAIR_SURF = `float q=fract(uv.x), id0=floor(uv.x), v=uv.y, ed=min(q,1.-q), fw=1.-smoothstep(.1,.45,fwidth(uv.x));
   float sd=vnoise2(vec2(uv.x*9.,v*1.2+id0*7.))*.7+vnoise2(vec2(uv.x*23.+3.,v*1.6))*.3; if(sd<smoothstep(.35,1.,v)*uFray*fw+(1.-smoothstep(0.,.14,ed))*v*.4*fw) discard;
-  vec3 f=wkF(p); float rv=bk.y; vec3 c=uOwn>.5?mix(uBrowC,uBrowT,smoothstep(.45,1.,v)*.7*smoothstep(.16,.34,abs(f.x))):wkFur(p,f,v*1.05); c*=.8+.4*rv; c=mix(c,c*vec3(1.08,.94,.8),step(.7,rv)*.6);
+  vec3 f=wkF(p); float rv=bk.y; bk.x=mix(max(bk.x,.72),bk.x,uOwn); /* 毛根的遮蔽别太深，不然额顶那排会露出一道道黑缝 */ vec3 c=uOwn>.5?mix(uBrowC,uBrowT,smoothstep(.45,1.,v)*.7*smoothstep(.16,.34,abs(f.x))):wkFur(p,f,.22+v*.83); c*=.8+.4*rv; c=mix(c,c*vec3(1.08,.94,.8),step(.7,rv)*.6);
   float st=vnoise2(vec2(uv.x*17.,v*2.)); c*=mix(1.,.72+.5*st,.7*fw); c*=mix(.52,1.,bk.x);
   vec3 T=normalize(vHt+1e-5), V=normalize(cameraPosition-wp), H=normalize(V+uKeyDir+1e-4); float tl=dot(T,uKeyDir), th=dot(T,H)+(st-.5)*.22; c*=.72+.42*sqrt(max(0.,1.-tl*tl)); c+=uGloss*(c+.04)*pow(max(0.,1.-th*th),26.)*smoothstep(.05,.45,v)*(1.-.5*v);
-  s.col=c; s.rough=.72; s.ao=mix(.45,1.,bk.x); s.sss=c*vec3(1.1,.8,.5)*smoothstep(.1,.8,v); s.rim=.5*bk.x; bk=vec4(bk.x,.5,0.,0.); bodyState(s,p,wp,n,bk,v);`;
+  s.col=c; s.rough=.72; s.ao=mix(.45,1.,bk.x); s.sss=c*vec3(1.1,.8,.5)*smoothstep(.1,.8,v)*(1.-.85*uOwn); s.rim=.5*bk.x*(1.-.7*uOwn); bk=vec4(bk.x,.5,0.,0.); bodyState(s,p,wp,n,bk,v);`;
 
 function patch(def, { o, body }) {
   const N = def.joints.head, { HC, HD } = def.meta, k = HEAD_K, U0 = body.userData.u, st = {}; for (const a of Object.keys(stateU())) st[a] = U0[a]; // 状态量与身体共用一份
@@ -113,13 +113,13 @@ export const MOODS_D = {
   坏笑: { smile: 0.4, squint: 0.4, brow: -0.6, lid: 0.12, R: { smile: -0.6, lid: 0.18 }, L: { smile: 1.0, brow: 1.7, lid: -0.1 } },
   大笑: { smile: 1.15, open: 1, crescent: 1, lid: 0.5, brow: 0.8 },
   憋笑: { smile: 0.5, crescent: 0.75, lid: 0.12, brow: 1.0, innerUp: 10, pucker: 0.5, puff: 1, press: 1 },
-  愣: { brow: 1.0, wide: 1, open: 0.36, smile: -0.3, pucker: 1.1 },
+  愣: { brow: 1.0, wide: 1, open: 0.3, smile: -0.3, pucker: 1.1 },
   疑惑: { brow: 0.1, browIn: 0.25, smile: -0.4, pucker: 0.4, L: { brow: 1.5, lid: -0.1, smile: -0.25 }, R: { brow: -1.1, lid: 0.3, smile: 0.6 } },
   馋: { brow: 0.8, wide: 0.7, smile: 1.0, open: 0.3, lick: 1 },
   心疼: { brow: -0.1, browIn: 0.6, innerUp: 26, lidSlant: 12, lid: 0.12, squint: 0.4, smile: -1.1, press: 0.3 },
   强笑: { brow: 0, browIn: 0.5, innerUp: 24, lidSlant: 10, lid: 0.06, smile: 1.1, open: 0.05, teeth: 1.3 },
-  怒: { brow: -1.4, browIn: 1.0, lidSlant: -9, squint: 0.45, smile: -1.1, press: 0.5, teeth: 0.5, open: 0.03 },
-  困: { lid: 0.66, brow: 0.2, innerUp: 16, lidSlant: 4, smile: -0.5, open: 0.08, pucker: 0.4, R: { lid: 0.08 } },
+  怒: { brow: -1.4, browIn: 1.0, lidSlant: -9, squint: 0.45, smile: -0.95, press: 0.9, teeth: 0.35, open: 0.02 },
+  困: { lid: 0.66, brow: 0.2, innerUp: 16, lidSlant: 4, smile: -0.8, open: 0.06, pucker: 0.4, R: { lid: 0.08 } },
   睡: { lid: 1, brow: -0.05, smile: 0.35, blink: false },
   喷嚏: { lid: 1, crescent: 1, squint: 1, brow: 0.1, browIn: 1.0, innerUp: 20, open: 0.5, smile: -0.9, pucker: 0.5, teeth: 0.7, blink: false },
   用力: { squint: 0.85, lid: 0.18, brow: -1.1, browIn: 1.0, smile: 0.55, open: 0.04, teeth: 1.5 },
@@ -133,7 +133,7 @@ export function rigD(w) {
   const def = w.def, { HC, HD } = def.meta, { rimU, rimD, rimNU, rimND, browZ: GZ, eyeR } = decodeMesh(head).meta, I = INDEX, X = w.X, er = eyeR * HEAD_K, T1 = v3(), T2 = v3(), Q1 = qt(), rim = { u: rimU, d: rimD }, NC = Lid.NU + 1; w.faceRig = true;
   const E = { puff: 0, press: 0, teeth: 0, lick: 0 }, G = {}, eyeU = w.parts.eyeL.material.userData.u.uLm.value, gapU = w.parts.teethU.material.userData.u.uGap;
   // 几何是全片共享的，要改顶点就得各拿一份：位置与法线自己的，其余属性照旧共用
-  DYN.concat('tongue').forEach((k, q) => { const o = w.parts[k], g = o.geometry, x = new THREE.BufferGeometry(); for (const a in g.attributes) x.setAttribute(a, g.attributes[a]); for (const a of ['position', 'normal']) { const b = new THREE.BufferAttribute(g.attributes[a].array.slice(), 3); b.setUsage(THREE.DynamicDrawUsage); x.setAttribute(a, b); } x.setIndex(g.index); x.boundingSphere = g.boundingSphere; x.boundingBox = g.boundingBox; x.userData = { dyn: true }; o.geometry = x; o.userData.lod = false; o.renderOrder = 0.01 * (q + 1); G[k] = { P: x.attributes.position, N: x.attributes.normal, R: g.attributes.position.array, key: '' }; }); // 次序错开：引擎会把远处同材质的部件并成一件存起来，那份是不动的
+  DYN.concat('tongue', 'teethU', 'teethD').forEach((k, q) => { const o = w.parts[k], g = o.geometry, x = new THREE.BufferGeometry(); for (const a in g.attributes) x.setAttribute(a, g.attributes[a]); for (const a of ['position', 'normal']) { const b = new THREE.BufferAttribute(g.attributes[a].array.slice(), 3); b.setUsage(THREE.DynamicDrawUsage); x.setAttribute(a, b); } x.setIndex(g.index); x.boundingSphere = g.boundingSphere; x.boundingBox = g.boundingBox; x.userData = { dyn: true }; o.geometry = x; o.userData.lod = false; o.renderOrder = 0.01 * (q + 1); G[k] = { P: x.attributes.position, N: x.attributes.normal, R: g.attributes.position.array, key: '' }; }); // 次序错开：引擎会把远处同材质的部件并成一件存起来，那份是不动的
   // 眼眶边上那一圈皮的法线：开口切出来的硬棱会在交界处留一道黑线，换成没开口时的法线，眼皮那边也收到同一个方向，两块皮就接成一块
   { const g = w.parts.head.geometry; if (!g.userData.rimFixed) { g.userData.rimFixed = true; const P = g.attributes.position, N = g.attributes.normal, d = [0, 0, 0], CY = Math.cos(Lid.YAW * D2R), SY = Math.sin(Lid.YAW * D2R); for (const s of 'LR') { const m = s === 'L' ? 1 : -1, c = def.joints['eye' + s]; for (let v = 0; v < P.count; v++) { d[0] = ((P.getX(v) - c[0]) * m) / er; d[1] = (P.getY(v) - c[1]) / er; d[2] = (P.getZ(v) - c[2]) / er; const r = Math.hypot(...d); if (r > 1.35 || r < 0.9) continue; const x = (CY * d[0] - SY * d[2]) / r, y = d[1] / r, z = SY * d[0] + CY * d[2]; if (z < 0) continue; const o = Math.max(y - Lid.RIMU(x), Lid.RIMD(x) - y, Lid.A0 - x, x - Lid.A1), k = 1 - smooth((Math.abs(o) - 0.012) / 0.045); if (k <= 0) continue; const f = clamp((x - Lid.A0) / (Lid.A1 - Lid.A0)); let i = 0; while (i < Lid.NU - 1 && Lid.colA(i + 1) < x) i++; void f; const R = Math.abs(y - Lid.RIMU(x)) < Math.abs(y - Lid.RIMD(x)) ? rimNU : rimND, n = [N.getX(v), N.getY(v), N.getZ(v)], q = [R[i * 3] * m, R[i * 3 + 1], R[i * 3 + 2]].map((a, j) => n[j] + (a - n[j]) * k), l = Math.hypot(...q) || 1; N.setXYZ(v, q[0] / l, q[1] / l, q[2] / l); } } N.needsUpdate = true; } }
   // 眼皮：行列号写在 uv 里 → 顶点编号
@@ -163,10 +163,10 @@ export function rigD(w) {
       move('mouth' + s, m * (up * 0.03 * (1 - 0.35 * op) + dn * 0.004 - puck * 0.105 - press * 0.012), up * 0.046 - dn * 0.078 + my * 0.03 + op * (up * 0.012 - 0.018) - puff * 0.004, puck * 0.03 - up * 0.01, 0, 0, m * smile * 8);
       move('lidU' + s, m * puff * 0.06, 0, puff * 0.05, 0, 0, 0);
     }
-    move('jaw', 0, 0, 0, open * fc.jaw - 1.2 * up * clamp(1 - op / 0.12), 0, 0);
+    move('jaw', 0, 0, 0, open * fc.jaw - 1.2 * up * clamp(1 - op / 0.12) - 2.2 * teeth * clamp(1 - op / 0.2), 0, 0);
     // 上下唇正中：上唇跟着笑提起来露牙；下唇跟下颌，再自己抿、撅、垮
     const jaw = (b, y, z, rx) => { vsub(T1, this.rest[I[b]], this.rest[I.jaw]); T1[1] += y * hd; T1[2] += z * hd; qrot(T1, Q[I.jaw], T1); vadd(P[I[b]], P[I.jaw], T1); qeul(Q1, rx, 0, 0); qmul(Q[I[b]], Q[I.jaw], Q1); };
-    move('lidDL', 0, op * 0.012 * (1 - Math.min(1, puck)) + up * op * 0.02 + teeth * 0.026 + dn * 0.02 - puck * op * 0.012 + my * 0.02 - press * 0.004, puck * 0.028 - press * 0.012, 0, 0, 0); jaw('lidDR', up * op * -0.012 - teeth * 0.014 + dn * 0.016 - puck * op * 0.012 + my * 0.02 + press * 0.004, puck * 0.024 - press * 0.012, 0);
+    move('lidDL', 0, op * 0.012 * (1 - Math.min(1, puck)) + up * op * 0.02 + teeth * 0.026 + dn * 0.02 + puck * op * 0.045 + my * 0.02 - press * 0.004, puck * 0.028 - press * 0.012, 0, 0, 0); jaw('lidDR', up * op * -0.012 - teeth * 0.03 + dn * 0.016 - puck * op * 0.04 + my * 0.02 + press * 0.004, puck * 0.024 - press * 0.012, 0);
   };
   const near = (a, b) => Math.abs(a - b) < 1e-4;
   function lids(s) {
@@ -185,16 +185,20 @@ export function rigD(w) {
   }
   function brows(s) {
     const m = s === 'L' ? 1 : -1, e = CH.expr, [brow, browIn, , sq, wide] = w.S.subarray(e, e + 5), o = X.side[s], st = BS[s], sad = clamp(X.innerUp / 26, -0.4, 1.2) + 0.45 * clamp(brow) * clamp(browIn) * (X.innerUp ? 0 : 1);
-    st.y = clamp(brow + (o.brow || 0) + wide * 0.35 - sq * 0.18 - X.wink[s] * 0.45, -1.6, 1.8); st.sad = sad; st.knit = clamp(browIn, -0.5, 1.2); st.arch = clamp(wide * 0.6 + Math.max(0, (o.brow || 0) - 0.6) * 0.8); st.top = w.parts.guan?.visible || w.parts.guanw?.visible ? 0.208 : 0.262;
+    st.y = clamp(brow + (o.brow || 0) + wide * 0.35 - sq * 0.18 - X.wink[s] * 0.45, -1.6, 1.8); st.sad = sad; st.knit = clamp(browIn, -0.5, 1.2); st.arch = clamp(wide * 0.6 + Math.max(0, (o.brow || 0) - 0.6) * 0.8); st.top = w.parts.guan?.visible || w.parts.guanw?.visible ? 0.208 : 0.24;
     const g = G['brow' + s], key = Object.values(st).map((v) => v.toFixed(4)).join(); if (g.key === key) return; g.key = key; const h = 0.5 / BT, P = g.P.array, N = g.N.array, { B, N0 } = g, mt = st.top - 0.026;
     for (let q = 0; q <= BT; q++) { const t = q / BT, t0 = Math.max(0, t - h * 2), t1 = Math.min(1, t + h * 2), p = Lid.browAt(t, st), a0 = Lid.browC(t0), a1 = Lid.browC(t1), b0 = Lid.browAt(t0, st), b1 = Lid.browAt(t1, st), r = Math.atan2(b1[1] - b0[1], b1[0] - b0[0]) - Math.atan2(a1[1] - a0[1], a1[0] - a0[0]); BA[q * 4] = p[0]; BA[q * 4 + 1] = p[1]; BA[q * 4 + 2] = Math.cos(r); BA[q * 4 + 3] = Math.sin(r); }
     for (let i = 0, n = P.length / 3; i < n; i++) {
       const t = B[i * 5], q = Math.min(BT - 1, t | 0), f = t - q, a = q * 4, c = BA[a + 2] + (BA[a + 6] - BA[a + 2]) * f, z = BA[a + 3] + (BA[a + 7] - BA[a + 3]) * f, dx = B[i * 5 + 1], dy = B[i * 5 + 2], x = BA[a] + (BA[a + 4] - BA[a]) * f + c * dx - z * dy; let y = BA[a + 1] + (BA[a + 5] - BA[a + 1]) * f + z * dx + c * dy; if (y > mt) y = mt + 0.026 * (1 - Math.exp(-(y - mt) / 0.026)); // 顶到冠箍（或发际）就挤住，不再往上
-      P[i * 3] = HC[0] + x * HD * m; P[i * 3 + 1] = HC[1] + y * HD; P[i * 3 + 2] = HC[2] + (zAt(x, y) + B[i * 5 + 3]) * HD; const nx = N0[i * 3] * m, ny = N0[i * 3 + 1]; N[i * 3] = (c * nx - z * ny) * m; N[i * 3 + 1] = z * nx + c * ny;
+      P[i * 3] = HC[0] + x * HD * m; P[i * 3 + 1] = HC[1] + y * HD; P[i * 3 + 2] = HC[2] + (zAt(x, y) + B[i * 5 + 3] + 0.02 * smooth((y - 0.17) / 0.07) /* 抬到发际时浮到绒毛外面来 */) * HD; const nx = N0[i * 3] * m, ny = N0[i * 3 + 1]; N[i * 3] = (c * nx - z * ny) * m; N[i * 3 + 1] = z * nx + c * ny;
     } g.P.needsUpdate = g.N.needsUpdate = true;
   }
   /** 舌尖探出来舔嘴角（馋） */
-  function tongue() { const g = G.tongue, k = E.lick; if (near(g.key === '' ? 0 : g.key, k)) return; g.key = k; const P = g.P.array, R = g.R; for (let i = 0; i < P.length; i += 3) { const z = (R[i + 2] - HC[2]) / HD, t = clamp((z - 0.14) / 0.19), q = t * t * k; P[i] = R[i] + q * 0.045 * HD; P[i + 1] = R[i + 1] + (q * 0.085 + 0.03 * t * k) * HD; P[i + 2] = R[i + 2] + t * 0.115 * k * HD; } g.P.needsUpdate = true; }
+  function teeth() {
+    const pk = clamp(CH ? w.S[CH.expr + 7] : 0, 0, 1.2), bite = clamp(E.teeth * (1 - w.S[CH.expr + 5 + 1] * 3), 0, 1.4); // 撅成圆嘴时牙床跟着收窄，不然会从腮上戳出来；咬牙时下排顶上来
+    for (const k of ['teethU', 'teethD']) { const g = G[k], up = k === 'teethU', key = (pk + 0.001).toFixed(3) + (up ? '' : bite.toFixed(3)); if (g.key === key) continue; g.key = key; const P = g.P.array, R = g.R; for (let i = 0; i < P.length; i += 3) { P[i] = R[i] * (1 - 0.42 * pk); P[i + 1] = R[i + 1] + (up ? 0.018 * pk : -0.01 * pk + 0.02 * bite) * HD; P[i + 2] = R[i + 2] - (0.02 * pk - (up ? 0 : 0.012 * bite)) * HD; } g.P.needsUpdate = true; }
+  }
+  function tongue() { teeth(); const g = G.tongue, k = E.lick; if (near(g.key === '' ? 0 : g.key, k)) return; g.key = k; const P = g.P.array, R = g.R; for (let i = 0; i < P.length; i += 3) { const z = (R[i + 2] - HC[2]) / HD, t = clamp((z - 0.14) / 0.19), q = t * t * k; P[i] = R[i] + q * 0.03 * HD; P[i + 1] = R[i + 1] + (0.085 * smooth(t / 0.65) - 0.05 * smooth((t - 0.7) / 0.3)) * k * HD; P[i + 2] = R[i + 2] + t * 0.115 * k * HD; } g.P.needsUpdate = true; }
   // wukong.js 的 commit 会照老办法去转眼皮与眉的骨头；那几根骨头在这张脸上另有用处，所以先把相关的几个量藏起来、只留嘴角的，等它做完再放回来
   w.commit = function (t, c) {
     const { wink, innerUp, lidSlant, crescent } = X, L = X.side.L, R = X.side.R; FS.wink = wink; X.wink = Z0; X.innerUp = X.lidSlant = X.crescent = 0; X.side = { L: { smile: (L.smile || 0) + wink.L * 0.4 }, R: { smile: (R.smile || 0) + wink.R * 0.4 } };

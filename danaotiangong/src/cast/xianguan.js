@@ -34,6 +34,8 @@ defineFx('xianguan', (stage) => {
   const crowd = new Crowd(stage, { joints: d.joints, geos: d.geos, mats: { robe, skin, dark, eyeL: eye, eyeR: eye, belt, tab, lids }, height: H, headH: d.meta.headH, max: 64, clips: {
     fwd: { dur: 4, frames: 2, pose: still }, up: { dur: 1, frames: 20, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ lean: [-2.5 * k, 0, 0], spine: [-5 * k, 0, 0], head: [2 - 40 * k, 0, 0] }); } },
     nod: { dur: 1, frames: 14, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ spine: [5 * k, 0, 0], head: [2 + 24 * k, 0, 0] }); } },
+    // 3-4：齐刷刷鞠一躬（腰弯下去，远景里也看得出来），由 places 里的 { clip:'gong', phase } 给
+    gong: { dur: 1, frames: 14, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ hips: [0, -0.02 * k, -0.10 * k], lean: [30 * k, 0, 0], spine: [16 * k, 0, 0], head: [2 + 14 * k, 0, 0] }); } },
     // 6-8：第一次有了影子，抬脚看看它跟不跟着。0–.25 低头，.25–.45 抬起左脚，悬着点两下，.75–1 放下；相位由 places 里的 { clip:'foot', phase } 给
     foot: { dur: 1, frames: 30, once: true, pose: (w, u) => { const d = smooth(u / 0.25), k = smooth((u - 0.25) / 0.17) * (1 - smooth((u - 0.76) / 0.2)), n = Math.sin(clamp((u - 0.45) / 0.3) * Math.PI * 4) * k; still(w).pose({ hips: [-0.06 * k, 0, 0], lean: [-4 * k, 0, 4 * k], spine: [9 * d, 0, 0], head: [2 + 30 * d, 0, 0] }); if (k > 0) w.leg('L', { p: [0.06, 0.32 * k + 0.05 * n, 0.46 * k], foot: [-20 * k + 16 * n, 0], air: k }); } } } });
   const OFF = new THREE.InstancedBufferAttribute(new Float32Array(128), 2); OFF.usage = THREE.DynamicDrawUsage; for (const k of ['dark', 'tab']) crowd.meshes[k].geometry.setAttribute('iOff', OFF);

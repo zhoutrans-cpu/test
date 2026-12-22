@@ -2,6 +2,7 @@
 // 单位一律是米：每张画布先说明自己铺在多大一块布上，花样才不会被拉扁。
 import * as THREE from 'three';
 import { rng } from '../lib/util.js';
+import { Q } from '../engine/globals.js';
 const T = Math.PI * 2, GOLD = '#f00', RED = '#0f0', BLUE = '#00f';
 const tex = (cv, wrap = false) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.globalCompositeOperation = 'lighten'; g.lineCap = g.lineJoin = 'round'; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); return [c, g]; };
@@ -56,6 +57,7 @@ export function haishui(g, w, h, { blue = true, seed = 3 } = {}) {
  * stretch(u,v)→ 该处布实际宽 / 标称宽：扇形的裙子越往上越窄，花样要反向撑开才不扁
  */
 export function artTexture({ size, px = 2048, py, draw, stretch, wrap }) {
+  const lite = { low: 0.5, mid: 0.75 }[Q.name]; if (lite) { px = Math.round(px * lite); if (py) py = Math.round(py * lite); } // 中低档省显存：玉帝一身绣活原尺寸要四十多兆
   const [W, Hh] = size, [cv, g] = canvas(px, py || Math.round((px * Hh) / W)), sx = cv.width / W, sy = cv.height / Hh;
   const put = (fn, x, y, r, rot = 0) => { const k = stretch ? 1 / Math.max(0.12, stretch(x / W, y / Hh)) : 1; g.save(); g.setTransform(sx * k * r * Math.cos(rot), sy * r * Math.sin(rot), -sx * k * r * Math.sin(rot), sy * r * Math.cos(rot), x * sx, y * sy); g.globalCompositeOperation = 'lighten'; fn(g); g.restore(); };
   g.save(); g.scale(sx, sy); draw(g, put); g.restore(); return tex(cv, wrap);

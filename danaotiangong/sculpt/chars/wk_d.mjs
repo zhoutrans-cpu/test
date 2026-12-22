@@ -34,7 +34,7 @@ export default ({ fast } = {}) => {
   head = head.push2(h(0.2, -0.155, 0.33), r3(0.11, 0.06, 0.1), 0.014 * u); // 苹果肌
   head = head.push(h(0, -0.35, 0.36), r3(0.08, 0.02, 0.06), -0.007 * u); // 颏唇沟
   // 嘴缝与口腔。缝口细、往里渐宽：外面看只是一道墨线，里头上下唇彻底断开，张嘴才不会拉出一层膜
-  const TILT = 0.17, LZ = 0.42, lipT = fast ? 0.0062 : 0.0034, thick = (x) => lipT * Math.sqrt(Math.max(0, 1 - Math.abs(x / W) ** 3)), cav = [0.128, 0.078, 0.142], CV = [0, -0.286, 0.238]; // TILT：每往里 1，缝往上 0.17
+  const TILT = 0.17, LZ = 0.42, lipT = fast ? 0.0062 : 0.0043, thick = (x) => lipT * Math.sqrt(Math.max(0, 1 - Math.abs(x / W) ** 14)) /* 嘴角处也要够宽：窄过体素就会连着丝，一笑拉成一根根白线 */, cav = [0.128, 0.078, 0.142], CV = [0, -0.286, 0.238]; // TILT：每往里 1，缝往上 0.17
   head = head.stroke([h(0, -0.185, 0.45), h(0, -0.228, 0.45), h(0, -0.27, 0.44)], 0.018 * u, -0.003 * u, { taper: 0.4 }); // 人中
   const lipTab = []; for (let i = 0; i <= 20; i++) { const x = (i * W) / 20, p = head.hit(h(x, seamY(x) + 0.012, 0.8), [0, 0, -1]); lipTab.push(p ? (p[2] - HC[2]) / u : 0.35); } const lipZ0 = (X) => lipTab[clamp(Math.round((Math.abs(X) / W) * 20), 0, 20)];
   const slit = S.custom((x, y, z) => { const [X, Y, Z] = HL(x, y, z), a = Math.abs(X), dp = clamp(lipZ0(X) - 0.014 - Z, 0, 0.09), t = thick(X) + 0.13 * dp * (1 - sstep(W * 0.8, W, a)); return Math.max((Math.abs(Y - seamY(X) - (LZ - Z) * TILT) - t) * 0.95, a - W, 0.2 - Z) * u; }, [h(-W, -0.42, 0.18), h(W, -0.16, 0.56)]);
@@ -42,13 +42,13 @@ export default ({ fast } = {}) => {
   head = head.sub(slit, 0.008 * u).sub(S.ellipsoid(r3(...cav), h(...CV)).inter(headSolid.round(-0.022 * u), 0.004 * u), 0);
   head = head.push2(h(0.196, -0.238, 0.29), r3(0.026, 0.034, 0.05), -0.003 * u); // 嘴角的小涡
   // 眼窝：眼这么大，内眼角朝鼻梁与嘴吻那一侧会埋进肉里。绕着眼裂削一圈漏斗，眼皮才接得上皮，鼻梁两侧也有了该有的坡
-  const CYw = Math.cos((Lid.YAW * Math.PI) / 180), SYw = Math.sin((Lid.YAW * Math.PI) / 180), fun = S.custom((x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, X = (CYw * x - SYw * z) / r, Y = y / r, Z = SYw * x + CYw * z; if (Z < 0) return 0.02; const o = Math.max(0, Y - Lid.RIMU(X), Lid.RIMD(X) - Y, Lid.A0 - X, X - Lid.A1); const nz = (0.03 + 0.016 * sstep(-0.04, -0.1, y / u) - (x / u + EY[0])) * u; /* 鼻梁与鼻翼留着，漏斗只到它的侧壁 */ return smax(smax(((1.1 + 4 * o + 45 * o * o) * er - r) * 0.25, nz, 0.01 * u), r - 1.48 * er, 0.02 * u); }, [[-2.2 * er, -2.2 * er, 0], [2.2 * er, 2.2 * er, 2.2 * er]]);
+  const CYw = Math.cos((Lid.YAW * Math.PI) / 180), SYw = Math.sin((Lid.YAW * Math.PI) / 180), fun = S.custom((x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, X = (CYw * x - SYw * z) / r, Y = y / r, Z = SYw * x + CYw * z; const o = Math.min(0.3, Math.max(0, Y - Lid.RIMU(X), Lid.RIMD(X) - Y, Lid.A0 - X, X - Lid.A1)); const nz = (0.03 + 0.016 * sstep(-0.04, -0.1, y / u) - (x / u + EY[0])) * u; /* 鼻梁与鼻翼留着，漏斗只到它的侧壁 */ return smax(smax(smax(((1.1 + 4 * o + 45 * o * o) * er - r) / (2.5 + 60 * o) /* 坡很陡，除以坡度才像个距离，不然网格那边会漏掉几块 */, nz * 0.6, 0.022 * u), (r - 1.62 * er) * 0.6, 0.045 * u), -Z * 0.6, 0.01 * u); }, [[-2.2 * er, -2.2 * er, 0], [2.2 * er, 2.2 * er, 2.2 * er]]);
   head = head.sub(fun.at(J.eyeL).mirrorX(), 0.012 * u);
   const headBare = head; // 毛根、眉、眼眶都从这一层上量
 
   // ————————————————————————————————— 眼眶。先在没开口的皮上量出眼皮要接到哪儿，再开口
   const outR = (x, y) => { const d = Lid.dir(x, y); for (let r = 1.0; r < 1.9; r += 0.004) if (headBare.d(v3.add(J.eyeL, d, r * er)) > 0) return r; return 1.9; }, cols = Array.from({ length: Lid.NU + 1 }, (_, i) => Lid.colA(i)), rim = { u: cols.map((a) => outR(a, Lid.RIMU(a))), d: cols.map((a) => outR(a, Lid.RIMD(a))) };
-  const win = S.custom((x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, X = (CYw * x - SYw * z) / r, Y = y / r, Z = SYw * x + CYw * z; return Math.max((Y - Lid.RIMU(X)) * r, (Lid.RIMD(X) - Y) * r, (Lid.A0 - X) * r, (X - Lid.A1) * r, 0.1 * er - Z, r - 1.3 * er, (0.024 - (x / u + EY[0])) * u); }, [[-2 * er, -2 * er, -0.4 * er], [2 * er, 2 * er, 2 * er]]);
+  const win = S.custom((x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, X = (CYw * x - SYw * z) / r, Y = y / r, Z = SYw * x + CYw * z; return 0.4 * Math.max((Y - Lid.RIMU(X)) * r, (Lid.RIMD(X) - Y) * r, (Lid.A0 - X) * r, (X - Lid.A1) * r, 0.1 * er - Z, r - 1.32 * er, (0.034 - (x / u + EY[0])) * u); }, [[-2 * er, -2 * er, -0.4 * er], [2 * er, 2 * er, 2 * er]]);
   head = head.sub(win.at(J.eyeL).mirrorX(), 0.0004);
 
   // ————————————————————————————————— 毛的大形：每一束“火苗”= 根、两个弯、梢。同一份数据既长出 SDF 里的体积，也长出毛束
@@ -142,11 +142,11 @@ export default ({ fast } = {}) => {
   const teethU = S.union(0.0007, ...TU), teethD = S.union(0.0007, ...TD), tongue = S.union(0.004, S.tube([h(0, -0.36, 0.1), h(0, -0.338, 0.2), h(0, -0.35, 0.3)], [[0.075 * u, 0.034 * u], [0.082 * u, 0.028 * u], [0.055 * u, 0.017 * u]]), gum(-0.376, archD));
 
   // ————————————————————————————————— 遮罩
-  const mouthIn = (X, Y, Z) => Math.hypot(X / cav[0], (Y - CV[1]) / cav[1], (Z - CV[2]) / cav[2]) < 1.1 || (Math.abs(X) < W * 1.01 && Math.abs(Y - seamY(X) - (LZ - Z) * TILT) < 0.014 && Z > 0.1 && Z < lipZ0(X) - 0.024);
-  const mouthM = (x, y, z) => { const q = HL(x, y, z); return mouthIn(...q) && headSolid.d([x, y, z]) < -0.014 * u ? 1 : 0; }; // 只认真正陷在皮里的，不然颏唇沟会被当成口腔涂黑
+  const mouthIn = (X, Y, Z) => Math.hypot(X / cav[0], (Y - CV[1]) / cav[1], (Z - CV[2]) / cav[2]) < 1.1 || (Math.abs(X) < W * 1.004 && Math.abs(Y - seamY(X) - (LZ - Z) * TILT) < 0.014 && Z > 0.1 && Z < lipZ0(X) - 0.024);
+  const mouthM = (x, y, z) => { const q = HL(x, y, z); return mouthIn(...q) && headSolid.d([x, y, z]) < -(Math.abs(q[0]) > W * 0.75 ? 0.0095 : 0.013) * u ? 1 : 0; }; // 只认真正陷在皮里的，不然颏唇沟会被当成口腔涂黑
   /** 桃心：两瓣在眉上，当中一个美人尖，下面收到颏。与 cast/wk_d.js 里的 GLSL 同一个式子 */
   const heart = (x, y) => { const a = Math.abs(x), lobe = Math.hypot((a - 0.165) / 0.178, (y - 0.035) / 0.18) - 1, low = Math.hypot(a / 0.262, (y + 0.17) / 0.248) - 1; return S.smin(lobe, low, 0.35); };
-  const headM1 = (x, y, z) => { const [X, Y, Z] = HL(x, y, z); if (mouthM(x, y, z)) return 0; const f = heart(X, Y), g = sstep(0.0, 0.14, Z); return Math.max(1 - g, 0.28 * sstep(-0.24, -0.12, f) + 0.72 * sstep(-0.04, 0.5, f)) * (1 - 0.45 * sstep(0.4, 0.55, Math.abs(X))); };
+  const headM1 = (x, y, z) => { const [X, Y, Z] = HL(x, y, z); if (mouthM(x, y, z)) return 0; const f = heart(X, Y), g = sstep(0.0, 0.14, Z); return Math.max(1 - g, 0.28 * sstep(-0.24, -0.12, f) + 0.72 * sstep(-0.04, 0.5, f)) * (1 - 0.45 * sstep(0.4, 0.55, Math.abs(X))) * (Z > 0.1 ? sstep(0.178, 0.225, Math.hypot(Math.abs(X) - EY[0], Y - EY[1])) : 1); }; // 眼眶边上不许长毛：眼皮要在那里活动
   const headM2 = mouthM;
 
   // ————————————————————————————————— 蒙皮。颈部切口与身体用同一条解析函数，绝不裂缝

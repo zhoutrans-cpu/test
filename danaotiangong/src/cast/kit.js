@@ -129,18 +129,18 @@ export const gauzeMat = (o = {}) => mat({
 // —————————————————————————————————————————— 甲、金、玉、须发
 /**
  * 金属甲胄。color 主金属色，trim 泥金边(m1)，inlay 嵌色(m2：珐琅、皮革)，rough，etch 花样 'none'|'lin'|'suozi'|'yun'，freq 每米格数，wear 0..1 磨损。
- * 边棱自动磨亮、凹处积垢，所以几何要有倒角。
+ * 边棱自动磨亮、凹处积垢，所以几何要有倒角。mottle 0..1 表面斑驳（默认 1：旧铁；0：一块匀净的反光，适合二郎神这样擦得发亮的银甲）。
  */
 export const metalMat = (o = {}) => mat({
   color: o.color ?? 0xd9a441, metalness: 1, roughness: o.rough ?? 0.34, bake: o.bake ?? true, side: o.side ?? THREE.FrontSide, rim: o.rim ?? 1,
-  uniforms: { uB: C(o.trim ?? 0xe8bc62), uC: C(o.inlay ?? 0x8f1f14), uE: V({ none: 0, lin: 1, suozi: 2, yun: 3 }[o.etch ?? 'none'], o.freq ?? 60, o.wear ?? 0.6, o.inlayRough ?? 0.35), uWrap: V(o.wrap ?? 1, o.uv ? 1 : 0), ...stateU(o) },
-  decl: `uniform vec3 uB, uC; uniform vec4 uE; uniform vec2 uWrap;${STATE}`,
+  uniforms: { uB: C(o.trim ?? 0xe8bc62), uC: C(o.inlay ?? 0x8f1f14), uE: V({ none: 0, lin: 1, suozi: 2, yun: 3 }[o.etch ?? 'none'], o.freq ?? 60, o.wear ?? 0.6, o.inlayRough ?? 0.35), uWrap: V(o.wrap ?? 1, o.uv ? 1 : 0, o.mottle ?? 1), ...stateU(o) },
+  decl: `uniform vec3 uB, uC; uniform vec4 uE; uniform vec3 uWrap;${STATE}`,
   surf: `vec2 m=uWrap.y>.5?uv:vec2(atan(p.x,p.z+1e-5)/6.2831853*uWrap.x,p.y); vec2 q=m*uE.y; float inl=smoothstep(.4,.6,bk.w), tr=smoothstep(.4,.6,bk.z), hh=0., ln=0.; int k=int(uE.x+.5);
     if(k==1){ vec3 l=lin(q); hh=l.x*.0016; ln=l.y; } else if(k==2){ float z=suozi(q); hh=z*.0012; ln=1.-z; } else if(k==3){ float z=yunwen(q); hh=z*.0006; ln=z*.5; }
-    float lk=lod(uE.y*1.6)*(1.-tr)*(1.-inl); hh*=lk; ln*=lk; float wear=smoothstep(.56,.8,bk.y+(vnoise(p*60.)-.5)*.18)*uE.z, dirt=1.-smoothstep(.2,.52,bk.y); float br=vnoise(p*vec3(260.,40.,260.))*lod(130.);
-    vec3 c=mix(s.col,uB,tr); c*=.82+.3*vnoise(p*17.); c*=mix(1.,.38,ln*.8); c=mix(c,c*1.35+.05,wear); c*=mix(1.,.34,dirt*.8)*mix(.4,1.,smoothstep(0.,.7,bk.x));
-    float ro=mix(s.rough,.27,tr)+.14*br+.16*dirt-.12*wear; vec3 ic=uC*(.8+.35*vnoise(p*50.)); ic=mix(ic,ic*1.4+.03,wear*.6)*mix(.5,1.,smoothstep(.1,.8,bk.x));
-    s.col=mix(c,ic,inl); s.metal=mix(1.,.06,inl); s.rough=mix(ro,uE.w,inl); s.h=hh+br*.00008; s.rim=mix(1.,.8,inl); bodyState(s,p,wp,n,bk,0.);`,
+    float lk=lod(uE.y*1.6)*(1.-tr)*(1.-inl); hh*=lk; ln*=lk; float wear=smoothstep(.56,.8,bk.y+(vnoise(p*60.)-.5)*.18*uWrap.z)*uE.z, dirt=1.-smoothstep(.2,.52,bk.y); float br=vnoise(p*vec3(260.,40.,260.))*lod(130.);
+    vec3 c=mix(s.col,uB,tr); c*=mix(.97,.82+.3*vnoise(p*17.),uWrap.z); c*=mix(1.,.38,ln*.8); c=mix(c,c*1.35+.05,wear); c*=mix(1.,.34,dirt*.8)*mix(.4,1.,smoothstep(0.,.7,bk.x));
+    float ro=mix(s.rough,.27,tr)+.14*br*uWrap.z+.16*dirt-.12*wear; vec3 ic=uC*(.8+.35*vnoise(p*50.)); ic=mix(ic,ic*1.4+.03,wear*.6)*mix(.5,1.,smoothstep(.1,.8,bk.x));
+    s.col=mix(c,ic,inl); s.metal=mix(1.,.06,inl); s.rough=mix(ro,uE.w,inl); s.h=hh+br*.00008*uWrap.z; s.rim=mix(1.,.8,inl); bodyState(s,p,wp,n,bk,0.);`,
 });
 /** 须、眉、发、翎毛。color 根色，tip 梢色；gloss 高光；fray 0..1 毛片梢部裂成细丝（uv.x 的整数部分当每片的随机数）；band 0..1 雉鸡翎那样的横斑（bandCol，bandN 条） */
 export const hairMat = (o = {}) => mat({

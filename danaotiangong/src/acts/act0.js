@@ -164,15 +164,15 @@ function s03a(t, u, c) {
   c.set('butian', { mode: 'sky' }); const G = V(17, 9.5, 0), unit = 5.6, cup = at(t, 3.80, 4.35), send = at(t, 4.32, SWAP, 'in');
   let on = 0, pr = 0, sag = 0; TRY.forEach(([a, b], i) => { pr = Math.max(pr, at(t, a - 0.26, a - 0.02) * (1 - at(t, b, b + (i ? 0.40 : 0.22)))); on = Math.max(on, at(t, a, a + (i ? 0.08 : 0.24)) * (t < b ? 1 : 0), t >= b ? Math.max(0, 0.7 * Math.exp(-(t - b) * 16), 0.30 * win(t, b + 0.12, b + 0.22, 0.04)) : 0); sag = Math.max(sag, at(t, b + 0.1, b + 0.4) * (1 - at(t, (TRY[i + 1]?.[0] ?? 99) - 0.2, TRY[i + 1]?.[0] ?? 99))); });
   const warm = Math.max(on, cup * (0.40 + 0.08 * Math.sin(t * 5)) * at(t, 4.0, 4.35)), S = G.clone().add(V(0, -0.9 * sag * (1 - cup), 0.4 * pr)), blow = at(t, 1.60, 1.74) * (1 - at(t, 1.92, 2.15));
-  S.lerp(V(10.5, 12.6, 12), at(t, 3.95, 4.5)).lerp(V(4.6, 12.3, 49.5), send);
+  S.lerp(V(10.5, 12.6, 12), at(t, 3.95, 4.5)).lerp(V(5.4, 18.6, 58.0), send); // 末了掌根正好堵住镜头
   const n = c.actor('nvwa').scale(100).at(-38, -52, 0).face(80, 5 + 2.5 * blow, 0).torso(6 + 3 * blow, 6, 0).wind([-1, 0.14, -0.25], { gain: 0.8 }), tl = at(t, 3.15, 3.65), wait = at(t, 0.5, 0.9) * (1 - at(t, 1.45, 1.6)), stun = win(t, 1.52, 1.64, 0.06, 0.1) + win(t, 2.88, 3.12, 0.08, 0.2);
   n.head(13 + 3 * wait + 6 * blow - 3 * stun - 4 * tl - 5 * cup, 8 + 2 * tl, 4 - 4 * wait + 18 * tl - 8 * cup).smile(at(t, 3.40, 3.85) * 1.6);
   // 手：拇食二指按住它；一松开就退半寸，指头张着等它自己亮；最后翻过掌来从底下托住
   const away = 1 - pr, mix = (a, b) => a.map((v, i) => lerp(v, b[i], cup)), back = V(-3.4, 0.4, 3.2).multiplyScalar(away * (1 - cup)).add(V(-1.2, 1.0, 1.5).multiplyScalar(blow)), h = n.reach('R', S.clone().add(back).add(V(-1.0, -4.4, 0.4).multiplyScalar(cup)), { tips: cup < 0.5, fingers: mix([0.55, 0.8, 0.2], [0.85, 0.12, 0.35]), palm: mix([0.8, -0.3, 0.5], [-0.25, 0.95, 0.1]), pole: [-0.2, -1, 0.25] }).hand('R');
   h.pose('pinch').pose5(O3).pose('release', 0.6 * away * (1 - cup)).pose('cup', cup * 0.42).breathe(t, 0.6);
-  const mc = (a, b, k) => [0, 1, 2].map((i) => lerp(a[i], b[i], k)), cl = mc([0.62, 0.74, 1], [1, 0.36, 0.14], at(warm, 0, 0.3)); n.star(S.clone().add(V(0, 0, 1)), (0.30 * (1 - at(warm, 0, 0.3)) + 0.95 * warm) * (1 - 0.8 * send), new THREE.Color(...cl)).k(1, { solid: 0.97, stars: 0.6, skin: 0.10, dark: 0.75 * at(t, 4.6, SWAP) });
+  const mc = (a, b, k) => [0, 1, 2].map((i) => lerp(a[i], b[i], k)), cl = mc([0.62, 0.74, 1], [1, 0.36, 0.14], at(warm, 0, 0.3)); n.star(S.clone().add(V(0, 0, 1)), (0.30 * (1 - at(warm, 0, 0.3)) + 0.95 * warm) * (1 - 0.8 * send), new THREE.Color(...cl)).k(1, { solid: 0.97, stars: 0.6, skin: 0.10, dark: 0.8 * at(t, 4.7, SWAP - 0.05) });
   c.fx('shitou', { pos: S, r: 2.5, rot: [0.5, 0.9 + 0.3 * cup, 0.2 + 0.25 * sag], lit: warm, star: 0, glow: 6, halo: 0.75 * warm * (1 - send), dust: 1 - 0.7 * at(t, 1.72, 1.9) });
-  const cp = V(3, 14, 64), dir = G.clone().sub(cp), q = at(t, -0.5, 4.4, 'io'); cp.z -= 3 * q; c.cam(cp, [1, 12.6, 0], 29).hand(0.10, 0.3); c.clip(1, 9000);
+  const cp = V(3, 14, 64), dir = G.clone().sub(cp), q = at(t, -0.5, 4.4, 'io'); cp.z -= 3 * q; c.cam(cp, [-0.6, 12.6, 0], 29).hand(0.10, 0.3); c.clip(1, 9000);
   c.fx('tianque', { dir, size: unit / dir.length(), seam: kf(t, [[-0.5, 0.62], [3.6, 0.16]]), reach: 9, star: 0.8, gem: 0.045, glow: 0.3, k: 1 - 0.7 * send });
   // 她吹的那口气：从嘴边走到石头上，灰一团飞开
   const m = n.point('mouth'), bd = G.clone().sub(m).normalize();
@@ -180,18 +180,93 @@ function s03a(t, u, c) {
   c.fx('emitter', { key: '灰粒', pos: [S.x + 0.6, S.y + 0.8, S.z + 1.4], at: 1.74, over: 0.2, burst: false, until: 1.94, n: 60, dir: [bd.x, bd.y + 0.3, 0.25], cone: 30, speed: [20, 60], drag: 2.6, life: [0.6, 1.5], size: [0.06, 0.16], colors: [0xe8e2d4, 0xb0aaa0], k: 0.8, grav: 4 });
   c.key({ dir: [-0.5, 0.8, 0.7], col: 0xbcd0ff, int: 1.0 * (1 - 0.6 * send) }).fill({ dir: [0.8, 0.1, 0.3], col: 0x5a4a9a, int: 0.4 }); c.shadow(S, 14); c.focus(S.clone().lerp(V(-10, 15, 6), 0.4), 0.10); c.post({ bloom: 0.7, bloomThr: 0.8 }); c.fadeIn(0.12);
 }
+const PINCH3 = { thumb: [40, 16, 14], index: [50, 34, 20], mid: [26, 26, 14], ring: [14, 28, 16], pinky: [2, 24, 16], spread: 0.3 }; // 巨手捏石头：两指间的空当正好是石头的腰
 const FALL3 = 6.95; // 石头着地
 function s03b(t, u, c) {
-  const T = Math.max(t, SWAP), k = at(T, SWAP, 6.85, 'io'), CA = { p: [-104, 16, 58], l: [-10, 6, -14], fov: 40 }, CB = { p: [-3.7, 0.80, 5.3], l: [-1.2, 1.55, 0.6], fov: 38 }, s = c.set('huaguo', { burst: -1, petals: 0.6 * k, sunAt: SUN0 }), O = s.anchors.stone;
+  const T = Math.max(t, SWAP), k = at(T, SWAP, 6.85, 'io'), CA = { p: [-104, 16, 58], l: [-10, 6, -14], fov: 40 }, CB = { p: [-3.5, 0.95, 5.3], l: [-1.15, 1.72, 0.6], fov: 43 }, s = c.set('huaguo', { burst: -1, petals: 0.6 * k, sunAt: SUN0 }), O = s.anchors.stone;
   const cam = mixCam(CA, CB, k), cp = V(...cam.p), f = V(...cam.l).sub(cp).normalize(), touch = at(T, 6.55, FALL3, 'io'), away = at(T, 7.75, 9.35, 'in'), fly = at(T, SWAP, 6.45, 'io');
-  // 石头的路：从镜头跟前出去，飞到山顶上空一尺，停一停，落下
-  const S = cp.clone().addScaledVector(f, 9).add(V(0, -1.2, 0)).lerp(V(O.x, O.y + 0.62 * (1 - touch), O.z), fly); S.y += 9 * Math.sin(fly * Math.PI) * (1 - fly);
-  s.egg.root.position.copy(S); s.egg.root.rotation.set(0.10 * (1 - fly), 0, 0.16 * (1 - touch) * Math.sin(T * 2.2) * 0.5);
-  const h = c.actor('foshou').scale(15).pose('pinch').pose('release', at(T, 7.25, 7.8) * 0.75).aim([0.35, -1, -0.5], [-0.75, 0.05, -0.65]).at(0, 0, 0).mode('nebula'); h.nu.uSolid.value = 0.96;
-  const g = h.point('tip0').add(h.point('tip1')).multiplyScalar(0.5); h.at(S.clone().add(V(0, 1.25, 0)).sub(g).add(V(away * 6, away * 26, -away * 26)));
-  cv(c, cam); c.hand(0.008 + 0.25 * (1 - k)); c.clip(lerp(1, 0.08, k), 1500); c.fog(HAZE);
+  // 手：两指从左右捏着石头腰，腕子在上 —— 捏的地方是最低点，掌不碰地
+  const h = c.actor('foshou').scale(9).pose('pinch').pose5(PINCH3).pose('release', at(T, 7.22, 7.75) * 0.45).aim([-0.85, -0.5, 0.25], [0.45, -0.9, 0]).at(0, 0, 0).mode('nebula'), g = h.point('tip0').add(h.point('tip1')).multiplyScalar(0.5), pm = h.point('palm').sub(g); h.nu.uSolid.value = 0.97; h.nu.uDim.value = lerp(0.22, 1, at(T, SWAP + 0.02, SWAP + 0.35));
+  // 石头的路：掌心先贴着镜头（接上一镜的掌影），退出去，越过云海飞到山顶上空一尺，停一停，落下
+  const S = cp.clone().addScaledVector(f, 2.75).sub(pm).add(V(0.15, -1.0 - 0.35, 0.25)).lerp(V(O.x, O.y + 0.62 * (1 - touch), O.z), fly); S.y += 10 * Math.sin(fly * Math.PI) * (1 - fly);
+  s.egg.root.position.copy(S); s.egg.root.rotation.set(0.10 * (1 - fly), 0, 0.08 * (1 - touch) * Math.sin(T * 2.2));
+  h.at(S.clone().add(V(0, 1.0, 0)).sub(g).add(V(away * 5, away * 22 + 0.10 * at(T, 7.22, 7.75), -away * 12)));
+  cv(c, cam); c.hand(0.008 + 0.25 * (1 - k)); c.clip(lerp(0.3, 0.08, k), 1500); c.fog(HAZE);
   c.key({ dir: V(...s.FAR_KEY).lerp(V(...SUN0).normalize(), k).toArray(), int: 5.4 }); c.shadow([O.x + 0.8, lerp(-10, 1, k), O.z], lerp(60, 6, at(T, 5.8, 6.8))); c.focus([O.x, O.y + 0.9, O.z], 0.12 * k);
   if (t > FALL3 - 0.1) c.fx('dust', { pos: [O.x, O.y + 0.05, O.z], at: FALL3, n: 26, size: [0.2, 0.5], colors: [0xb09a7a, 0x9a8a72, 0x8a8074], k: 0.28 });
+}
+
+/** 眼珠上映着的小太阳：一枚暖白的圆，底下一道地平线，外面一圈晕。贴在眼睛前面、随镜头转。c.fx('a0_ying', { pos, r, k }) */
+defineFx('a0_ying', () => {
+  const m = fxMat({ fog: 0, vs: `vec3 c0=(modelMatrix*vec4(0.,0.,0.,1.)).xyz; float sc=length(modelMatrix[0].xyz); ${BILL} p=(rt*position.x+u1*position.y); `, fs: `vec2 q=(vUv-.5)*2.; q.x*=.92; float r=length(q); float hz=smoothstep(-.20,-.12,q.y+.05*q.x*q.x+.03*sin(q.x*21.)); float d=1.-smoothstep(.20,.25,r); col=vec3(1.,.80,.46)*d*7.*hz+vec3(1.,.42,.12)*(exp(-r*5.5)*1.6+exp(-r*2.2)*.25)*(.35+.65*hz)*(1.-smoothstep(.75,1.,r)); a=uK;` });
+  const o = mesh(new THREE.PlaneGeometry(2, 2), m, { cast: false, receive: false, cull: false, order: 14 }); m.depthTest = false; const root = new THREE.Group(); root.add(o);
+  return { root, set({ pos = [0, 0, 0], r = 0.02, k = 1 } = {}) { root.position.copy(pos.isVector3 ? pos : V(...pos)); root.scale.setScalar(r); m.uniforms.uK.value = k; root.visible = k > 0.002; } };
+});
+
+/**
+ * 0-4　喷嚏（10 秒，没有台词）　眼睛先找到光，再看见世界
+ *  0.00–0.40　石头贴脸，近得只剩石皮。里头「咔」一声，裂纹走开
+ *  0.40　　　 一片石皮崩掉，露出一个黑洞。静
+ *  0.62–0.88　黑里睁开一只眼。看：眼睛
+ *  0.88–1.10　小太阳映进瞳孔 —— 瞳孔一缩，眼皮一挤
+ *  1.55　　　 石壳哗地落下，光涌进来；镜头急退到全身
+ *  1.75–2.75　他一屁股坐在碎石里，抬手挡光，眼睛从指缝里往外找那个太阳
+ *  2.20 2.95　两下小吸（手慢慢放下来，鼻子一皱）
+ *  3.64–4.36　长吸，越仰越高
+ *  4.36–4.50　憋住。风也停，花瓣也停
+ *  4.50　　　 炸。石粉喷成逆光的金环，云海让开一圈，镜头被吹得往后一仰
+ *  5.25–6.6 　片名在金粉里一个字一个字烧出来；第五拍（7.155）烧透，再不动
+ *  5.0–7.4　　他愣愣地坐在字底下，看自己喷出来的场面。头跟着金粉慢慢抬
+ *  7.6–8.7　　手背揉揉鼻子（嗯？是我干的？）
+ *  8.7–10.0　 又看一眼。静
+ */
+const CRACK = 0.40, FALL4 = 1.55, BOOM = 4.50, TITLE = 5.25;
+function s04(t, u, c) {
+  const S = sneeze(t, BOOM), s = c.set('huaguo', { crack: at(t, 0.05, 1.5), pop: t - CRACK, burst: t < FALL4 ? -1 : t - FALL4, heart: 0.03 * (1 - at(t, 1.2, 2.2)), petals: 0.5 * (1 - S.hold), sunAt: SUN0 }), O = s.anchors.stone, F = V(0.80, 0, 0.60).normalize(), H = V(s.egg.hole.x, 0, s.egg.hole.z).normalize(), SIT = V(O.x + 0.80, 0, O.z + 0.42), SUN = V(...SUN0); SIT.y = s.height(SIT.x, SIT.z) + 0.05; // 壳一裂他就滚了出来，坐在碎石前头
+  const w = wk(c).scale(0.62), hole = V(O.x, O.y + 0.8, O.z).addScaledVector(s.egg.hole, 0.93);
+  if (t < FALL4) {
+    // 壳里：把一只眼凑到洞口上（位置跟着眼睛量，脸型换了也对得上）
+    const p0 = V(O.x, O.y + 0.5, O.z).addScaledVector(H, 0.5), open = at(t, 0.60, 0.86, 'out'), wince = win(t, 0.98, 1.22, 0.06, 0.25); w.at(p0).face(p0.clone().add(H)).pose('houStand').alive(0).mood('愣', 0.6).expr({ blink: 1 - open + 0.62 * wince, wide: 0.5 * win(t, 0.85, 0.98, 0.1, 0.08), squint: 0.35 * at(t, 1.0, 1.15) });
+    for (let i = 0; i < 3; i++) { p0.add(hole.clone().addScaledVector(H, -0.24).sub(w.point('eyeL'))); w.at(p0); }
+    w.u('uPu', lerp(0.42, 0.17, at(t, 0.97, 1.10, 'out3')));
+  } else {
+    const q = t - BOOM, sit = SIT.clone(), shade = at(t, 1.72, 2.05, 'back') * (1 - at(t, 2.55, 3.05)), rub = win(t, 7.6, 8.55, 0.32, 0.4), look = at(t, 4.95, 5.6), rise = at(t, 5.2, 7.2), back = at(t, 8.6, 9.2);
+    w.at(sit).face(sit.clone().add(F)).pose('houSit').alive(0.35 * (1 - S.hold));
+    w.mood('愣', (1 - at(t, 3.5, 3.9)) + at(t, BOOM + 0.45, BOOM + 0.8));
+    if (S.inhale > 0 || S.burst > 0) w.mood('喷嚏', Math.max(S.inhale, 1 - at(q, 0.35, 0.75)) * (q < 0.8 ? 1 : 0));
+    w.expr({ squint: 0.45 * shade + 0.5 * S.sniff, pucker: 0.5 * S.sniff, blink: Math.max(blink(t, [2.62, 5.9, 6.05, 7.5, 9.35]), rub * 0.8) });
+    w.lean([-16 * S.inhale - 3 * S.sniff + 34 * S.burst + 3 * rub, 0, 0]).head({ pitch: -20 * S.inhale + 26 * S.burst - 6 * S.sniff + 4 * shade - 9 * rise * (1 - rub) + 10 * rub, yaw: 6 * shade, roll: 5 * shade - 7 * rub + 4 * back });
+    if (shade > 0) w.arm('R', { space: 'head', p: [-0.2, -0.35, 1.7], pole: [1, -0.6, 0.2], fingers: [-0.15, 1, 0.1], palm: [0, -0.1, 1], hand: 'wave' }, shade);
+    if (rub > 0) w.arm('R', { space: 'head', p: [0.02 + 0.10 * Math.sin((t - 7.6) * 17), -0.42, 1.12], pole: [1, -0.8, 0.1], fingers: [-0.9, 0.35, 0.1], palm: [0, 0.3, 1], hand: 'relax' }, rub);
+    if (S.inhale > 0) w.arm('LR', { p: [0.32, 0.10, 0.42], pole: [1, -0.4, -0.3], fingers: [0.3, 0.7, 0.6], palm: [0, -0.6, 0.8], hand: 'wave' }, S.inhale * 0.8);
+    w.gaze(t < BOOM ? V(SIT.x + 4.2, SIT.y + 1.5, SIT.z - 2.0) : V(O.x + 7, O.y + 1.6 + 3.2 * rise, O.z - 2.2), t < BOOM ? at(t, FALL4, FALL4 + 0.3) * (1 - S.inhale) : look * (1 - 0.7 * rub));
+  }
+  const e = w.point('eye'), eL = w.point('eyeL');
+  // —— 机位：贴着石皮 → 洞里那只眼 → 急退成全身 → 被喷嚏吹得后仰，落成片名构图
+  const cu = at(t, 0.30, 0.80, 'io') * 0.85 + 0.15 * at(t, 0.8, 1.5, 'lin'), aim = hole.clone().addScaledVector(H, -0.1).lerp(eL.clone().add(V(-0.012, 0, 0.018)), at(t, 0.20, 0.58)), a = { p: aim.clone().addScaledVector(H, lerp(0.95, 0.66, cu)).add(V(0.05, 0.02, 0.05)).toArray(), l: aim.toArray(), fov: lerp(22, 6.6, cu) };
+  const rel = (p) => [SIT.x + p[0], SIT.y + p[1], SIT.z + p[2]], b = { p: rel([1.62, 0.52, 1.25]), l: rel([0.02, 0.50, -0.05]), fov: 27 }, d = { p: rel([0.36, 0.40, 2.05]), l: rel([0.36, 0.745, 0]), fov: 38 };
+  let m = mixCam(a, b, at(t, FALL4, FALL4 + 0.5, 'expo')); m = mixCam(m, d, at(t, BOOM, BOOM + 1.3, 'out5')); const kick = hit(t, BOOM, 5) * at(t, BOOM, BOOM + 0.08); m.l[1] += 0.45 * kick; m.p[1] -= 0.05 * kick; cv(c, { ...m, roll: -0.05 * kick }); c.hand(t < FALL4 ? 0.0012 : 0.008).shake(0.05 * hit(t, FALL4, 6) + 0.07 * hit(t, BOOM, 4)); c.clip(0.04, 1500);
+  c.fog(HAZE); const inn = 1 - at(t, FALL4 - 0.02, FALL4 + 0.2); c.fill({ int: lerp(1.1, 0.12, inn) }); c.hemi({ int: lerp(1, 0.18, inn) }); c.shadow([O.x + 0.4, O.y + 0.6, O.z], t < FALL4 ? 1.3 : 2.8); c.focus(t < FALL4 ? eL : e, t < FALL4 ? 0.25 : lerp(0.25, 0.08, at(t, BOOM, TITLE)));
+  const cp = V(...m.p);
+  if (t < FALL4) { const k = at(t, 0.90, 1.0); c.fx('a0_ying', { pos: eL.clone().addScaledVector(cp.clone().sub(eL).normalize(), 0.055), r: 0.018, k: k * 0.8 }); c.light(0, hole.clone().addScaledVector(H, 0.5).add(V(0.1, 0.15, 0.1)), 0xffb070, 1.5 * at(t, 0.86, 1.02), 2); } else c.light(0, SIT.clone().add(V(1.5, 1.0, 1.7)), 0xffc79a, 6.5, 6).light(2, SIT.clone().add(V(0.9, 1.5, -1.6)), 0xffb060, 7, 5); // 前面一点反光照脸，后上方一盏替太阳勾边
+  c.fx('emitter', { key: '石皮', pos: hole.clone().addScaledVector(H, 0.02), at: CRACK, n: 40, dir: [H.x, -0.2, H.z], cone: 50, speed: [0.1, 0.7], life: [0.3, 0.8], size: [0.002, 0.007], colors: [0xb0a894, 0x8a8478], add: 0, lit: 1, k: 0.9, grav: 3, spread: 0.12 });
+  // 云海：喷嚏把它推开一圈
+  c.vol('sea', { y: -4, h: 9, size: 70, cover: 0.62, softness: 0.5, dens: 0.6, lit: 0.9, ambT: [0.10, 0.12, 0.2], ambB: [0.03, 0.04, 0.08], holes: [[O.x, -5, O.z, 13 + 90 * at(t, BOOM + 0.05, BOOM + 3.2, 'out3')]] });
+  if (t > BOOM) {
+    const x = t - BOOM, R = at(x, 0, 1.7, 'out3'), mo = e.clone().add(V(0, -0.06, 0)), D = F.clone().add(V(0, 0.16, -0.25)).normalize();
+    // 金环朝着镜头扩开，扫过画框就没了 —— 不留在画面里挡片名
+    const N = V(0.42, 0.10, 0.90).normalize();
+    for (const [i, dl, rr, kk] of [[0, 0, 1.9, 1.5], [1, 0.13, 1.1, 1.0]]) { const y = x - dl; if (y < 0) continue; const Q = at(y, 0, 1.4, 'out3'), g = c.fx('huaguo_huan', { key: '环' + i, t: y * 0.8, r: 0.08 + rr * Q, k: kk * (1 - at(y, 0.35, 1.05)) }); g.root.position.copy(mo).addScaledVector(D, 0.08 + 0.45 * Q); g.root.lookAt(g.root.position.clone().add(N)); }
+    c.fx('emitter', { key: '金粉', pos: mo.clone().addScaledVector(D, 0.06), at: BOOM, n: 1400, dir: D.toArray(), cone: 34, speed: [1.0, 8], drag: 2.6, life: [1.4, 5.0], size: [0.008, 0.030], colors: [0xffe0a0, 0xffb050, 0xc87828], k: 1.4, curl: 0.7, grav: -0.05, spread: 0.02 });
+    c.fx('emitter', { key: '石粉', pos: mo.clone().addScaledVector(D, 0.06), at: BOOM, over: 0.12, n: 60, dir: D.toArray(), cone: 22, speed: [2, 8], drag: 3.2, life: [0.5, 1.3], size: [0.08, 0.26], grow: [0.4, 1, 1.7], colors: [0xe8c898, 0xc8a070, 0x8a7458], sprite: 'smoke', add: 0, lit: 1, k: 0.20, curl: 0.5, grav: -0.05 });
+    c.bang(BOOM, 0.10, 6, [1, 0.7, 0.4]);
+  }
+  // —— 片名：挂在他头顶上方的天里，八拍笑主题第五拍烧透
+  if (t > TITLE) {
+    const T = c.fx('title', { burn: at(t, TITLE, TITLE + 1.905, 'lin'), heat: 1 - 0.80 * at(t, TITLE + 1.4, TITLE + 2.9) }), P = V(...d.p), dir = V(...d.l).sub(P).normalize(), rt = V().crossVectors(dir, V(0, 1, 0)).normalize(), up = V().crossVectors(rt, dir);
+    T.root.position.copy(P).addScaledVector(dir, 6).addScaledVector(up, 0.80); T.root.lookAt(P); T.root.scale.setScalar(1.34);
+    c.light(1, T.root.position.clone().addScaledVector(dir, -1.8).addScaledVector(up, 0.9).addScaledVector(rt, 1.2), 0xffd9a0, 9 * at(t, TITLE + 0.6, TITLE + 2), 8);
+  }
 }
 
 export default {
@@ -203,5 +278,8 @@ export default {
   },
   '0-3': (t, u, c) => {
     if (t < SWAP) s03a(t, u, c); else { cutHere(c, t, SWAP); s03b(t, u, c); }
+  },
+  '0-4': (t, u, c) => {
+    s04(t, u, c);
   },
 };

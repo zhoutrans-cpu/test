@@ -85,7 +85,7 @@ export function wukongDef(stage, tw = {}) {
     sockets: { chestP: { bone: 'chest', pos: [0, 0.98, 0.17] }, cheekR: { bone: 'head', pos: [-0.06, meta.HC[1] - 0.06, 0.1] }, earR: { bone: 'head', pos: [-meta.ear[0] - 0.004, meta.ear[1] - 0.012, meta.ear[2] - 0.012] }, earL: { bone: 'head', pos: [meta.ear[0] + 0.004, meta.ear[1] - 0.012, meta.ear[2] - 0.012] }, nose: { bone: 'head', pos: [0, meta.HC[1] - 0.026, 0.145] }, mouth: { bone: 'head', pos: [0, meta.HC[1] - 0.079, 0.13] }, palmL: { bone: 'handL', pos: palmAt(J, 1) }, palmR: { bone: 'handR', pos: palmAt(J, -1) } },
     face: { lidClose: 62, lidCloseD: 10, brow: 15, jaw: 24, ...tw.face }, body: { hips: 0.066, spine: 0.06, chest: 0.075, head: 0.082, arm: 0.032, fore: 0.026, leg: 0.046, shin: 0.032 },
   };
-  if (own) shen(def, { o, body, furry }); tw.patch?.(def, { o, body }); return def; // 换头版可在 patch 里换部件与材质
+  if (own) shen(def, { o, body }); tw.patch?.(def, { o, body }); return def; // 换头版可在 patch 里换部件与材质
 }
 const palmAt = (J, m) => { const a = J.foreL, b = J.handL, d = [b[0] - a[0], b[1] - a[1], 0], l = Math.hypot(d[0], d[1]); d[0] /= l; d[1] /= l; return [m * (b[0] + d[0] * 0.055 + d[1] * 0.024), b[1] + d[1] * 0.055 - d[0] * 0.024, b[2]]; };
 

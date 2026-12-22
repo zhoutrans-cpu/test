@@ -1,5 +1,6 @@
 // 孙悟空身上的长毛与藤叶。身体本身还是 wukong.mjs 那一份，这里只加“长在上面的东西”：
 //   mB 身上的毛束（肩背一件披风似的长毛、胸口一撮、前臂外侧、胯、大腿外后侧、小腿后侧）  mE 只在肘弯露出来的几撮（披挂用）  mT 尾巴的毛（越往梢越长，梢上一团像毛笔）
+//   pB 壳层毛的底网（躯干臂腿与脚踝脚跟）
 //   ye 藤叶裙  cao 草绳项圈（带 uv，叶脉在材质里逐像素画）
 // 毛束三级：片 → 绺 → 行。一绺七八片同根、梢收到一处，所以远看是一撮一撮的尖，近看是一根根的丝。
 // 顶点约定：uv.x 的整数部分 = 随机号(0..15) + 16×毛长档(每档 2 厘米)，小数 = 片上横坐标；uv.y 0 根 1 梢；bake = (根部遮蔽, 每绺随机数, 毛流方向八面体 xy)
@@ -9,6 +10,7 @@ import { rough, H } from './wukong_base.mjs';
 import * as S from '../lib/sdf.mjs';
 import { scatter, meshOf, sheet, tubeMesh, merge } from '../lib/mesh.mjs';
 import { decodeMesh, initMesh } from '../../src/lib/meshbin.js';
+import { MeshoptSimplifier } from 'meshoptimizer';
 import { BONES } from '../../src/lib/skeleton.js';
 const { v3, sstep, clamp } = S, range = (n, f) => Array.from({ length: n }, (_, i) => f(i, n > 1 ? i / (n - 1) : 0));
 
@@ -83,6 +85,11 @@ export default async ({ fast } = {}) => {
   const cl = S.spline([...T, tEnd], 24), len = [0]; for (let i = 1; i < cl.length; i++) len.push(len[i - 1] + v3.dist(cl[i], cl[i - 1])); const LT = len[len.length - 1], tp = (s) => { let i = 0; while (i < len.length - 2 && len[i + 1] < s) i++; const f = clamp((s - len[i]) / (len[i + 1] - len[i])); const D = v3.norm(v3.sub(cl[i + 1], cl[i])); return [s > LT ? v3.add(cl[cl.length - 1], D, s - LT) : v3.mix(cl[i], cl[i + 1], f), D]; }; // 过了尾尖就沿切线接着走，笔锋才收得成一个尖
   let s = 0.055; for (let i = 0; s < LT - 0.012; i++) { const u = s / LT, brush = sstep(0.5, 0.92, u), L = 0.034 + 0.034 * u + 0.09 * brush, per = 3 + Math.round(2.4 * brush), [c, d] = tp(s), s0 = s, x0 = [1, 0, 0], y0 = v3.norm(v3.cross(d, x0)); for (let j = 0; j < per; j++) { const a = ((j + (i % 2) * 0.5 + jit(0.16)) / per) * 6.283, o = v3.add(v3.mul(x0, Math.cos(a)), y0, Math.sin(a)); lock(Bt, tail, v3.add(c, o, 0.03), (p, nn, t) => { const [cc, dd] = tp(s0 + L * t * 0.9); return v3.add(dd, v3.sub(cc, p), (5 + 22 * brush * t) * t); }, { L: L * (0.85 + 0.3 * rnd()), r: 0.0105, k: 6 + Math.round(brush), w: 0.0034 + 0.001 * brush, seg: 4, lift: 0.07 + 0.56 * Math.sin(Math.min(1, brush * 1.1) * 2.6), tip: 0.24, fly: 1.2, ao: 0.5, along: (t) => [s0 + L * t * 0.95, 0, 0] }); } s += fast ? 0.034 : 0.022 + 0.004 * u; }
 
+  // ————————————————————————————————— 壳层毛的底网：躯干臂腿 + 脚踝脚跟（原来毛到脚踝齐刷刷断掉），一共不比原来多。只减索引、不动顶点，所以与真身贴合、权重与遮罩原样
+  await MeshoptSimplifier.ready; const thin = (geo, tris, keep) => { const a = geo.attributes, P = a.position.array, I = []; for (let i = 0; i < geo.index.count; i += 3) { const t = [0, 1, 2].map((j) => geo.index.array[i + j]); if (!keep || keep(t, a)) I.push(...t); } const [idx] = MeshoptSimplifier.simplify(Uint32Array.from(I), P, 3, Math.round(tris) * 3, 0.05, ['LockBorder']); return { pos: P, nrm: a.normal.array, idx: Uint32Array.from(idx), a }; };
+  const pieces = [thin(W.geos.p_trunk, 4420), thin(W.geos.foot, 460, (t, a) => t.reduce((s, i) => s + a.bake.array[i * 4 + 2], 0) > 90)], shell = { pos: [], nrm: [], idx: [], aoK: [], foldK: [], m1: [], m2: [], anchor: [] }, SK = [];
+  for (const g of pieces) { const b = shell.pos.length / 3, n = g.pos.length / 3; for (const v of g.pos) shell.pos.push(v); for (const v of g.nrm) shell.nrm.push(v); for (const i of g.idx) shell.idx.push(i + b); for (let i = 0; i < n; i++) { const k = g.a.bake.array; shell.aoK.push(k[i * 4] / 255); shell.foldK.push(k[i * 4 + 1] / 255); shell.m1.push(k[i * 4 + 2] / 255); shell.m2.push(k[i * 4 + 3] / 255); shell.anchor.push(SK.length, 0, 0); const o = {}; for (let j = 0; j < 4; j++) { const w = g.a.skinWeight.array[i * 4 + j] / 255, b2 = BONES[g.a.skinIndex.array[i * 4 + j]]; if (w) o[b2] = (o[b2] || 0) + w; } SK.push(o); } }
+
   // ————————————————————————————————— 藤叶裙。每片叶：中脉折、两缘卷、叶尖垂；六种坯子，大小、倾角、枯荣（m2）片片不同
   const rl = S.rng(7), leaf = (L, W0, fold, droop, curl, lobe) => sheet((u, v) => { const x = (u - 0.5) * 2, ax = Math.abs(x), w = W0 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.05 + 0.95 * Math.pow(v, 0.66))), 0.85) * (1 + lobe * Math.abs(Math.sin(v * 9.4))); return [x * w * (1 - 0.12 * curl * ax), -v * L * (1 - 0.05 * ax), ax * fold * w - curl * w * ax * ax * ax * 0.9 + droop * v * v - 0.25 * droop * v + 0.004 * Math.sin(v * 11 + x * 1.5) * v]; }, { nu: 6, nv: 7, flip: true });
   const kinds = [leaf(0.13, 0.027, 0.45, 0.034, 0.5, 0), leaf(0.15, 0.021, 0.6, 0.014, 0.2, 0), leaf(0.108, 0.033, 0.35, 0.045, 0.7, 0.16), leaf(0.135, 0.025, 0.3, 0.028, -0.6, 0.1), leaf(0.12, 0.03, 0.5, -0.016, 0.9, 0.18), leaf(0.165, 0.018, 0.4, 0.05, 0.3, 0)];
@@ -98,7 +105,7 @@ export default async ({ fast } = {}) => {
   const cao = noA(merge([setM(ropeN, 1, 0.1), setM(fray, 1, 0.2), scatter(kinds, [{ p: v3.add(KP, [0.012, -0.002, 0.014]), n: [0.2, 0.1, 1], up: [-0.6, 0.8, 0], s: 0.42, tilt: 6, m1: 0, m2: 0.35 }, { p: v3.add(KP, [-0.012, -0.004, 0.014]), n: [-0.2, 0.1, 1], up: [0.7, 0.8, 0], s: 0.36, tilt: 6, m1: 0, m2: 0.8 }])]));
   const hang = (x, y) => { const k = 0.8 * sstep(0.77, 0.63, y), l = 0.5 + 0.5 * clamp(x / 0.05, -1, 1); return { hips: 1 - k, legL: k * l, legR: k * (1 - l) }; };
   return { H, joints: J, meta: { tail: LT }, parts: {
-    mB: { mesh: seal(Bb), skin: skinB }, mE: { mesh: seal(Be), skin: skinB }, mT: { mesh: seal(Bt), skin: skinT },
+    mB: { mesh: seal(Bb), skin: skinB }, mE: { mesh: seal(Be), skin: skinB }, mT: { mesh: seal(Bt), skin: skinT }, pB: { mesh: seal(shell), skin: (i) => ({ ...SK[Math.round(i)] }) },
     ye: { mesh: ye, skin: hang, ao: { occluder: R.body, dist: 0.06 } }, cao: { mesh: cao, skin: skinB, ao: { occluder: R.body, dist: 0.04 } },
   } };
 };

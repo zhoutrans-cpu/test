@@ -15,6 +15,8 @@ const near = (n, pt, r, az, el, d, pose = 'stand') => { poses[n] = (w, t, c) => 
 near('近背', 'chest', 0.3, 200, 8); near('近胸', 'chest', 0.26, 20, 2, [0, 0.04, 0]); near('近臂', 'foreR', 0.22, -60, 2); near('近腿', 'shinL', 0.26, 130, 4); near('近尾', 'tail7', 0.24, 120, 6); near('近尾侧', 'tail6', 0.26, 60, 2); near('近胸傲', 'chest', 0.3, 28, 2, [0, 0.06, 0], 'proud'); near('近裙', 'hips', 0.2, 20, 2); near('近手', 'handL', 0.11, 40, 8); near('近掌', 'palmR', 0.11, -20, 5, [0, 0, 0], 'cheer'); near('近脚', 'footL', 0.13, 40, 18);
 for (const [n, pt, r, az, el] of [['甲肘', 'foreL', 0.2, 60, 4], ['甲肘后', 'foreR', 0.2, 200, 6], ['甲腕', 'handL', 0.13, 60, 6], ['甲尾根', 'hips', 0.22, 160, 14]]) poses[n] = (w, t, c) => { w.look('dasheng').pose('stand').mood('平静'); at(c, w, pt, r, az, el); };
 for (const [n, l, az] of [['布尾根', 'lu', 160], ['布腕', 'lu', 60]]) poses[n] = (w, t, c) => { w.look(l).pose('stand'); at(c, w, n === '布腕' ? 'handL' : 'hips', n === '布腕' ? 0.16 : 0.24, az, 8); };
+near('近尾根', 'hips', 0.12, 200, 20, [0.02, 0, -0.1]); poses.尾根裸 = (w, t, c) => { w.look('shihou').hide('f_tail').pose('stand'); at(c, w, 'hips', 0.12, 200, 20, [0.02, 0, -0.1]); };
+for (const [n, u, v] of [['粉', 'uDust', 0.9], ['裂', 'uCrack', 1], ['霜', 'uFrost', 0.8], ['桃', 'uChest', 1], ['烟', 'uSoot', 0.7]]) poses['态' + n] = (w, t, c) => { w.look('shihou').pose('stand').u(u, v); cam(c, [0, 0.95, 0], 0.75, 35, 3); if (n === '裂' || n === '桃') LIGHTS.night(c); };
 poses.甲抬 = (w, t, c) => { w.look('dasheng').pose('cheer').mood('大笑'); cam(c, [0, 1.15, 0], 0.8, 20, 3); };
 Object.assign(poses, {
   跑: (w, t, c) => { w.look('shihou').gait('run', t * 2.4).mood('得意'); cam(c, [0, 0.8, 0], 0.95, 65, 4); },
@@ -29,6 +31,6 @@ Object.assign(poses, {
   远: (w, t, c) => { w.look('shihou').pose('stand'); cam(c, [0, 0.8, 0], 3.2, 30, 4); },
 });
 for (const p of ['stand', 'neutral', 'relaxed', 'proud', 'sit', 'squat', 'perch']) for (const [n, az] of [['比', 35], ['侧比', 90]]) poses[n + p] = (w, t, c) => { // 左旧右新，同机位
-  const o = c.actor('wukong'), a = (az * D), dx = Math.cos(a) * 0.62, dz = -Math.sin(a) * 0.62; o.at(-dx, 0, -dz).look('shihou').pose(p).floor(0); w.at(dx, 0, dz).look('shihou').pose(p); if (az === 35 && t > 1.68) { const A = o.point('head'), B = w.point('head'); console.warn(`[头位] ${p} dx ${((B.x - A.x - 2 * dx) * 100).toFixed(1)} dy ${((B.y - A.y) * 100).toFixed(1)} dz ${((B.z - A.z - 2 * dz) * 100).toFixed(1)} cm`); } cam(c, [0, 0.86, 0], 0.98, az, 4); };
+  const o = c.actor('wukong'), a = (az * D), dx = Math.cos(a) * 0.62, dz = -Math.sin(a) * 0.62; o.at(-dx, 0, -dz).look('shihou').pose(p).floor(0); w.at(dx, 0, dz).look('shihou').pose(p); if (az === 35 && t > 1.6) { const A = o.point('head'), B = w.point('head'); console.warn(`[头位] ${p} dx ${((B.x - A.x - 2 * dx) * 100).toFixed(1)} dy ${((B.y - A.y) * 100).toFixed(1)} dz ${((B.z - A.z - 2 * dz) * 100).toFixed(1)} cm`); } cam(c, [0, 0.86, 0], 0.98, az, 4); };
 for (const k of Object.keys(poses)) if (!k.includes('比')) poses['旧' + k] = (w, t, c) => { w.at(0, -60, 0); poses[k](c.actor('wukong').floor(0), t, c); };
 export default castLab(N, { look: 'shihou', poses });

@@ -59,7 +59,7 @@ export function sheet(up, rim, s, put, M) {
 
 // ————————————————————————————————————————————— 眉
 /** 眉的骨线（头单位，x 到中线的距离）与半宽：内端细、中段厚、眉梢扬起收尖，像毛笔一撇 */
-export const browC = (t) => [0.045 + 0.292 * t, 0.096 + 0.066 * t + 0.066 * t * t * t], browW = (t) => 0.0235 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(t), 0.86)), 1.05) + 0.0055 * (1 - t) ** 4;
+export const browC = (t) => [0.045 + 0.292 * t, 0.102 + 0.056 * t + 0.07 * t * t * t], browW = (t) => 0.0235 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(t), 0.86)), 1.05) + 0.0055 * (1 - t) ** 4;
 export const BROW0 = () => ({ y: 0, sad: 0, knit: 0, arch: 0, top: 0.27 });
 /** 眉的骨线随神态走到哪：y 整条抬(正)压(负)；sad 0..1 眉头往上提、眉梢往下；knit 0..1 往眉心聚；arch 0..1 中段拱起；返回 [x,y] */
 export function browAt(t, s) {

@@ -27,9 +27,13 @@ const sitOn = (k, x, back = 0.12, up = 0.13) => { const n = ride(k, x), y = k.w.
 const hair = (k, x, k1 = 1) => { const p = k.point('eye').clone(), f = k.dir('head', [0, 0, 1]), l = k.dir('head', [1, 0, 0]), h = k.dir('head', [0, 1, 0]); x.arm('L', { p: p.addScaledVector(f, -0.03).addScaledVector(l, 0.075).addScaledVector(h, 0.15), space: 'world', pole: [1, -0.2, -0.3], fingers: [-0.45, -0.5, 0.75], palm: [-0.2, -0.95, -0.1], hand: 'grip' }, k1); };
 
 /** 最安全的那个黑：1-2 与 8-8 用同一套站位和机位。big / small 是 [x, z]（脚下地面自己取高），yaw 是朝向（度，0 朝镜头 +z，正往画右）。机位彻底固定 */
+/** 把世界方向换成手指朝向 / 掌心朝向要的那套坐标（跟着胸口走，左右手镜像） */
+const loc = (w, v, side) => { const m = side === 'L' ? 1 : -1; return [m * v.dot(w.dir('chest', [1, 0, 0])), v.dot(w.dir('chest', [0, 1, 0])), v.dot(w.dir('chest', [0, 0, 1]))]; };
+/** 一只手捂住嘴：wrist 停在嘴前一掌远，手指斜着横过去 */
+const hush = (w, side, q, off = 0) => { if (q <= 0) return; const f = w.dir('head', [0, 0, 1]), l = w.dir('head', [side === 'L' ? -1 : 1, 0, 0]), h = w.dir('head', [0, 1, 0]), fin = l.clone().multiplyScalar(0.80).addScaledVector(h, 0.55).addScaledVector(f, 0.10), mouth = w.point('eye').clone().addScaledVector(h, -0.085).addScaledVector(f, 0.075 + off); w.arm(side, { p: mouth.addScaledVector(fin, -0.095), space: 'world', pole: [1, -0.9, 0.1], fingers: loc(w, fin, side), palm: loc(w, f.clone().negate(), side), hand: 'relax' }, q); };
 export const DARK = {
-  cam: { p: [2.1, 1.05, 4.4], l: [1.055, 0.80, 1.18], fov: 27.5 }, // 看向画深处偏左 18 度：瀑布、石卵在左，桃树在右
-  big: [0.68, 1.39], bigYaw: 56, small0: [2.17, 0.90], small: [1.50, 1.12], smallYaw: -44,
+  cam: { p: [2.03, 1.05, 4.4], l: [0.985, 0.77, 1.18], fov: 25.5 }, // 看向画深处偏左 18 度：瀑布、石卵在左，桃树在右
+  big: [0.68, 1.39], bigYaw: 36, small0: [2.04, 0.95], small: [1.263, 1.179], seat: [1.19, 1.14], smallYaw: -50,
   right: [0.951, 0, -0.309], deep: [-0.309, 0, -0.951], // 画面右、画面深处（世界坐标，好在两人之间摆尾巴、摆光）
 };
 
@@ -80,9 +84,9 @@ x.hand('R', 'palm', open).arm('R', { p: [0.30, 0.02, 0.62], pole: [0.8, -1, 0], 
     if (day) { c.fx('a1_pubu', { day: 0.8 }); c.fx('houqun', { list: [[-7.6, -5.4, 20, 'splash'], [-8.3, -4.5, 160, 'splash'], [-6.9, -6.3, 290, 'squat'], [-4.6, -3.2, 60, 'cheer'], [-2.2, -4.2, 300, 'sit'], [-0.6, -5.6, 200, 'sit2'], [2.0, -3.4, 250, 'scratch']].map(([X, Y, yaw, clip]) => ({ pos: [X, s.height(X, Y), Y], yaw, clip })) }); }
     const B = on(DARK.big), k = wk(c).at(B).face(DARK.bigYaw).pose('houSit').floor(B.y);
     // —— 小猴：看着太阳落下去 → 一黑，缩成一团转过来 → 蹭一步、蹭一步、第三步踩着尾巴 → 低头、弯腰、摸、抱
-    const mv = [[Q0.at + 0.62, Q0.at + 0.95], [Q1.end + 0.10, Q1.end + 0.44], [STEP3, TREAD]], adv = (at(t, ...mv[0]) + at(t, ...mv[1])) * 0.31 + at(t, ...mv[2]) * 0.38, going = max(...mv.map(([a, b]) => win(t, a - 0.05, b + 0.08, 0.1)));
-    const A0 = on(DARK.small0), A1 = on(DARK.small), P = gnd(A0.clone().lerp(A1, adv)), turn = at(t, 1.0, 1.5), x = kid(c).at(P).face(lerp(150, DARK.smallYaw, turn)).pose('houStand').floor(P.y); x.gait('walk', A0.distanceTo(A1) * adv, { arms: 0 }, going);
-    const fear = at(t, 1.15, 1.5) * (1 - at(t, HUG, HUG + 0.4)), blind = at(t, Q1.end + 0.25, Q1.end + 0.65) * (1 - at(t, YANK, YANK + 0.25)), jolt = hit(t, YANK, 5) * at(t, YANK, YANK + 0.05), down = at(t, 6.45, 6.8), grope = at(t, 6.72, 7.1) * (1 - at(t, HUG, HUG + 0.42)), hug = at(t, HUG - 0.04, HUG + 0.36);
+    const mv = [[Q0.at + 0.62, Q0.at + 0.95], [Q1.end + 0.10, Q1.end + 0.44], [STEP3, TREAD]], adv = (at(t, ...mv[0]) + at(t, ...mv[1])) * 0.33 + at(t, ...mv[2]) * 0.34, going = max(...mv.map(([a, b]) => win(t, a - 0.05, b + 0.08, 0.1)));
+    const A0 = on(DARK.small0), A1 = on(DARK.small), hug = at(t, HUG - 0.04, HUG + 0.36), P = gnd(A0.clone().lerp(A1, adv).lerp(on(DARK.seat), hug)), turn = at(t, 1.0, 1.5), x = kid(c).at(P).face(lerp(150, DARK.smallYaw, turn)).pose('houStand').floor(P.y); x.gait('walk', A0.distanceTo(A1) * adv, { arms: 0 }, going);
+    const fear = at(t, 1.15, 1.5) * (1 - at(t, HUG, HUG + 0.4)), blind = at(t, Q1.end + 0.25, Q1.end + 0.65) * (1 - at(t, STEP3, STEP3 + 0.2)), jolt = hit(t, YANK, 5) * at(t, YANK, YANK + 0.05), down = at(t, 6.45, 6.8), grope = at(t, 6.72, 7.1) * (1 - at(t, HUG, HUG + 0.42));
     // 尾巴尖抖：和灯抖、星抖是同一个抖法。抖两回，第二回更憋不住
     const G1 = 7.62, G2 = Q4.at + 0.66, gg = t < G2 ? giggle(t, G1) : giggle(t, G2), ge = t < G2 ? giggle.env(t, G1) : giggle.env(t, G2), still = at(t, Q4.end + 0.02, Q4.end + 0.10) * (1 - at(t, PU - 0.01, PU + 0.02)), puff = hit(t, PU, 5) * at(t, PU, PU + 0.05);
     x.mood('盼').mood('怕', fear).hips([0.05, -0.13 - 0.10 * fear * (1 - blind), -0.05]).arm('LR', { p: [-0.02, -0.42, 0.46], pole: [1, -0.6, 0], fingers: [-0.3, 0.7, 0.4], palm: [-0.4, 0, -0.9], hand: 'fist' }, fear * (1 - blind));
@@ -93,30 +97,30 @@ x.hand('R', 'palm', open).arm('R', { p: [0.30, 0.02, 0.62], pole: [0.8, -1, 0], 
     // 踩空、低头看脚、抬一只脚看看
     x.lean([-16 * jolt, 0, 10 * jolt], jolt ? 1 : 0).arm('LR', { p: [0.75, 0.35 + 0.25 * sin(t * 26), 0.15], pole: [0.6, 0, -1], hand: 'palm' }, win(t, YANK + 0.02, YANK + 0.55, 0.06, 0.25));
     const feet = P.clone().addScaledVector(R, -0.05); x.gaze(feet.clone().addScaledVector(R, -0.28), down * (1 - at(t, HUG + 0.1, HUG + 0.45)));
-    x.pose('houGrope', grope).leg('L', { p: [0.16, 0.20, 0.20], pole: [0.7, 0.2, 1], foot: [-10, 20], air: 1 }, win(t, 6.40, 6.78, 0.12, 0.14));
+    x.pose('houGrope', grope).pose('houSit', hug).leg('L', { p: [0.16, 0.20, 0.20], pole: [0.7, 0.2, 1], foot: [-10, 20], air: 1 }, win(t, 6.40, 6.78, 0.12, 0.14));
     // 尾巴：平常摊在地上，尖儿伸到小猴脚底下 → “嗖”地抽走，卷在半空 → 又忍不住落回他手边 → 被整个抱住
-    const side = B.clone().addScaledVector(R, 0.22).addScaledVector(Z, 0.20), foot = gnd(A1.clone().addScaledVector(R, 0.05), 0.035), lay = [gnd(side, 0.05), gnd(side.clone().lerp(foot, 0.5).addScaledVector(Z, -0.02), 0.035), foot, gnd(foot.clone().addScaledVector(R, 0.16), 0.03)];
+    const side = B.clone().addScaledVector(R, 0.22).addScaledVector(Z, 0.20), foot = gnd(A1.clone().addScaledVector(R, -0.02).addScaledVector(Z, -0.03), 0.035), lay = [gnd(side, 0.05), gnd(side.clone().lerp(foot, 0.5).addScaledVector(Z, -0.02), 0.035), foot, gnd(foot.clone().addScaledVector(R, 0.16), 0.03)];
     const up = [side.clone().add(V(0, 0.10, 0)), side.clone().addScaledVector(R, 0.14).add(V(0, 0.34, 0)), side.clone().addScaledVector(R, 0.10).add(V(0, 0.62, 0)), side.clone().addScaledVector(R, -0.06).add(V(0, 0.74, 0))];
     const tease = gnd(A1.clone().addScaledVector(R, -0.24), 0.04), bait = [gnd(side, 0.05), gnd(side.clone().lerp(tease, 0.6).addScaledVector(Z, -0.05), 0.04), tease, tease.clone().addScaledVector(R, 0.04).add(V(0, 0.12 + 0.04 * sin(t * 9), 0))];
-    const chest = x.point('chest').clone(), fx1 = x.dir('chest', [0, 0, 1]), held = [gnd(side, 0.06), gnd(tease.clone().addScaledVector(R, -0.06), 0.10), chest.clone().addScaledVector(fx1, 0.115).add(V(0, -0.10, 0)), chest.clone().addScaledVector(fx1, 0.13).add(V(0, 0.05, 0)).addScaledVector(R, 0.012 * gg), chest.clone().addScaledVector(fx1, 0.17).add(V(0, 0.22, 0)).addScaledVector(R, 0.06 * gg)];
+    const chest = x.point('chest').clone(), fx1 = x.dir('chest', [0, 0, 1]), tipP = chest.clone().addScaledVector(fx1, 0.15).add(V(0, 0.15, 0)).addScaledVector(R, 0.05 * gg).addScaledVector(Z, 0.03 * gg), held = [gnd(side.clone().addScaledVector(R, -0.10).addScaledVector(Z, 0.05), 0.10), side.clone().lerp(chest, 0.66).add(V(0, -0.08, 0)), chest.clone().addScaledVector(fx1, 0.125).add(V(0, -0.09, 0)), chest.clone().addScaledVector(fx1, 0.125).add(V(0, 0.03, 0)).addScaledVector(R, 0.012 * gg), tipP];
     const mix = (a, b, q) => a.map((v, i) => v.clone().lerp(b[i], q)); let tp = lay; const kY = at(t, YANK, YANK + 0.13, 'out'), kB = at(t, 6.35, 6.95), kH = at(t, FIND, HUG + 0.36); tp = mix(tp, up, kY); tp = mix(tp, bait, kB); if (kH > 0) tp = mix([...tp.slice(0, 3), tp[2].clone().lerp(tp[3], 0.5), tp[3]], held, kH); k.tailTo(tp);
     // —— 抱住：两臂环着尾巴，脸贴上去；尾巴一抖，他也跟着抖
     x.arm('L', { space: 'mid', p: [0.04, -0.10, 0.44], pole: [1, -0.6, 0], fingers: [-0.9, 0.3, 0.2], palm: [0, 0, -1], hand: 'grip' }, hug).arm('R', { space: 'mid', p: [0.03, -0.30, 0.42], pole: [1, -0.6, 0], fingers: [-0.9, 0.3, 0.2], palm: [0, 0, -1], hand: 'grip' }, hug);
-    x.gaze(add(tp[tp.length - 1], 0, 0.02, 0), win(t, HUG + 0.3, Q4.at + 0.55, 0.2, 0.15)).gaze(eyeK, at(t, Q4.at + 0.66, Q4.at + 0.86)); x.head({ roll: 9 * at(t, Q4.at + 0.7, Q4.at + 1.0) + 2.2 * gg * hug, yaw: 2.5 * gg * hug }).hips([0.03 * gg * hug, 0, 0], 0).spine([0, 7 * gg * hug, 5 * gg * hug], 0.5 * hug * min(1, ge * 3)); x.mood('好奇', hug);
+    x.gaze(add(tp[tp.length - 1], 0, 0.02, 0), win(t, HUG + 0.3, Q4.at + 0.55, 0.2, 0.15), { head: 0.45 }).gaze(eyeK, at(t, Q4.at + 0.66, Q4.at + 0.86)); x.head({ roll: 9 * at(t, Q4.at + 0.7, Q4.at + 1.0) + 2.2 * gg * hug, yaw: 2.5 * gg * hug }).spine([0, 7 * gg * hug, 5 * gg * hug], 0.5 * hug * min(1, ge * 3)); x.mood('好奇', hug);
     // —— 悟空：慢慢转过脸 → “在。” → 被踩得一激灵 → 装没事 → 捂嘴憋着，肩膀直抖 → 噗
     const cov = at(t, 7.5, 7.95), ouch = hit(t, TREAD, 6) * at(t, TREAD, TREAD + 0.05);
     k.gaze(V(...SUNP), 0.5 * (1 - at(t, 1.2, 1.8)), { chest: 0 }); k.gaze(eyeX, at(t, 2.35, 2.85)); k.mood('平静').mood('愣', win(t, TREAD, TREAD + 0.35, 0.05, 0.2)).mood('憋笑', at(t, 6.9, 7.5));
     k.ears(-6 + 30 * ouch).lean([6 + 5 * at(t, Q3.at - 0.1, Q3.at + 0.4) - 12 * ouch + 16 * puff, 0, -3 * at(t, 2.4, 3.0)]).spine([22 - 10 * ouch + 10 * cov + 12 * puff, 0, 3 * gg * cov]).head({ pitch: 9 * cov + 14 * puff - 8 * ouch });
-    k.hips([0.008 * gg * cov, -0.84 + 0.03 * ouch + 0.012 * Math.abs(gg) * cov, -0.22]); k.arm('R', { space: 'head', p: [0.05, -0.95, 1.12], pole: [1, -0.8, 0.1], fingers: [-0.75, 0.6, 0.1], palm: [0, 0, -1], hand: 'flat' }, cov);
-    if (still < 0.5) { idle(k, t, 0.6, 1); idle(x, t, 0.5, 4); } else { k.alive(0); x.alive(0); }
+    k.hips([0.008 * gg * cov, -0.84 + 0.03 * ouch + 0.012 * Math.abs(gg) * cov, -0.22]); hush(k, 'R', cov * (1 - 0.8 * puff));
+    if (still < 0.5) for (const [w, i] of [[k, 1], [x, 4]]) w.head({ yaw: 1.2 * wob(t * 0.5, i), pitch: 0.9 * wob(t * 0.42, i + 3), roll: 1.0 * wob(t * 0.36, i + 6) }); else { k.alive(0); x.alive(0); } // 坐着的人不能用 idle()：它会把重心抬回站姿
     // 尾巴抽走时带起一小撮沙；他憋不住那一下，也喷起一点
-    c.fx('dust', { key: 'a', pos: gnd(A1, 0.05), at: YANK, n: 26, area: 0.10, speed: [0.5, 1.9], size: [0.08, 0.20], colors: [0x8fa6c0, 0x6f86a4, 0x52688a], k: 0.8 });
+    c.fx('dust', { key: 'a', pos: gnd(A1, 0.05), at: YANK, n: 26, area: 0.10, speed: [0.5, 1.9], size: [0.08, 0.20], colors: [0x5a5f66, 0x4a5058, 0x3a4048], k: 0.55 });
     c.say(x, '小猴'); c.say(k, '悟空');
     if (day) c.shadow([1, 1, 0], 9); else {
       c.shadow([1, 0.8, 1.2], 2.2); c.fade(0.88 * (1 - at(t, DAY, 2.25))); c.rim({ col: 0x9fc0f0, int: 0.5, dir: [-0.55, 0.7, -0.7], p: 2.2 }); c.key({ dir: [-0.75, 0.55, -0.6], int: 0.3 });
-      c.light(1, B.clone().addScaledVector(Z, 1.15).addScaledVector(R, 0.05).add(V(0, 1.45, 0)), 0x9fc4ff, 8, 7); c.light(2, A1.clone().addScaledVector(Z, 0.95).addScaledVector(R, 0.35).add(V(0, 1.15, 0)), 0x9fc4ff, 4.5, 5);
+      c.light(1, B.clone().addScaledVector(Z, 1.15).addScaledVector(R, 0.05).add(V(0, 1.45, 0)), 0x9fc4ff, 8, 7); c.light(2, A1.clone().addScaledVector(Z, 0.95).addScaledVector(R, 0.35).add(V(0, 1.15, 0)), 0x9fc4ff, 4.5, 5); c.light(0, [1.32, B.y + 0.62, 1.62], 0x9fc4ff, 0.20, 2.5);
     }
-    c.focus(V(1.05, 0.9, 1.2), 0.10);
+    c.focus(V(1.05, 0.9, 1.2), 0.10); if (!day) c.post({ exposure: 1.7 });; /*DBG*/
   },
   '1-3': (t, u, c) => { c.set('huaguo', {}); },
 };

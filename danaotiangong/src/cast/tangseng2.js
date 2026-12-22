@@ -4,7 +4,7 @@ import { defineActor } from '../engine/registry.js';
 import { decodeMesh } from '../lib/meshbin.js';
 import { mesh, mat, fx } from '../engine/mat.js';
 import { U } from '../engine/globals.js';
-import { POSES, HANDS } from '../engine/actor.js';
+import { POSES, HANDS, CH } from '../engine/actor.js';
 import { clamp, smooth, lerp } from '../lib/util.js';
 import { K, Actor, clothBake, strandBake } from './_elder.js';
 import { INDEX } from '../lib/skeleton.js';
@@ -37,15 +37,15 @@ Object.assign(POSES, {
     legL: { p: [0.08, 0.2, -0.14], pole: [0.25, 0, 1], foot: [30, 12], air: 1 }, legR: { p: [-0.02, 0, 0.0], pole: [0.2, 0, 1], foot: [0, 10] },
   },
 });
-// 通用几项见 actor.js 的 expr；另认三项：crescent 下睑拱上来，眼睛弯成两道；innerUp 眉头上提（度）；pu 瞳孔大小（好奇放大，吓着缩小）；jaw 额外张颌（度，打哈欠用）
+// 通用几项见 actor.js 的 expr；另认三项：crescent 下睑拱上来，眼睛弯成两道；innerUp 眉头上提（度）；pu 瞳孔大小（好奇放大，吓着缩小）；jaw 额外张颌（度，打哈欠用）；cock 一边眉高一边眉低
 const MOODS = {
-  平静: { smile: 0.12, lid: 0.08 }, 温和: { smile: 0.42, brow: 0.15, lid: 0.12, crescent: 0.14 }, 笑: { smile: 1, crescent: 0.92, brow: 0.55, open: 0.3 }, 呆: { brow: 0.6, wide: 0.25, open: 0.16, smile: -0.05 },
-  好奇: { brow: 0.75, wide: 0.42, open: 0.14, smile: 0.25, pucker: 0.25, pu: 0.42 }, 吃惊: { brow: 1.1, wide: 1, open: 0.6, smile: -0.15, pucker: 0.45, pu: 0.2 }, 愣: { brow: 0.85, wide: 0.7, open: 0.2, smile: -0.05, pu: 0.26 },
-  烫: { brow: 0.7, browIn: 0.8, innerUp: 14, squint: 0.7, lid: 0.35, crescent: 0.35, open: 0.5, smile: -0.35 }, 吹: { pucker: 1, open: 0.12, brow: 0.35, browIn: 0.5, innerUp: 10, squint: 0.25 }, 慌: { brow: 0.95, browIn: 0.8, innerUp: 18, wide: 0.85, open: 0.5, smile: -0.55, pu: 0.22 },
-  歉意: { brow: 0.4, browIn: 0.75, innerUp: 14, smile: 0.35, lid: 0.16, crescent: 0.12 }, 想你: { brow: 0.35, browIn: 0.45, innerUp: 9, smile: 0.3, lid: 0.18 }, 问: { brow: 0.45, browIn: 0.15, innerUp: 5, smile: 0.24, open: 0.1 },
-  哈欠: { open: 1, jaw: 9, pucker: 0.6, smile: -0.25, lid: 0.72, crescent: 0.3, brow: 0.9, innerUp: 12, blink: false }, 困: { lid: 0.55, brow: 0.35, smile: 0.08, innerUp: 5 },
+  平静: { smile: 0.06, lid: 0.12 }, 温和: { smile: 0.55, brow: 0.12, lid: 0.12, crescent: 0.24 }, 笑: { smile: 1.05, crescent: 0.92, brow: 0.55, open: 0.32 }, 呆: { brow: 0.6, wide: 0.25, open: 0.18, smile: -0.1 },
+  好奇: { brow: 0.55, wide: 0.45, open: 0.16, smile: 0.2, pucker: 0.35, pu: 0.4, cock: 1 }, 吃惊: { brow: 1.15, wide: 1, open: 0.75, smile: -0.1, pucker: 0.9, pu: 0.2 }, 愣: { brow: 0.85, wide: 0.7, open: 0.24, smile: -0.15, pucker: 0.3, pu: 0.25 },
+  烫: { brow: 0.35, browIn: 0.8, innerUp: 26, squint: 0.7, lid: 0.35, crescent: 0.35, open: 0.5, smile: -0.35 }, 吹: { pucker: 1, open: 0.12, brow: 0.2, browIn: 0.5, innerUp: 20, squint: 0.25 }, 慌: { brow: 0.25, browIn: 0.7, innerUp: 40, wide: 0.75, open: 0.42, smile: -1, pu: 0.21 },
+  歉意: { brow: 0.1, browIn: 0.6, innerUp: 30, smile: 0.45, lid: 0.16, crescent: 0.16 }, 想你: { brow: 0.1, browIn: 0.4, innerUp: 20, smile: 0.36, lid: 0.2 }, 问: { brow: 0.35, browIn: 0.15, innerUp: 12, smile: 0.26, open: 0.1, cock: 0.3 },
+  哈欠: { open: 1, jaw: 9, pucker: 0.6, smile: -0.25, lid: 0.78, crescent: 0.2, brow: 0.6, innerUp: 16, blink: false }, 困: { lid: 0.55, brow: 0.25, smile: 0.06, innerUp: 10 },
 };
-const EXTRA = ['crescent', 'innerUp', 'pu', 'jaw'];
+const EXTRA = ['crescent', 'innerUp', 'pu', 'jaw', 'cock'];
 
 const mix3 = (a, b, t) => [0, 1, 2].map((i) => lerp(a[i], b[i], t)), add3 = (a, b, k = 1) => [0, 1, 2].map((i) => a[i] + b[i] * k), nrm = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
 /** 布褶：把一圈角度变成深浅不匀的褶，返回 -1（谷）..1（脊）。脊圆谷尖，才像布而不像波纹板 */
@@ -57,7 +57,7 @@ const fold = (a, n, s) => { const x = a * n + 0.9 * Math.sin(a * 2 + s) + 0.5 * 
 function bigSleeve(J, H, s, { mat: m0, wide = 0.33, from = 0.41, over = 0.035, nu = 24, nv = 13 }) {
   const m = s === 'L' ? 1 : -1, A = J['arm' + s], E = J['fore' + s], W = J['hand' + s], d = nrm(add3(W, E, -1)), n = nrm([d[1] * m, -d[0] * m, 0]), P0 = mix3(A, E, from), Le = Math.hypot(...add3(E, P0, -1)), Lw = Math.hypot(...add3(W, E, -1)) + over, T = Le + Lw;
   const cen = (v) => { const l = v * T; return l < Le ? mix3(P0, E, l / Le) : add3(E, d, l - Le); };
-  const at = (u, v) => { const a = u * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), g = Math.min(1, v * 9), k = Math.pow(v, 1.15), r0 = lerp(0.064, 0.077, g), rt = lerp(r0, 0.05, v), rb = lerp(r0, wide, k), rn = lerp(r0, 0.052, v), p = cen(v), dn = c < 0 ? -c : 0, f = 1 + 0.2 * Math.sqrt(v) * fold(a, 7, s === 'L' ? 1 : 2.4) * (0.4 + 0.6 * dn);
+  const at = (u, v) => { const a = u * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), g = Math.min(1, v * 9), k = Math.pow(v, 1.15), r0 = lerp(0.07, 0.078, g), rt = lerp(r0, 0.05, v), rb = lerp(r0, wide, k), rn = lerp(r0, 0.052, v), p = cen(v), dn = c < 0 ? -c : 0, f = 1 + 0.2 * Math.sqrt(v) * fold(a, 7, s === 'L' ? 1 : 2.4) * (0.4 + 0.6 * dn);
     return [p[0] + n[0] * sn * rn * f - m * 0, p[1] + n[1] * sn * rn * f - dn * wide * 0.1 * k, p[2] + (c > 0 ? c * rt : c * rb * (1 + 0.05 * Math.sin(a * 3)))]; };
   return { nu, nv, wrap: true, at, bone: (u, v) => { const k = smooth(clamp((v * T - Le) / (0.09 * H) + 0.5)); return [['arm' + s, 1 - k], ['fore' + s, k]].filter((x) => x[1] > 0.001); }, pin: (u, v) => (v === 0 ? 1 : v < 0.1 ? 0.5 : 0.16 * Math.pow(Math.max(0, Math.cos(u * Math.PI * 2)), 3)), hold: [30, 2], gravity: 1, drag: 1.5, iter: 5, bend: 0.22, pad: 0.012, skip: ['head', 'neck', 'arm' + s, 'legL', 'legR', 'shinL', 'shinR', 'fore' + (s === 'L' ? 'R' : 'L')], mat: m0, sub: 3 };
 }
@@ -110,16 +110,16 @@ const sengSkin = (o) => mat({
     float st=smoothstep(.02,.36,bk.z)*(1.-smoothstep(.42,.5,bk.z)), dt=vnoise(p*1500.)*lod(750.)+.5*(1.-lod(750.)); sk=mix(sk,sk*vec3(.5,.62,.72),st*(.62+.5*dt));
     sk*=mix(vec3(.62,.38,.32),vec3(1.),smoothstep(.15,.9,bk.x))*mix(.88,1.06,smoothstep(.28,.62,bk.y));
     float hr=smoothstep(.43,.6,bk.z+(vnoise(p*vec3(900.,260.,900.))-.5)*.05); s.col=mix(sk,uHair*(.7+.6*vnoise(p*vec3(700.,90.,700.))),hr);
-    s.rough=mix(.42+.12*vnoise(p*300.),.7,max(hr,st*.5)); s.h=vnoise(p*1100.)*.00005*(1.-hr)+hr*vnoise(p*vec3(900.,150.,900.))*.0004+st*dt*.00008; s.sss*=(1.-hr)*(1.-.35*st);
+    s.rough=mix(.42+.12*vnoise(p*300.),.7,max(hr,st*.5)); s.h=vnoise(p*1100.)*.00005*(1.-hr)+hr*vnoise(p*vec3(900.,150.,900.))*.0004+st*dt*.00008; s.rim*=1.-smoothstep(.8,.9,bk.w); s.sss*=(1.-hr)*(1.-.35*st)*(1.-.85*smoothstep(.45,.85,bk.w));
     bodyState(s,p,wp,n,bk,0.);`,
 });
 defineActor('tangseng2', (stage) => {
   const d = decodeMesh(bin), J = d.joints, H = d.meta.H || 1.78, mt = d.meta, u = mt.u, hd = H / mt.heads, st = { chestP: [0, J.chest[1], 0.12] };
-  const skin = sengSkin({ ...st, color: 0xeec19c, lip: 0xc65a48, hair: 0x3a3634, sss: 0x642a16 }), eye = K.eyeMat({ iris: 0x7d4e28, r: 0.55, pupil: 0.29, sclera: 0xfdf4ea, scleraRim: [1, 0.88, 0.82] }), ink = K.hairMat({ color: 0x352b26, tip: 0x54453a, gloss: 0.2, rim: 0.4, sss: 0 }), teeth = K.mouthMat(0xf0e6d2);
+  const skin = sengSkin({ ...st, color: 0xeec19c, lip: 0xc65a48, hair: 0x3a3634, sss: 0x642a16 }), eye = K.eyeMat({ iris: 0x7d4e28, r: 0.55, pupil: 0.29, sclera: 0xfdf4ea, scleraRim: [1, 0.88, 0.82] }), ink = K.hairMat({ color: 0x352b26, tip: 0x54453a, gloss: 0.04, rim: 0.08, sss: 0 }), teeth = K.mouthMat(0xf0e6d2), tongue = K.mouthMat(); for (const m of [teeth, tongue]) m.userData.u.uRim.value = 0.05; // 轮廓光照不进嘴里
   const cloth = { color: 0xd5dadb, trim: 0x64798a, gold: 0x64798a, lining: 0xb4bcc0, silk: 0.05, gilt: 0, hemGold: 0, hemFreq: 1, pat: K.PAT.none, sss: 0x3c4044 }, robe = K.clothMat({ ...st, ...cloth }), patched = (tex) => K.clothMat({ ...st, ...cloth, rest: true, uv: true, art: tex, artGold: 0, artRed: 0x8d9fac, artBlue: 0x4d5b68 });
-  const blue = K.clothMat({ ...st, color: 0x64798a, silk: 0.05 }), under = K.clothMat({ ...st, color: 0xc9c6bb, silk: 0.05 }), rollM = K.clothMat({ ...st, color: 0x4f6779, silk: 0.05 }), web = K.clothMat({ ...st, color: 0x6b6250, silk: 0.05 }), shoe = K.clothMat({ ...st, color: 0x4d545c, lining: 0xd6d0c0, silk: 0.05 }), paper = K.clothMat({ ...st, color: 0xb9a67c, lining: 0xb9a67c, silk: 0.05 }), sash = K.clothMat({ ...st, color: 0x75868f, silk: 0.05 }), sashS = K.clothMat({ ...st, color: 0x75868f, silk: 0.05, rest: true, uv: true });
-  const woodM = (color, roughness = 0.42) => mat({ color, roughness, bake: true, sss: 0x2a1408, surf: 's.col*=(.7+.6*vnoise(p*vec3(70.,22.,70.)))*mix(.4,1.,bk.x)*mix(.7,1.15,smoothstep(.3,.7,bk.y));' }), wood = woodM(0x6a3f26, 0.36), bamboo = woodM(0x9a7f4a), gourdM = woodM(0xa88448, 0.34), basket = strawMat({ size: [1, 1], cell: 62, color: 0xb0905a, dark: 0x4c3a22, bake: true });
-  const mats = { default: robe, head: skin, hands: skin, eyeL: eye, eyeR: eye, lash: ink, brows: ink, teethU: teeth, teethD: teeth, tongue: K.mouthMat(), robe, inner: blue, belt: sash, legs: under, cuff: under, shoes: shoe, beads: wood, pack: basket, packf: bamboo, roll: rollM, books: paper, gourd: gourdM, strap: web };
+  const blue = K.clothMat({ ...st, color: 0x64798a, silk: 0.05 }), under = K.clothMat({ ...st, color: 0xc9c6bb, silk: 0.05 }), rollM = K.clothMat({ ...st, color: 0x4f6779, silk: 0.05 }), web = K.clothMat({ ...st, color: 0x6b6250, silk: 0.05 }), shoe = K.clothMat({ ...st, color: 0x4d545c, lining: 0xd6d0c0, silk: 0.05 }), sash = K.clothMat({ ...st, color: 0x75868f, silk: 0.05 }), sashS = K.clothMat({ ...st, color: 0x75868f, silk: 0.05, rest: true, uv: true });
+  const woodM = (color, roughness = 0.42) => mat({ color, roughness, bake: true, sss: 0x2a1408, surf: 's.col*=(.7+.6*vnoise(p*vec3(70.,22.,70.)))*mix(.4,1.,bk.x)*mix(.7,1.15,smoothstep(.3,.7,bk.y));' }), wood = woodM(0x6a3f26, 0.36), bamboo = woodM(0x9a7f4a), slips = woodM(0x7d5a36, 0.6), gourdM = woodM(0xa88448, 0.34), basket = strawMat({ size: [1, 1], cell: 62, color: 0xb0905a, dark: 0x4c3a22, bake: true });
+  const mats = { default: robe, head: skin, hands: skin, eyeL: eye, eyeR: eye, lash: ink, brows: ink, teethU: teeth, teethD: teeth, tongue, robe, inner: blue, belt: sash, legs: under, cuff: under, shoes: shoe, beads: wood, pack: basket, packf: bamboo, roll: rollM, books: slips, gourd: gourdM, strap: web };
   const tail = (x, L) => ({ bone: 'hips', pts: [mt.knot, [mt.knot[0] + x * 0.4, mt.knot[1] - 0.06, mt.knot[2] + 0.045], [mt.knot[0] + x, mt.knot[1] - L * 0.55, mt.knot[2] + 0.09], [mt.knot[0] + x * 1.3, mt.knot[1] - L, mt.knot[2] + 0.125]], n: 10, kind: 'ribbon', width: 0.028, sideDir: [1, 0, 0.1], collide: false, stiff: [30, 11], gravity: 0.35, drag: 1.6, flutter: 0.35, pad: 0.05, skip: ['hips', 'spine', 'chest'], mat: sashS });
   const T1 = patchTex(1024, 512, [[0.1, 0.56, 0.085, 0.2, -7], [0.67, 0.72, 0.075, 0.17, 9]], [[[0.985, 0], [0.972, 0.5], [0.955, 1]]]), T2 = patchTex(512, 512, [[0.36, 0.42, 0.2, 0.24, 12]]), T0 = patchTex(8, 8, []);
   const cloths = { skirt: bell(J, H, mt.waist, { mat: patched(T1) }), sleeveL: bigSleeve(J, H, 'L', { mat: patched(T0) }), sleeveR: bigSleeve(J, H, 'R', { mat: patched(T2) }) };
@@ -130,15 +130,15 @@ defineActor('tangseng2', (stage) => {
   bakeFold(w.cloths.skirt, (a, v) => [0, fold(a * Math.PI * 2, 11, 0.7) * smooth(v * 4), (0.72 + 0.28 * smooth(v * 5)) * (1 - 0.5 * Math.pow(v, 7))]);
   for (const s of 'LR') bakeFold(w.cloths['sleeve' + s], (a, v) => [v > 0.9 ? 1 : 0, 0.8 * fold(a * Math.PI * 2, 7, s === 'L' ? 1 : 2.4) * v, 1]);
   for (const s of ['skirt', 'sleeveL', 'sleeveR']) { const c = w.cloths[s], M = c.mesh.material.userData.u.uArtM.value; M.set(1 / c.size[0], 1 / c.size[1], 0, 0); } strandBake(w.strands.sashA); strandBake(w.strands.sashB);
-  // —— 神态里的四项私货：弯眼、眉头、瞳孔、大张嘴
-  const X = { crescent: 0, innerUp: 0, pu: 0, jaw: 0 }, qx = qt(), PU = 0.29;
+  // —— 神态里的几项私货：弯眼、眉头、瞳孔、大张嘴、挑眉
+  const X = { crescent: 0, innerUp: 0, pu: 0, jaw: 0, cock: 0 }, qx = qt(), V1 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), PU = 0.29;
   // —— 斗笠：头上一顶、背上一顶，按 hat() 二选一
   const hatH = makeHat(), hatB = new THREE.Group(); hatH.position.set(mt.hat[0], mt.cy + 0.2 * u, mt.cz - 0.04 * u); hatH.rotation.x = -5 * D; w.attach('head', hatH); hatB.add(...makeHat().children); hatB.position.set(0.012, mt.pack[1] + 0.02, mt.pack[2] - mt.packD - 0.03); hatB.rotation.set(-82 * D, 0, 6 * D); w.attach('chest', hatB);
   const cordM = mat({ color: 0x7a6a52, roughness: 0.9 }), cv = (l, r = 0.0021) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l.map((p) => new THREE.Vector3(...p))), 20, r, 5), cordM), h = (x, y, z) => [x * u, mt.cy + y * u, mt.cz + z * u], cordH = new THREE.Group(); for (const s of [1, -1]) cordH.add(cv([h(s * 0.36, 0.3, 0.03), h(s * 0.345, 0.08, 0.1), h(s * 0.312, -0.16, 0.12), h(s * 0.205, -0.37, 0.18), h(0, -0.475, 0.245)])); w.attach('head', cordH);
   // —— 灯笼
   const LN = makeLantern(); LN.g.matrixAutoUpdate = true; w.root.add(LN.g); w.track(LN.g.children.map((x) => x.material)); const gan2 = gan.clone(); w.root.add(gan2);
   const S = {}, P0 = Actor.prototype, V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
-  const init = () => Object.assign(X, { crescent: 0, innerUp: 0, pu: 0, jaw: 0 }) && Object.assign(S, { on: true, lit: 1, side: 'R', at: null, swing: 0.35, smoke: 0, yaw: 0, hat: 'back', flick: 0 }); init();
+  const init = () => Object.assign(X, { crescent: 0, innerUp: 0, pu: 0, jaw: 0, cock: 0 }) && Object.assign(S, { on: true, lit: 1, side: 'R', at: null, swing: 0.35, smoke: 0, yaw: 0, hat: 'back', flick: 0 }); init();
   /** 斗笠：'wear' 戴着 | 'back' 背着 | 'none' */
   w.hat = function (m = 'wear') { S.hat = m; return this; };
   /** 行囊 */
@@ -167,7 +167,10 @@ defineActor('tangseng2', (stage) => {
   w.crescent = function (k = 1) { X.crescent = k; this.dirty = true; return this; };
   w.faceUp = function (...a) {
     P0.faceUp.apply(this, a); const R = this.rot, tw = (b, x, z = 0) => qmul(R[INDEX[b]], R[INDEX[b]].slice(), qeul(qx, x, 0, z)); const c = X.crescent;
-    for (const s of 'LR') { const m = s === 'L' ? 1 : -1; if (c) { tw('lidD' + s, -42 * c); tw('lidU' + s, 4 * c); } if (X.innerUp) tw('brow' + s, 0, -m * X.innerUp); } if (X.jaw) tw('jaw', X.jaw);
+    for (const s of 'LR') { const m = s === 'L' ? 1 : -1; if (c) { tw('lidD' + s, -42 * c); tw('lidU' + s, 4 * c); } if (X.innerUp || X.cock) { tw('brow' + s, 0, -m * X.innerUp + X.cock * (m > 0 ? 7 : 5)); if (X.cock) this.pos[INDEX['brow' + s]][1] += X.cock * hd * (m > 0 ? 0.022 : -0.02); } } if (X.jaw) tw('jaw', X.jaw);
+    // 闭眼时上睑带着睫毛盖在外面、下睑往里让一线，两片皮不互相穿插，合上的眼才是一道干净的弧
+    const Q = R[INDEX.head], L = R[INDEX.lidUL], k = Math.max(c, this.S[CH.expr + 2], smooth((Math.acos(Math.min(1, Math.abs(Q[0] * L[0] + Q[1] * L[1] + Q[2] * L[2] + Q[3] * L[3]))) * 2 / D - 16) / 18));
+    for (const s of 'LR') for (const [b, z] of [['lidU' + s, 0.015], ['lidD' + s, -0.004]]) { V1.set(0, 0, z * k * hd).applyQuaternion(Q1.set(Q[0], Q[1], Q[2], Q[3])); const p = this.pos[INDEX[b]]; p[0] += V1.x; p[1] += V1.y; p[2] += V1.z; }
   };
   w.reset = function () { P0.reset.call(this); init(); P0.pose.call(this, 'sengStand'); this.mood('温和'); this.hold('gan', 'R'); return this; };
   w.pose = function (p, k) { return P0.pose.call(this, p === 'stand' ? 'sengStand' : p, k); };
