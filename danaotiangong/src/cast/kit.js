@@ -41,24 +41,43 @@ export const stateU = (o = {}) => ({ uChest: F(0), uCrack: F(0), uDust: F(0), uF
 /* 猴脸的桃心形裸皮边界（头部坐标，1 = 头高），逐像素算，边缘不受网格疏密影响 */
 export const HEART = `
 float heartMask(vec3 f){ float ax=abs(f.x), a=length(vec2((ax-.155)/.19,(f.y-.06)/.17))-1., b=length(vec2(ax/.27,(f.y+.17)/.255))-1.; float h=max(.35-abs(a-b),0.)/.35; float d=min(a,b)-h*h*.35*.25; d+=(vnoise(f*26.)-.5)*.09; return 1.-(1.-smoothstep(-.12,.1,d))*smoothstep(.1,.2,f.z); }`;
+/* 发际（头部坐标）。不再用一刀切的边：先算离桃心边有多远，再让毛的“密度”和“长度”各自沿一条宽带渐变，毛才像从皮肤里一根根长出来。
+   age 老了额上发际往后退、眉心那个尖变浅，两腮的毛反而往里长 */
+export const HAIRLINE = `
+float heartD(vec3 f, float age){ float ax=abs(f.x); f.y-=age*smoothstep(.0,.16,f.y)*(.032+.034*exp(-ax*ax*90.)); float a=length(vec2((ax-.155)/.19,(f.y-.06)/.17))-1., b=length(vec2(ax/.27,(f.y+.17)/.255))-1.; float h=max(.35-abs(a-b),0.)/.35;
+  return min(a,b)-h*h*.35*.25+age*.13*smoothstep(.03,-.16,f.y)*smoothstep(.1,.24,ax)+age*.32*smoothstep(-.345,-.42,f.y); }
+/* 毛的密度 0 裸皮 … 1 长满。噪声分两档：大的让发际有进有退，小的让边上参差 */
+float hairCov(vec3 f, float age){ float d=heartD(f,age)+(vnoise(f*15.)-.5)*.2+(vnoise(f*64.)-.5)*.12; return 1.-(1.-smoothstep(-.17,.27,d))*smoothstep(.07,.22,f.z+(vnoise(f*30.+5.)-.5)*.06); }
+/* 毛长的倍率：贴着皮肤的只有一点绒，往外两三厘米才长足 */
+float hairLen(vec3 f, float age){ float d=heartD(f,age); return mix(.13,1.,1.-(1.-smoothstep(-.1,.62,d))*smoothstep(.02,.2,f.z)); }`;
 // —————————————————————————————————————————— 皮、毛、眼
 /** 猴子一类：毛与裸皮在同一张皮上。color 毛色，pale 浅毛，skin 裸皮，blush 红润处，rough */
 export const bodyMat = (o = {}) => mat({
   color: o.color ?? 0xb5692c, roughness: 0.8, bake: true, sss: 0x5a1c10, rim: o.rim ?? 1,
   uniforms: { uSkin: C(o.skin ?? 0xe2a488), uPale: C(o.pale ?? 0xe9c48e), uBlush: C(o.blush ?? 0xb8453a), uGrey: F(0), uAge: F(0), uFace: V(...(o.face || [0, 1, 0, 1])), uHeart: F(o.heart ? 1 : 0), ...stateU(o) }, decl: `${o.artDecl || ''}uniform vec3 uSkin, uPale, uBlush; uniform float uGrey, uAge; uniform vec4 uFace; uniform float uHeart;${STATE}${HEART}
-/* 老态：抬头纹、鱼尾纹、眼袋、法令纹，按头部坐标（uFace: 头心与头高）直接刻在裸皮上。uAge 0 时不花钱 */
-float aged(vec3 p){ vec3 f=(p-uFace.xyz)/uFace.w; f.xy+=(vec2(vnoise(f*22.),vnoise(f*22.+7.))-.5)*.022; float ax=abs(f.x), fr=smoothstep(.05,.16,f.z);
-  float b=sin((f.y+.045*cos(ax*9.))*118.); float w=smoothstep(.45,1.,b)*smoothstep(.09,.13,f.y)*(1.-smoothstep(.24,.3,ax));
-  vec2 e=vec2(ax-.178,f.y+.005); float r=length(e); w=max(w,smoothstep(.5,1.,sin(r*150.))*smoothstep(.17,.185,r)*(1.-smoothstep(.235,.27,r))*(1.-smoothstep(-.09,0.,e.y)));
-  vec2 c=vec2(ax-.24,f.y+.02); w=max(w,smoothstep(.55,1.,sin(atan(c.y,c.x+1e-4)*17.))*smoothstep(.09,.12,length(c))*(1.-smoothstep(.15,.24,length(c)))*step(0.,c.x));
-  float nl=abs(ax-(.075+.42*(-.09-f.y)-.25*(f.y+.09)*(f.y+.09))); w=max(w,(1.-smoothstep(.004,.02,nl))*smoothstep(-.33,-.27,f.y)*(1.-smoothstep(-.12,-.08,f.y)));
-  w=max(w,.5*smoothstep(.6,1.,sin(ax*210.))*(1.-smoothstep(.1,.15,ax))*smoothstep(-.28,-.26,f.y)*(1.-smoothstep(-.24,-.2,f.y))); return w*fr*uAge; }`,
-  surf: `${o.artPre || ''}if(uHeart>0.) bk.z=min(bk.z,heartMask((p-uFace.xyz)/uFace.w)); float fk=smoothstep(.25,.75,bk.z+(vnoise(p*vec3(420.,160.,420.))-.5)*.5);
+${o.heart ? `${HAIRLINE}
+/* 老态：额头三道浅弯纹、眼角三根笑纹、眼袋、鼻唇沟，按头部坐标（uFace: 头心与头高）刻在裸皮上。每道纹都是“中间软软一道沟，两边微微鼓”，不是刀刻的直线。
+   返回沟深（1 = 鼻唇沟最深处，负数是鼓起来的肉）。uAge 0 时不花钱 */
+float gou(float d, float w){ d/=w; float e=abs(d)-2.; return exp(-d*d)-.36*exp(-e*e); }
+float aged(vec3 f){ const float sd=0.; vec2 q=f.xy+(vec2(vnoise(vec3(f.xy*8.,sd)),vnoise(vec3(f.xy*8.+9.,sd)))-.5)*.022; float ax=abs(q.x), w=0.;
+  for(int i=0;i<3;i++){ float k=float(i), y0=.158+.029*k+.036*smoothstep(-.03,.16,ax)-.075*smoothstep(.15,.3,ax); w+=(.8-.14*k)*gou(q.y-y0,.0062)*(1.-smoothstep(.12,.25+.02*k,ax))*(.55+.75*vnoise(vec3(q.x*13.,k*7.+2.,sd*.2))); }
+  w+=.3*gou(q.y-.045,.006)*(1.-smoothstep(.015,.045,ax));
+  vec2 e=vec2(ax-.178,q.y+.005); float r=length(e), dn=smoothstep(-.03,-.1,e.y)*smoothstep(-.15,-.09,e.x); w+=.62*gou(r-.146-.03*e.x,.0065)*dn*(1.-smoothstep(.06,.12,e.x)); w+=.42*gou(r-.166-.06*e.x,.0075)*dn*(1.-smoothstep(-.02,.06,e.x)); w-=.3*exp(-pow((r-.156)/.008,2.))*dn*(1.-smoothstep(.03,.12,e.x));
+  vec2 c=vec2(ax-.262,q.y+.012); float l=length(c), an=atan(c.y,c.x), cf=smoothstep(.045,.068,l)*(1.-smoothstep(.1,.165,l)); for(int i=0;i<3;i++){ float k=float(i), a0=.6-.38*k; w+=(.62-.12*k)*gou(l*sin(clamp(an-a0+l*(1.6-1.1*k),-1.5,1.5)),.0058)*cf; }
+  float t=clamp((-.1-q.y)/.2,0.,1.3), tp=pow(t+.02,.8), nl=(ax-(.066+.108*tp))/sqrt(1.+.187*pow(t+.02,-.4)); w+=1.25*gou(nl,.0125)*smoothstep(-.085,-.14,q.y)*(1.-smoothstep(.25,.34,-q.y));
+  w+=.34*gou((ax-.222+1.6*(q.y+.21)*(q.y+.21)),.0085)*smoothstep(-.15,-.19,q.y)*(1.-smoothstep(.24,.3,-q.y));
+  w+=.34*gou(ax-.152-.12*(-.3-q.y),.008)*smoothstep(-.295,-.325,q.y)*(1.-smoothstep(.36,.4,-q.y));
+  w+=.2*(vnoise(vec3(q.x*62.,q.y*9.,sd))-.45)*(1.-smoothstep(.09,.15,ax))*smoothstep(-.285,-.262,q.y)*(1.-smoothstep(-.23,-.19,q.y));
+  return w+.12*(vnoise(vec3(q*vec2(46.,74.),sd))-.5); }` : ''}`,
+  surf: `${o.artPre || ''}float fz=1., wr=0.; ${o.heart ? 'vec3 hf=(p-uFace.xyz)/uFace.w; float hw=length(fwidth(hf)); if(hf.z>.06&&hf.y>-.5&&bk.w<.9){ fz=hairCov(hf,uAge)*smoothstep(1.05,1.3,length((hf-vec3(0.,-.29,.225))/vec3(.12,.06,.13))); bk.z=fz; } ' : ''}float fk=smoothstep(.25,.75,bk.z+(vnoise(p*vec3(420.,160.,420.))-.5)*.5);${o.heart ? ' if(fz<1.) fk=smoothstep(.12,1.05,fz+(vnoise(p*vec3(620.,190.,620.))-.5)*.55*fz);' : ''}
     float st=fbm2(p.xz*300.+p.y*60.)*lod(150.); vec3 fc=mix(s.col,uPale,bk.w*.8); fc=mix(fc,vec3(dot(fc,vec3(.3,.5,.2)))*vec3(1.5,1.52,1.56)+.12,uGrey); fc*=(.62+.7*st)*mix(.6,1.1,smoothstep(.3,.7,bk.y));
     vec3 sk=uSkin*(.9+.18*vnoise(p*90.)); sk=mix(sk,uBlush,bk.w*.75*(1.-smoothstep(.85,.95,bk.w))); sk=mix(sk,vec3(.3,.04,.04),smoothstep(.85,.95,bk.w)); sk*=mix(vec3(.55,.32,.28),vec3(1.),smoothstep(.2,.95,bk.x))*mix(.82,1.08,smoothstep(.3,.65,bk.y));
-    float wr=0.; if(uAge>0.){ wr=aged(p)*(1.-fk); sk=mix(sk,vec3(dot(sk,vec3(.34,.5,.16)))*vec3(1.12,.98,.88),uAge*.35)*(1.-.3*wr); sk*=1.-uAge*.16*smoothstep(.62,.8,vnoise(p*260.)); }
-    ${o.artSkin || ''}s.col=mix(sk,fc,fk); s.rough=mix(.46,.9,fk); s.sss=mix(uSkin*vec3(.5,.18,.12),fc*vec3(.35,.2,.1),fk); s.h=st*.0012*fk+vnoise(p*900.)*.00006*(1.-fk)-wr*.0008; s.rim=mix(.6,.55,fk);
-    bodyState(s,p,wp,n,bk,fk*.5);`,
+    ${o.heart ? `if(uAge>0.&&fk<.97&&hf.z>.05){ // 梯度用差分在头部坐标里求，不靠屏幕导数：近看不出方格，远看不闪
+      float aw=uAge*(1.-fk)*smoothstep(.05,.15,hf.z), a0=aged(hf), ep=.0016, fade=1.-smoothstep(.004,.013,hw); wr=a0*aw; vec2 dw=vec2(aged(hf+vec3(ep,0.,0.)),aged(hf+vec3(0.,ep,0.)))-a0; s.g+=vec3(dw/ep*(-.0013/uFace.w),0.)*aw*fade;
+      float ck=exp(-dot(vec2((abs(hf.x)-.215)/.09,(hf.y+.135)/.07),vec2((abs(hf.x)-.215)/.09,(hf.y+.135)/.07))), ns=exp(-(hf.x*hf.x+(hf.y+.1)*(hf.y+.1))/.0035);
+      sk=mix(sk,vec3(dot(sk,vec3(.34,.5,.16)))*vec3(1.14,.98,.9),aw*.22); sk=mix(sk,uBlush*1.05,aw*(.3*ck+.28*ns)); sk*=mix(vec3(1.),vec3(.74,.5,.45),clamp(wr,0.,1.)*.62); sk*=1.+.07*clamp(-wr,0.,1.); sk*=1.-aw*.13*smoothstep(.66,.82,vnoise(p*170.))*smoothstep(.1,.3,abs(hf.x)); }` : ''}
+    ${o.artSkin || ''}s.col=mix(sk,fc,fk); s.rough=mix(.46,.9,fk); s.sss=mix(uSkin*vec3(.5,.18,.12)*(1.+uAge*.5),fc*vec3(.35,.2,.1),fk); s.h=st*.0012*fk+vnoise(p*900.)*.00006*(1.-fk); s.rim=mix(.6,.55,fk);
+    ${o.heart ? 's.ao=1.+.8*uAge*fk*smoothstep(-.28,-.38,hf.y)*smoothstep(-.62,-.5,hf.y)*smoothstep(.1,.2,hf.z); /* 老了下巴底下的白毛互相透光，别黑成一道缝 */ ' : ''}bodyState(s,p,wp,n,bk,fk*.5);`,
 });
 /** 给 bodyMat 的几何长毛（壳层）。颜色随 bodyMat；mask 默认用 m1。gm = 对应的 bodyMat，状态量共用同一份 uniform */
 export const furOn = (geo, gm, o = {}) => {
@@ -92,7 +111,7 @@ export const eyeMat = (o = {}) => mat({
     vec3 nv=normalize((viewMatrix*vec4(n,0.)).xyz); s.emit+=uSpark*vec3(1.,.95,.88)*(3.2*smoothstep(.9925,.9965,dot(nv,normalize(vec3(-.24,.36,.9))))+.3*smoothstep(.988,.996,dot(nv,normalize(vec3(.3,-.26,.91)))));${o.art || ''}`,
 });
 /** 眼睑：m1 = 睑缘的深色线（睫毛线）。color 与周围皮肤一致 */
-export const lidMat = (o = {}) => mat({ color: o.color ?? 0xdc9a80, roughness: 0.45, bake: true, sss: o.sss ?? 0x501408, uniforms: { uHair: C(o.line ?? 0x0c0504), ...stateU(o) }, decl: `uniform vec3 uHair;${STATE}`, surf: 's.col*=.94+.1*vnoise(p*160.); s.col=mix(s.col,uHair,bk.z*.85); ' + (o.lidArt || '') + 'bodyState(s,p,wp,n,bk,0.);' });
+export const lidMat = (o = {}) => mat({ color: o.color ?? 0xdc9a80, roughness: 0.45, bake: true, sss: o.sss ?? 0x501408, uniforms: { uHair: C(o.line ?? 0x0c0504), ...stateU(o), ...o.uniforms }, decl: `uniform vec3 uHair;${o.decl || ''}${STATE}`, surf: 's.col*=.94+.1*vnoise(p*160.); s.col=mix(s.col,uHair,bk.z*.85); ' + (o.lidArt || '') + 'bodyState(s,p,wp,n,bk,0.);' });
 /** 舌、牙、口腔 */
 export const mouthMat = (c = 0xa03a34) => mat({ color: c, roughness: 0.3, bake: true, sss: 0x401008, surf: 's.col*=mix(.15,1.,bk.x);' });
 

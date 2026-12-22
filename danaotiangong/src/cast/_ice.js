@@ -43,9 +43,9 @@ export const iceMat = (o = {}) => mat({ // body: true 时用冰身（ICE_BODY：
     ${o.body ? 'vec3 vw=normalize(cameraPosition-wp); vec4 ib=iceBody(p,localView(p,wp,n,vw),clamp(dot(n,vw),0.,1.),.37,bk.x,1.); s.col=mix(s.col*.22,s.col*.6,bare); s.rough=.17+.1*vnoise(p*9.); vec3 e=ib.rgb*(.35+.8*uGlow);' : 'vec3 e=inner(p,wp,n,mix(uThick,.18,bare))*mix(.45,1.,bk.x);'} s.emit+=e*(1.-smoothstep(.85,.95,bk.w)*bare); s.sss*=.5+uGlow;
     if(uAlpha<.999){ float nv=clamp(dot(n,normalize(cameraPosition-wp)),0.,1.); s.a=${o.body ? 'clamp(ib.a+(uAlpha-.42)*.8+.25*bare,0.,1.)' : 'clamp(uAlpha+(1.-uAlpha)*pow(1.-nv,1.6)+dot(e,vec3(.12)),0.,1.)'}; }`,
 });
-/** 给 iceMat 的几何长发光绒毛；gm 对应的 iceMat 实例，亮度跟着它走 */
+/** 给 iceMat 的几何长发光绒毛；gm 对应的 iceMat 实例，亮度跟着它走。after：各家自己最后再改 s 的语句 */
 export const iceFur = (geo, gm, o = {}) => {
-  const u = gm.userData.u; return fur(geo, { color: gm.color.getHex(), tip: o.tip ?? 0xf2faff, length: 0.016, density: 300, sss: 0x3a78c0, rim: 1.1, dark: 0.45, clump: 0.12, comb: 'vec3(0.,-.55,-1.)', mask: 'bk.z', ...o, uniforms: { uGlow: u.uGlow, uVein: u.uVein, uIce: u.uIce, uDeep: u.uDeep, uCoreP: u.uCoreP }, frag: INNER, stateGLSL: 's.emit+=inner(p,wp,normalize(vFn),.9)*(.35+.9*h)*smoothstep(.1,.6,bk.z); s.col*=mix(vec3(.45,.6,.85),vec3(1.),smoothstep(0.,.8,bk.x));' });
+  const u = gm.userData.u; return fur(geo, { color: gm.color.getHex(), tip: o.tip ?? 0xf2faff, length: 0.016, density: 300, sss: 0x3a78c0, rim: 1.1, dark: 0.45, clump: 0.12, comb: 'vec3(0.,-.55,-1.)', mask: 'bk.z', ...o, uniforms: { uGlow: u.uGlow, uVein: u.uVein, uIce: u.uIce, uDeep: u.uDeep, uCoreP: u.uCoreP }, frag: INNER, stateGLSL: 's.emit+=inner(p,wp,normalize(vFn),.9)*(.35+.9*h)*smoothstep(.1,.6,bk.z); s.col*=mix(vec3(.45,.6,.85),vec3(1.),smoothstep(0.,.8,bk.x));' + (o.after || '') });
 };
 /**
  * 光发：一束束会流动的光。每束是一条面朝镜头的带子，根钉在骨头上，形状是“从根长出 → 顺气流弯过去”的二次曲线加行波，全在顶点着色器里算，无状态。

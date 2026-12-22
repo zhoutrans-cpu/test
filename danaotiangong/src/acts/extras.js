@@ -9,7 +9,7 @@ import { defineSet } from '../engine/registry.js';
 import { U } from '../engine/globals.js';
 import { makeSky } from '../engine/sky.js';
 import { mesh, fx } from '../engine/mat.js';
-import { V, TAU, at, kf, win, clamp, lerp, smooth, rng, hash, wob, noise3, fbm3, ridge3 } from '../lib/util.js';
+import { V, TAU, at, win, clamp, lerp, smooth, rng, hash, wob, noise3, fbm3, ridge3 } from '../lib/util.js';
 import { lamps, worlds } from '../sets/kit/lamp.js';
 import { spine, twigsOf, branchGeo, auraGeo, branchMat, auraMat } from '../sets/kit/branch.js';
 import { galaxy, stardust, mist, leaves } from '../sets/kit/yinhe.js';
@@ -22,7 +22,7 @@ import '../cast/wukong.js';
 import '../cast/xiaohou.js';
 import '../cast/tangseng.js';
 import '../cast/baima.js';
-import { giggle, ORANGE, ORANGE_LIT } from './common.js';
+import { giggle, ORANGE_LIT } from './common.js';
 
 const D2R = Math.PI / 180, TT = ['bai', 'bai', 'qing', 'fen'], KD = ['cun', 'cun', 'tian', 'dao', 'an'];
 const tool = () => typeof window !== 'undefined' && !!window.__TOOL, now = () => performance.now();
@@ -129,7 +129,8 @@ defineSet('piantou', function* (stage) {
     set({ load = 1, A = 2.2, sunAt = V(0, 3, -2), sunR = 0.3, laugh = 0, t = 0, sunK = 1, cam = null, mistK = 1 } = {}) {
       // 竖屏只看得见中间一条：把树往当中收一收，树干与树冠都还在画里
       const nar = smooth((1.5 - A) / 1.0), sc = lerp(1, 0.80, nar); if (W !== A) { W = A; tree.scale.setScalar(sc); tree.position.copy(C0).add(V(lerp(0, 66, nar), lerp(0, 22, nar), 0)); }
-      if (lit !== load) { if (lit < 0) for (const x of [Lf, Wf, Ln, Wn]) x.reset(); lit = load; const on = (o) => clamp((load * 1.06 - o) / 0.05), g = lerp(0.16, 1, smooth(load)); Lf.set({ breath: 0.7, halo: 1, each: (i) => on(FO[i]) }); Wf.set({ lit: 1, each: (i) => on(FO[i] + 0.02) }); Ln.set({ breath: 0.35, cone: 1.1, each: (i) => on(NO[i]) }); Wn.set({ lit: 1, gain: 1.15, frost: 0, each: (i) => on(NO[i] + 0.03) }); gal.set({ gone: 0, k: g }); fog.set({ k: 1.1 * g }); haze.set({ k: 2.6 * g }); dust.set({ k: g }); glow.material.uniforms.uG.value = 0.6 * lerp(0.2, 1, load); sky.u.uStarK.value = 0.9 * lerp(0.5, 1, load); }
+      // 灯没亮，底下那户人家也不露面（-1 = 不画），不然满天都是黑渣
+      if (lit !== load) { if (lit < 0) for (const x of [Lf, Wf, Ln, Wn]) x.reset(); lit = load; const on = (o) => clamp((load * 1.06 - o) / 0.05), seen = (o) => on(o) || -1, g = lerp(0.16, 1, smooth(load)); Lf.set({ breath: 0.7, halo: 1, each: (i) => on(FO[i]) }); Wf.set({ lit: 1, each: (i) => seen(FO[i] + 0.02) }); Ln.set({ breath: 0.35, cone: 1.1, each: (i) => on(NO[i]) }); Wn.set({ lit: 1, gain: 1.15, frost: 0, each: (i) => seen(NO[i] + 0.03) }); gal.set({ gone: 0, k: g }); fog.set({ k: 1.1 * g }); haze.set({ k: 2.6 * g }); dust.set({ k: g }); glow.material.uniforms.uG.value = 0.6 * lerp(0.2, 1, load); sky.u.uStarK.value = 0.9 * lerp(0.5, 1, load); }
       if (cam) { const d = cam.D - 4.4, h = 2 * cam.k * d; mst.position.copy(inView(cam, 0, lerp(-0.67, -0.68, nar), d)); mst.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(cam.r, cam.u, cam.f.clone().negate())); mst.scale.set(h * A * 1.05, h * lerp(0.35, 0.34, nar), 1); mst.material.uniforms.uM.value = mistK; mst.material.uniforms.uAr.value = A; }
       gv.sync(0); sun.set({ p: sunAt, r: sunR, k: sunK, laugh, t });
     },
@@ -137,7 +138,7 @@ defineSet('piantou', function* (stage) {
 });
 
 /** 界面那边的进度与点击。截图工具里没有真钟，一律照镜头时间走 */
-const LIVE = { load: null, last: 0, T0: 0, go: 0 };
+const LIVE = { load: null, last: 0 };
 const loadNow = () => { const w = typeof window !== 'undefined' ? window.__load : undefined, v = typeof w === 'number' && w >= 0 ? clamp(w) : 1; if (tool()) return v; const n = now(), dt = Math.min(0.4, (n - LIVE.last) / 1000); LIVE.last = n; LIVE.load = LIVE.load === null ? v : LIVE.load + (v - LIVE.load) * (1 - Math.exp(-dt * 3)); if (Math.abs(v - LIVE.load) < 0.002) LIVE.load = v; return LIVE.load; };
 /** 点下去以后过了多少秒；没点就是 0 */
 const goNow = () => { const g = typeof window !== 'undefined' && window.__go; if (typeof g !== 'number') return 0; return tool() ? g : Math.max(0, (now() - g) / 1000); };

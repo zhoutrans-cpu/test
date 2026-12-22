@@ -21,13 +21,13 @@ export function nezhaHead({ J, H, heads, fast }) {
 
   // —— 骨相：大额头、鼓腮、小尖下巴
   let s = S.union(.09 * u, S.ellipsoid(r3(.388, .385, .415), h(0, .1, -.045)), S.ellipsoid(r3(.345, .265, .3), h(0, -.1, .05)), S.ellipsoid(r3(.16, .12, .13), h(.175, -.195, .165)).mirrorX(.05 * u));
-  s = s.add(S.tube([h(.27, -.13, -.03), h(.215, -.27, .055), h(.1, -.36, .185), h(0, -.386, .25)], [.055 * u, .058 * u, .05 * u, .046 * u]).mirrorX(.03 * u), .075 * u);
+  s = s.add(S.tube([h(.27, -.13, -.03), h(.215, -.27, .055), h(.118, -.352, .18), h(0, -.386, .25)], [.055 * u, .06 * u, .056 * u, .046 * u]).mirrorX(.03 * u), .075 * u);
   s = s.add(S.ellipsoid(r3(.05, .036, .045), h(0, -.386, .28)), .05 * u).add(S.ellipsoid(r3(.185, .125, .135), h(0, -.285, .17)), .1 * u);
   s = s.push2(h(.215, -.175, .275), r3(.13, .11, .13), .014 * u); // 苹果肌：腮帮子鼓在眼睛底下，不是垂在下颌
   s = s.push(h(0, .2, .37), r3(.17, .12, .1), .008 * u);
   // —— 眉弓、眼窝、眼皮鼓包
   s = s.add(S.tube([h(.045, .075, .318), h(.12, .105, .308), h(.21, .115, .262), h(.29, .085, .175)], [.022 * u, .026 * u, .024 * u, .016 * u]).mirrorX(.02 * u), .07 * u);
-  s = s.push2(h(EY[0], EY[1] - .005, EY[2] + .13), r3(.15, .11, .13), -.02 * u).push2(h(.066, -.03, .33), r3(.05, .1, .08), -.013 * u);
+  s = s.push2(h(EY[0], EY[1] - .005, EY[2] + .13), r3(.15, .11, .13), -.02 * u).push2(h(.066, -.03, .33), r3(.05, .1, .08), -.021 * u);
   s = s.add(S.sphere(er + t, E).mirrorX(), .024 * u);
   // —— 鼻：几乎没有鼻梁，鼻尖小小一颗，往上翘
   const nose = S.union(.02 * u, S.tube([h(0, .0, .315), h(0, -.06, .33), h(0, -.112, .36), h(0, -.13, .383)], [.02 * u, .021 * u, .025 * u, .03 * u]), S.ellipsoid(r3(.019, .0155, .023), h(.027, -.143, .36), [0, 14, 0]).mirrorX(.004 * u));
@@ -52,6 +52,8 @@ export function nezhaHead({ J, H, heads, fast }) {
   s = s.stroke2(Array.from({ length: 11 }, (_, i) => { const X = lerp(-.66, .8, i / 10); return skinAt(X, up(X) + .17 + .05 * X); }), .0085 * u, -.005 * u, { sharp: true, taper: .35, snap: false }); // 双眼皮一道，往外挑
   s = s.stroke2(Array.from({ length: 7 }, (_, i) => { const X = lerp(-.5, .55, i / 6); return skinAt(X, lo(X) - .26); }), .014 * u, -.0025 * u, { taper: .5, snap: false }); // 卧蚕
   s = s.sub(S.extrude(loop, er * 1.6).at(E[0], E[1], E[2] + er * 1.02).mirrorX(), .002 * u).sub(S.sphere(er + .0008 * u, E).inter(S.plane([0, 0, -1], -(E[2] + er * .2))).mirrorX(), 0);
+  s = s.sub(S.ellipsoid(r3(.017, .03, .04), v3.add(E, [-er * .8, -er * .1, er * 1.1])).mirrorX(), .012 * u); // 内眼角那一圈肉削薄，贴着眼球：四分之三侧看才不露出一截肉壁
+  s = s.add(S.ellipsoid(r3(.017, .015, .017), v3.add(E, [-er * .78, -er * .17, er * .64])).mirrorX(), .012 * u); // 泪阜：填住内眼角的缝，四分之三侧看眼球边上才不是一道黑沟
   // —— 耳：小孩的耳朵，招一点风
   { const pts = [[-.02, -.1], [.03, -.1], [.062, -.04], [.09, .04], [.075, .105], [.02, .125], [-.035, .085], [-.045, 0]].map(([a, b]) => [a * u, b * u]);
     let ear = S.extrude(pts, .036 * u, { smooth: true, round: .013 * u, curve: -.3 * u }); ear = ear.sub(S.extrude(pts.map(([a, b]) => [a * .72 + .004 * u, b * .74 + .012 * u]), .03 * u, { smooth: true, round: .007 * u }).at(0, 0, .025 * u), .01 * u).add(S.tube([[.012 * u, .06 * u, .006 * u], [.034 * u, 0, .008 * u], [.012 * u, -.055 * u, .008 * u]], [.008 * u, .012 * u, .009 * u]), .008 * u);
@@ -75,7 +77,7 @@ export function nezhaHead({ J, H, heads, fast }) {
   const m2 = (x, y, z) => { const X = x / u, Y = (y - cy) / u, Z = (z - cz) / u, ax = Math.abs(X); if (Z < .1) return ax > .34 ? .42 : 0; if (mouthIn(X, Y, Z)) return 1; const sy = seam(X), top = sy + M.up * (1.9 + .35 * Math.exp(-(((ax - W * .28) / (W * .16)) ** 2))) * (1 - .75 * (ax / W) ** 2), bot = sy - M.lo * 1.95 * (1 - .6 * (ax / W) ** 2); let f = 0; if (ax < W * 1.02) f = .62 * sstep(top + .006, top - .004, Y) * sstep(bot - .008, bot + .004, Y) * sstep(W * 1.02, W * .88, ax);
     // 胭脂：从上眼皮外半边扫向眼尾上方，越往外越淡
     const eyeR = .82 * G2(ax, Y, EY[0] + .098, EY[1] + .062, .075, .034, .62) + .3 * G2(ax, Y, EY[0] + .02, EY[1] + .1, .09, .026, .2);
-    return Math.min(.82, Math.max(f, eyeR + .4 * G2(ax, Y, .225, -.175, .085, .06, .15) + .34 * G2(ax, Y, 0, -.134, .045, .035, 0))); };
+    return Math.min(.82, Math.max(f, eyeR + .52 * G2(ax, Y, .225, -.175, .085, .06, .15) + .34 * G2(ax, Y, 0, -.134, .045, .035, 0))); };
 
   // —— 眼球、眼线、眉、齿舌
   const eyeS = S.union(.004, S.sphere(er), S.ellipsoid([er * .56, er * .56, er * .44], [0, 0, er * .585])).inter(S.plane([0, 0, -1], er * .12));
@@ -89,14 +91,14 @@ export function nezhaHead({ J, H, heads, fast }) {
   const blade = (m, bc, dy, k0, k1, w) => { const c = S.spline(bc, 40), P = []; for (let i = 0; i <= 8; i++) { const q = c[Math.round(lerp(k0, k1, i / 8) * 39)], p = onFace(q[0], q[1] + dy * (1 - i / 8), .001); P.push([m * p[0], p[1], p[2]]); } return S.tube(P, [[w * .5 * u, .004 * u], [w * .95 * u, .0085 * u], [w * 1.05 * u, .0095 * u], [w * 1.05 * u, .009 * u], [w * .92 * u, .008 * u], [w * .62 * u, .006 * u], [w * .1 * u, .0018 * u]], { up: [0, .2, 1], seg: 40 }); };
   const brows = S.union(.004 * u, ...[[1, BR.L], [-1, BR.R]].flatMap(([m, b]) => [blade(m, b, 0, 0, 1, .023), blade(m, b, .012, .1, .7, .013), blade(m, b, -.01, .04, .6, .012)])).displace((x, y, z) => { const a = Math.abs(x) / u, b = (y - cy) / u - .4 * a; return .0006 * (S.noise(a * 11, b * 120, 3) + .5 * S.noise(a * 22, b * 220, 9)); }, .0015);
   const browSkin = (x, y, z) => { const o = face(x, y, z); let q = 0; for (const b in o) q += o[b]; o.head = Math.max(0, 1 - q); return o; };
-  const arch = (y, r, d, k = 1) => S.tube([h(-W * .92 * k, y + .004, M.z - .13 + d), h(-W * .62 * k, y, M.z - .064 + d), h(0, y - .002, M.z - .034 + d), h(W * .62 * k, y, M.z - .064 + d), h(W * .92 * k, y + .004, M.z - .13 + d)], [[r * u, r * 1.9 * u]], { up: [0, 1, 0] }).displace((x) => -.0016 * u * 2 * Math.exp(-(((Math.abs(((x / u + 1) % .034) - .017) - .017) / .0022) ** 2)), .001); // 牙缝
+  const arch = (y, r, d, k = 1) => S.tube([h(-W * .92 * k, y + .004, M.z - .13 + d), h(-W * .62 * k, y, M.z - .07 + d), h(0, y - .002, M.z - .044 + d), h(W * .62 * k, y, M.z - .07 + d), h(W * .92 * k, y + .004, M.z - .13 + d)], [[r * u, r * 1.9 * u]], { up: [0, 1, 0] }).displace((x) => -.0016 * u * 2 * Math.exp(-(((Math.abs(((x / u + 1) % .034) - .017) - .017) / .0022) ** 2)), .001); // 牙缝
   // 上牙一排，左边那颗虎牙多出一个尖
   const fang = S.tube([h(W * .5, M.y + .018, M.z - .05), h(W * .505, M.y - .008, M.z - .037), h(W * .5, M.y - .034, M.z - .034)], [[.0145 * u, .01 * u], [.013 * u, .009 * u], [.0016 * u, .0016 * u]]);
   const teethU = arch(M.y + .006, .0155, 0).add(fang, .002 * u);
   const v = fast ? 1 : .8, parts = {
     eyeL: { sdf: eyeS.at(J.eyeL), voxel: er / 18 * v, tris: 620, skin: 'eyeL', uv: eyeUv(J.eyeL) }, eyeR: { sdf: eyeS.at(J.eyeR), voxel: er / 18 * v, tris: 620, skin: 'eyeR', uv: eyeUv(J.eyeR) },
     lash: { mesh: merge(lashOne(1), lashOne(-1)), skin: lashSkin, ao: false, occlude: false },
-    teethU: { sdf: teethU, voxel: .0045 * u, tris: 300, skin: 'head', ao: false }, teethD: { sdf: arch(M.y - .022, .01, -.012, .86), voxel: .005 * u, tris: 120, skin: 'jaw', ao: false }, tongue: { sdf: S.ellipsoid(r3(W * .56, .02, .065), h(0, M.y - .036, M.z - .1)), voxel: .006 * u, tris: 110, skin: 'jaw' },
+    teethU: { sdf: teethU, voxel: .0045 * u, tris: 300, skin: 'head', ao: false }, tongue: { sdf: S.ellipsoid(r3(W * .56, .02, .065), h(0, M.y - .036, M.z - .1)), voxel: .006 * u, tris: 110, skin: 'jaw' },
     brows: { sdf: brows, voxel: .0009, tris: 1500, crease: 180, skin: browSkin, occlude: false },
   };
   const faceBox = (x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = (z - cz) / u; return Z > .1 && X < .3 && Y > -.42 && Y < .16 ? 1 : 0; }, eyeBox = (x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = (z - cz) / u; return Z > .1 && (Math.hypot(X - EY[0], (Y - EY[1]) * 1.1) < .16 || (X < W * 1.15 && Math.abs(Y - M.y) < .055)) ? 1 : 0; };
@@ -114,10 +116,8 @@ export function nezhaHair({ h, r3, u, cy, cz, sdf, fast }) {
   const line = S.custom((x, y, z) => { const X = Math.abs(x) / u, Y = (y - cy) / u, Z = (z - cz) / u, l = Z > .02 ? .33 - .12 * sstep(.12, .32, X) - .2 * sstep(.33, .39, X) : lerp(-.27, -.02, sstep(-.13, .02, Z)); return (l - Y) * .5 * u; }, [[-1, cy - u, -1], [1, cy + u, 1]]);
   let cap = S.ellipsoid(r3(.41, .41, .44), h(0, .108, -.05)).add(S.ellipsoid(r3(.34, .22, .24), h(0, -.09, -.18)), .08 * u).displace(comb, .013 * u).inter(line, .014 * u).sub(S.ellipsoid(r3(.355, .355, .385), h(0, .1, -.045)), 0);
   cap = cap.stroke([h(0, .4, .33), h(.004, .5, .16), h(-.004, .53, -.05), h(0, .44, -.33)], .016 * u, -.015 * u, { taper: .15, sharp: true }); // 中缝
-  // 揪揪：绕着拧一圈半的发团，顶上炸出几根
+  // 揪揪：绕着拧一圈半的发团
   const bunL = S.sphere(BR * u).scale([1, .94, 1]).displace((x, y, z) => { const a = Math.atan2(z, x), p = y / (BR * u), r = Math.sqrt(Math.max(0, 1 - p * p)); return u * (.013 * (Math.sqrt(Math.abs(Math.sin(a * 1.5 + p * 3.1 + 1.2))) - .5) + .003 * Math.sin((a * 1.5 + p * 3.1) * 7)) * sstep(.0, .35, r); }, .016 * u);
-  const Rm = (() => { const y = bunN, x = v3.norm(v3.cross(y, [0, 0, 1])), z = v3.cross(x, y); return { x, y, z }; })();
-  const place = (m) => (p) => { const q = v3.add(v3.add(v3.add(bunC, Rm.x, p[0] * u), Rm.y, p[1] * u), Rm.z, p[2] * u); return [m * q[0], q[1], q[2]]; };
   const ang = [Math.atan2(bunN[2], bunN[1]) * DG, 0, -Math.atan2(bunN[0], Math.hypot(bunN[1], bunN[2])) * DG];
   const bun = bunL.rot(0, 0, ang[2]).rot(ang[0], 0, 0).at(bunC);
   const lock = (pts, w, o = {}) => S.tube(pts, [[w * .55 * u, w * .34 * u], [w * u, w * .5 * u], [w * 1.02 * u, w * .5 * u], [w * .56 * u, w * .33 * u], [.0012 * u, .0012 * u]], { seg: 34, up: [0, .3, 1], ...o });
@@ -134,13 +134,11 @@ export function nezhaHair({ h, r3, u, cy, cz, sdf, fast }) {
   // 头顶一撮、后颈几绺
   const wild = [lock([[.0, .48, .07], [.015, .55, .085], [.05, .592, .07], [.095, .598, .025]].map(hq(h)), .034), lock([[-.0, .48, .03], [-.03, .545, .04], [-.07, .572, .02], [-.105, .565, -.025]].map(hq(h)), .028)];
   const nape = [-.2, -.1, 0, .1, .2].map((x, i) => lock([[x, -.12, -.36 + Math.abs(x) * .3], [x * 1.05, -.26, -.385 + Math.abs(x) * .3], [x * 1.12, -.36 - (i % 2) * .03, -.38 + Math.abs(x) * .25], [x * 1.3, -.43 - (i % 2) * .05, -.43 + Math.abs(x) * .25]].map(hq(h)), .078, { up: [0, 0, 1] }));
-  // 揪揪顶上没绑进去的发梢：根宽、短、像一簇小火苗
-  const spr = [1, -1].flatMap((m) => [[.03, .0, .8], [-.05, -.03, .5]].map(([a, b, L]) => { const P = place(m); return lock([P([a * .5, BR * .7, b * .5]), P([a, BR * 1.0, b]), P([a * 1.6, BR * (1 + .2 * L), b * 1.6]), P([a * 2.6, BR * (1 + .36 * L), b * 2.6])], .042, { up: [0, 0, 1] }); }));
   const fine = (x, y, z) => { const a = Math.atan2(x, z - cz + .05 * u); return u * .0022 * (nz(a * 34, y * 9, 2) + .5 * nz(a * 70, y * 16, 7)); };
   const locks = S.union(.0055 * u, ...front, ...side, ...wild, ...nape).displace(fine, .004 * u);
-  const hairS = cap.add(bun.mirrorX(), .012 * u).add(S.union(.006 * u, ...spr), .02 * u);
+  const hairS = cap.add(bun.mirrorX(), .012 * u);
   // uv.x 绕着揪揪（或头顶）分丝，uv.y 从根到梢；光泽带由材质按朝向画，不靠 uv
-  const uvCap = (x, y, z) => [az(x, y, z)[0] * 2, clamp((.5 - (y - cy) / u) * 1.2, 0, 1)], uvLock = (x, y, z) => [Math.atan2(x, z - cz + .05 * u) * 2, clamp((.5 - (y - cy) / u) * 1.6, 0, 1)];
+  const uvCap = (x, y, z) => [v3.dist([Math.abs(x), y, z], bunC) < BR * 1.12 * u ? ((v) => Math.atan2(v[2], v[0]) * .25 + v3.dot(v, bunN) / (BR * u))(v3.sub([Math.abs(x), y, z], bunC)) : az(x, y, z)[0] * 2, clamp((.5 - (y - cy) / u) * 1.2, 0, 1)], uvLock = (x, y, z) => [Math.atan2(x, z - cz + .05 * u) * 2, clamp((.5 - (y - cy) / u) * 1.6, 0, 1)];
   return { cap: hairS, locks, bunB: v3.add(bunC, bunN, -BR * .8 * u), bunN, BR, uvCap, uvLock };
 }
 const hq = (h) => (q) => h(...q);

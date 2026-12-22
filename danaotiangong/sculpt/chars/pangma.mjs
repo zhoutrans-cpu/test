@@ -4,7 +4,8 @@ import * as S from '../lib/sdf.mjs';
 import { B } from '../lib/mesh.mjs';
 import { joints, eyes, neckSkin, beastFace, lock, clump, braid, bow, tailSkin } from './_quad.mjs';
 const { v3, sstep, clamp } = S;
-export default ({ fast } = {}) => {
+/** 全套零件。卧、坐两身（pangma_zi.mjs）从这里取同一颗头、同一副躯干，只把腿重新塑过 */
+export function forge({ fast } = {}) {
   const H = 1.24, u = 0.445, C = [0, 0.985, 0.5]; // u 头的造型尺度，C 头心
   const pit = 8 * Math.PI / 180, cp = Math.cos(pit), sp = Math.sin(pit), h = (x, y, z) => [x * u, C[1] + (y * cp - z * sp) * u, C[2] + (z * cp + y * sp) * u], r3 = (a, b, c) => [a * u, b * u, c * u];
   const inv = (x, y, z) => { const Y = (y - C[1]) / u, Z = (z - C[2]) / u; return [x / u, Y * cp + Z * sp, Z * cp - Y * sp]; };
@@ -62,11 +63,11 @@ export default ({ fast } = {}) => {
   const m2 = (x, y, z, n) => { if (mouthIn(x, y, z)) return 1; const b = bare(x, y, z); return b > 0.3 ? 0.6 * b : 0.6 * earIn(x, y, z, n); };
   // —— 蒙皮
   const co = h(0.235, -0.36, 0.47), face = beastFace({ gap: (ax, z) => { const Z = (z - C[2]) / u; return h(0, gapY(ax / u), clamp(Z + 0.05, 0, 0.8))[1]; }, corner: co, front: h(0, -0.2, 0.82)[2], size: 0.3 * u, brow: [J.browL, r3(0.2, 0.14, 0.2)] });
-  const over = neckSkin([[[0, 0.71, 0.24], [0, 0.55, 0.8], 0.09], [[0, 0.82, 0.34], [0, 0.55, 0.8], 0.06], [h(0, 0, -0.16), [0, 0.35, 0.94], 0.06]], { face, skip: (x, y, z) => y < 0.5 || (z < 0.1), ear: (ax, y, z) => { const [X, Y, Z] = inv(ax, y, z); return sstep(0.36, 0.46, Y + (X - 0.25) * 0.4) * sstep(0.17, 0.23, X) * (Z < 0.15 ? 1 : 0); } });
+  const neckOver = (planes) => neckSkin(planes, { face, skip: (x, y, z) => y < 0.5 || (z < 0.1), ear: (ax, y, z) => { const [X, Y, Z] = inv(ax, y, z); return sstep(0.36, 0.46, Y + (X - 0.25) * 0.4) * sstep(0.17, 0.23, X) * (Z < 0.15 ? 1 : 0); } }), over = neckOver([[[0, 0.71, 0.24], [0, 0.55, 0.8], 0.09], [[0, 0.82, 0.34], [0, 0.55, 0.8], 0.06], [h(0, 0, -0.16), [0, 0.35, 0.94], 0.06]]);
   const heat = { bones: ['hips', 'spine', 'chest', 'neck', 'clavL', 'clavR', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'thumbL1', 'thumbR1', ...B.legs], k: 1.4, over };
   const tp = S.spline([1, 2, 3, 4, 5, 6, 7, 8].map((i) => J['tail' + i]), 40), tw = (t) => tp[Math.round(clamp(t) * (tp.length - 1))], bAt = tw(0.8);
   const faceBox = (x, y, z) => { const [X, Y, Z] = inv(x, y, z); return Z > 0.05 && Y > -0.5 && Y < 0.35 ? 1 : 0; };
-  return { H, joints: J, meta: { ...ey.meta, headH: 0.36 }, parts: {
+  const def = { H, joints: J, meta: { ...ey.meta, headH: 0.36 }, parts: {
     body: { sdf: all, voxel: 0.0034, tris: 13000, dense: { at: faceBox, tris: 11000 }, m1, m2, skin: heat },
     hooves: { sdf: hooves, voxel: 0.003, tris: 1600, skin: (x, y, z) => ({ [z > 0 ? (x > 0 ? 'thumbL1' : 'thumbR1') : x > 0 ? 'toeL' : 'toeR']: 1 }) },
     mane: { sdf: mane, voxel: 0.0024, tris: 8500, skin: { from: 'body' }, uv: (x, y, z) => [x, y] },
@@ -75,4 +76,6 @@ export default ({ fast } = {}) => {
     bow: { sdf: bow(0.105).rot(10, 180, 0).at(bAt[0], bAt[1] + 0.005, bAt[2] - 0.035), voxel: 0.002, tris: 1800, skin: 'tail6' },
     ...ey.parts,
   } };
-};
+  return { def, H, J, u, h, inv, trunk: body, head, cuff, hoof, m1, m2, neckOver, faceBox };
+}
+export default (o) => forge(o).def;

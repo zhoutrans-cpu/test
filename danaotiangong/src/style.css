@@ -126,7 +126,7 @@ noscript { position: absolute; inset: auto 0 12px; text-align: center; font-size
   #sub { padding: 0 22px; } #sub i { display: block; margin: 0 0 3px; }
   #bar { height: calc(96px + var(--sb)); flex-wrap: wrap; align-content: center; gap: 0 4px; padding-left: calc(14px + var(--sl)); padding-right: calc(14px + var(--sr)); } #track { order: 0; flex: 1 0 calc(100% - 12px); margin: 0 6px; } #clock { margin-right: auto; } #bar button { width: 46px; height: 46px; padding: 11px; }
   #card { top: 42%; --s: clamp(40px, 13vw, 96px); }
-  #drawer { width: min(480px, 100%); }
+  #drawer { width: min(480px, 100%); background: #0d0b12; }
   #end::before { background: linear-gradient(180deg, rgba(8, 7, 12, .6), rgba(8, 7, 12, .3) 52%, transparent 70%); } #roll { --pad: 22vh; left: 20px; right: 20px; width: auto; max-width: 440px; margin: 0 auto; bottom: 42%; } #roll .in { padding-bottom: 22vh; } #roll .fin { margin-bottom: 22vh; } #again { left: 50%; }
 }
 /* 横着的手机 */

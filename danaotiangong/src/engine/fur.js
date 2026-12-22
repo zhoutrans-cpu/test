@@ -17,10 +17,11 @@ function strandTex() {
  * o: { layers 随画质档 7–16, length .02 毛长(米), density 380 每米毛丝数, color, tip 梢色, colorGLSL:'改 c(vec3)；可用 p uv bk id(毛丝随机数) h(0根1梢)',
  *      mask:'bk.z' 哪里长毛 0..1（GLSL，可用 p n uv bk；也控制毛长）, comb:'vec3(0.,-1.,-.3)' 毛流方向（GLSL，静止姿态空间，可用 p n）, lean .7 倒伏程度,
  *      decl 顶点片元共用的声明, frag 只给片元的声明, stateGLSL 最后改 s 的语句（s bk p wp vFn h 可用）,
+ *      strandGLSL 刚取完毛丝图案 t(vec4 高度/编号/成簇) 之后的语句，可用 q(图案坐标) w(三向权重) vFl(此处毛长 0..1)：例如毛短的地方换更细的丝,
  *      wind 1, clump .5 成簇, rim 1.6 逆光绒边, dark .3 根部明暗, roughness .8, rest:true 几何是 Cloth/Strand 时（花纹跟着静止坐标走） }
  */
 export function fur(geo, o = {}) {
-  const { layers = Q.fur, length = 0.02, density = 380, color = 0xb06a2c, tip = 0xf0c078, colorGLSL = '', mask = 'bk.z', comb = 'vec3(0.,-1.,-.3)', lean = 0.7, wind = 1, clump = 0.5, rim = 1.6, dark = 0.3, roughness = 0.8, sss = 0x3a1c08, spec = 1, decl = '', frag = '', stateGLSL = '', uniforms = {}, order = 1, rest = false } = o;
+  const { layers = Q.fur, length = 0.02, density = 380, color = 0xb06a2c, tip = 0xf0c078, colorGLSL = '', mask = 'bk.z', comb = 'vec3(0.,-1.,-.3)', lean = 0.7, wind = 1, clump = 0.5, rim = 1.6, dark = 0.3, roughness = 0.8, sss = 0x3a1c08, spec = 1, decl = '', frag = '', stateGLSL = '', strandGLSL = '', uniforms = {}, order = 1, rest = false } = o;
   const g = new THREE.InstancedBufferGeometry(); g.setIndex(geo.index); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   g.instanceCount = layers; g.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: layers }, (_, i) => i / (layers - 1))), 1)); g.boundingSphere = geo.boundingSphere;
   const skinned = !!geo.attributes.skinIndex, u = { uFurT: { value: strandTex() }, uFur: { value: new THREE.Vector4(length, density / 40, lean, wind) }, uTip: { value: new THREE.Color(tip) }, uFk: { value: new THREE.Vector4(clump, dark, rim, spec) }, ...uniforms };
@@ -40,7 +41,7 @@ ${decl}`,
       vFt=toWorldN(tv);`,
     decl: `uniform sampler2D uFurT; uniform vec4 uFur; uniform vec3 uTip; uniform vec4 uFk; varying vec3 vFn; varying vec3 vFt; varying float vFl;\n${decl}\n${frag}`,
     surf: `float h=id; vec3 w=abs(normalize(vFn+1e-5)); w=pow(w,vec3(6.)); w/=w.x+w.y+w.z; vec3 q=p*uFur.y;
-      vec4 t=texture2D(uFurT,q.zy)*w.x+texture2D(uFurT,q.xz+.37)*w.y+texture2D(uFurT,q.xy+.71)*w.z;
+      vec4 t=texture2D(uFurT,q.zy)*w.x+texture2D(uFurT,q.xz+.37)*w.y+texture2D(uFurT,q.xy+.71)*w.z;${strandGLSL ? '\n      ' + strandGLSL : ''}
       float big=texture2D(uFurT,(abs(vFn.y)>.7?p.xz:vec2(p.x+p.z,p.y))*uFur.y*.21).b; float H=t.r*mix(1.,.45+1.1*big,uFk.x); float fw=.05+fwidth(H)*.6;
       s.a=(h<.001?1.:smoothstep(h*.9-fw,h*.9+fw,H))*smoothstep(.02,.12,vFl); if(s.a<.07) discard;
       vec3 c=mix(s.col,uTip,smoothstep(.35,1.,h)*.65); c*=.78+.44*t.g; { float id=t.g; ${colorGLSL} }

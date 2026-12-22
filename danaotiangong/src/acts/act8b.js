@@ -54,13 +54,13 @@ export default {
   '8-5': (t, u, c) => {
     const s = c.set('yinzhi'), A = s.anchors, { A: L0, B: L1, OUT, HEAR, HOP, LAND, THERE, FLASH, AWAY, SMILE, HANG, HUNG, YES } = T5(c);
     const F1 = front(0.04, 1.40, 1.32, 7.4), C = mixCam(front(0.26, 1.13, 1.86, 7.4), F1, at(t, HOP, THERE + 0.15, 'io')); cv(c, C); c.clip(0.2, 3000); c.hand(0.003);
-    const push = at(t, HOP, THERE + 0.15, 'io'); s.set({ sunAt: scr(C, 0.845, lerp(0.50, 0.16, push), 130), sunR: lerp(0.80, 0.52, push), breath: 0.4 }, c); const LAMP = V(8, 4.6, 2.6);
+    const push = at(t, HOP, THERE + 0.15, 'io'); s.set({ sunAt: scr(C, lerp(0.885, 0.845, push), lerp(0.70, 0.20, push), 130), sunR: lerp(0.80, 0.52, push), breath: 0.4 }, c); const LAMP = V(8, 4.6, 2.6);
     const h = c.actor('baima').at(0.02, 0, -0.98).face(-84).pose('follow').alive(0.8), m = c.actor('tangseng'), w = bareHands(wk(c));
 
     // —— 悟空
-    const hop = at(t, HOP, LAND), go = at(t, LAND - 0.05, THERE, 'io'), S0 = A.stone.clone().add(V(-0.02, 0.10, 0)), G0 = V(1.22, 0, 0.12), G1 = V(0.70, 0, -0.10), on = 1 - at(t, LAND - 0.02, LAND + 0.24), P = S0.clone().lerp(G0, hop).lerp(G1, go); P.y = lerp(S0.y, 0, at(t, HOP + 0.16, LAND, 'in')) + 0.12 * win(t, HOP + 0.02, LAND, 0.14, 0.2);
-    const notice = at(t, HEAR + 0.30, HEAR + 0.62), land = hit(t, LAND, 6) * at(t, LAND, LAND + 0.04), away = at(t, AWAY, AWAY + 0.22) * (1 - at(t, HUNG - 0.12, HUNG + 0.06)), yes = at(t, YES, YES + 0.18, 'out'), peek = at(t, HUNG - 0.12, HUNG + 0.06);
-    w.at(P).face(lerp(lerp(46, 14, notice), lerp(-46, -22, at(t, THERE - 0.1, THERE + 0.15)), at(t, HOP, LAND + 0.1))).pose('stand').pose('squat', on).floor(on > 0.5 ? P.y : 0); w.gait('swagger', 0.62 * go, { arms: 0, stride: 1.2 }, win(t, LAND - 0.05, THERE + 0.05, 0.12));
+    const jig = 0.10 * abs(sin(clamp((t - YES) / 0.72) * 2 * Math.PI)) * (t < YES + 0.36 ? 1 : 0.45), hop = at(t, HOP, LAND), go = at(t, LAND - 0.05, THERE, 'io'), S0 = A.stone.clone().add(V(-0.02, 0.10, 0)), G0 = V(1.22, 0, 0.12), G1 = V(0.70, 0, -0.10), on = 1 - at(t, LAND - 0.02, LAND + 0.24), P = S0.clone().lerp(G0, hop).lerp(G1, go); P.y = lerp(S0.y, 0, at(t, HOP + 0.16, LAND, 'in')) + 0.12 * win(t, HOP + 0.02, LAND, 0.14, 0.2) + jig;
+    const notice = at(t, HEAR + 0.30, HEAR + 0.62), land = hit(t, LAND, 6) * at(t, LAND, LAND + 0.04), away = at(t, AWAY, AWAY + 0.22) * (1 - at(t, HUNG - 0.12, HUNG + 0.06)), yes = at(t, YES, YES + 0.26, 'out'), peek = at(t, HUNG - 0.12, HUNG + 0.06);
+    w.at(P).face(lerp(lerp(46, 14, notice), lerp(-46, -22, at(t, THERE - 0.1, THERE + 0.15)), at(t, HOP, LAND + 0.1))).pose('stand').pose('squat', on).floor(on > 0.5 ? P.y : 0); w.gait('swagger', 0.57 * go, { arms: 0, stride: 1.2 }, win(t, LAND - 0.05, THERE + 0.05, 0.12));
     // 手：挠耳朵 → 搭膝 → 揣起来 → （听见了）又放下 → 背到身后
     const scr1 = win(t, 0.05, 1.10, 0.22, 0.28), tuck = win(t, 1.45, 2.55, 0.28, 0.25), back = at(t, LAND - 0.08, LAND + 0.25) * (1 - at(t, THERE - 0.12, THERE + 0.12));
     w.arm('LR', { p: [0.10, -0.30, 0.66], pole: [1, -0.3, 0], fingers: [-0.35, -0.75, 0.55], palm: [-0.3, -0.7, -0.5], hand: 'relax' }, on).arm('L', { space: 'mid', p: [-0.12, 0.02, 0.36], pole: [1, -0.5, 0.2], fingers: [-1, 0.05, 0.05], palm: [0, 0, -1], hand: 'fist' }, tuck).arm('R', { space: 'mid', p: [-0.12, -0.12, 0.42], pole: [1, -0.5, 0.2], fingers: [-1, 0.05, 0.05], palm: [0, 0, -1], hand: 'fist' }, tuck);
@@ -74,20 +74,20 @@ export default {
     const lean = win(t, THERE - 0.15, L1.end + 0.05, 0.25, 0.25), bob = away * abs(sin((t - AWAY) * 6.2));
     w.lean([10 * lean - 5 * away, 0, 4 * lean - 4 * away]).spine([4 + 9 * land - 5 * away - 6 * yes, 0, 0]).hips([0.02 * lean, -0.10 * land - 0.02 * away + 0.012 * bob + 0.02 * yes, 0], on > 0.5 ? 0 : 1); 
     const mE = m.point('eye').clone();
-    const FAR = V(4.2, 2.9, 2.6); w.gaze(LAMP, on * (1 - notice), { chest: 0.05 }).gaze(V(P.x - 1.6, 1.35, 1.9), 0.0); w.gaze(V(-0.44, 1.62, 0.12), notice * (1 - away), { chest: 0.1, head: 0.66 }).gaze(FAR, away, { head: 0.62, chest: 0.05 });
+    const FAR = V(4.2, 2.9, 2.6); w.gaze(LAMP, on * (1 - notice), { chest: 0.05 }).gaze(V(P.x - 1.6, 1.35, 1.9), 0.0); w.gaze(V(-0.44, 1.62, 0.12), notice * (1 - away), { chest: 0.1, head: 0.52 }).gaze(FAR, away, { head: 0.62, chest: 0.05 });
     w.mood('平静').mood('愣', win(t, HEAR, HEAR + 0.6, 0.15, 0.2) * 0.5).mood('坏笑', at(t, HOP + 0.2, THERE)).mood('得意', at(t, THERE, FLASH)).mood('盼', win(t, L1.at + 0.95, AWAY + 0.05, 0.12, 0.12) * 0.8).mood('平静', away).expr({ pucker: 0.95, open: 0.10, brow: 0.75, smile: 0 }, away).mood('大笑', yes).expr({ open: 0.34 }, yes); if (yes > 0) w.crescent(0.55 * yes);
     w.expr({ blink: max(blink(t, 1.32), blink(t, HEAR + 0.28), blink(t, AWAY + 0.01), blink(t, AWAY + 0.46, 0.13), blink(t, HUNG - 0.14, 0.10)) }).head({ roll: -7 * scr1 + 6 * lean - 5 * away, pitch: -5 * on * (1 - notice) + 3 * tuck });
     w.ears({ L: 14 - 40 * at(t, HEAR, HEAR + 0.12) + 24 * at(t, HOP, LAND) - 22 * yes, R: 14 - 40 * at(t, HEAR + 0.06, HEAR + 0.2) + 24 * at(t, HOP, LAND) - 22 * yes });
     // 尾巴：蹲着时无精打采拖在石头后面 → 走过来一甩一甩 → 嘴上无所谓，它摇得飞快 → 答应了，唰地竖直
     const wagK = at(t, AWAY - 0.10, AWAY + 0.12) * (1 - at(t, YES - 0.10, YES)), wag = sin((t - AWAY) * 17) * wagK; w.tail({ lift: lerp(lerp(lerp(-20, 30, at(t, HEAR, HEAR + 0.4)), 42, go), 86, yes), curl: lerp(lerp(70, 62, go), 6, yes), side: 14 * go + 50 * wag + 16 * sin(t * 5) * go * (1 - wagK) * (1 - yes) + 5 * sin(t * 30) * win(t, YES + 0.12, YES + 0.6, 0.1), stiff: 1 + wagK + yes });
-    if (yes > 0) { const b = w.point('hips').clone(); w.tailTo([b.clone().add(V(0.20, 0.0, -0.14)), b.clone().add(V(0.30, 0.22, -0.18)), b.clone().add(V(0.33, 0.62, -0.16)), b.clone().add(V(0.33 + 0.012 * sin(t * 34) * (1 - at(t, YES + 0.3, YES + 0.8)), 1.15, -0.14))], yes); }
+    if (yes > 0) { const b = w.point('hips').clone(); w.tailTo([b.clone().add(V(0.17, 0.04, -0.14)), b.clone().add(V(0.27, 0.34, -0.17)), b.clone().add(V(0.31, 0.72, -0.15)), b.clone().add(V(0.32 + 0.012 * sin(t * 34) * (1 - at(t, YES + 0.3, YES + 0.8)), 1.15, -0.14))], yes); }
     // 眼睛：平时有神；说“会走的”那一下，亮成一盏灯
     const eye = 0.12 + 0.88 * at(t, FLASH - 0.05, FLASH + 0.08) * (1 - 0.72 * at(t, L1.at + 0.92, AWAY)); w.u('uEye', eye).u('uCore', 1);
 
     // —— 和尚：举灯凑近 → 灭了 → 往西看一眼 → 有人过来 → 被照得一眯眼 → 看见尾巴，笑了 → 转身把灯笼插上马背
     const peer = at(t, -0.6, 0.0) * (1 - at(t, L1.at - 0.9, L1.at - 0.3)), west = win(t, L0.at + 0.30, L0.at + 1.45, 0.3, 0.35), turn = at(t, LAND, THERE), hk = at(t, HANG - 0.05, HUNG, 'io'), ret = at(t, HUNG + 0.08, HUNG + 0.5), dz = win(t, FLASH, FLASH + 0.75, 0.10, 0.35);
     m.at(lerp(-0.62, -0.46, hk), 0, lerp(0.02, -0.05, hk)).face(lerp(lerp(-14, 34, turn), 66, hk * (1 - 0.35 * ret))).pose('sengStand').pose('sengPeer', peer).floor(0);
-    m.lean([-5 * dz, 0, 0]).gaze(m.lampAt().clone(), peer * (1 - west) * (1 - turn), { chest: 0.05 }).gaze(V(-7, 1.7, 2.4), west, { chest: 0.1 });
+    m.lean([-5 * dz, 0, 0]).gaze(m.lampAt().add(V(0.04, 0.14, 0.22)), peer * (1 - west) * (1 - turn), { chest: 0.05 }).gaze(V(-7, 1.7, 2.4), west, { chest: 0.1 });
     const wE = w.point('eye').clone(), wT = w.strand('tail')?.at?.(0.7) || w.point('hips'), seeTail = win(t, SMILE - 0.10, HANG + 0.12, 0.16, 0.2);
     m.gaze(m.lampAt().add(V(0.10, 0.22, 0.35)), at(t, L0.at + 1.4, L0.at + 1.75) * (1 - turn), { chest: 0.04 }).gaze(wE, at(t, LAND - 0.12, LAND + 0.25) * (1 - hk * (1 - ret)), { chest: 0.08 }).gaze(V(1.05, 0.85, -0.1), seeTail, { head: 0.6, chest: 0.05 });
     m.mood('好奇', 0.7).mood('呆', at(t, OUT, OUT + 0.1)).mood('问', west * 0.8).mood('歉意', at(t, L0.at + 1.4, L0.at + 1.8)).mood('愣', at(t, LAND, THERE) * 0.7).mood('吃惊', dz * 0.45).mood('好奇', at(t, FLASH + 0.55, AWAY) * 0.8).mood('温和', at(t, SMILE - 0.05, SMILE + 0.1)).mood('笑', at(t, SMILE + 0.05, SMILE + 0.42)); m.expr({ squint: 0.6 * dz, blink: max(blink(t, OUT + 0.10), blink(t, L0.at + 0.36), blink(t, FLASH + 0.04, 0.14), blink(t, SMILE - 0.06)) });
@@ -118,7 +118,7 @@ export default {
     const w3 = (a, b, d) => V().addScaledVector(r, a).addScaledVector(v, b).addScaledVector(f, d), fh = V(f.x, 0, f.z).normalize(), loc = (q) => [-q.dot(r), q.y, q.dot(fh)], locR = (q) => [q.dot(r), q.y, q.dot(fh)]; // 指向与掌向按身体坐标给：左臂 x 朝左为正，右臂朝右为正
     const pr = at(t, TOUCH, TOUCH + 0.55), op = at(t, 2.78, 3.35), up = at(t, 3.12, 3.86, 'io'), wx = t - WAVE, wv = sin(wx * 5.4) * at(t, WAVE - 0.05, WAVE + 0.3) * exp(-max(0, wx) * 0.55), rch = win(t, Q0.at + 0.12, Q0.end + 0.25, 0.3, 0.3), sad = at(t, Q0.end + 0.1, Q0.end + 0.6) * (1 - op);
     // 小手：捏空 → 伸长 → 蔫 → 被按下 → 摊开 → 举高、摇
-    const hx = H0.clone().addScaledVector(v, 0.030 * up).addScaledVector(f, 0.006 * up).addScaledVector(r, -0.010 * up + 0.022 * wv), D0 = V().addScaledVector(v, 0.012 * rch - 0.012 * sad - 0.022 * pr * (1 - up)).addScaledVector(f, 0.014 * rch).addScaledVector(r, 0.0012 * wob(t * 2.1, 3)), e0 = Math.asin(f.y), q0 = { pole: [0.5, -1, 0], fingers: [sin(0.5), cos(0.5) * cos(e0), -cos(0.5) * sin(e0) + 0.12], palm: [-cos(0.5), sin(0.5) * cos(e0), -sin(0.5) * sin(e0)] };
+    const hx = H0.clone().addScaledVector(v, 0.013 * up - 0.016 * at(t, 4.7, 5.7)).addScaledVector(f, 0.030 * up).addScaledVector(r, -0.010 * up + 0.022 * wv), D0 = V().addScaledVector(v, 0.012 * rch - 0.012 * sad - 0.022 * pr * (1 - up)).addScaledVector(f, 0.014 * rch).addScaledVector(r, 0.0012 * wob(t * 2.1, 3)), e0 = Math.asin(f.y), q0 = { pole: [0.5, -1, 0], fingers: [sin(0.5), cos(0.5) * cos(e0), -cos(0.5) * sin(e0) + 0.12], palm: [-cos(0.5), sin(0.5) * cos(e0), -sin(0.5) * sin(e0)] };
     x.arm('R', { p: H0.clone().add(D0).lerp(hx, op), space: 'world', pole: mixA(q0.pole, locR(w3(0.35, -1, 0.5)), op), fingers: mixA(q0.fingers, locR(w3(-0.42 * wv, 1, 0.5 * (1 - up))), max(op, 0.35 * pr)), palm: mixA(q0.palm, locR(w3(0, 0, 1)), op) }, 1); if (op > 0) x.hand('R', 'palm', op);
     // 老手：另请一位只出一条胳膊的老猴，身子坐在画外；长须长眉收掉，免得戳进画面
     x.u('uFur', [0.0065, 62, 0.6, 0.8]).u('uTip', 0xd8a468); c.rim({ int: 0.22 });
@@ -128,7 +128,7 @@ export default {
     lz.arm('L', arm, 1); for (let i = 0; i < 2; i++) lz.at(lz.w.p.clone().add(T).sub(lz.point('handL')));
     // 银枝上走着的那颗：米白里带一点点橘，一步一颠
     const sp = (a, b) => scr(cm, a, b, 58), br = c.fx('huaguo_yinzhi', { key: '路', pts: [[-1.25, 0.20], [-0.82, 0.44], [-0.42, 0.50], [-0.02, 0.74], [0.22, 1.2]].map((q) => sp(...q).toArray()), k: 0.8, r: 0.10 }), go = lerp(0.24, 0.40, clamp(t / c.dur)), rack = at(t, 4.40, 5.25, 'io'); c.fx('a8b_deng', { id: '8-6', list: sow(cm, 110, 150, 11, (a, b) => (a * a + (b - 0.05) ** 2 < 0.05 ? 0 : 0.35 + 0.65 * smooth(b + 0.6))), k: 1 }); c.fx('huaguo_dian', { key: '他', p: br.at(go).clone().addScaledVector(v, 0.42 + 0.26 * abs(sin(t * 5.2))).toArray(), r: 0.30, k: 1.9, col: [1, 0.62, 0.36] });
-    c.shadow([A.seat.x, A.seat.y + 0.6, A.seat.z], 0.9); c.focus(lerp(0.30, 60, rack), 0.10); c.key({ dir: [0.5, 0.5, 0.25], int: 1.25 }); c.light(0, V(...cm.p).addScaledVector(r, 0.12).addScaledVector(v, 0.16), 0xffd8b8, 0.075, 0);
+    c.shadow([A.seat.x, A.seat.y + 0.6, A.seat.z], 0.9); c.focus(lerp(0.30, 60, rack), lerp(0.24, 0.10, at(t, 4.40, 4.9))); c.key({ dir: [0.5, 0.5, 0.25], int: 1.25 }); c.light(0, V(...cm.p).addScaledVector(r, 0.12).addScaledVector(v, 0.16), 0xffd8b8, 0.075, 0);
   },
 
   // 8-7　挥完
@@ -142,9 +142,9 @@ export default {
     const s = c.set('yinzhi'), A = s.anchors, STOP = 2.4, F = STOP + 1.0, END = F + 0.56, LE = 4.46, T = min(6, t + 6 - STOP), d0 = 34, W = A.onRoad(d0, 0), ang = A.yawAt(d0) / D, Y = ang + 180 + 24, yaw = Y * D, H = huiA([W.x, W.y, W.z], yaw); cv(c, H); c.clip(0.2, 3000);
     const loc = (x, y, z) => V(x * cos(yaw) + z * sin(yaw), y, -x * sin(yaw) + z * cos(yaw)), HM = scr(H, 0.70, -0.30, 150); s.set({ sunAt: HM, sun: 0, stone: false, breath: 0.3 }, c); // 家在镜头后头，他看着它挥；画面里只有它照过来的那点橘红
     // —— 走到这儿站住，转回来；最后又转回去，颠着跟上
-    const back = at(t, 0.02, 0.56), off = at(t, 4.72, 5.16), come = 0.62 * (1 - at(t, -0.95, 0.16, 'out')), run = max(0, t - 4.98), dist = 2.7 * (run < 0.4 ? run * run / 0.8 : run - 0.2), P = A.onRoad(d0 - come + dist, 0), w = bareHands(wk(c)); w.at(P);
+    const back = at(t, 0.02, 0.56), off = at(t, 4.72, 5.16), come = 0.62 * (1 - at(t, -0.95, 0.16, 'out')), run = max(0, t - 4.98), dist = 2.7 * (run < 0.4 ? run * run / 0.8 : run - 0.2), P = A.onRoad(d0 - come + dist, 0.95 * at(t, 5.0, 6.1)), w = bareHands(wk(c)); w.at(P);
     w.pose('stand'); idle(w, T, 0.5); w.floor(P.y).face(Y).turn(156 * (1 - back) + 156 * off); if (t < 0.4) w.gait('walk', -come, { arms: 0.8 }, 1 - at(t, 0.0, 0.3)); if (run > 0) w.gait('run', dist, { stride: 2.0, lean: 11, crouch: -0.07, head: -8, fly: 0.05 }, at(t, 4.98, 5.3));
-    const stay = 1 - at(t, 4.72, 5.1), t0 = 6 - 2.857, x = clamp((T - t0) / 2.857), y = x < 0.94 ? x * 1.0309 : 1 - 0.0309 * (1 - (x - 0.94) / 0.06) ** 2, raise = at(t, 0.22, 0.80, 'io'), wav = at(T, t0, t0 + 0.6) * at(t, 0.60, 1.05), fin = at(t, F, END, 'io'), drop = at(t, END + 0.22, END + 0.74, 'io');
+    const stay = 1 - at(t, 4.72, 5.1), t0 = 6 - 2.857, x = clamp((T - t0) / 2.857), y = x < 0.94 ? x * 1.0309 : 1 - 0.0309 * (1 - (x - 0.94) / 0.06) ** 2, raise = at(t, 0.22, 0.80, 'io'), wav = at(T, t0, t0 + 0.6) * at(t, 0.60, 1.05), fin = at(t, F, END, 'io'), drop = at(t, END + 0.20, END + 0.94, 'io');
     const a = t < F ? sin(Math.asin(WAVE_STOP) - 7 * Math.PI * (1 - y)) * wav + (1 - wav) * -0.2 : lerp(WAVE_STOP, 1.15, fin) + 0.10 * sin(max(0, t - END) * 13) * exp(-max(0, t - END) * 7), pant = sin(T * 9.5) * 0.3 * at(t, 0.5, 1.0), aw = a * (t < F ? wav : 1) * (1 - drop) * stay;
     w.hips([-0.035 * aw, 0.012 * pant, 0], stay).spine([1.2 * pant - 3 * fin * (1 - drop), 0, 4 * aw], stay).lean([5 * at(T, 2.3, 3.0) * (1 - at(T, LE, 6)) * at(t, 0.4, 0.9), 0, 0], stay);
     wave(w, { cup: 0, up: raise * (1 - drop), a }); w.arm('L', CUP, at(T, LE - 0.10, LE + 0.42) * (1 - at(t, END + 0.10, END + 0.62)));
@@ -153,7 +153,7 @@ export default {
     const HOME = W.clone().add(loc(6, -1.6, 15)); w.gaze(HOME, at(t, 0.0, 0.34) * (1 - at(t, 4.70, 4.95))).head({ roll: -4 * aw + 7 * glad * stay, pitch: 3 * glad * stay });
     w.tail({ lift: 55, curl: 120, side: 16 * sin(T * 6) * (1 - at(T, 5.7, 6)) + 20 * sin((t - F) * 8) * at(t, END, END + 0.3) });
     // —— 前头那两位：听见他站住了，也站住，回头等着；他跟上来了，才接着走
-    const go = max(0, t - 5.25) * 0.9 * at(t, 5.25, 5.9), dm = d0 + 6.2 + go, dh = d0 + 8.9 + go, M = A.onRoad(dm, 0.75), Hp = A.onRoad(dh, -0.35), m = c.actor('tangseng'), h = c.actor('baima').at(Hp).face(A.yawAt(dh) / D + 30).pose('follow').alive(0.6); m.at(M).face(A.yawAt(dm) / D).turn(-128 * at(t, 0.1, 0.9) * (1 - at(t, 4.95, 5.45))).pose('stand').floor(M.y); if (go > 0) { m.stroll(go, { lead: false, k: at(t, 5.25, 5.6) }); h.walk?.(go); }
+    const go = max(0, t - 5.25) * 0.9 * at(t, 5.25, 5.9), dm = d0 + 6.2 + go, dh = d0 + 8.9 + go, M = A.onRoad(dm, 0.75), Hp = A.onRoad(dh, -0.35), m = c.actor('tangseng'), h = c.actor('baima').at(Hp).face(A.yawAt(dh) / D + 30).pose('follow').alive(0.6); m.at(M).face(A.yawAt(dm) / D).turn(-128 * at(t, 0.1, 0.9) * (1 - at(t, 4.95, 5.45))).pose('stand').floor(M.y); if (go > 0) { m.stroll(go, { lead: false, k: at(t, 5.25, 5.6) }); h.walk?.(go, {}, at(t, 5.25, 5.9)); }
     m.gaze(W.clone().add(V(0, 1.2, 0)), at(t, 0.2, 0.7) * (1 - at(t, 4.95, 5.3))).mood('温和').mood('笑', at(t, END, END + 0.5)); hang(m, h, 1); m.arm('R', { p: [0.12, -0.84, 0.16], pole: [0.8, 0, -0.9], hand: 'relax' }); h.rein(m.point('handL'), 0.25).tint(0x26385c, 0.35);
     // —— 光照 6-1 的摆法：主光从侧后，脸由正面一片冷光托着；家的那点橘红落在他右脸上
     c.key({ dir: loc(-0.55, 0.6, -0.55), col: 0xe6ecff, int: 1.5 }); c.fill({ dir: loc(-0.35, 0.25, 1), col: 0xdfe2f4, int: 0.8 }); c.rim({ col: 0xc4d6ff, int: 1.5, dir: loc(-0.2, 0.5, -1), p: 2.6 }); c.light(0, W.clone().add(loc(1.5, 1.0, 1.7)), ORANGE_LIT, 2.8, 5);
@@ -170,18 +170,18 @@ export default {
   // 11.0　其中一颗抖了一下，又一下……12.08 噗。12.78 整个画面定住：右下一座小青山，一盏橘红的灯。片尾
   '8-8': (t0, u, c) => {
     const STILL = 12.78, t = min(t0, STILL); if (t0 > STILL) U.uTime.value -= t0 - STILL; // 最后一格是真的停住：连星星都不眨
-    const s0 = c.set('yinzhi'), A = s0.anchors, [Q0, Q1, Q2] = [0, 1, 2].map((i) => c.line(i)), STEP = Q1.end + 0.08, TREAD = STEP + 0.42, OPEN = Q2.end + 0.46, LIFT = OPEN + 0.14, RISE = 8.0, GONE = 10.55, GIG = 11.0;
+    const s0 = c.set('yinzhi'), A = s0.anchors, [Q0, Q1, Q2] = [0, 1, 2].map((i) => c.line(i)), STEP = Q1.end + 0.08, TREAD = STEP + 0.42, OPEN = Q2.end + 0.46, LIFT = OPEN + 0.14, RISE = 7.72, GONE = 10.55, GIG = 11.0;
     // 1-2 的整套站位原样搬过来，放大一点五五倍（和尚比小猴高一倍），转到路上：画面左边是前路
     const SC = 1.55, d0 = 66, O = A.onRoad(d0, 0), yw = A.yawAt(d0), th = atan2(-sin(yw), -cos(yw)) - atan2(DARK.right[0], DARK.right[2]), ct = cos(th), st = sin(th), tr = (x, z, y = 0) => { const a = (x - 1.0) * SC, b = (z - 1.25) * SC; return V(O.x + a * ct + b * st, O.y + y * SC, O.z - a * st + b * ct); }, dir = (v) => V(v[0] * ct + v[2] * st, v[1], -v[0] * st + v[2] * ct), R = dir(DARK.right), Z = dir(DARK.deep), TH = th / D;
     const kp = tr(DARK.cam.p[0], DARK.cam.p[2], DARK.cam.p[1]), kl0 = tr(DARK.cam.l[0], DARK.cam.l[2], DARK.cam.l[1]); kp.sub(kl0).multiplyScalar(1.14).add(kl0); kp.y -= 0.17; kl0.y -= 0.17; const K0 = { p: kp.toArray(), l: kl0.toArray(), fov: DARK.cam.fov }; // 退一点、低一点：和尚的脚要在画面里
     // —— 结尾的机位：在路的上方，顺着路往前看；路自己走进了星星里
-    const E0 = A.onRoad(106, 0), aim = A.onRoad(420, 0).sub(E0).setY(0).normalize(), Ep = E0.clone().add(V(0, 30, 0)).addScaledVector(V(aim.z, 0, -aim.x), 10), K1 = { p: Ep.toArray(), l: Ep.clone().addScaledVector(aim, 100).addScaledVector(V(-aim.z, 0, aim.x), -14).add(V(0, 5, 0)).toArray(), fov: 42 }, k = at(t, RISE, GONE + 0.2, 'io');
+    const E0 = A.onRoad(106, 0), aim = A.onRoad(420, 0).sub(E0).setY(0).normalize(), Ep = E0.clone().add(V(0, 30, 0)).addScaledVector(V(aim.z, 0, -aim.x), 10), K1 = { p: Ep.toArray(), l: Ep.clone().addScaledVector(aim, 100).addScaledVector(V(-aim.z, 0, aim.x), -14).add(V(0, 5, 0)).toArray(), fov: 42 }, k = at(t, RISE, GONE + 0.4, 'io');
     const HOME = scr(K1, 0.07, -0.47, 300), STAR = scr(K1, 0.36, 0.46, 620), lit = at(t, RISE + 0.4, RISE + 2.6);
     s0.set({ gorge: true, glow: lerp(0.16, 1, lit), night: 1 - 0.8 * lit, sunAt: HOME, sunR: 5.4, sun: at(t, RISE + 0.3, RISE + 1.4), lamps: 0.95 * at(t, RISE + 0.3, RISE + 2.4), stars: lerp(0.06, 1.15, at(t, RISE, RISE + 2.6)), stone: false }, c);
     c.fx('a8b_deng', { id: '8-8', k: lit, list: sow(K1, 150, 900, 29, (a, b) => (b < -0.75 ? 0 : (a + 0.18) ** 2 / 0.22 + (b - 0.02) ** 2 / 0.12 < 1 ? 0.10 : 0.8)) });
 
     // —— 往前走：d 是他们沿路走出去的米数。先是真的走，升高以后越走越快，走进天里
-    const walk = max(0, t - 8.35), dd = 1.25 * walk * at(t, 8.35, 8.9) + 330 * at(t, 8.9, GONE, 'in'), near = t < 9.8, y0 = O.y;
+    const walk = max(0, t - 8.35), dd = 1.25 * walk * at(t, 8.35, 8.9) + 330 * at(t, 9.05, GONE, 'in'), near = t < 9.7, y0 = O.y;
     const w = bareHands(wk(c)), m = c.actor('tangseng'), h = c.actor('baima'), rd = A.yawAt(d0 + dd) / D, stand = at(t, 7.9, 8.4), B0 = tr(DARK.big[0], DARK.big[1]), set = at(t, 8.0, 8.7);
     const dB = d0 + (B0.clone().sub(O).dot(V(sin(yw), 0, cos(yw)))), gB = A.onRoad(dB + dd + 0.4 * set, 0.1), B = B0.clone().lerp(gB, set); if (set < 1) B.y = lerp(A.onRoad(dB, 0).y, gB.y, set);
     const adv = 0.30 * at(t, -0.25, 0.22) + 0.30 * at(t, 0.55, 1.0) + 0.40 * at(t, STEP, TREAD), M0 = tr(DARK.small0[0], DARK.small0[1]), M1 = tr(DARK.small[0] + 0.05, DARK.small[1]), stepK = max(win(t, -0.3, 0.27, 0.1), win(t, 0.5, 1.05, 0.1), win(t, STEP - 0.04, TREAD + 0.04, 0.1)), Mx = M0.clone().lerp(M1, adv), dM = d0 + (M1.clone().sub(O).dot(V(sin(yw), 0, cos(yw)))), gM = A.onRoad(dM + dd, -0.35), M = Mx.clone().lerp(gM, set); if (set < 1) M.y = lerp(A.onRoad(dM, 0).y, gM.y, set);
@@ -206,15 +206,15 @@ export default {
       const e = at(t, OPEN + 0.08, OPEN + 0.32) * (1 - at(t, 9.2, 9.8)), fr = w.dir('head').clone(), ey = w.point('eye').clone(); c.light(0, ey.clone().lerp(m.point('chest').clone(), 0.60).addScaledVector(Z, -0.50).add(V(0, -0.10, 0)), ORANGE_LIT, 1.5 * e, 4); void fr; c.light(3, foot.clone().addScaledVector(Z, -0.55).addScaledVector(R, -0.30).add(V(0, 0.30, 0)), ORANGE_LIT, 0.55 * e * (1 - set), 3);
     }
     // —— 眼睛的光：近处是两只弯弯的眼，远了是并排两粒，最后并成一粒，颜色也褪成和别的星一样
-    const show = at(t, RISE + 0.35, RISE + 1.1), merge = at(t, 9.4, GONE), fade = at(t, 9.7, GONE + 0.3), bob = abs(sin(dd < 6 ? dd * 3 : (t - 8) * 6.5)) * (1 - at(t, GONE - 0.4, GONE)), road = A.onRoad(d0 + 1.2 + dd, 0.1).add(V(0, 1.25, 0)), eye = near ? w.point('eye').clone() : road, cp = V(...K1.p).lerp(V(...K0.p), 1 - k), sk = at(t, 9.6, GONE), P = eye.clone().lerp(STAR, sk * sk), D1 = P.distanceTo(cp), gv = giggle(t, GIG), ge = giggle.env(t, GIG);
-    const col = new THREE.Color(ORANGE).lerp(LC[0], fade).lerp(new THREE.Color(ORANGE_LIT), 0.75 * ge), rt = V().crossVectors(V(...K1.l).sub(V(...K1.p)), UP).normalize(); if (show > 0) for (const i of [-1, 1]) c.fx('lidian', { key: 'y' + i, p: P.clone().addScaledVector(rt, i * 0.006 * D1 * (1 - merge) + 0.0042 * D1 * gv).add(V(0, 0.010 * D1 * bob * at(t, 8.6, 9.4) + 0.0022 * D1 * Math.abs(gv), 0)), col, k: show * (merge > 0.98 && i > 0 ? 0 : 1) * lerp(1, 0.9, fade) * (1 + 1.1 * ge), px: lerp(9, 8.4, fade) * (1 + 0.35 * ge), top: k > 0.2 });
+    const show = at(t, RISE + 0.35, RISE + 1.1), merge = at(t, 9.4, GONE), fade = at(t, 10.05, GONE + 0.35), bob = abs(sin(dd < 6 ? dd * 3 : (t - 8) * 6.5)) * (1 - at(t, GONE - 0.4, GONE)), road = A.onRoad(d0 + 1.2 + dd, 0.1).add(V(0, 1.25, 0)), eye = near ? w.point('eye').clone() : road, cp = V(...K1.p).lerp(V(...K0.p), 1 - k), sk = at(t, 9.6, GONE), P = eye.clone().lerp(STAR, sk * sk), D1 = P.distanceTo(cp), gv = giggle(t, GIG), ge = giggle.env(t, GIG);
+    const col = new THREE.Color(ORANGE).lerp(LC[0], fade).lerp(new THREE.Color(ORANGE_LIT), 0.75 * ge), rt = V().crossVectors(V(...K1.l).sub(V(...K1.p)), UP).normalize(); if (show > 0) for (const i of [-1, 1]) c.fx('lidian', { key: 'y' + i, p: P.clone().addScaledVector(rt, i * 0.0095 * D1 * (1 - merge) + 0.0075 * D1 * gv).add(V(0, 0.010 * D1 * bob * at(t, 8.6, 9.4) + 0.005 * D1 * Math.abs(gv), 0)), col, k: show * (merge > 0.98 && i > 0 ? 0 : 1) * lerp(1, 0.9, fade) * (1 + 2.0 * ge), px: lerp(13, 9.5, fade) * (1 + 0.9 * ge), top: k > 0.2 });
 
     c.hemi({ int: lerp(0.03, 0.4, lit) }); c.look({ env: { k: lerp(0.012, 0.05, lit) } }); // 两边的山压到几乎看不见，只剩人的边；镜头一起，山就让开
-    if (near && show < 0.9 && wide > 0) for (const S of ['L', 'R']) c.fx('lidian', { key: 'e' + S, p: w.point('eye' + S).clone().addScaledVector(w.dir('head'), 0.05), col: ORANGE, k: 0.55 * wide1(t, OPEN) * (1 - show), px: 13, top: false });
-    { const hp = HOME.clone().add(V(0, -0.5 * 3.4 * 5.4, 0)); c.fx('lidian', { key: 'home', p: hp, col: ORANGE, k: 0.6 * lit, px: 60, top: false }); }
+    if (near && show < 0.9 && t > OPEN) for (const S of ['L', 'R']) c.fx('lidian', { key: 'e' + S, p: w.point('eye' + S).clone().addScaledVector(w.dir('head'), 0.05), col: ORANGE, k: 0.55 * wide1(t, OPEN) * (1 - show), px: 13, top: false });
+    { const hp = HOME.clone().add(V(0, -0.5 * 3.4 * 5.4, 0)); hp.lerp(V(...K1.p), 0.08); c.fx('lidian', { key: 'home', p: hp, col: ORANGE, k: 0.75 * lit, px: 46, top: false }); }
     // —— 镜头：盯着他们升起来，退到路的正上方，两边的山让开；两点光越走越远，目光一直跟到天上才停
-    { const a = V(...K0.p), b = V(...K1.p), T0 = V(sin(yw), 0, cos(yw)), m = A.onRoad(d0 - 15, 0).add(V(0, 17, 0)), q = 1 - k, p = a.multiplyScalar(q * q).addScaledVector(m, 2 * q * k).addScaledVector(b, k * k); void T0;
-      const f0 = V(...K0.l).sub(V(...K0.p)).normalize(), fd = P.clone().add(V(0, -0.75 * (1 - at(t, 8.7, 9.4)), 0)).sub(p).normalize(), f1 = V(...K1.l).sub(V(...K1.p)).normalize(), f = f0.lerp(fd, at(t, RISE + 0.05, RISE + 0.9, 'io')).normalize().lerp(f1, at(t, 9.1, GONE + 0.2, 'io')).normalize(); c.cam(p, p.clone().add(f), lerp(K0.fov, K1.fov, k)); c.clip(0.15, 3500); c.hand(0.004 * (1 - k)); }
+    { const a = V(...K0.p), b = V(...K1.p), T0 = V(sin(yw), 0, cos(yw)), m = A.onRoad(d0 - 19, 0).add(V(0, 12, 0)).addScaledVector(Z, -7), q = 1 - k, p = a.multiplyScalar(q * q).addScaledVector(m, 2 * q * k).addScaledVector(b, k * k); void T0;
+      const f0 = V(...K0.l).sub(V(...K0.p)).normalize(), fd = P.clone().add(V(0, -0.75 * (1 - at(t, 8.7, 9.4)), 0)).sub(p).normalize(), f1 = V(...K1.l).sub(V(...K1.p)).normalize(), f = f0.lerp(fd, at(t, RISE - 0.05, RISE + 0.9, 'io')).normalize().lerp(f1, at(t, 8.75, GONE + 0.3, 'io')).normalize(); c.cam(p, p.clone().add(f), lerp(K0.fov, K1.fov, k)); c.clip(0.15, 3500); c.hand(0.004 * (1 - k)); }
 
     // —— 光：和 1-2 一样，黑里只有两道背光，把两个人的边描出来
     const dk = 1 - lit; c.rim({ col: 0x9fc0f0, int: 0.28, dir: dir([-0.55, 0.7, -0.7]), p: 2.2 }); c.key({ dir: dir([-0.75, 0.55, -0.6]), int: lerp(0.05, 0.8, lit) }); c.light(1, B0.clone().addScaledVector(Z, 1.15 * SC).add(V(0, 1.45 * SC, 0)), 0x9fc4ff, 10 * dk, 5); c.light(2, M1.clone().addScaledVector(Z, 0.95 * SC).addScaledVector(R, 0.35 * SC).add(V(0, 1.45 * SC, 0)), 0x9fc4ff, 7 * dk, 4.6);

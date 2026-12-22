@@ -2,7 +2,7 @@
 // 造型 look('nan') 桃子头、细辫、蓝布小袄（默认）／look('nv') 两个小揪揪、花布袄。远看自动换成减面档 .far()。
 import * as THREE from 'three';
 import { defineActor } from '../engine/registry.js';
-import { Actor, POSES } from '../engine/actor.js';
+import { Actor, POSES, CH } from '../engine/actor.js';
 import { decodeMesh } from '../lib/meshbin.js';
 import { mat } from '../engine/mat.js';
 import { clamp } from '../lib/util.js';
@@ -17,15 +17,15 @@ Object.assign(POSES, {
   // 扒窗台：踮脚，胸口抵着窗沿。手落在哪由 w.sill() 按世界坐标钉住
   haiChuang: { hips: [0, 0.055, 0.04], lean: [9, 0, 0], spine: [4, 0, 0], head: [-12, 0, 0], armL: { p: [0.06, -0.12, 0.62], pole: [1, -0.7, -0.2], fingers: [-0.25, -0.1, 1], palm: [0, -1, -0.1], hand: 'relax' }, armR: { p: [0.06, -0.12, 0.62], pole: [1, -0.7, -0.2], fingers: [-0.25, -0.1, 1], palm: [0, -1, -0.1], hand: 'relax' }, legL: { p: [0.03, 0.05, -0.05], foot: [34, 8] }, legR: { p: [0.04, 0.06, -0.09], foot: [40, 10] } },
   haiTui: { base: 'haiChuang', lean: [14, 0, 0], armL: { p: [0.34, 0.06, 0.86], pole: [1, -0.6, -0.2], fingers: [0.3, 0.9, 0.35], palm: [0.25, -0.2, 1], hand: 'palm' }, armR: { p: [0.34, 0.06, 0.86], pole: [1, -0.6, -0.2], fingers: [0.3, 0.9, 0.35], palm: [0.25, -0.2, 1], hand: 'palm' } },
-  haiRou: { base: 'haiStand', head: [9, 0, 7], armR: { p: [0.36, -0.12, 0.98], space: 'head', pole: [1, -0.7, 0.1], fingers: [-0.75, 0.55, 0.1], palm: [0, 0.1, -1], hand: 'fist' } },
+  haiRou: { base: 'haiStand', head: [9, 0, 7], armR: { p: [0.5, -0.6, 0.94], space: 'head', pole: [1, -0.7, 0.1], fingers: [-0.75, 0.55, 0.1], palm: [0, 0.1, -1], hand: 'fist' } },
   haiTiao: { hips: [0, 0.02, 0], lean: [-4, 0, 0], spine: [-10, 0, 0], head: [-22, 0, 0], armL: { p: [0.6, 0.76, 0.1], pole: [1, -0.3, 0.2], fingers: [0.35, 1, 0.1], palm: [-0.2, 0.1, 1], hand: 'palm' }, armR: { p: [0.58, 0.8, 0.1], pole: [1, -0.3, 0.2], fingers: [0.35, 1, 0.1], palm: [-0.2, 0.1, 1], hand: 'palm' }, legL: { p: [0.22, 0.2, -0.24], pole: [0.5, 0, 1], foot: [38, 14], air: 1 }, legR: { p: [0.2, 0.3, -0.34], pole: [0.5, 0, 1], foot: [44, 14], air: 1 } },
   haiDun: { hips: [0, -0.26, -0.05], lean: [18, 0, 0], spine: [12, 0, 0], head: [-34, 0, 0], armL: { p: [0.4, -0.62, -0.42], pole: [1, 0.2, -0.4], hand: 'fist' }, armR: { p: [0.4, -0.62, -0.42], pole: [1, 0.2, -0.4], hand: 'fist' }, legL: { p: [0.1, 0, 0.02], pole: [0.4, 0, 1], foot: [0, 16] }, legR: { p: [0.12, 0, 0.02], pole: [0.4, 0, 1], foot: [0, 18] } },
   haiBao: { hips: [0, -0.8, -0.12], lean: [2, 0, 0], spine: [22, 0, 2], head: [-10, 3, -6], armL: { p: [-0.1, -0.36, 0.72], pole: [1, -0.4, 0.1], fingers: [-0.95, -0.1, 0.2], palm: [-0.1, 0, -1], hand: 'relax' }, armR: { p: [-0.14, -0.44, 0.7], pole: [1, -0.4, 0.1], fingers: [-0.95, -0.1, 0.2], palm: [-0.1, 0, -1], hand: 'relax' }, legL: { p: [0.04, 0, 0.5], pole: [0.2, 0.9, 0.7], foot: [0, 8] }, legR: { p: [0.06, 0, 0.46], pole: [0.25, 0.9, 0.7], foot: [0, 12] } },
 });
 const MOODS = {
-  平静: { brow: 0.1, smile: 0.12 }, 困: { lid: 0.56, brow: 0.42, browIn: 0.1, smile: -0.04, pucker: 0.25, open: 0.05 }, 怕: { brow: 0.75, browIn: 0.95, wide: 0.42, smile: -0.4, pucker: 0.4, open: 0.06 },
+  平静: { brow: 0.1, smile: 0.12 }, 困: { lid: 0.56, brow: 0.42, browIn: 0.1, smile: -0.04, pucker: 0.25, open: 0.05 }, 怕: { brow: 0.6, browIn: 1.4, wide: 0.42, smile: -0.75, pucker: 0.35, open: 0.07 },
   好奇: { brow: 0.55, wide: 0.42, open: 0.12, pucker: 0.3, smile: 0.1 }, 惊喜: { brow: 0.95, wide: 1, open: 0.6, pucker: 0.34, smile: 0.2 }, 笑: { smile: 0.8, squint: 0.55, brow: 0.5, open: 0.42 },
-  哭刚停: { brow: 0.7, browIn: 1, lid: 0.2, squint: 0.12, smile: -0.32, pucker: 0.55, open: 0.04, mouthY: 0.18 },
+  哭刚停: { brow: 0.5, browIn: 1.4, lid: 0.2, squint: 0.12, smile: -0.6, pucker: 0.55, open: 0.04, mouthY: 0.18 },
 };
 // 皮肤：脸蛋两团皴红（逐像素画，边缘是毛的，里头有细裂纹）、鼻头与指节的红、剃出来的青头皮、哭过的红与泪痕。眼睑、脸、手共用一份，颜色才接得上
 const skinMat = (m, o = {}) => mat({
@@ -52,15 +52,15 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t *
 const D = Math.PI / 180, TAIL = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => 'tail' + i);
 export function makeHaizi(stage) {
   const d = decodeMesh(bytes), J = d.joints, H = d.meta.H, geos = { ...d.geos }; geos.coatN = geos.coat; geos.pantsN = geos.pants; geos.loCoatN = geos.loCoat; geos.loPantsN = geos.loPants;
-  const skin = skinMat(d.meta), eye = K.eyeMat({ iris: 0x4a2814, r: 0.7, pupil: 0.4, sclera: 0xeee4dc, scleraRim: [1, 0.8, 0.74], spark: 1.15 }), hair = K.hairMat({ color: 0x17120f, tip: 0x33261f, gloss: 0.7, sss: 0x120a06, rim: 0.9, bake: true, streak: 26 }), ink = K.hairMat({ color: 0x2e1d16, tip: 0x3a261c, gloss: 0.12, rim: 0.25, sss: 0, bake: true }), teeth = K.mouthMat(0xf2eadc);
-  const cloth = (color, o = {}) => K.clothMat({ color, silk: 0.05, hemGold: 0, trim: color, lining: color, rim: 0.75, ...o });
+  const skin = skinMat(d.meta), eye = K.eyeMat({ iris: 0x4a2814, r: 0.7, pupil: 0.4, sclera: 0xeee4dc, scleraRim: [1, 0.8, 0.74], spark: 1.15, art: 's.rough=.16;' }), hair = K.hairMat({ color: 0x17120f, tip: 0x2c201a, gloss: 0.42, sss: 0x120a06, rim: 0.9, bake: true, streak: 26 }), ink = K.hairMat({ color: 0x2e1d16, tip: 0x3a261c, gloss: 0.12, rim: 0.25, sss: 0, bake: true }), teeth = K.mouthMat(0xe6d6bc); eye.clearcoat = 0.35; // 头顶的光束下，角膜的高光不许糊白了黑眼珠
+  const cloth = (color, o = {}) => K.clothMat({ color, silk: 0.05, hemGold: 0, trim: color, lining: color, rim: 0.4, ...o });
   const blue = cloth(0x3f5f80, { sss: 0x0c1a2c }), navy = cloth(0x1d2f4a), white = cloth(0xefe6d2), pants = cloth(0x5b5246), bu1 = cloth(0x7e9db4), bu2 = cloth(0x8a7a5e), black = cloth(0x1c1a20), sole = cloth(0xe6dcc6), thread = cloth(0xf0e8d6), red = cloth(0xa81f22, { silk: 0.4 });
-  const flowerC = K.clothMat({ color: 0x96202c, silk: 0.1, hemGold: 0, trim: 0x96202c, lining: 0x96202c, rim: 0.75, sss: 0x2a060a, art: flowerTex(), artMode: 1, artMap: [6.4, 6.4, 0.1, 0.05], artGold: 0.55, artRed: 0xf3e4cf, artBlue: 0x3f8f6e }), green = cloth(0x24483f), pantsN = cloth(0x34425e);
+  const flowerC = K.clothMat({ color: 0x96202c, silk: 0.1, hemGold: 0, trim: 0x96202c, lining: 0x96202c, rim: 0.4, sss: 0x2a060a, art: flowerTex(), artMode: 1, artMap: [6.4, 6.4, 0.1, 0.05], artGold: 0.55, artRed: 0xf3e4cf, artBlue: 0x3f8f6e }), green = cloth(0x24483f), pantsN = cloth(0x34425e);
   const S0 = ['head', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'lash', 'brows', 'teethU', 'teethD', 'tongue', 'hands', 'collar', 'inner', 'shoes', 'soles'], NAN = [...S0, 'hair', 'wisps', 'braid', 'tie', 'coat', 'trimA', 'kouA', 'buA', 'buB', 'stitch', 'stitchB', 'pants', 'bian'], NV = [...S0, 'hairN', 'locksN', 'knot', 'coatN', 'trimB', 'kouB', 'pantsN'], LO = ['loHead', 'loEyeL', 'loEyeR', 'loCoat', 'loPants'], LON = ['loHead', 'loEyeL', 'loEyeR', 'loCoatN', 'loPantsN'];
   const nc = Object.fromEntries(['eyeL', 'eyeR', 'lash', 'teethU', 'teethD', 'tongue', 'kouA', 'kouB', 'stitch', 'stitchB', 'buA', 'buB', 'inner'].map((k) => [k, { cast: false }]));
   const w = new Actor(stage, { ...d, geos, name: 'haizi', height: H, headH: d.meta.u, seed: 23, parts: nc,
     mats: { default: skin, eyeL: eye, eyeR: eye, lash: ink, brows: ink, teethU: teeth, teethD: teeth, tongue: K.mouthMat(0xc0605a), hair, wisps: hair, braid: hair, hairN: hair, locksN: hair, tie: red, knot: red, coat: blue, coatN: flowerC, trimA: navy, trimB: green, collar: navy, inner: white, kouA: navy, kouB: green, buA: bu1, buB: bu2, stitch: thread, stitchB: thread, pants, pantsN, shoes: black, soles: sole, loEyeL: eye, loEyeR: eye, loHair: hair, loHairN: hair, loCoat: blue, loCoatN: flowerC, loPants: pants, loPantsN: pantsN },
-    looks: { nan: NAN, nv: NV, nanLo: [...LO, 'loHair'], nvLo: [...LON, 'loHairN'] }, defaultLook: 'nan', moods: MOODS, face: { lidClose: 64, lidCloseD: 17, brow: 22, jaw: 21 }, body: { hips: 0.098, spine: 0.1, chest: 0.088, neck: 0.05, arm: 0.05, fore: 0.046, leg: 0.06, shin: 0.05 },
+    looks: { nan: NAN, nv: NV, nanLo: [...LO, 'loHair'], nvLo: [...LON, 'loHairN'] }, defaultLook: 'nan', moods: MOODS, face: { lidClose: 64, lidCloseD: 17, brow: 7, jaw: 21 }, body: { hips: 0.098, spine: 0.1, chest: 0.088, neck: 0.05, arm: 0.05, fore: 0.046, leg: 0.06, shin: 0.05 },
     strands: { bian: { bones: TAIL, bone: 'head', tail: false, stiff: [15, 5], zeta: 0.4, gravity: 0.5, drag: 1.2, flutter: 0.3, bend: 0.95, pad: 0.012, skip: ['head', 'neck'] } },
   });
   const P0 = Actor.prototype, V3 = THREE.Vector3; let lk = 'nan', far = null;
@@ -74,13 +74,15 @@ export function makeHaizi(stage) {
   /** 扒窗台：两只手钉在窗沿的两个世界点上（传窗沿的上表面，手掌厚度自己加） */
   w.sill = (l, r, k = 1) => { const f = (p) => new V3(...(p.isVector3 ? p.toArray() : p)).add(new V3(0, 0.024 * w.w.sc, 0)), o = { space: 'world', pole: [1, -0.8, -0.2], fingers: [-0.2, -0.12, 1], palm: [0, -1, -0.12], hand: 'relax' }; return w.arm('L', { ...o, p: f(l) }, k).arm('R', { ...o, p: f(r) }, k); };
   /** 揉眼睛：拳头在眼窝上打小圈，那只眼闭着。side 默认 'R' */
-  w.rub = (t, k = 1, side = 'R') => { const a = t * 11, m = side === 'R' ? 1 : -1; return w.arm(side, { p: [0.36 + 0.045 * Math.cos(a), -0.12 + 0.04 * Math.sin(a), 0.98], space: 'head', pole: [1, -0.7, 0.1], fingers: [-0.75, 0.55, 0.1], palm: [0, 0.1, -1], hand: 'fist' }, k).head({ pitch: 8 * k, roll: 6 * k * m + 1.2 * k * Math.sin(a) }).expr({ lid: 0.96, squint: 0.35, open: 0.06, pucker: 0.3 }, k); };
+  w.rub = (t, k = 1, side = 'R') => { const a = t * 11, m = side === 'R' ? 1 : -1; return w.arm(side, { p: [0.5 + 0.04 * Math.cos(a), -0.6 + 0.04 * Math.sin(a), 0.94], space: 'head', pole: [1, -0.7, 0.1], fingers: [-0.75, 0.55, 0.1], palm: [0, 0.1, -1], hand: 'fist' }, k).head({ pitch: 8 * k, roll: 6 * k * m + 1.2 * k * Math.sin(a) }).expr({ lid: 0.96, squint: 0.35, open: 0.06, pucker: 0.3 }, k); };
   /** 举手挥：side 'L' | 'R' | 'LR'，小臂左右摆 */
   w.wave = (t, k = 1, side = 'LR') => { const q = Math.sin(t * 13), one = (s, m) => w.arm(s, { p: [0.52 + 0.16 * q * m, 0.8, 0.12], pole: [1, -0.4, 0.2], fingers: [0.3 + 0.55 * q * m, 1, 0.1], palm: [-0.2, 0.1, 1], hand: 'palm' }, k); if (side !== 'R') one('L', 1); if (side !== 'L') one('R', side === 'LR' ? -1 : 1); return w; };
   /** 减面档（约 1900 面、6 件）。不写就自动：画面里不足 1/14 高时换上。.far(false) 强制用精模 */
   w.far = (on = true) => { far = on; return w; };
+  // 眉：平时抬眉是整条平着起（惊喜），带 browIn 时眉梢才往下耷拉（怕、想哭）
+  w.faceUp = function (...a) { this.def.face.brow = 4 + 17 * clamp(this.S[CH.expr + 1], 0, 1.3); return P0.faceUp.apply(this, a); };
   const c0 = new V3(), cam = () => stage.camera;
-  w.commit = function (t, c) { let f = far; if (f === null) { const k = cam(c); if (k) { c0.setFromMatrixPosition(k.matrixWorld); const d = Math.max(0.01, c0.distanceTo(this.w.p)); f = H * this.w.sc / (2 * d * Math.tan((k.fov || 40) * D / 2)) < 1 / 14; } } if (f) P0.look.call(this, lk + 'Lo'); return P0.commit.call(this, t, c); };
+  w.commit = function (t, c) { let f = far; if (f === null) { const k = cam(c); if (k) { c0.setFromMatrixPosition(k.matrixWorld); const d = Math.max(0.01, c0.distanceTo(this.w.p)); f = H * this.w.sc / (2 * d * Math.tan((k.fov || 40) * D / 2)) < 1 / 14; } } if (f) P0.look.call(this, lk + 'Lo'); else if (this.S[CH.expr + 6] < 0.06) { this.parts.teethU.visible = this.parts.teethD.visible = false; } /* 抿着嘴时牙从唇缝里漏一星白 */ return P0.commit.call(this, t, c); };
   w.reset(); return w;
 }
 defineActor('haizi', makeHaizi);

@@ -1,6 +1,7 @@
 // 第四幕　再吃一颗
 // 全幕一条心法：观众比悟空先看懂。每一镜里光锥和底下的人家都看得见，而他看不见。
 import * as THREE from 'three';
+import '../cast/haizi.js';
 import '../sets/pantao.js';
 import '../sets/yaochi.js';
 import '../cast/wukong.js';
@@ -29,17 +30,19 @@ defineFx('a4_deng', () => {
     L.set({ k, cone, breath, each, move }); W.set({ lit: k, frost: 1, gain, below: 1, each });
   } };
 });
-/** 4-1 小村里那扇刚推开的窗：两扇窗板往外一荡，灯光淌出来，有个小小的人影探头往天上看。p 窗心，n 朝外，w h 窗的大小（米） */
+/** 4-1 小村里那扇刚推开的窗：两扇窗板往外一荡，灯光淌出来（里头那个孩子是演员 haizi）。p 窗心，n 朝外，w h 窗的大小（米） */
 defineFx('a4_chuang', () => {
   const root = new THREE.Group(), Q = (o) => new THREE.Mesh(new THREE.PlaneGeometry(1, 1), o), wood = () => fx({ add: false, transparent: false, depthWrite: true, side: THREE.DoubleSide, uniforms: { uL: { value: 0 } }, decl: 'uniform float uL;', fs: 'float g=smoothstep(.40,.46,max(abs(vUv.x-.5),abs(vUv.y-.5))); float s=.8+.4*vnoise(vec3(vUv.x*26.,vUv.y*4.,1.)); col=vec3(.20,.155,.115)*s*(1.-.45*g)*(.10+uL*vec3(1.,.82,.52)); a=1.;' });
-  const paper = Q(fx({ add: false, transparent: false, depthWrite: true, uniforms: { uOn: { value: 0 }, uWho: { value: 0 }, uLook: { value: 0 } }, decl: 'uniform float uOn,uWho,uLook;', fs: 'vec2 q=(vUv-.5)*vec2(1.38,1.); float r=length(q-vec2(.18,.02)); vec3 c=vec3(1.,.80,.44)*(1.7+1.5*exp(-r*r*7.)); vec2 h=q-vec2(-.10,mix(-.95,-.06,uWho)); h.x-=.03*uLook*h.y; float head=length((h-vec2(0.,.02))*vec2(1.,.92))-.165; float bun=length(h-vec2(-.02,.205))-.062; float body=max(length((h-vec2(0.,-.46))*vec2(.92,1.))-.32, h.y-.0); float d=min(min(head,bun),body); c=mix(vec3(.075,.055,.045)+vec3(1.,.80,.44)*.55*smoothstep(-.05,0.,d),c,smoothstep(-.006,.012,d)); col=mix(vec3(.02,.022,.03),c,uOn); a=1.;' }));
+  const paper = Q(fx({ add: false, transparent: false, depthWrite: true, uniforms: { uOn: { value: 0 } }, decl: 'uniform float uOn;', fs: 'vec2 q=(vUv-.5)*vec2(1.38,1.); float r=length(q-vec2(.18,.02)); vec3 c=vec3(1.,.80,.44)*(1.7+1.5*exp(-r*r*7.)); col=mix(vec3(.02,.022,.03),c,uOn); a=1.;' }));
   const mL = wood(), mR = wood(), L = new THREE.Group(), R = new THREE.Group(), a = Q(mL), b = Q(mR); a.position.x = 0.25; b.position.x = -0.25; a.scale.set(0.5, 1.06, 1); b.scale.set(0.5, 1.06, 1); L.position.set(-0.5, 0, 0.03); R.position.set(0.5, 0, 0.03); L.add(a); R.add(b);
   // 淌到地上的那片光
   const pool = Q(fx({ uniforms: {}, fs: 'float y=1.-vUv.y, x=abs(vUv.x-.5)*2.; float w=mix(.34,.95,y); float e=(1.-smoothstep(w*.55,w,x))*pow(1.-y,1.6)*smoothstep(0.,.06,y); col=vec3(1.,.78,.42)*e*.42; a=1.;' }));
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), wood()); box.material.uniforms.uL.value = 0.55; root.add(box); // 窗下的木槛：孩子的下半身藏在它后头
   root.add(paper, L, R, pool); for (const m of [paper, a, b, pool]) m.frustumCulled = false;
-  return { root, set({ p, n, w, h, open = 0, who = 0, look = 0, ground = 0.11 }) {
+  return { root, set({ p, n, w, h, open = 0, ground = 0.11 }) {
     root.position.set(...arr(p)); root.rotation.set(0, Math.atan2(n[0], n[2]), 0); paper.scale.set(w, h, 1); L.scale.set(w, h, w); R.scale.set(w, h, w); L.position.set(-w / 2, 0, 0.004); R.position.set(w / 2, 0, 0.004);
-    L.rotation.y = -open * 2.2; R.rotation.y = open * 2.35; const u = paper.material.uniforms; u.uOn.value = smooth(open * 2.2); u.uWho.value = who; u.uLook.value = look; mL.uniforms.uL.value = mR.uniforms.uL.value = 0.25 + open * 0.9; pool.material.uniforms.uK.value = open; pool.position.set(0, -ground, 0.17); pool.rotation.x = -PI / 2; pool.scale.set(w * 2.6, 0.34, 1);
+    box.scale.set(w * 1.12, 0.046, 0.040); box.position.set(0, -h / 2 - 0.022, 0.020);
+    L.rotation.y = -open * 2.2; R.rotation.y = open * 2.35; const u = paper.material.uniforms; u.uOn.value = smooth(open * 2.2); mL.uniforms.uL.value = mR.uniforms.uL.value = 0.25 + open * 0.9; pool.material.uniforms.uK.value = open; pool.position.set(0, -ground, 0.17); pool.rotation.x = -PI / 2; pool.scale.set(w * 2.6, 0.34, 1);
   } };
 });
 /** 桃核：一段一段的抛物线，撞上东西就换下一段。list [{ p, v, t0, t1 }]；hold 是捏在手里的那颗 */
@@ -89,7 +92,9 @@ export default {
     c.cam(P, L, F); c.hand(0.008 * (1 - kOut)); c.clip(0.08, 4000);
 
     // —— 小村的窗
-    if (t < T.duo) { const o = over(t, T.vil + 0.10, 0.34, 0.16); c.fx('a4_chuang', { p: add(W, -0.099, 0.185, 0.505), n: [0.92, 0, 0.39], w: 0.108, h: 0.079, open: o, who: at(t, T.vil + 0.36, T.vil + 0.66, 'out'), look: at(t, T.vil + 0.7, T.vil + 0.95) }); }
+    if (t < T.duo) { const o = over(t, T.vil + 0.10, 0.34, 0.16); c.fx('a4_chuang', { p: add(W, -0.099, 0.185, 0.505), n: [0.92, 0, 0.39], w: 0.108, h: 0.079, open: o });
+      // 窗里的孩子：从窗沿底下冒出来，扒着窗沿，仰头。人只有一拃高，眼睛睁多大都读不出，靠的是头往上一抬
+      const who = at(t, T.vil + 0.36, T.vil + 0.66, 'out'), look = at(t, T.vil + 0.7, T.vil + 0.95), yw = Math.atan2(0.92, 0.39), wp = (x, y, z) => V(x, y, z).applyAxisAngle(V(0, 1, 0), yw).add(add(W, -0.099, 0.185, 0.505)); if (who > 0) { const k = c.actor('haizi').scale(0.12).at(wp(0.006, lerp(-0.170, -0.116, who), 0.014)).turn(yw * 57.3).pose('haiChuang').mood('好奇').gaze(wp(0.1, 0.05, 1)).gaze(wp(0.3, 1.4, 0.9), look).head({ pitch: -10 * look }); k.sill(wp(0.028, -0.038, 0.032), wp(-0.018, -0.038, 0.032)); c.light(3, wp(0.10, 0.16, 0.24), 0xfff0cf, 0.16 * who, 0.8); } }
     if (t < T.vil + 0.4) c.fx('motes', { pos: [H.x, H.y - 5, H.z], area: [1.5, 11, 1.5], n: 260, int: 1.1 * at(t, 0.3, 0.8) * (1 - at(t, T.vil - 0.2, T.vil + 0.3)) }); // 光里往下落的微尘：下滑那一秒靠它看得出速度
     // —— 他们头顶、身后再挂几盏，灯和灯底下的人家同在一幅里
     const near = add(S, 1.52, 1.66, 0.64), poke = l3.at + 0.12, rock = (i, q) => { if (i === 0 && t > poke) { const e = exp(-(t - poke) * 1.1) * sin((t - poke) * 5.2); q.x += 0.05 * e; q.y += 0.012 * e * e; } }; c.fx('a4_deng', { key: '41', move: rock, items: [{ p: near, s: 0.115, tint: 'bai', len: 11, w: 1.15, kind: 'cun', seed: 2, k: 1.9 }, { p: add(S, 3.9, 3.0, -8.5), s: 0.19, tint: 'qing', len: 5.6, w: 1.0, kind: 'tian', seed: 1 }, { p: add(S, -4.6, 3.6, -11), s: 0.2, tint: 'fen', len: 6.4, w: 1.15, kind: 'cun', seed: 3 }, { p: add(S, 8.6, 4.6, -14), s: 0.24, tint: 'bai', len: 8.4, w: 1.45, kind: 'an', seed: 1 }, { p: add(S, -0.9, 4.4, -13), s: 0.22, tint: 'bai', len: 7.6, w: 1.3, kind: 'cun', seed: 2 }] });

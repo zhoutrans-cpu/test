@@ -6,6 +6,8 @@ const D = Math.PI / 180;
 export default castLab('pangma', { poses: {
   sit(w, t, c) { w.pose('sit').mood('不情愿'); },
   lie(w) { w.pose('lie').mood('疲倦'); },
+  lieb(w, t, c) { w.pose('lie').mood('平静'); c.orbit([0, 0.5, 0], 4, -60 * D, 14 * D, 24); }, lief(w, t, c) { w.pose('lie').mood('温柔').fat(1); c.orbit([0, 0.75, 0.1], 6.4, 40 * D, 8 * D, 24); }, sleep(w, t, c) { w.pose('sleep').mood('睡').pulse(t, 0.6, 0.6); c.orbit([0, 0.42, 0.15], 4, 40 * D, 9 * D, 24); }, sleepf(w, t, c) { w.pose('sleep').mood('睡').fat(1); c.orbit([0, 0.6, 0.15], 6.4, -35 * D, 9 * D, 24); },
+  sitf(w, t, c) { w.pose('sit').mood('不情愿').fat(1); c.orbit([0, 0.8, 0], 6.4, 55 * D, 6 * D, 24); }, sits(w, t, c) { w.pose('sit').mood('不情愿'); c.orbit([0, 0.6, 0], 4, 90 * D, 4 * D, 24); },
   side(w, t, c) { w.pose('side').mood('疲倦').pulse(t, 0.7, 0.6); },
   ball(w, t, c) { w.roll(0.0).mood('惊'); },
   ball2(w, t, c) { w.roll(0.3).mood('惊'); },
