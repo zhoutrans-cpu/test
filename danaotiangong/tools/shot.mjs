@@ -19,6 +19,7 @@ import { motionJobs } from './motion-run.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..');
 const av = process.argv.slice(2), opt = {}, ids = [];
+if (av.includes('--help') || av.includes('-h')) { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\nimport ')[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
 for (let i = 0; i < av.length; i++) { const a = av[i]; if (a === '--one' || a === '--fresh' || a === '--raw') opt[a.slice(2)] = true; else if (a.startsWith('--')) opt[a.slice(2)] = av[++i]; else ids.push(a); }
 if (opt.motion) { ids.push(...opt.motion.split(',')); opt.fresh = true; }
 const w = +(opt.w || 960), h = +(opt.h || Math.round(w / 2.2)), q = opt.q || 'draft', out = resolve(opt.out || join(root, 'shots', opt.lab || 'film'));

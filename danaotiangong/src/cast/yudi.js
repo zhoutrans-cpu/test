@@ -43,7 +43,7 @@ class Curtain {
         /* 珠子透光：背着主光的一侧反而亮起一团，边缘比中心薄 */ vec3 hl=normalize(uKeyDir); float th=pow(clamp(dot(refract(-V,n,.7),hl),0.,1.),3.); s.emit+=uKeyCol*vec3(.95,1.,.86)*(th*.34+pow(1.-ndv,2.)*.07+.035)*mix(vec3(.9,1.,.88),vec3(1.05,1.,.92),v)*uThru*(1.-gd);
         s.emit+=vec3(.85,.93,1.)*uGlint*(1.-gd)*(pow(clamp(dot(reflect(-V,n),normalize(vec3(.3*sin(id*40.),1.,.5+.3*cos(id*23.)))),0.,1.),60.)*(2.+2.*sin(uTime*(1.+id*2.)+id*50.))+.06*pow(1.-ndv,2.));
         s.col=mix(c*mix(.72,.95,pow(1.-ndv,1.5)),vec3(.78,.54,.2),gd); s.metal=gd; s.rough=mix(.16+.1*v,.3,gd); s.sss*=1.-gd;
-        /* 点了名的那一颗（curtain 的 mark）是朱砂红：白珠挂在白胡子前头，不换个颜色谁也看不见它在动 */ float mk=step(1.5,id)*(1.-gd); s.col=mix(s.col,vec3(.52,.016,.014),mk); s.emit=mix(s.emit,vec3(.055,.002,.002)*(1.+1.5*ndv),mk); s.rough=mix(s.rough,.12,mk); s.sss=mix(s.sss,vec3(.10,.004,.003),mk);` });
+        /* 点了名的那一颗（curtain 的 mark）是朱砂红：白珠挂在白胡子前头，不换个颜色谁也看不见它在动 */ float mk=step(1.5,id)*(1.-gd); s.col=mix(s.col,vec3(.36,.006,.008),mk); s.emit=mix(s.emit,vec3(.030,.0,.001)*(1.+ndv),mk); s.rough=mix(s.rough,.12,mk); s.sss=mix(s.sss,vec3(.10,.004,.003),mk);` });
     const geo = (w, h) => { const b = new THREE.SphereGeometry(BR, w, h), c = new THREE.CylinderGeometry(0.0026, 0.0026, PITCH - BR * 1.86, 6, 1, true).translate(0, PITCH / 2, 0), P = [], N = [], UVs = [], B = [], I = []; let o = 0; for (const [g, z] of [[b, 0], [c, 255]]) { P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); UVs.push(...g.attributes.uv.array); const m = g.attributes.position.count; for (let i = 0; i < m; i++) B.push(255, 128, z, 0); I.push(...[...g.index.array].map((x) => x + o)); o += m; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UVs, 2)); g.setAttribute('bake', new THREE.BufferAttribute(new Uint8Array(B), 4, true)); g.setIndex(I); return g; };
     const grp = this.mesh = new THREE.Group(); grp.matrixAutoUpdate = false; this.im = [[front.length, geo(11, 7), 0], [back.length, geo(6, 4), front.length]].map(([c, g, off]) => { const m = new THREE.InstancedMesh(g, jade, c * BEADS), id = new Float32Array(c * BEADS); for (let i = 0; i < id.length; i++) id[i] = hash(i * 1.7 + off); g.setAttribute('iid', new THREE.InstancedBufferAttribute(id, 1)); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixWorldAutoUpdate = false; m.matrixAutoUpdate = false; m.instanceMatrix.usage = THREE.DynamicDrawUsage; m.userData.off = off; grp.add(m); return m; });
   }
@@ -92,7 +92,7 @@ class Curtain {
     for (let b = BEADS - n; b < BEADS; b++) {
       const u = u0 + ((b + 0.5) / BEADS) * (1 - u0), q = ((b - BEADS + n + 1) / n) ** 1.25 * a, sn = Math.sin(q), cs = Math.cos(q), fw = 0.34 * Math.abs(sn); at(s, u, A); at(s, u - (1 - u0) / BEADS, B);
       let l = 0; for (let z = 0; z < 3; z++) { P[z] = (A[z] - B[z]) * cs + R[z] * sn * PITCH * sc + F[z] * fw * PITCH * sc; l += P[z] * P[z]; } l = (PITCH * sc) / (Math.sqrt(l) || 1); _v.set(-P[0], -P[1], -P[2]).normalize(); _q.setFromUnitVectors(UP, _v); for (let z = 0; z < 3; z++) C[z] += P[z] * l;
-      const k = sc * (b === BEADS - 1 && this.o.mark === s ? 1.14 : 1); _m.compose(_v.set(C[0], C[1], C[2]), _q, _s.set(k, k, k)); m.setMatrixAt(s * BEADS + b, _m);
+      const k = sc * (b === BEADS - 1 && this.o.mark === s ? 1.25 : 1); _m.compose(_v.set(C[0], C[1], C[2]), _q, _s.set(k, k, k)); m.setMatrixAt(s * BEADS + b, _m);
     }
   }
 }

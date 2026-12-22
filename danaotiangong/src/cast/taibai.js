@@ -1,6 +1,7 @@
 // 太白金星。用法见文件末尾的方法说明。
 import { defineActor } from '../engine/registry.js';
 import { decodeMesh } from '../lib/meshbin.js';
+import { INDEX } from '../lib/skeleton.js';
 import bytes from '../assets/mesh/taibai.bin';
 import { strandBake, K, Actor, silkSleeve, silkBake, openRobe, wrapLegs, innerCuff, feetIn, skirt, clothBake, beardStrand, wearHat, makeWhisk, wing, handItem, elderMoves, carry, THREE } from './_elder.js';
 
@@ -24,6 +25,8 @@ defineActor('taibai', (stage) => {
     moods: { 体面: { smile: 0.55, squint: 0.35, brow: 0.35 }, 心虚: { smile: 0.4, squint: 0.1, brow: 0.7, browIn: 0.7, mouthY: -0.1 }, 装没看见: { lid: 0.32, brow: 0.55, browIn: -0.2, smile: 0.25, pucker: 0.5 }, 难过: { brow: 0.9, browIn: 0.9, lid: 0.4, smile: -0.55, squint: 0 } } });
   clothBake(w.cloths.skirt, (u, v) => [v > 0.93 ? 1 : 0, 0]); for (const s of 'LR') silkBake(w.cloths['sleeve' + s]); feetIn(w); wrapLegs(w);
   for (const n in w.strands) strandBake(w.strands[n]);
+  // 眼裂往外开得长，两只眼珠平行看出去时都像靠着鼻子：各往外拨五度，近景才不成斗鸡眼
+  const faceUp = w.faceUp.bind(w); w.faceUp = (...a) => { faceUp(...a); for (const [b, d] of [[INDEX.eyeL, 0.0436], [INDEX.eyeR, -0.0436]]) { const [x, y, z, q] = w.rot[b], s = Math.sin(d), k = Math.cos(d); w.rot[b][0] = x * k - z * s; w.rot[b][1] = y * k + q * s; w.rot[b][2] = z * k + x * s; w.rot[b][3] = q * k - y * s; } };
   const setHat = wearHat(w, [[hat, black], [hatjade, jade], [hattrim, gold]], hp, ['wingL', 'wingR']); const wood = K.metalMat({ color: 0x4a2c1a, trim: 0x4a2c1a, inlay: 0x4a2c1a, rough: 0.5, inlayRough: 0.4 }); makeWhisk(w, { wood, gold, hair: whiteS });
   // 簿子与笔：簿子摊开托在左掌上，笔捏在右手指尖
   const page = new THREE.PlaneGeometry(0.25, 0.17, 24, 1), pp = page.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i) / 0.125; pp.setZ(i, 0.016 * Math.sqrt(Math.abs(x)) - 0.012 * x * x); } page.computeVertexNormals();

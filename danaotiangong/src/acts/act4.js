@@ -335,8 +335,8 @@ export default {
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotY)).multiply(new THREE.Quaternion(1, 0, 0, 0)), basis = (X, up) => { X.normalize(); const Y = up.clone().addScaledVector(X, -up.dot(X)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, V().crossVectors(X, Y))); };
       if (N) q.slerp(basis(N.index.clone().sub(N.thumb), camR.clone().multiplyScalar(-0.45).add(V(0, 1, 0))), at(t, b4 + 0.10, b4 + 0.34, 'io'));
       q.slerp(basis(hR.clone().multiplyScalar(0.5).add(hF), hU.clone().multiplyScalar(0.8).addScaledVector(hR, 0.55)), at(t, tuck0 + 0.1, ear, 'io')); if (t >= ear) PIT.copy(seat);
-      const e = new THREE.Euler().setFromQuaternion(q); c.fx('taohezi', { p: PIT, s: SP * 1.012, rot: [e.x, e.y, e.z], glow: lerp(0.5, 1.5, at(t, b3 + 0.1, b4 + 0.3)) + 1.3 * tuckK, wet: lerp(1, 0.35, at(t, show0, show1)) });
-      c.light(2, PIT.clone().addScaledVector(o, 0.24).addScaledVector(camR, -0.20).add(V(0, 0.16, 0)), 0xfff0dc, lerp(0.30, 0.22, tuckK) * at(t, b4, b4 + 0.2), 0.9); }
+      const e = new THREE.Euler().setFromQuaternion(q); c.fx('taohezi', { p: PIT, s: SP * 1.012, rot: [e.x, e.y, e.z], glow: lerp(0.5, 1.5, at(t, b3 + 0.1, b4 + 0.3)) + 2.6 * tuckK, wet: lerp(1, 0.35, at(t, show0, show1)) });
+      c.light(2, PIT.clone().addScaledVector(o, 0.24).addScaledVector(camR, -0.20).add(V(0, 0.16, 0)), 0xfff0dc, lerp(0.30, 0.34, tuckK) * at(t, b4, b4 + 0.2), 0.9); }
     // —— 太白：远远的一团云上，跟帽子过不去
     c.cam(C, l, 16); c.hand(0.003); c.clip(0.1, 4000);
     const TB = V(P.x - 6.45, P.y - 1.15, P.z - 8.7), b = taibai(c).at(TB).face(50).pose('stand').floor(TB.y); idle(b, t, 0.8, 3); b.hat(0.55 - 0.4 * at(t, 1.0, 1.7) + 0.55 * hit(t, 2.0, 3) + 0.3 * hit(t, 4.6, 2)).fixHat(max(win(t, 0.3, 1.9, 0.3), win(t, 2.4, 4.4, 0.4), win(t, 4.9, 7, 0.4))); c.vol('puff', { e0: [TB.x, TB.y - 0.5, TB.z, 0.85], e1: [TB.x + 0.9, TB.y - 0.45, TB.z + 0.2, 0.55], e2: [TB.x - 0.9, TB.y - 0.5, TB.z, 0.6], lit: [0.7, 0.78, 1], ambT: [0.16, 0.2, 0.32], ambB: [0.05, 0.06, 0.1] });

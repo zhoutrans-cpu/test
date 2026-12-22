@@ -8,7 +8,7 @@ import { NOISE, PATTERN, FOG_PARS, VS_WORLD } from '../lib/glsl.js';
 //    打包用的 three 去掉了着色代码里的注释，所以只能认代码，不能认注释。
 {
   const k = 'shadowmap_pars_fragment', src = THREE.ShaderChunk[k], m = /float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;\s*shadow = \([\s\S]*?\) \* 0\.2;/.exec(src);
-  if (!m) console.warn('阴影补丁没对上：three 的 shadowmap_pars_fragment 变了');
+  if (!m) { if (!src.includes('gKeySh = shadow')) console.warn('阴影补丁没对上：three 的 shadowmap_pars_fragment 变了'); } // 截图工具会在同一份 three 上反复装本片，补过的不再补
   else THREE.ShaderChunk[k] = '#ifndef KEY_SH\n#define KEY_SH\nfloat gKeySh = 1.;\n#endif\n' + src.slice(0, m.index) + /* glsl */`
 				shadow = 0.;
 				for ( int j = 0; j < 3; j ++ ) for ( int i = 0; i < 3; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + ( vec2( i, j ) - 1. ) * radius * .75, shadowCoord.z ) ) * ( ( i == 1 ? 2. : 1. ) * ( j == 1 ? 2. : 1. ) );
