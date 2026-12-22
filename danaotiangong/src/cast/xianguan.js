@@ -71,7 +71,7 @@ defineActor('xianguan', (stage) => {
   const look0 = w.look; w.look = function (n, ...a) { return typeof n === 'string' && sets[n] ? w.robe(n) : look0.call(w, n, ...a); };
   w.hat = (k, o = {}) => { setHat(7 * Math.abs(k) + (o.pitch || 0), 10 * k + (o.yaw || 0), -19 * k, 0.004 * Math.abs(k) + (o.up || 0), 0.012 * k); return w; };
   /** 捧笏肃立 */
-  w.attend = (k = 1) => { straight(k); return w.arm('R', { p: [0.035, -0.17, 0.5], space: 'mid', pole: [1, -1, -0.1], fingers: [-0.45, 0.55, 0.6], palm: [-0.8, 0, -0.4], hand: 'fist' }, k).arm('L', { p: [0.03, -0.2, 0.52], space: 'mid', pole: [1, -1, -0.1], fingers: [-0.5, 0.55, 0.55], palm: [-0.8, 0, -0.5], hand: 'grip' }, k).hold('hu', 'R', { aim: [0, 0.95, 0.32], grip: 0.16 }); };
+  w.attend = (k = 1) => { straight(k); return w.arm('R', { p: [0.055, -0.17, 0.46], space: 'mid', pole: [1, -1, -0.1], fingers: [-0.2, 0.3, 0.93], palm: [-1, 0.0, -0.1], hand: 'fist' }, k).arm('L', { p: [0.07, -0.19, 0.49], space: 'mid', pole: [1, -1, -0.1], fingers: [-0.25, 0.3, 0.92], palm: [-1, 0, -0.1], hand: 'fist' }, k).hold('hu', 'R', { aim: [0, 0.95, 0.32], grip: 0.16 }); };
   /** 抬头看天花板 k */
   w.gaze = (k = 1) => w.pose({ lean: [-2.5 * k, 0, 0], spine: [-5 * k, 0, 0], head: [-36 * k, 0, 0] });
   /** 端茶拦客：左手托盏，右手礼貌地向前一拦。k 拦的手伸出多少 */

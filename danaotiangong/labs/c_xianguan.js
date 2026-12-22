@@ -7,6 +7,7 @@ const near = (c, w, p, r, az = 25, el = 3, fov = 26) => { const q = w.point(p); 
 const hall = (id, o, cam) => ({ id, dur: 4, run(t, u, c) { c.set('caststudio'); LIGHTS.hall(c); c.fx('xianguan', typeof o === 'function' ? o(t, u) : o); cam(c); c.shadow([0, 1, 0], 7); } });
 export default castLab('xianguan', { poses: {
   attend: (w, t, c) => { w.robe('jin').attend().mood('目不斜视'); near(c, w, 'chest', 0.6, 20); LIGHTS.hall(c); },
+  hands: (w, t, c) => { w.attend(); near(c, w, 'handL', 0.16, 40, 10); },
   gaze: (w, t, c) => { w.robe('qing').attend().gaze(1); near(c, w, 'chest', 0.6, 40); LIGHTS.hall(c); },
   tea: (w, t, c) => { w.offerTea(1).mood('客气').expr({ open: talk(t) }); near(c, w, 'chest', 0.75, 22); },
   eat1: (w, t, c) => { w.sit().eatAir(0.21); near(c, w, 'chest', 0.6, 30); }, eat2: (w, t, c) => { w.sit().eatAir(0.45); near(c, w, 'chest', 0.6, 30); }, eat3: (w, t, c) => { w.robe('jin').sit().eatAir(0.72); near(c, w, 'hips', 0.95, 40); },

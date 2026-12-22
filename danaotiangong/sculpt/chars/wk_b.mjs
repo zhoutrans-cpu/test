@@ -16,16 +16,17 @@ export default ({ fast } = {}) => {
 
   // ————————————————————————————————— 眼形：眼眶坐标里的上下睑曲线（x 向外眼角为正，单位=眼球半径）。上睑平直压住虹膜，外眼角上挑
   const curve = (pts) => { const q = S.spline(pts, 80); return (x) => { if (x <= q[0][0]) return q[0][1]; for (let i = 1; i < q.length; i++) if (x <= q[i][0]) { const a = q[i - 1], b = q[i]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0] + 1e-9); } return q[q.length - 1][1]; }; };
-  const Yu = curve([[-0.82, -0.12], [-0.66, 0.13], [-0.38, 0.34], [0.0, 0.43], [0.42, 0.45], [0.7, 0.38], [0.82, 0.3]]), Yd = curve([[-0.82, -0.14], [-0.62, -0.36], [-0.2, -0.51], [0.22, -0.48], [0.55, -0.24], [0.74, 0.07], [0.82, 0.28]]);
+  const Yu = curve([[-0.77, -0.13], [-0.63, 0.12], [-0.38, 0.33], [0.0, 0.43], [0.42, 0.45], [0.7, 0.38], [0.82, 0.3]]), Yd = curve([[-0.77, -0.15], [-0.6, -0.35], [-0.2, -0.51], [0.22, -0.48], [0.55, -0.24], [0.74, 0.07], [0.82, 0.28]]);
   const D = 180 / Math.PI, lidI = er + 0.0009, lidO = er + 0.0036;
+  const shut = (x) => Math.max(0, -0.75 - x) * 1.6 + Math.max(0, x - 0.8) * 1.6; // 眼角以外上下睑交叠，不留缝
   const lid = (up) => S.custom((x, y, z) => { // 以眼心为原点的一片球壳，边缘沿睑线，缘口略厚
     const r = Math.hypot(x, y, z) + 1e-9, xn = x / r, rho = Math.max(0.05, Math.sqrt(Math.max(0, 1 - xn * xn))), ph = Math.atan2(y, z);
-    const e = Math.asin(clamp((up ? Yu(xn) : Yd(xn)) / rho, -0.98, 0.98)); let a = up ? e - ph : ph - e, b = up ? (ph < -1.6 ? ph + 6.283 : ph) - 2.7 : -(ph > 1.6 ? ph - 6.283 : ph) - 2.3; a *= rho * r; b *= rho * r;
+    const e = Math.asin(clamp((up ? Yu(xn) - shut(xn) : Yd(xn) + shut(xn)) / rho, -0.98, 0.98)); let a = up ? e - ph : ph - e, b = up ? (ph < -1.6 ? ph + 6.283 : ph) - 2.7 : -(ph > 1.6 ? ph - 6.283 : ph) - 2.3; a *= rho * r; b *= rho * r;
     const rr = (up ? lidO : lidO + 0.0005) + (up ? 0.0009 : 0.0004) * (1 - sstep(0.001, 0.0045, -a)), sh = Math.abs(r - (rr + lidI) / 2) - (rr - lidI) / 2;
     return -S.smin(-sh, -Math.max(a, b), 0.0014);
   }, [[-lidO - 0.002, -lidO - 0.002, -lidO - 0.002], [lidO + 0.002, lidO + 0.002, lidO + 0.002]]);
   // 眼窗：皮上开的口，比眼裂宽一圈，露出来的那圈就是双眼皮
-  const winF = (up, dn, r0) => (x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, xn = x / r, yn = y / r, k = Math.max(0, 1 - xn * xn); return Math.max((yn - Yu(xn) - up - 0.12 * k) * r, (Yd(xn) - dn - 0.05 * k - yn) * r, 0.08 * er - z, r - r0 * (1 - 0.17 * (1 - sstep(-0.75, -0.3, xn)))); };
+  const winF = (up, dn, r0) => (x, y, z) => { const r = Math.hypot(x, y, z) + 1e-9, xn = x / r, yn = y / r, k = Math.max(0, 1 - xn * xn), o = 1 - sstep(0.62, 0.9, xn), v = Math.max(0, xn - 0.8) * 1.6; return Math.max((yn - Yu(xn) - (up + 0.12 * k) * o + v) * r, (Yd(xn) - (dn + 0.05 * k) * o + v - yn) * r, 0.08 * er - z, r - r0 * (1 - 0.1 * (1 - sstep(-0.75, -0.3, xn)))); };
   const bx = (k) => [[-er * k, -er * k, -er * 0.1], [er * k, er * k, er * k]], win = S.custom(winF(0.05, -0.02, er * 1.32), bx(1.34));
   const eyePlace = (s) => s.rot(0, YAW, 0).at(J.eyeL);
 
@@ -41,7 +42,8 @@ export default ({ fast } = {}) => {
   head = head.add(S.tube([h(0, 0.085, 0.335), h(0.085, 0.1, 0.35), h(0.2, 0.14, 0.325), h(0.31, 0.15, 0.2)], [0.03 * u, 0.036 * u, 0.038 * u, 0.024 * u]).mirrorX(0.03 * u), 0.07 * u);
   head = head.add(S.sphere(lidO + 0.0007, J.eyeL).mirrorX(), 0.035 * u);
   // 鼻：几乎没有鼻梁，短、扁、鼻尖朝天
-  const nose = S.union(0.026 * u, S.tube([h(0, 0.05, 0.325), h(0, -0.045, 0.335), h(0, -0.115, 0.372), h(0, -0.148, 0.41)], [0.032 * u, 0.024 * u, 0.026 * u, 0.033 * u]), S.ellipsoid(r3(0.03, 0.025, 0.03), h(0.039, -0.16, 0.395)).mirrorX(0.01 * u));
+  const nose = S.union(0.026 * u, S.tube([h(0, 0.05, 0.325), h(0, -0.045, 0.335), h(0, -0.115, 0.372), h(0, -0.148, 0.41)], [0.024 * u, 0.02 * u, 0.025 * u, 0.033 * u]), S.ellipsoid(r3(0.03, 0.025, 0.03), h(0.039, -0.16, 0.395)).mirrorX(0.01 * u));
+  head = head.sub(S.ellipsoid(r3(0.03, 0.055, 0.045), h(0.082, -0.05, 0.385), [0, 20, 0]).mirrorX(), 0.04 * u); // 内眼角两侧削下去，鼻梁才窄
   head = head.add(nose, 0.045 * u).sub(S.ellipsoid(r3(0.0155, 0.0115, 0.034), h(0.0255, -0.168, 0.438), [-14, 14, 26]).mirrorX(), 0.007 * u);
   const lipZ = (x, y) => { const p = head.hit(h(x, y, 0.8), [0, 0, -1]); return p ? (p[2] - HC[2]) / u : 0.35; };
   head = head.push2(h(0.19, -0.165, 0.33), r3(0.1, 0.06, 0.09), 0.014 * u); // 苹果肌
@@ -159,7 +161,7 @@ export default ({ fast } = {}) => {
   // ————————————————————————————————— 组装
   const neckHead = S.union(0.02, head, neck), cutY = J.neck[1] + 0.012, headBox = S.plane([0, -1, 0], -cutY), whole = S.union(0.03, neckHead, R.torso).inter(headBox);
   const parts = {}, faceBox = (x, y, z) => { const [X, Y, Z] = HL(x, y, z); return Z > 0.12 && Math.abs(X) < 0.37 && Y > -0.46 && Y < 0.18 ? 1 : 0; };
-  parts.head = { sdf: whole, voxel: 0.0012, tris: 11000, dense: [{ at: faceBox, tris: 15000 }], m1: headM1, m2: headM2, skin: headSkin };
+  parts.head = { sdf: whole, voxel: 0.0012, tris: 27000, dense: [{ at: faceBox, tris: 15500 }], m1: headM1, m2: headM2, skin: headSkin };
   parts.ear = { sdf: ear.mirrorX(), voxel: 0.0011, tris: 1800, m1: (x, y, z, n) => { const X = Math.abs(x) / u; return n[2] > 0.1 ? 0.0 : 0.55 * (1 - sstep(0.46, 0.52, X)); }, m2: 0, skin: 'head' };
   parts.tuft = { mesh: seal(Bt), skin: 'head' };
   parts.lockM = { mesh: seal(Bm), skin: (x, y, z) => { const w = neckW(x, y, z), k = Math.max(w.head, 0.75); return { head: k, neck: 1 - k }; } };

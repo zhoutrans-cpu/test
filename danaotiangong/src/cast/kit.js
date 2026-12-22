@@ -18,7 +18,7 @@ const C = (c) => ({ value: c?.isColor ? c : new THREE.Color(c) }), F = (x) => ({
 /** 家里那盏灯的颜色。全片只有它和悟空这块石头能用 */
 export const HOME = 0xff7a3c;
 
-const STATE = /* glsl */`
+export const STATE = /* glsl */`
 uniform float uChest, uCrack, uDust, uFrost, uSoot, uCheek; uniform vec3 uChestP, uCheekP, uCheekC;
 /* 裂纹：x 线 y 晕。从心口往外蔓延，断断续续，粗细不匀 */
 vec2 crackLine(vec3 p){
@@ -36,7 +36,7 @@ void bodyState(inout Surf s, vec3 p, vec3 wp, vec3 n, vec4 bk, float fur){
   if(uCrack>0.){ vec2 k=crackLine(p); vec3 hc=vec3(1.,.195,.045); s.emit+=hc*uCrack*(k.x*5.*(1.-fur*.45)+k.y*(.5+fur*.35)); }
 }
 `;
-const stateU = (o = {}) => ({ uChest: F(0), uCrack: F(0), uDust: F(0), uFrost: F(0), uSoot: F(0), uCheek: F(0), uChestP: V(...(o.chestP || [0, 1, 0.1])), uCheekP: V(...(o.cheekP || [0.05, 1.2, 0.1])), uCheekC: C(o.cheekC ?? 0xffffff) });
+export const stateU = (o = {}) => ({ uChest: F(0), uCrack: F(0), uDust: F(0), uFrost: F(0), uSoot: F(0), uCheek: F(0), uChestP: V(...(o.chestP || [0, 1, 0.1])), uCheekP: V(...(o.cheekP || [0.05, 1.2, 0.1])), uCheekC: C(o.cheekC ?? 0xffffff) });
 
 /* 猴脸的桃心形裸皮边界（头部坐标，1 = 头高），逐像素算，边缘不受网格疏密影响 */
 export const HEART = `

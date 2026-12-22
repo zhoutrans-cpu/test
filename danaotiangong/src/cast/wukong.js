@@ -58,7 +58,7 @@ const COMB = `mix(mix(vec3(0.,-1.,-.25),vec3(0.,.35,-1.),smoothstep(-.1,-.16,p.z
 /** 头部部件与五官关节：换头时整套替换，身体不动 */
 export const HEAD_PARTS = ['head', 'ear', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue', 'browL', 'browR', 'lockM', 'tuft', 'p_head'];
 const HEAD_BONES = ['jaw', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'browL', 'browR', 'mouthL', 'mouthR'];
-/** tw（可选）：{ head: 另一份只含头部部件的网格, skin: 皮毛颜色, eye: 眼睛参数, lid: 眼睑颜色, brow / tuft: 须发参数, headFur: [毛长, 密度, 其他], moods, face } */
+/** tw（可选）：{ head: 另一份只含头部部件的网格, skin: 皮毛颜色, eye: 眼睛参数, lid: 眼睑颜色, brow / tuft: 须发参数, headFur / tuftFur: [毛长, 密度, 其他]（tuftFur 给头顶那撮毛也长上壳层毛，芯的 m1 要是 1）, moods, face } */
 export function wukongDef(stage, tw = {}) {
   const d = decodeMesh(bytes); if (tw.head) { const h = decodeMesh(tw.head); for (const k of HEAD_PARTS) if (h.geos[k]) d.geos[k] = h.geos[k]; for (const b of HEAD_BONES) if (h.joints[b]) d.joints[b] = h.joints[b]; for (const k of ['eyeR', 'HD', 'HC', 'ear', 'cheek']) if (h.meta[k] !== undefined) d.meta[k] = h.meta[k]; }
   const { meta, joints: J } = d, G0 = d.geos, H = 1.5, o = { color: 0xa8641f, pale: 0xd6a55e, skin: 0xdc8058, blush: 0xb8361c, cheekC: 0x8a5a30, chestP: [0, 0.98, 0.1], cheekP: [-0.055, meta.HC[1] - 0.058, 0.09], ...tw.skin };
@@ -69,7 +69,7 @@ export function wukongDef(stage, tw = {}) {
   const f = { f_head: fur(G0.p_head, ...(tw.headFur || [0.02, 700, { clump: 0.35 }])), f_trunk: fur(G0.p_trunk, 0.02, 560, { clump: 0.25 }), f_hand: fur(pHand, 0.009, 760, { clump: 0.3 }), f_tail: fur(G0.tail, 0.026, 560, { clump: 0.45 }) };
   const el = (x, y, z) => { const A = J.armL, E = J.foreL, W = J.handL, ax = Math.abs(x), pr = (a, b) => ((ax - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2); return ax < A[0] - 0.03 || y < 0.6 ? -1 : pr(E, W) > -0.02 ? 2 : pr(A, E) > 0.12 ? 1 : -1; };
   const cut = { torso: (x, y, z) => el(x, y, z) < 0 && y >= 0.62, uarm: (x, y, z) => el(x, y, z) === 1, farm: (x, y, z) => el(x, y, z) === 2, thigh: (x, y) => y < 0.62 && y >= J.shinL[1] && Math.abs(x) < 0.3, shin: (x, y) => y < J.shinL[1] && Math.abs(x) < 0.3 };
-  const geos = { head: G0.head, trunk: G0.trunk, hand, foot: G0.foot, tail: G0.tail, ear, nail: nailG, tuft: G0.tuft, ...Object.fromEntries(['browL', 'browR', 'lockM', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue'].map((k) => [k, G0[k]])), ...f };
+  const geos = { head: G0.head, trunk: G0.trunk, hand, foot: G0.foot, tail: G0.tail, ear, nail: nailG, tuft: G0.tuft, ...Object.fromEntries(['browL', 'browR', 'lockM', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue'].map((k) => [k, G0[k]])), ...f, ...(tw.tuftFur ? { f_tuft: fur(G0.tuft, ...tw.tuftFur) } : {}) };
   const mats = { head: body, trunk: body, hand, foot: body, tail: body, ear: body, eyeL: eye, eyeR: eye, lidUL: lid, lidUR: lid, lidDL: lid, lidDR: lid, teethU: bone, teethD: bone, tongue: K.mouthMat(0xa8403a), nail }; mats.hand = body;
   const brow = K.hairMat({ color: 0x4a220a, tip: 0xb87024, gloss: 0.6, streak: 24, fray: 0.55, sss: 0x3a1c06, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP, cheekC: o.cheekC, ...tw.brow }); mats.tuft = mats.lockM = K.hairMat({ color: 0x8a4c14, tip: 0xffc468, gloss: 0.7, streak: 24, fray: 0.8, sss: 0x7a3c0a, rim: 0.9, bake: true, chestP: o.chestP, cheekP: o.cheekP, cheekC: o.cheekC, ...tw.tuft }); mats.browL = mats.browR = brow;
   for (const k in cut) { geos[k] = pick(G0.trunk, cut[k]); mats[k] = body; const q = pick(f.f_trunk.geometry, cut[k]), m = new THREE.SkinnedMesh(q, f.f_trunk.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos['f_' + k] = m; }
@@ -142,6 +142,7 @@ defineActor('wukongBare', (stage) => { const w = wukongSkills(new Actor(stage, w
 export function makeWukong(stage, tw = {}) {
   const a = wukongDef(stage, tw), def = { ...a }; let g = {}; try { g = gear(stage, { J: a.joints, body: a.mats.head, H: a.height, HD: a.headH, def: a }) || {}; } catch (e) { console.error('悟空的披挂没装上：', e); }
   for (const k of ['geos', 'mats', 'parts', 'strands', 'cloths', 'props', 'sockets', 'looks', 'moods', 'body', 'face']) if (g[k]) def[k] = { ...a[k], ...g[k] };
+  if (def.geos.f_tuft) def.looks = Object.fromEntries(Object.entries(def.looks).map(([k, l]) => [k, l.includes('tuft') ? [...l, 'f_tuft'] : l])); // 头顶那撮毛的壳层毛：跟着 tuft 一起出入
   const grow = bigHead(def, tw.headK ?? HEAD_K, EXTRA.slice(0, 2).map((b) => XI[b])), w = grow(wukongSkills(new Actor(stage, def))); g.setup?.(w); w.reset(); return w;
 }
 defineActor('wukong', (stage) => makeWukong(stage));

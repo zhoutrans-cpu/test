@@ -92,7 +92,7 @@ export function elder(P) {
   function hand() {
     const q = H * (P.fingerR ?? 0.0049), palm = S.union(0.012, S.tube([hp(-0.45, 0.02), hp(-0.05, 0.04), hp(0.4, 0.07), hp(0.92, 0.02)], [[0.0125 * H, 0.0105 * H], [0.0118 * H, 0.0092 * H], [0.0178 * H, 0.009 * H], [0.021 * H, 0.0072 * H]], { up: pn }), S.capsule(hp(0.2, 0.26, 0.06), hp(0.5, 0.42, 0.08), 0.0088 * H, 0.0072 * H));
     const finger = (z0, z1, len, r) => { const p = (t, n) => hp(0.94 + len * t, z0 + (z1 - z0) * t, n), a = p(0, 0), b = p(0.42, 0.03), c = p(0.74, 0.09), d = p(1, 0.19); return S.union(0.004, S.capsule(a, b, r * 1.02, r * 0.88), S.capsule(b, c, r * 0.92, r * 0.8), S.capsule(c, d, r * 0.84, r * 0.68), S.sphere(r * 1.08, b), S.sphere(r * 0.97, c), S.sphere(r * 1.18, p(-0.03, -0.05))).push(v3.add(p(0.97, 0.19), pn, -r * 0.9), [r * 1.1, r * 1.1, r * 1.1], -r * 0.22); };
-    const f = [finger(0.42, 0.54, 0.96, q), finger(0.14, 0.17, 1.08, q * 1.03), finger(-0.13, -0.18, 1.0, q * 0.98), finger(-0.38, -0.52, 0.8, q * 0.88)];
+    const f = [finger(0.42, 0.47, 0.96, q * 1.06), finger(0.14, 0.16, 1.08, q * 1.09), finger(-0.13, -0.15, 1.0, q * 1.04), finger(-0.38, -0.44, 0.8, q * 0.95)];
     const thumb = S.union(0.005, S.capsule(hp(0.25, 0.4, 0.05), hp(0.72, 0.78, 0.12), 0.0074 * H, 0.0056 * H), S.capsule(hp(0.72, 0.78, 0.12), hp(1.08, 0.97, 0.12), 0.0056 * H, 0.0044 * H));
     let s = S.union(0.0012, ...f).add(S.union(0.007, palm, thumb), 0.006).sub(S.ellipsoid([0.0135 * H, 0.009 * H, 0.0115 * H], hp(0.62, 0.08, 0.42)), 0.01);
     for (const z of [0.3, 0.0, -0.26]) s = s.stroke([hp(0.35, z * 0.6, -0.12), hp(0.88, z, -0.1)], 0.0035, 0.0012); // 手背的筋
@@ -136,7 +136,7 @@ export function elder(P) {
   /** 腰线一圈的真实半径，给腰带和下裳布料用 */
   const waist = (s, y, lift = 0) => Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2, p = s.hit([Math.sin(a) * 0.5, y, Math.cos(a) * 0.5], [-Math.sin(a), 0, -Math.cos(a)]) || [0, y, 0], l = Math.hypot(p[0], p[2]) || 1; return [p[0] * (1 + lift / l), y, p[2] * (1 + lift / l)]; });
   /** 补子：胸前背后各一方绣片，贴着袍面。m1 = 边框 */
-  const badge = (s, yc, half = 0.052 * H, lift = 0.0035) => { const f = (sg) => sheet((a, b) => { const x = (a - 0.5) * 2 * half * sg, y = yc - (0.5 - b) * 2 * half, p = s.hit([x, y, 0.4 * sg], [0, 0, -sg]) || [x, y, 0.05 * sg]; return v3.add(p, s.normal(p), lift); }, { nu: 10, nv: 10, thick: 0.002 }); return merge([f(1), f(-1)]); };
+  const badge = (s, yc, half = 0.052 * H, lift = 0.006) => { const f = (sg) => sheet((a, b) => { const x = (a - 0.5) * 2 * half * sg, y = yc - (0.5 - b) * 2 * half, p = s.hit([x, y, 0.4 * sg], [0, 0, -sg]) || [x, y, 0.05 * sg]; return v3.add(p, s.normal(p), lift); }, { nu: 10, nv: 10, thick: 0.002 }); return merge([f(1), f(-1)]); };
   const badgeM1 = (yc, half = 0.052 * H) => (x, y) => (Math.max(Math.abs(x), Math.abs(y - yc)) > half * 0.8 ? 1 : 0);
   /** 交领：左衽压右衽，两条镶边沿领口贴着袍面走。sg=1 是在外面的那条（从他左肩斜到右腰）。返回曲面函数 (u 沿长 0..1, v 横 0..1) */
   const lapel = (s, sg, lift, w = 1) => {

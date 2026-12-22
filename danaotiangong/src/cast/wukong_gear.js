@@ -9,6 +9,7 @@ import { fur } from '../engine/fur.js';
 import { defineFx } from '../engine/registry.js';
 import { decodeMesh } from '../lib/meshbin.js';
 import { clamp, lerp, smooth } from '../lib/util.js';
+import { INDEX } from '../lib/skeleton.js';
 import * as K from './kit.js';
 import bin from '../assets/mesh/wukong_gear.bin';
 
@@ -167,6 +168,30 @@ const huMat = () => mat({ color: 0xffffff, roughness: 0.9, rest: true, side: THR
 // ═══════════════════════════════════════════════════════════ 装配
 const strip = (g) => { const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'bake', 'uv']) if (g.attributes[k]) o.setAttribute(k, g.attributes[k]); o.setIndex(g.index); return o; };
 const turned = (g, m) => { const o = g.clone(); o.applyMatrix4(m); return o; };
+/**
+ * 裙片的目标形状：不按骨骼权重硬掰（腿抬高时会被掰进大腿里），而是从腰口一节一节往下“铺”——
+ * 腿朝这一片的方向抬起来，裙片就顺着大腿走；每一节都推到大腿外面。蹲、盘腿、跨步都贴着腿面。
+ */
+function drape(w, C, ra, rb) {
+  const { nu, nv } = C, p = new THREE.Vector3(), P = [0, 0, 0], Q = [0, 0, 0], LEG = ['L', 'R'].map((s) => ({ a: INDEX['leg' + s], b: INDEX['shin' + s], d: [0, 0, 0], l: 1 })), H = INDEX.hips, len = [], O = [0, 0, 0], N = [0, 0, 0];
+  for (let k = nu; k < C.pts.length; k++) { const a = C.pts[k], b = C.pts[k - nu]; len[k] = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
+  C.follow = function () {
+    const M = w.root.matrixWorld, g = this.g; for (const L of LEG) { const a = w.pos[L.a], b = w.pos[L.b]; for (let i = 0; i < 3; i++) L.d[i] = b[i] - a[i]; L.l = Math.hypot(...L.d) || 1; for (let i = 0; i < 3; i++) L.d[i] /= L.l; w.skin(O, H, [0, 0, 0]); w.skin(N, H, [0, -1, 0]); L.f = 1 + 0.24 * ss(0.05, 0.7, 1 - ((N[0] - O[0]) * L.d[0] + (N[1] - O[1]) * L.d[1] + (N[2] - O[2]) * L.d[2])); }
+    for (let i = 0; i < nu; i++) {
+      const top = C.pts[i], hem = C.pts[(nv - 1) * nu + i], hl = Math.hypot(hem[0], hem[2]) || 1, kl = 0.5 + 0.5 * clamp((hem[0] / hl) * 2.2, -1, 1);
+      w.skin(O, H, [0, 0, 0]); w.skin(N, H, [hem[0] / hl, 0, hem[2] / hl]); for (let q = 0; q < 3; q++) N[q] -= O[q]; // 这一片朝外的方向
+      w.skin(P, H, top); let k = i; p.set(...P).applyMatrix4(M); g[k * 3] = p.x; g[k * 3 + 1] = p.y; g[k * 3 + 2] = p.z;
+      for (let j = 1; j < nv; j++) {
+        k = j * nu + i; w.skin(O, H, C.pts[k]); w.skin(Q, H, C.pts[k - nu]); let dx = (O[0] - Q[0]) / len[k], dy = (O[1] - Q[1]) / len[k], dz = (O[2] - Q[2]) / len[k];
+        for (let s = 0; s < 2; s++) { const L = LEG[s], f = ss(0.02, 0.4, L.d[0] * N[0] + L.d[1] * N[1] + L.d[2] * N[2]) * (s ? 1 - kl : kl) * 0.96; dx += (L.d[0] - dx) * f; dy += (L.d[1] - dy) * f; dz += (L.d[2] - dz) * f; }
+        const e = len[k] / (Math.hypot(dx, dy, dz) || 1); P[0] += dx * e; P[1] += dy * e; P[2] += dz * e;
+        for (const L of LEG) { const a = w.pos[L.a], x = P[0] - a[0], y = P[1] - a[1], z = P[2] - a[2], t = clamp(x * L.d[0] + y * L.d[1] + z * L.d[2], 0, L.l), nx = x - L.d[0] * t, ny = y - L.d[1] * t, nz = z - L.d[2] * t, r = Math.hypot(nx, ny, nz) || 1e-6, R = lerp(ra, rb, t / L.l) * L.f; if (r < R) { const c = R / r - 1; P[0] += nx * c; P[1] += ny * c; P[2] += nz * c; } }
+        p.set(...P).applyMatrix4(M); g[k * 3] = p.x; g[k * 3 + 1] = p.y; g[k * 3 + 2] = p.z;
+      }
+    }
+    this.root[0] = M.elements[12]; this.root[1] = M.elements[13]; this.root[2] = M.elements[14]; this.sc = w.w.sc;
+  };
+}
 /** 只换索引，把网格按三角形重心留下一部分 */
 function trim(geo, keep) {
   const g = geo.isInstancedBufferGeometry ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry(), P = geo.attributes.position.array, I = geo.index.array, out = []; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
@@ -200,7 +225,7 @@ export function gear(stage, base = {}) {
   // —— 尾巴：卷起来时别钻进甲里（真身的定义上补一层腰背碰撞）
   if (def.strands?.tail) strands.tail = { ...def.strands.tail, skip: ['hips', 'legL', 'legR', 'armL', 'armR'], pad: 0.042 };
   // —— 围巾两条飘带
-  const RB = { bone: 'chest', n: 18, kind: 'ribbon', seg: 3, stiff: [9, 0.6], zeta: 0.35, gravity: 0.62, drag: 2.6, carry: 0.5, flutter: 0.9, pad: 0.042, skip: ['head', 'neck', 'armL', 'armR', 'foreL', 'foreR'], width: (u) => 0.03 + 0.03 * ss(0, 0.25, u) };
+  const RB = { bone: 'chest', n: 18, kind: 'ribbon', seg: 3, stiff: [9, 0.6], zeta: 0.35, gravity: 0.62, drag: 2.6, carry: 0.5, flutter: 0.9, pad: 0.058, skip: ['head', 'neck', 'armL', 'armR', 'foreL', 'foreR'], width: (u) => 0.03 + 0.03 * ss(0, 0.25, u) };
   const tail = (m, k) => [[m * 0.032, 1.13, -0.124], [m * 0.07, 1.06, -0.2], [m * 0.115, 0.8, -0.36], [m * 0.15, 0.42, -0.5 - 0.06 * m], [m * 0.24, 0.1, -0.78 - 0.1 * m]].slice(0, k), red = chouMat({}), redB = chouMat({ burn: 1 });
   strands.jinL = { ...RB, pts: tail(1), mat: red }; strands.jinR = { ...RB, pts: tail(-1), mat: red };
   strands.jinLb = { ...RB, n: 9, pts: tail(1, 3), mat: redB }; strands.jinRb = { ...RB, n: 10, pts: [...tail(-1, 3), [-0.12, 0.62, -0.42]], mat: redB };
@@ -208,13 +233,13 @@ export function gear(stage, base = {}) {
   const tao = chouMat({ hem: 0.6, tassel: 0.24 }); for (const [k, x, l] of [['taoA', 0.075, 0.36], ['taoB', 0.1, 0.29]]) strands[k] = { bone: 'hips', n: 8, kind: 'ribbon', seg: 3, pts: [[x, 0.765, 0.098], [x + 0.018, 0.765 - l * 0.4, 0.142], [x + 0.03, 0.765 - l, 0.15]], width: (u) => 0.011 + 0.005 * u, stiff: [16, 4], zeta: 0.5, gravity: 1, drag: 1.4, carry: 0.8, pad: 0.05, skip: ['hips', 'spine', 'chest', 'armL', 'armR', 'foreL', 'foreR', 'head', 'neck'], mat: tao };
   // —— 虎皮裙：一整张皮围一圈，襟口开在左前；毛是真的壳层毛
   const A0 = 0.42, SPAN = Math.PI * 2 + 0.16, hem = (u) => { const e = Math.min(u, 1 - u); return 0.232 + 0.075 * Math.exp(-e * e * 260) + 0.014 * Math.sin(u * 23) + 0.012 * Math.sin(u * 41 + 1); };
-  const hupi = (R0, len, rOut) => ({ nu: 41, nv: 9, iter: 4, sub: 2, at: (u, v) => { const a = A0 + u * SPAN, k = 0.018 * (u - 0.5), ov = Math.min(u, 1 - u) < 0.06 ? (u > 0.5 ? 0.009 : -0.004) : 0, r = lerp(R0, rOut, Math.pow(v, 0.8)) + ov + k * 0.2 + 0.011 * v * Math.cos(a * 7 + 1.2), y = 0.792 - v * len(u); return [Math.sin(a) * r, y, Math.cos(a) * r * lerp(0.94, 0.9, v) - 0.004]; }, bone: (u, v) => { const x = Math.sin(A0 + u * SPAN), k = 0.96 * Math.pow(v, 0.5); return [['hips', 1 - k], ['legL', k * (0.5 + 0.5 * clamp(x * 1.6, -1, 1))], ['legR', k * (0.5 - 0.5 * clamp(x * 1.6, -1, 1))]]; }, hold: [26, 12], gravity: 0.8, drag: 1.1, pad: 0.03, bend: 0.3, skip: ['chest', 'spine', 'hips', 'armL', 'armR', 'foreL', 'foreR', 'head', 'neck'], mat: huMat() });
+  const hupi = (R0, len, rOut) => ({ nu: 41, nv: 9, iter: 4, sub: 2, at: (u, v) => { const a = A0 + u * SPAN, k = 0.018 * (u - 0.5), ov = Math.min(u, 1 - u) < 0.06 ? (u > 0.5 ? 0.009 : -0.004) : 0, r = lerp(R0, rOut, Math.pow(v, 0.8)) + ov + k * 0.2 + 0.011 * v * Math.cos(a * 7 + 1.2), y = 0.792 - v * len(u); return [Math.sin(a) * r, y, Math.cos(a) * r * lerp(0.94, 0.9, v) - 0.004]; }, bone: (u, v) => { const x = Math.sin(A0 + u * SPAN), k = 0.62 * Math.pow(v, 0.8); return [['hips', 1 - k], ['legL', k * (0.5 + 0.5 * clamp(x * 1.6, -1, 1))], ['legR', k * (0.5 - 0.5 * clamp(x * 1.6, -1, 1))]]; }, hold: [28, 16], gravity: 0.8, drag: 1.1, pad: 0.036, bend: 0.3, skip: ['chest', 'spine', 'hips', 'armL', 'armR', 'foreL', 'foreR', 'head', 'neck'], mat: huMat() });
   cloths.hupi = hupi(0.112, hem, 0.158);
   cloths.buT = { ...hupi(0.105, (u) => 0.37 + 0.012 * Math.sin(u * 19), 0.152), nu: 37, nv: 11, hold: [22, 3], pad: 0.01, gravity: 0.9, bend: 0.16, mat: chouMat({ color: 0x775f46, hem: 0, fray: 0.07, sheen: 0x5a5048, sss: 0x120e0a }) };
   const buD = chouMat({ color: 0x94866f, hem: 0, fray: 0.1, sheen: 0x5a5048, sss: 0x120e0a }); strands.buA = { ...strands.taoA, width: (u) => 0.012 + 0.003 * u, mat: buD }; strands.buB = { ...strands.taoB, width: (u) => 0.012 + 0.003 * u, mat: buD };
   // 甲下、护腕下的皮毛一律剪掉：只留肘弯那一段，免得毛从金甲里扎出来
   const along = (a, b) => (x, y) => ((Math.abs(x) - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), tA = along(J.armL, J.foreL), tF = along(J.foreL, J.handL), elbow = [];
-  for (const [k, from, keep] of [['zhou', 'uarm', (x, y) => tA(x, y) > 0.2], ['wan', 'farm', (x, y) => tF(x, y) < 0.45 || tF(x, y) > 0.55], ['f_zhou', 'f_uarm', (x, y) => tA(x, y) > 0.4], ['f_wan', 'f_farm', (x, y) => tF(x, y) < 0.14 || tF(x, y) > 0.86]]) {
+  for (const [k, from, keep] of [['zhou', 'uarm', (x, y) => tA(x, y) > 0.2], ['wan', 'farm', (x, y) => tF(x, y) < 0.45 || tF(x, y) > 0.55], ['f_zhou', 'f_uarm', (x, y) => tA(x, y) > 0.3], ['f_wan', 'f_farm', (x, y) => tF(x, y) < 0.14 || tF(x, y) > 0.86]]) {
     const src = BG[from]; if (!src) continue; const g = trim(src.isMesh ? src.geometry : src, keep); elbow.push(k); mats[k] = src.isMesh ? src.material : def.mats[from];
     if (src.isMesh) { const m = new THREE.SkinnedMesh(g, src.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos[k] = m; } else geos[k] = g;
   }
@@ -224,6 +249,7 @@ export function gear(stage, base = {}) {
   const looks = { shihou: [...BARE, 'ye', 'cao'], dasheng: [...FACE, ...LIMB, ...elbow, ...DS], bagua: [...FACE, ...LIMB, ...elbow, ...DS.map((k) => swap[k] || k)], lu: [...FACE, ...LIMB, 'tuft', 'foot', 'nail', 'bu', 'ling', 'budai', 'kulu', 'hupi', 'hupiF', 'buT', 'buA', 'buB'] };
   function setup(w) {
     const HU = w.cloths.hupi; { const m = HU.mesh, f = fur(m.geometry, { rest: true, length: 0.0125, density: 300, color: 0xffffff, tip: 0xd9c49a, mask: 'mix(.55,1.15,smoothstep(.75,1.,uv.y))', comb: 'vec3(0.,-1.,0.)', lean: 0.85, clump: 0.6, rim: 0.7, dark: 0.42, frag: TIGER, colorGLSL: 'float bb; c=tiger(p,uv,bb)*(.8+.5*id)*(.75+.5*h);', stateGLSL: '' }); f.matrixAutoUpdate = f.matrixWorldAutoUpdate = false; f.frustumCulled = false; w.addPart('hupiF', f, f.material, { cast: false }); }
+    for (const [k, ra, rb] of [['hupi', 0.1, 0.086], ['buT', 0.09, 0.077]]) if (w.cloths[k]) drape(w, w.cloths[k], ra, rb);
     const hat = makeHat(); w.attach('head', hat.root); let hatOn = false, hatO = {};
     const heG = strip(G.he), heM = K.jadeMat({ color: 0x7a4424, rough: 0.55, bake: false, sss: 0x3a1408, freq: 260 }), pits = {};
     const pit = (k, bone, pos, rot, sc = 1.15) => { const m = mesh(heG, heM); m.scale.setScalar(sc); m.rotation.set(...rot); const h = new THREE.Group(); h.add(m); w.attach(bone, h, { pos }); pits[k] = h; };
@@ -235,5 +261,5 @@ export function gear(stage, base = {}) {
     w.he = (where = 'ear', k = 1) => { for (const q in pits) { pits[q].visible = q === where; pits[q].scale.setScalar(Math.max(k, 1e-3)); } return w; };
     const r0 = w.reset.bind(w); w.reset = () => { r0(); w.hat({ on: false }); w.he(false); props.staff.userData.reset(); return w; }; w.reset();
   }
-  return { geos, mats, parts, strands, cloths, props, looks, sockets: { maoyan: { bone: 'head', pos: [-0.2, HATY + 0.035, 0.235] } }, body: { hips: 0.078, chest: 0.08 }, setup };
+  return { geos, mats, parts, strands, cloths, props, looks, sockets: { maoyan: { bone: 'head', pos: [-0.142, HATY + 0.035, 0.24] } }, body: { hips: 0.078, chest: 0.08 }, setup };
 }
