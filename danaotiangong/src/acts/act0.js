@@ -216,11 +216,11 @@ function s03b(t, u, c) {
 
 /** 序幕的小太阳：实心的橘红芯，外面才是火舌和晕（和片头页那颗一样），中心不许过曝成白。画面里只此一处橘红。c.fx('a0_ri', { p, r, k }) */
 defineFx('a0_ri', () => {
-  const root = new THREE.Group(), sun = littleSun(), core = mesh(new THREE.SphereGeometry(1, 28, 20), fxMat({ add: false, transparent: false, depthWrite: true, fog: 0, fs: 'float nv=clamp(dot(normalize(vNW),vView),0.,1.); float n=fbm3(vPos*1.7+vec3(0.,-uTime*.12,0.)); col=mix(vec3(.95,.10,.012),vec3(1.,.30,.055),nv*.8+n*.5)*mix(.55,1.05,nv*nv);' }), { cast: false, receive: false, cull: false }); root.add(sun.root, core);
+  const root = new THREE.Group(), sun = littleSun(), core = mesh(new THREE.SphereGeometry(1, 28, 20), fxMat({ add: false, transparent: false, depthWrite: true, fog: 0, fs: 'float nv=clamp(dot(normalize(vNW),vView),0.,1.); float n=fbm3(vPos*1.7+vec3(0.,-uTime*.12,0.)); col=mix(vec3(.90,.070,.010),vec3(1.,.19,.036),nv*.8+n*.5)*mix(.55,1.05,nv*nv);' }), { cast: false, receive: false, cull: false }); root.add(sun.root, core);
   return { root, set({ p = SUN0, r = 1.6, k = 1, t = 0 } = {}) { const q = p.isVector3 ? p : V(...p); core.position.copy(q); core.scale.setScalar(r * 0.92); sun.set({ p: q, r, k: 0.5 * k, t }); } };
 });
-/** 序幕清晨的天：灰里透青，太阳附近才有一点暖。写在 c.set('huaguo') 之后，每帧都写（布景自己每帧会还原） */
-const dawn = (c, s, sunAt, { k = 1, r = 1.6, t = c.t } = {}) => { const a = s.sky.u; a.uAirW.value = 0.5; a.uAirS.value = 0.75; a.uAirT.value.setRGB(0.120, 0.175, 0.215); a.uAir.value = 1.35 * k; c.fx('a0_ri', { p: sunAt, r, t }); };
+/** 序幕清晨的天：石青打底，太阳周围一圈杏粉（和 1-1、1-3、8-x 是同一片天）。写在 c.set('huaguo') 之后，每帧都写（布景自己每帧会还原） */
+const dawn = (c, s, sunAt, { k = 1, r = 1.6, t = c.t } = {}) => { const a = s.sky.u; a.uAirW.value = 1.15; a.uAirS.value = 1.1; a.uAirT.value.setRGB(0.042, 0.175, 0.290); a.uAir.value = 2.1 * k; c.fx('a0_ri', { p: sunAt, r, t }); };
 
 /** 眼珠上映着的小太阳：一枚橘红的圆，底下一道地平线，外面一圈晕。贴在眼睛前面、随镜头转；dt 1 = 会被指头挡住。c.fx('a0_ying', { key, pos, r, k, dt }) */
 defineFx('a0_ying', () => {
@@ -307,7 +307,7 @@ const HX = -0.10, HY = -0.81; // 手掌斜挡在脸前：指头张开压着一�
 function s04(t, u, c) {
   const peek0 = t < FALL4 ? 0 : at(t, 1.8, 2.1) * (1 - at(t, 2.75, 3.1));
   const S = sneeze(t, BOOM), sunAt = V(...SUN0).lerp(V(...SUN1), t < BOOM ? 0 : 1), s = c.set('huaguo', { crack: at(t, 0.05, 1.5), pop: t - CRACK, burst: t < FALL4 ? -1 : 0.62 + (t - FALL4) * 1.7, heart: 0.03 * (1 - at(t, 1.2, 2.2)), petals: t < FALL4 ? 0 : 0.5 * (1 - S.hold), sunAt: sunAt.toArray(), orb: false, dust: t < FALL4 ? 0 : 1 }), O = s.anchors.stone, F = V(0.80, 0, 0.60).normalize(), H = V(s.egg.hole.x, 0, s.egg.hole.z).normalize(), SIT = V(O.x + 0.80, 0, O.z + 0.42); SIT.y = s.height(SIT.x, SIT.z) + 0.05; // 壳一裂他就滚了出来，坐在碎石前头
-  const RT = V(0, 1, 0).cross(H).normalize(), late = at(t, BOOM + 0.2, TITLE + 0.6); dawn(c, s, sunAt, { t, k: lerp(1, 0.86, late), r: lerp(1.6, 2.0, late) }); if (t < FALL4) s.egg.root.position.y -= 60; // 贴脸时用专门的那片石头，大石卵先让开
+  const RT = V(0, 1, 0).cross(H).normalize(), late = at(t, BOOM + 0.2, TITLE + 0.6); dawn(c, s, sunAt, { t, k: lerp(0.95, 0.78, late), r: lerp(1.6, 2.0, late) }); if (t < FALL4) s.egg.root.position.y -= 60; // 贴脸时用专门的那片石头，大石卵先让开
   const w = wk(c).scale(0.62), hole = V(O.x, O.y + 0.8, O.z).addScaledVector(s.egg.hole, 0.93);
   // 石皮：2 = 一身石头；喷嚏一炸，从头顶往脚背一路震落，只剩肩头一点灰
   const shed = at(t, BOOM + 0.02, BOOM + 0.80, 'out'); w.u('uDust', t < BOOM + 0.80 ? 2 - 0.05 * at(t, FALL4, 2.4) - 0.95 * shed + 1e-3 : lerp(0.40, 0.34, at(t, 5.6, 8)));

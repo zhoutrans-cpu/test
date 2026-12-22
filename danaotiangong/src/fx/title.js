@@ -45,7 +45,7 @@ defineFx('title', () => {
     set({ burn = 1, heat = 0, gap = 1.02, vertical = false, spin = 0, pale = 0, glow = 0, gone = 0 } = {}) {
       letters.forEach(({ o, u, d }, i) => {
         const x = (i - 1.5) * gap; vertical ? o.position.set(0, -x, 0) : o.position.set(x, 0, 0); o.rotation.set(0, spin * (i - 1.5), 0);
-        const k = clamp(burn * 1.6 - i * 0.2); u.uBurn.value = smooth(k); u.uHeat.value = heat; u.uPa.value = pale; u.uGl.value = glow; u.uGone.value = gone; d.visible = gone > 0; o.visible = k > 0;
+        const k = clamp(burn * 1.6 - i * 0.2); u.uBurn.value = smooth(k); u.uHeat.value = heat; u.uPa.value = pale; u.uGl.value = glow * [1, 1, 1.06, 1.42][i]; /* “宫”背着光，底光多给一点，四个字才一样亮 */ u.uGone.value = gone; d.visible = gone > 0; o.visible = k > 0;
       });
     },
   };
