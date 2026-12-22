@@ -3,6 +3,7 @@
 //   'hand' 7-4 7-5 用：只剩黑、微尘、极淡的天；整只手掌请用 c.actor('foshou')，这里给站位与眼光
 import * as THREE from 'three';
 import { defineSet } from '../engine/registry.js';
+import { yanStrip } from '../fx/yanguang.js';
 import { makeSky } from '../engine/sky.js';
 import { mat, fx, mesh } from '../engine/mat.js';
 import { V, clamp, lerp, smooth, noise3, fbm3, TAU } from '../lib/util.js';
@@ -16,7 +17,7 @@ import { weave, weaveG, CREV } from './kit/crag.js';
 export const EYE_U = { uEyA: { value: V() }, uEyB: { value: V() }, uEyD: { value: V(0, 0, -1) }, uEyK: { value: new THREE.Vector4(0, 0.10, 0.10, 0) } };
 export const EYE_GLSL = /* glsl */`uniform vec3 uEyA,uEyB,uEyD; uniform vec4 uEyK; /* 亮度, 近处半径, 发散, 0 */
 float eye1(vec3 wp, vec3 e){ vec3 v=wp-e; float d=dot(v,uEyD); if(d<.02) return 0.; float r=length(v-uEyD*d)/(uEyK.y+d*uEyK.z); return (exp(-r*r*2.6)+.20*exp(-r*r*.55))*exp(-d*.035); }
-vec3 eyeSpot(vec3 wp, vec3 n){ if(uEyK.x<=0.) return vec3(0.); float nl=max(dot(n,-uEyD),0.)*.85+.15*smoothstep(-.3,.3,dot(n,-uEyD)); return vec3(1.,.195,.045)*(eye1(wp,uEyA)+eye1(wp,uEyB))*nl*uEyK.x; }`;
+vec3 eyeSpot(vec3 wp, vec3 n){ if(uEyK.x<=0.) return vec3(0.); float nl=max(dot(n,-uEyD),0.)*.85+.15*smoothstep(-.3,.3,dot(n,-uEyD)); float e=(eye1(wp,uEyA)+eye1(wp,uEyB))*nl; return mix(vec3(1.,.40,.15),vec3(1.,.25,.07),smoothstep(.03,.7,e))*(e*uEyK.x); }`; // 越淡越往金里走，外圈才不会显成深红;
 export function aimEyes({ from, to, k = 1, gap = 0.12, spread = 0.10, near = 0.05 }) { const f = from.isVector3 ? from : V(...from), d = (to.isVector3 ? to.clone() : V(...to)).sub(f).normalize(), s = V().crossVectors(d, V(0, 1, 0)).normalize().multiplyScalar(gap / 2); EYE_U.uEyA.value.copy(f).add(s); EYE_U.uEyB.value.copy(f).sub(s); EYE_U.uEyD.value.copy(d); EYE_U.uEyK.value.set(k, near, spread, 0); return d; }
 
 /**
@@ -66,13 +67,12 @@ defineSet('zhangxin', function* (stage) {
   const pil = mesh(pG, M, { pos: [PILLAR.x, 0, PILLAR.z] }); near.add(pil); for (const [x, z, s, r] of [[-42, -58, 1.15, 1.1], [16, -92, 1.3, 2.2], [66, -70, 1.1, 3.4]]) near.add(mesh(fG, M, { pos: [x, -4, z], rot: [0, r, 0], scale: [s, s * 1.2, s], cast: false }));
   yield;
   // 眼里的光：两道淡到几乎没有的光丝；照不远就被黑吞掉
-  const bm = fx({ fog: 0, side: THREE.DoubleSide, uniforms: { uO: { value: V() }, uD: { value: V(0, 0, -1) }, uL: { value: 6 }, uS: { value: 0.1 }, uW: { value: 0.03 }, uFa: { value: 1 } }, vdecl: 'uniform vec3 uO,uD; uniform float uL,uS,uW;', vs: 'float d0=uv.y*uL; vec3 m=uO+uD*d0; vec3 sd=cross(uD,normalize(cameraPosition-m)); sd/=max(length(sd),1e-4); p=m+sd*(uv.x-.5)*2.*(uW+d0*uS);', decl: 'uniform float uL,uFa;', fs: 'float x=abs(vUv.x-.5)*2., d0=vUv.y*uL; float n=.6+.8*vnoise(vWPos*vec3(2.4)/max(uL*.12,.4)+vec3(0.,-uTime*.12,uTime*.08)); col=vec3(1.,.195,.045)*exp(-x*x*4.5)*(1.-smoothstep(.8,1.,x))*exp(-vUv.y*uFa)*(1.-smoothstep(.55,1.,vUv.y))*n; a=1.;' });
-  const beams = [0, 1].map(() => { const m = bm.clone(); m.uniforms.uTime = bm.uniforms.uTime; m.defines = { ...bm.defines }; const o = mesh(new THREE.PlaneGeometry(1, 1, 1, 24), m, { cast: false, receive: false, cull: false, order: 6 }); root.add(o); return o; });
+  const beams = [0, 1].map(() => { const o = yanStrip(); root.add(o); return o; }); // 与 c.fx('yanguang') 同一种光
   yield;
   // 远看时两点眼睛：再小也不低于一粒的大小
-  const dm = fx({ fog: 0, uniforms: { uB: { value: 0 }, uPx: { value: 0.002 } }, vdecl: 'uniform float uPx;', vs: 'vec3 c0=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz; float ds=distance(cameraPosition,c0); vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), u1=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); p=(rt*position.x+u1*position.y)*uPx*ds;', decl: 'uniform float uB;', fs: 'float r=length(vUv-.5)*2.; col=(vec3(1.,.42,.14)*exp(-r*r*90.)*4.+vec3(1.,.195,.045)*(exp(-r*7.)*.9+exp(-r*3.)*.07))*uB*(1.-smoothstep(.7,1.,r)); a=1.;' }), dots = mesh(new THREE.PlaneGeometry(2, 2), dm, { count: 2, cast: false, receive: false, order: 7 }); root.add(dots);
+  const dm = fx({ fog: 0, uniforms: { uB: { value: 0 }, uPx: { value: 0.002 } }, vdecl: 'uniform float uPx;', vs: 'vec3 c0=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz; float ds=distance(cameraPosition,c0); vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), u1=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); p=(rt*position.x+u1*position.y)*uPx*ds;', decl: 'uniform float uB;', fs: 'float r=length(vUv-.5)*2.; col=(vec3(1.,.42,.14)*exp(-r*r*90.)*4.+vec3(1.,.225,.056)*exp(-r*7.)*.9+vec3(1.,.40,.15)*exp(-r*3.)*.07)*uB*(1.-smoothstep(.7,1.,r)); a=1.;' }), dots = mesh(new THREE.PlaneGeometry(2, 2), dm, { count: 2, cast: false, receive: false, order: 7 }); root.add(dots);
   console.log(`# 构建 掌心 ${(performance.now() - T0).toFixed(0)} ms`);
-  let o = {}; const m4 = new THREE.Matrix4();
+  let o = {}; const m4 = new THREE.Matrix4(), m0 = V();
   return {
     root, GY: (x, z) => gy(x, z) - y0, PILLAR, anchors: { stand: V(1.2, 0, 0), wall: V(-4.9, 3.7, -1.0) },
     /** 柱面上的点：deg 绕柱角度（32 正对悟空与镜头，越大越靠左近，越小越靠右远），y 高度 */
@@ -86,7 +86,8 @@ defineSet('zhangxin', function* (stage) {
       const { mode = 'near', eyes: e, cool = 0.82 } = o; if (cool > 0) { const K = stage.key, l = K.color.r * 0.2126 + K.color.g * 0.7152 + K.color.b * 0.0722; K.color.lerp(BRONZE.setRGB(0.76 * l, 1.0 * l, 1.05 * l), cool); } // 掌心里除了他的眼睛，谁也不许带暖色
       near.visible = mode === 'near'; const k = e ? e.k ?? 1 : 0; for (const b of beams) b.visible = k > 0.003 && (e.beam ?? 0.12) > 0; dots.visible = k > 0.003 && (e.dot || 0) > 0; if (!e) return;
       const f = e.from.isVector3 ? e.from : V(...e.from), d = aimEyes({ ...e, k: k * (e.power ?? 1) }), s = V().crossVectors(d, V(0, 1, 0)).normalize().multiplyScalar((e.gap ?? 0.12) / 2);
-      beams.forEach((b, i) => { const u = b.material.uniforms; u.uO.value.copy(f).addScaledVector(s, i ? -1 : 1).addScaledVector(d, e.start ?? 0.04); u.uD.value.copy(d); u.uL.value = e.len ?? 5; u.uS.value = (e.spread ?? 0.1) * 0.8; u.uW.value = e.w0 ?? 0.02; u.uFa.value = e.fall ?? 2.2; u.uK.value = k * (e.beam ?? 0.12); });
+      // 旧参数照收：spread 再小也不窄过二十五度的锥，不然就成了激光；w0、fall 不再起作用
+      beams.forEach((b, i) => b.aim(m0.copy(f).addScaledVector(s, i ? -1 : 1).addScaledVector(d, e.start ?? 0.04), d, { len: (e.len ?? 5) * 1.35, slope: Math.max(0.22, e.spread ?? 0.22) * 2.5, w0: 0.022, k: k * (e.beam ?? 0.12) * 0.7 }));
       if (dots.visible) { for (let i = 0; i < 2; i++) dots.setMatrixAt(i, m4.makeTranslation(f.x + s.x * (i ? -1 : 1) * (e.dotGap ?? 1), f.y, f.z + s.z * (i ? -1 : 1) * (e.dotGap ?? 1))); dots.instanceMatrix.needsUpdate = true; dm.uniforms.uB.value = k; dm.uniforms.uPx.value = e.dot; }
     },
   };

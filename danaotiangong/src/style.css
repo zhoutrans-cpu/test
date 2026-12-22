@@ -4,7 +4,7 @@
   --t: clamp(13.5px, 1.9vh, 21px); --ease: cubic-bezier(.22, .8, .24, 1); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --st: env(safe-area-inset-top, 0px); }
 * { box-sizing: border-box; margin: 0; }
 /* 底色用纯黑：片子黑场时，上下黑边和画面才连成一片 */
-html, body { height: 100%; background: #000; color: var(--shell); overflow: hidden; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; background: #000; color: var(--shell); overflow: hidden; overflow: clip; -webkit-tap-highlight-color: transparent; }
 body { position: fixed; inset: 0; font-family: var(--text); font-size: 16px; line-height: 1.6; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-text-size-adjust: 100%; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 svg { display: block; width: 100%; height: 100%; fill: currentColor; }

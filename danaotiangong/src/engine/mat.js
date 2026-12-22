@@ -1,6 +1,6 @@
 // 材质工厂。所有受光材质都走 mat()，所有自发光/特效材质都走 fx()，这样雾、轮廓光、遮蔽全片一致。
 import * as THREE from 'three';
-import { U, MIR } from './globals.js';
+import { U, MIR, YAN } from './globals.js';
 import { NOISE, PATTERN, FOG_PARS, VS_WORLD } from '../lib/glsl.js';
 
 // —— 阴影滤波换成无噪点的 4×4 网格硬件 PCF（默认实现逐像素旋转采样，会有颗粒）
@@ -25,7 +25,7 @@ float gKeySh = 1.;
 #endif
 varying vec3 vPos; varying vec3 vWPos; varying vec3 vNW; varying vec4 vBake; varying vec2 vUv0; varying float vId;
 uniform float uTime; uniform vec3 uRimCol; uniform vec3 uRimDir; uniform float uRimP; uniform vec3 uKeyDir; uniform vec3 uKeyCol;
-uniform float uRim; uniform vec3 uSss; uniform float uAo; uniform float uDissolve; uniform vec3 uDissolveCol; uniform vec4 uTint;
+uniform vec4 uYanP, uYanD, uYanK; uniform float uYe; uniform float uRim; uniform vec3 uSss; uniform float uAo; uniform float uDissolve; uniform vec3 uDissolveCol; uniform vec4 uTint;
 struct Surf { vec3 g; vec3 col; float rough; float metal; vec3 emit; float h; float a; float ao; vec3 sss; float rim; };
 /* 频率 f（每米的周期数）的纹样在当前像素下是否还分辨得出：1 清晰 → 0 糊掉。避免远处闪烁。 */
 float lod(float f){ return 1.-smoothstep(.22,.6,f*length(fwidth(vPos))); }
@@ -111,17 +111,24 @@ ${/\bs\.g\s*[+=]/.test(o.surf || '') ? '	{ vec3 px = dFdx(-vViewPosition), py = 
 	  reflectedLight.directDiffuse *= mix(1., bAo, .4); reflectedLight.directSpecular *= mix(1., bAo, .55); }`)
     .replace('#include <opaque_fragment>', `
 	{ vec3 vv = normalize(vViewPosition); float nv = saturate(dot(normal, vv)); vec3 Nw = inverseTransformDirection(normal, viewMatrix);
-	  float fr = pow(1. - nv, uRimP) * smoothstep(-.35, .85, dot(Nw, uRimDir));
+	  // 轮廓光：一个像素盖住的地方越大（远、或擦着看过去），越只认大形、不认凹凸，免得暗处的亮边碎成断续的亮点
+	  vec3 rn = normalize(mix(normal, nonPerturbedNormal, .8 * smoothstep(.003, .015, length(fwidth(vWPos))))); float fr = pow(1. - saturate(dot(rn, vv)), uRimP) * smoothstep(-.35, .85, dot(inverseTransformDirection(rn, viewMatrix), uRimDir));
 	  outgoingLight += uRimCol * (fr * uRim * S.rim * (.3 + .7 * bAo)) * mix(vec3(1.), diffuseColor.rgb * 1.6, .45);
 	  float nl = dot(Nw, uKeyDir); float wrap = smoothstep(-.7, .15, nl) * (1. - smoothstep(-.05, .75, nl));
 	  float back = pow(saturate(dot(-inverseTransformDirection(vv, viewMatrix), uKeyDir) * .5 + .5), 5.) * (1. - bAo * .6);
 	  float ksh = mix(1., mix(.3, 1., gKeySh), smoothstep(.06, .34, abs(nl + .06))); // 明暗交界那一带照常透，别处在影子里就收住
-	  outgoingLight += S.sss * uKeyCol * (wrap * .32 + back * .28) * (.35 + .65 * bAo) * ksh; }${o.fin ? '\n	{ ' + o.fin + ' }' : ''}
+	  outgoingLight += S.sss * uKeyCol * (wrap * .32 + back * .28) * (.35 + .65 * bAo) * ksh;
+	  if (uYanP.w > 0.) { // 悟空的眼光落在身上：一片没有边的橘光，越往外越淡越金
+	    vec3 yv = vWPos - uYanP.xyz; float yd = dot(yv, uYanD.xyz), yr = length(yv - uYanD.xyz * yd) / (uYanK.x + max(yd, 0.) * uYanD.w), yl = dot(Nw, -yv) / max(length(yv), 1e-4);
+	    float yi = (exp(-yr * yr * 1.5) + .16 * exp(-yr * yr * .38)) * smoothstep(uYanK.y, uYanK.y * 3., yd) * (1. - smoothstep(uYanK.z * .45, uYanK.z * 1.2, yd)) / (1. + yd * yd * uYanK.w) * (.8 * max(yl, 0.) + .2 * smoothstep(-.35, .4, yl));
+	    outgoingLight += (diffuseColor.rgb * (1. - .6 * metalnessFactor) + .012) * mix(vec3(1., .42, .17), vec3(1., .296, .098), smoothstep(.02, .5, yi)) * (yi * uYanP.w * (.4 + .6 * bAo)); } }${o.fin ? '\n	{ ' + o.fin + ' }' : ''}
 	#include <opaque_fragment>`)
     .replace('#include <fog_fragment>', o.fog === false ? '' : 'gl_FragColor.rgb = applyFog(gl_FragColor.rgb, vWPos);');
-  Object.assign(s.uniforms, U, useMir ? MIR : {}, o.u);
+  Object.assign(s.uniforms, U, YAN, useMir ? MIR : {}, o.u);
 }
 
+/** patch() 的写法一改就把它加一：截图工具的常驻浏览器跨版本共用着色程序，键不变就会拿到旧程序，看见的是别人的画面 */
+const PATCH_V = 4;
 /**
  * 受光材质。
  *   mat({ color, roughness, metalness, side, ... three 的 MeshPhysical/Standard 参数,
@@ -140,7 +147,7 @@ export function mat(o = {}) {
   };
   const useBump = bump ?? /s\.h\b/.test(surf);
   m.onBeforeCompile = (s) => patch(s, { surf, decl, vert, vdecl, bump: useBump, hasBake: bake, instId: iid, rest, fog, fin, u });
-  const key = [surf, decl, vert, vdecl, useBump, bake, iid, rest, fog, ...(fin ? [fin] : [])].join('|');
+  const key = [PATCH_V, surf, decl, vert, vdecl, useBump, bake, iid, rest, fog, ...(fin ? [fin] : [])].join('|');
   m.customProgramCacheKey = () => key;
   m.userData.u = u;
   if (vert) m.userData.depth = depthMat({ vert, vdecl, bake, iid, uniforms: u, alpha: null });

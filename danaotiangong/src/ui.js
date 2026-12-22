@@ -146,7 +146,9 @@ export class UI {
     if (on) this.near().focus({ preventScroll: true }); else if (d.contains(document.activeElement) || document.activeElement === B) $('open').focus({ preventScroll: true });
   }
   /** 剧本滚到正在演的那一句 */
-  near() { let r = this.rows[0]; for (const x of this.rows) if (x.at <= this.T + 0.05) r = x; r.b.scrollIntoView({ block: 'center' }); return r.b; }
+  near() { let r = this.rows[0]; for (const x of this.rows) if (x.at <= this.T + 0.05) r = x; this.lift(r.b, 0.5); return r.b; }
+  /** 只滚剧本自己。scrollIntoView 会连整张页面一起推：抽屉还在画外往里滑的那一刻，会把画面顶歪一截 */
+  lift(b, k) { const r = $('script'), y = b.offsetTop - r.offsetTop, lo = r.scrollTop + 24, hi = r.scrollTop + r.clientHeight - b.offsetHeight - 24; if (k !== undefined || y < lo || y > hi) r.scrollTop = y - (r.clientHeight - b.offsetHeight) * (k ?? (y < lo ? 0.2 : 0.8)); }
   setMuted(v, quiet) { if (this.dumb && !quiet) return this.toast('这一版没有声音'); this.muted = v; this.sound.setMuted(v); $('mute').setAttribute('aria-pressed', v); store.set('muted', v ? '1' : '0'); if (!quiet) this.toast(v ? '已静音' : '声音已打开'); }
   setVoice(v, quiet) { if (this.mute1 && !quiet) return this.toast('这一版没有配音，看字幕就好'); this.voice = v; this.sound.setVoice(v); $('vo').setAttribute('aria-pressed', v); $('voice0').checked = v; store.set('voice', v ? '1' : '0'); if (!quiet) this.toast(v ? '配音已打开' : '配音已关上，看字幕就好'); }
   setMode(m) {
@@ -178,7 +180,7 @@ export class UI {
     let x = null; for (const q of this.lines) { if (q.at > T) break; if (T < q.end) x = q; } const s = $('sub');
     if (x !== this.line) {
       this.line = x; s.replaceChildren(); if (x) { const l = x.l, q = el('p'); if (l.who && l.who !== '旁白') q.append(el('i', '', l.who)); q.append(el('span', '', l.sub || l.text)); s.append(q); }
-      let on = null; for (const r of this.rows) { const y = !!x && r.say && Math.abs(r.at - x.at) < 0.01; r.b.classList.toggle('on', y); if (y) { on = r.b; r.b.setAttribute('aria-current', 'true'); } else r.b.removeAttribute('aria-current'); } if (on && B.classList.contains('has-drawer') && !$('script').matches(':hover')) on.scrollIntoView({ block: 'nearest' });
+      let on = null; for (const r of this.rows) { const y = !!x && r.say && Math.abs(r.at - x.at) < 0.01; r.b.classList.toggle('on', y); if (y) { on = r.b; r.b.setAttribute('aria-current', 'true'); } else r.b.removeAttribute('aria-current'); } if (on && B.classList.contains('has-drawer') && !$('script').matches(':hover')) this.lift(on);
     }
     if (x) s.firstChild.style.opacity = Math.min(smooth((T - x.at + 0.05) / 0.16), smooth((x.end - T) / 0.22)).toFixed(3);
     // 幕名：像毛笔从上往下写出来，停一会儿，再淡掉

@@ -9,6 +9,7 @@ import { clamp, lerp, wob } from '../lib/util.js';
 import { v3, qt, vset, vsub, vadd, vnorm, vdot, vcross, vmad, vlen, qrot, qmul, qconj, qcopy, qfromTo, D2R } from './ik.js';
 
 const H = 1 / 120, G = 9.8, _p = new THREE.Vector3(), A = v3(), B = v3(), C = v3(), D = v3(), E = v3(), Q = qt();
+const F = v3(), Q2 = qt(), smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const steps = (dt) => Math.max(1, Math.min(12, Math.round(dt / H)));
 /** 点推出胶囊（只推一次，够用） */
 function pushCaps(x, i, caps, pad, fr, xp) {
@@ -40,6 +41,9 @@ export class Strand extends Soft {
   /**
    * d: { bone:'head', pts:[静止姿态模型坐标的折线] 或 from+dir+len, n:12 节数,
    *      stiff:[根,梢] 弹簧频率 rad/s（尾巴 [26,9]，翎子 [30,5]，飘带 [10,1]）, zeta 阻尼比 .3, gravity 1, drag 随风程度 1/s, carry,
+   *      maxBend 相邻两节最多折多少度（数或 [根,梢]；带子默认 30，羽默认 [9,20]，尾巴胡子不限）, dev:[根,梢] 每节最多偏离目标方向多少度（羽默认 [14,100]：根部挺、梢部软，不会绕成圈）,
+   *      hang 0..1 目标形状往下垂：根部跟着骨头，往外越来越只认重力（胸前倾、趴下时飘带不会像块板子横着支出去；挂在胸或髋上的带子默认 .85）,
+   *      twist 带面沿长度的翻转, ripple 带面上的细浪, slant 梢头斜裁（0 齐头）, cross 带面横向几格,
    *      kind:'tube'|'ribbon'|'feather'|null, r:[根半径,…,梢半径] 米 或 u=>r, width 同理（带/羽）, mat, seg 每节细分, skip:[不碰撞的骨], bones:[要驱动的骨], tail:true 听 w.tail() }
    */
   constructor(actor, d) {
@@ -47,6 +51,8 @@ export class Strand extends Soft {
     if (bones) { pts = bones.map((b) => J[b]); const a = pts.at(-1), b = pts.at(-2); pts = [...pts, [a[0] * 2 - b[0], a[1] * 2 - b[1], a[2] * 2 - b[2]]]; }
     else { if (!pts) { const f = d.from || J[d.bone], q = vnorm(v3(), d.dir || [0, -1, 0]), L = d.len ?? 0.5; pts = [0, 1].map((u) => [f[0] + q[0] * L * u, f[1] + q[1] * L * u, f[2] + q[2] * L * u]); } const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), n = d.n ?? 12; pts = Array.from({ length: n }, (_, i) => c.getPointAt(i / (n - 1)).toArray()); }
     this.init(actor, d, pts.length); this.bone = INDEX[d.bone || (bones ? 'hips' : 'head')]; this.pts = pts; this.len = 0; this.seg = []; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]); this.seg.push(l); this.len += l; }
+    { const rib = d.kind === 'ribbon', fe = d.kind === 'feather', n = pts.length, lim = (q) => (q === undefined || q === null ? null : Float64Array.from({ length: n * 2 }, (_, j) => { const u = Math.max(0, (j >> 1) - 1) / Math.max(1, n - 2), a = (typeof q === 'number' ? q : lerp(q[0], q[1], Math.pow(u, 0.8))) * D2R; return j & 1 ? Math.sin(a) : a < Math.PI ? Math.cos(a) : -2; }));
+      this.lb = lim(d.maxBend ?? (rib ? 30 : fe ? [9, 20] : null)); this.ld = lim(d.dev ?? (fe ? [14, 100] : null)); this.hang = d.hang ?? (rib && (d.gravity ?? 1) >= 0.6 && (d.bone === 'chest' || d.bone === 'hips') ? 0.85 : 0); this.xb = new Float64Array(this.x.length); this.phase = (pts[0][0] * 37 + n * 1.7) % 6.283; }
     this.bones = bones?.map((b) => INDEX[b]); if (bones) actor.tailSim = this; this.isTail = d.tail ?? !!bones;
     const [a, b] = d.stiff || (this.isTail ? [26, 9] : [18, 3]); this.w = pts.map((_, i) => lerp(a, b, Math.pow(i / (pts.length - 1), 0.6)));
     if (d.kind !== null && (!bones || d.kind)) this.build(); this.reset();
@@ -64,14 +70,28 @@ export class Strand extends Soft {
     } else if (this.sh) { // 静止折线逐节附加弯曲
       this.ks = 1; const s = this.sh; vsub(A, this.pts[0], J); let x = A[0], y = A[1], z = A[2]; this.put(0, x, y, z, M);
       for (let i = 1; i < n; i++) { const u = i / (n - 1); vsub(B, this.pts[i], this.pts[i - 1]); const p = ((s.lift || 0) + (s.curl || 0) * u) * D2R, r = (s.side || 0) * u * D2R; vset(C, B[0], B[1] * Math.cos(p) - B[2] * Math.sin(p), B[1] * Math.sin(p) + B[2] * Math.cos(p)); x += C[0] * Math.cos(r) - C[1] * Math.sin(r); y += C[0] * Math.sin(r) + C[1] * Math.cos(r); z += C[2]; this.put(i, x, y, z, M); }
-    } else { this.ks = 1; for (let i = 0; i < n; i++) { vsub(A, this.pts[i], J); this.put(i, A[0], A[1], A[2], M); } }
+    } else if (this.hang && this.sink(M)) this.ks = 1; else { this.ks = 1; for (let i = 0; i < n; i++) { vsub(A, this.pts[i], J); this.put(i, A[0], A[1], A[2], M); } }
     this.root[0] = M.elements[12]; this.root[1] = M.elements[13]; this.root[2] = M.elements[14]; this.sc = a.w.sc; if (this.has && this.bones) this.drive();
+  }
+  /** 垂下来的目标形状：根部几节跟骨头走，再往外就把骨头的“上”转回真正的上，只留朝向 */
+  sink(M) {
+    const a = this.a, R = a.rot[this.bone], e = M.elements, g = this.g, n = this.n, fe = this.kind === 'feather'; vset(B, e[1], e[5], e[9]); vnorm(B, B); qrot(C, R, [0, 1, 0]); const k = this.hang * smoothstep(-0.95, -0.35, vdot(C, B)); if (k <= 0) return false; // 头朝下时不硬掰，免得忽左忽右
+    const sd = this.bone === INDEX.head ? 0 : (1 - smoothstep(0.1, 0.85, vdot(C, B))) * 0.9; qrot(E, R, [Math.sign(this.pts[n - 1][0]) || 1, 0, 0]); // 人趴平了：往自己那一侧滑下去，正下方是他自己的背
+    qfromTo(Q, C, B); qmul(Q2, Q, R); vsub(A, this.pts[0], a.rest[this.bone]); qrot(A, R, A); vadd(A, A, a.pos[this.bone]);
+    for (let i = 0; i < n; i++) {
+      if (i) { vsub(D, this.pts[i], this.pts[i - 1]); const l = vlen(D), w = k * smoothstep(0, fe ? 0.22 : 0.4, i / (n - 1)); qrot(C, R, D); qrot(F, Q2, D); if (sd) vmad(F, F, E, l * sd); for (let q = 0; q < 3; q++) C[q] += (F[q] - C[q]) * w; const m = l / (vlen(C) || 1); vmad(A, A, C, m); }
+      _p.set(A[0], A[1], A[2]).applyMatrix4(M); g[i * 3] = _p.x; g[i * 3 + 1] = _p.y; g[i * 3 + 2] = _p.z;
+    } return true;
+  }
+  /** 第 i 节（i-1→i）的方向收进以 (px,py,pz) 为轴的锥里；L 是预先算好的 [cos,sin,…] */
+  cone(o, px, py, pz, L, i) {
+    const cs = L[i * 2]; if (cs < -1) return; const c = o[0] * px + o[1] * py + o[2] * pz; if (c >= cs) return; let qx = o[0] - px * c, qy = o[1] - py * c, qz = o[2] - pz * c; const l = Math.sqrt(qx * qx + qy * qy + qz * qz); if (l < 1e-6) return; const s = L[i * 2 + 1] / l; o[0] = px * cs + qx * s; o[1] = py * cs + qy * s; o[2] = pz * cs + qz * s;
   }
   put(i, x, y, z, M) { const a = this.a, p = a.pos[this.bone]; vset(D, x, y, z); qrot(D, a.rot[this.bone], D); _p.set(D[0] + p[0], D[1] + p[1], D[2] + p[2]).applyMatrix4(M); const g = this.g; g[i * 3] = _p.x; g[i * 3 + 1] = _p.y; g[i * 3 + 2] = _p.z; }
   simReset() { this.follow(); this.x.set(this.g); this.g0.set(this.g); this.v.fill(0); this.root0 = this.root.slice(); this.has = true; for (let i = 0; i < 4; i++) this.simStep(1 / 30); }
   simStep(dt) {
     if (!this.on) { this.g0.set(this.g); return; } const { x, v, xp, n, d, seg } = this, m = steps(dt), h = dt / m, t0 = U.uTime.value, z = d.zeta ?? (this.isTail ? 0.5 : 0.4), gr = (d.gravity ?? (this.isTail ? 0.25 : 1)) * G, drag = d.drag ?? (this.isTail ? 0.6 : 2.2), sc = this.sc, k = this.k * (this.ks ?? 1);
-    this.capScale(); this.carry(dt); const W = windAt(E, x[0], x[2], t0), fl = this.a.floorY + 0.01;
+    this.capScale(); this.carry(dt); const W = windAt(E, x[0], x[2], t0), fl = this.a.floorY + 0.01, { lb, ld } = this, ext = this.a.ext?.length ? this.a.ext.filter((c) => !c.who || c.who.includes(d.name)) : null;
     for (let s = 1; s <= m; s++) {
       const g = this.target(s / m); xp.set(x); x[0] = g[0]; x[1] = g[1]; x[2] = g[2];
       for (let i = 1; i < n; i++) { const j = i * 3, w = this.w[i] * k, w2 = w * w, c = 2 * z * w, u = i / (n - 1), fl2 = 1 + 0.5 * Math.sin(t0 * 7 + s * h * 7 - i * 0.9) * (d.flutter ?? (this.isTail ? 0 : 0.5)); // 飘带沿长度的小波浪
@@ -79,9 +99,16 @@ export class Strand extends Soft {
       const L = (i) => seg[i] * sc;
       for (let it = 0; it < 3; it++) for (let i = 0; i < n - 1; i++) { const a = i * 3, b = a + 3; let dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2]; const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, e = (l - L(i)) / l, wa = i ? 0.42 : 0, wb = i ? 0.58 : 1; x[a] += dx * e * wa; x[a + 1] += dy * e * wa; x[a + 2] += dz * e * wa; x[b] -= dx * e * wb; x[b + 1] -= dy * e * wb; x[b + 2] -= dz * e * wb; }
       for (let i = 0; i < n - 2; i++) { const a = i * 3, b = a + 6; const dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, mn = (L(i) + L(i + 1)) * (d.bend ?? 0.94); if (l < mn) { const e = (mn - l) / l * 0.5; x[b] += dx * e; x[b + 1] += dy * e; x[b + 2] += dz * e; } } // 防止折成死角
-      for (let i = 2; i < n; i++) { pushCaps(x, i * 3, this.caps, d.pad ?? 0.012, 0, xp); if (x[i * 3 + 1] < fl) x[i * 3 + 1] = fl; }
-      for (let i = 1; i < n; i++) { const a = i * 3 - 3, b = a + 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], e = L(i - 1) / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6); x[b] = x[a] + dx * e; x[b + 1] = x[a + 1] + dy * e; x[b + 2] = x[a + 2] + dz * e; }
-      for (let i = 0; i < x.length; i++) v[i] = clamp((x[i] - xp[i]) / h, -40, 40);
+      for (let i = 2; i < n; i++) { pushCaps(x, i * 3, this.caps, d.pad ?? 0.012, 0, xp); if (ext) pushCaps(x, i * 3, ext, 0.02, 0, xp); if (x[i * 3 + 1] < fl) x[i * 3 + 1] = fl; }
+      const soft = lb || ld; if (soft) this.xb.set(x);
+      for (let i = 1; i < n; i++) { const a = i * 3 - 3, b = a + 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, e = L(i - 1);
+        if (!lb && !ld) { x[b] = x[a] + dx / l * e; x[b + 1] = x[a + 1] + dy / l * e; x[b + 2] = x[a + 2] + dz / l * e; continue; }
+        const o = C; o[0] = dx / l; o[1] = dy / l; o[2] = dz / l; if (ld) { const tx = g[b] - g[a], ty = g[b + 1] - g[a + 1], tz = g[b + 2] - g[a + 2], q = 1 / (Math.sqrt(tx * tx + ty * ty + tz * tz) || 1e-6); this.cone(o, tx * q, ty * q, tz * q, ld, i); }
+        if (lb && i > 1) this.cone(o, D[0], D[1], D[2], lb, i); x[b] = x[a] + o[0] * e; x[b + 1] = x[a + 1] + o[1] * e; x[b + 2] = x[a + 2] + o[2] * e; D[0] = o[0]; D[1] = o[1]; D[2] = o[2]; } // 顺着链子收角度：折不出直角，也绕不成圈
+      if (!soft) { for (let i = 0; i < x.length; i++) v[i] = clamp((x[i] - xp[i]) / h, -40, 40); continue; }
+      for (let j = 0; j < x.length; j += 3) { // 收角度、定长只许拦住速度，不许凭空加速度：不然梢头会被越甩越高，静止的围巾自己翻上天
+        const b = this.xb; let vv = 0, dd = 0; for (let q = j; q < j + 3; q++) { const w = (b[q] - xp[q]) / h, e = (x[q] - b[q]) / h; v[q] = w; vv += w * e; dd += e * e; }
+        const f = vv < 0 ? Math.min(1, -vv / (dd || 1)) : 0; for (let q = j; q < j + 3; q++) v[q] = clamp(v[q] + (x[q] - b[q]) / h * f, -40, 40); }
     }
     this.g0.set(this.g); if (this.bones) this.drive(); if (this.mesh) this.skin();
   }
@@ -92,7 +119,7 @@ export class Strand extends Soft {
     a.tex.needsUpdate = true;
   }
   build() {
-    const d = this.d, kind = this.kind = d.kind || 'tube', sub = d.seg ?? 3, M = this.M = (this.n - 1) * sub + 1, K = this.K = kind === 'tube' ? (d.sides ?? 8) + 1 : kind === 'ribbon' ? 3 : 5, nv = M * K, f = (r, def) => (u) => { const q = r ?? def; if (typeof q === 'function') return q(u); if (typeof q === 'number') return q; const y = u * (q.length - 1), i = Math.min(q.length - 2, Math.floor(y)); return lerp(q[i], q[i + 1], y - i); };
+    const d = this.d, kind = this.kind = d.kind || 'tube', sub = d.seg ?? 3, M = this.M = (this.n - 1) * sub + 1, K = this.K = kind === 'tube' ? (d.sides ?? 8) + 1 : kind === 'ribbon' ? (d.cross ?? 3) : 5, nv = M * K, f = (r, def) => (u) => { const q = r ?? def; if (typeof q === 'function') return q(u); if (typeof q === 'number') return q; const y = u * (q.length - 1), i = Math.min(q.length - 2, Math.floor(y)); return lerp(q[i], q[i + 1], y - i); };
     this.R = f(d.r, kind === 'tube' ? [0.02, 0.008] : [0.002, 0.001]); this.Wd = f(d.width, kind === 'feather' ? (u) => 0.03 * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.88)) : [0.05, 0.05]);
     const g = this.geo = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(nv * 3), 3), nor = new THREE.BufferAttribute(new Float32Array(nv * 3), 3), uv = new Float32Array(nv * 2), rest = new Float32Array(nv * 3), idx = []; pos.usage = nor.usage = THREE.DynamicDrawUsage;
     for (let i = 0; i < M; i++) for (let j = 0; j < K; j++) { const k = i * K + j, u = i / (M - 1), a = j / (K - 1), an = a * Math.PI * 2, r = this.R(u); uv[k * 2] = a; uv[k * 2 + 1] = u; if (kind === 'tube') { rest[k * 3] = Math.cos(an) * r; rest[k * 3 + 1] = u * this.len; rest[k * 3 + 2] = Math.sin(an) * r; } else { rest[k * 3] = (a - 0.5) * 2 * this.Wd(u); rest[k * 3 + 1] = u * this.len; } if (i < M - 1 && j < K - 1) idx.push(k, k + K, k + 1, k + 1, k + K, k + K + 1); } // 绕向必须与 skin() 写的法线同侧：反了的话双面材质会把法线翻进里侧，整条被轮廓光点白
@@ -103,16 +130,21 @@ export class Strand extends Soft {
   skin() {
     const { x, n, M, K, kind } = this, P = this.geo.attributes.position.array, Nn = this.geo.attributes.normal.array, sc = this.sc, sub = (M - 1) / (n - 1), a = this.a;
     // 起始侧向：跟着骨头，之后沿链平行移动，带子不会乱拧
+    const rb = kind === 'ribbon', T = U.uTime.value, tw = rb ? this.d.twist ?? 0.3 : 0, rp = rb ? this.d.ripple ?? 0.12 : 0, sl = rb ? this.d.slant ?? 0 : 0, ph = this.phase, wk = this.len * sc * 9; // 细浪约每七十厘米一个来回
     qrot(A, a.rot[this.bone], this.d.sideDir || [1, 0, 0]); _p.set(A[0], A[1], A[2]).transformDirection(a.root.matrixWorld); let sx = _p.x, sy = _p.y, sz = _p.z; const c = [0, 0, 0], tg = [0, 0, 0];
     for (let i = 0; i < M; i++) {
       const f = i / sub, s = Math.min(n - 2, Math.floor(f)), t = f - s, a0 = Math.max(0, s - 1) * 3, a1 = s * 3, a2 = a1 + 3, a3 = Math.min(n - 1, s + 2) * 3, t2 = t * t, t3 = t2 * t, w0 = -0.5 * t3 + t2 - 0.5 * t, w1 = 1.5 * t3 - 2.5 * t2 + 1, w2 = -1.5 * t3 + 2 * t2 + 0.5 * t, w3 = 0.5 * t3 - 0.5 * t2, e0 = -1.5 * t2 + 2 * t - 0.5, e1 = 4.5 * t2 - 5 * t, e2 = -4.5 * t2 + 4 * t + 0.5, e3 = 1.5 * t2 - t;
       for (let q = 0; q < 3; q++) { c[q] = x[a0 + q] * w0 + x[a1 + q] * w1 + x[a2 + q] * w2 + x[a3 + q] * w3; tg[q] = x[a0 + q] * e0 + x[a1 + q] * e1 + x[a2 + q] * e2 + x[a3 + q] * e3; } vnorm(tg, tg);
-      const dd = sx * tg[0] + sy * tg[1] + sz * tg[2]; sx -= tg[0] * dd; sy -= tg[1] * dd; sz -= tg[2] * dd; const l = Math.hypot(sx, sy, sz) || 1; sx /= l; sy /= l; sz /= l; const bx = tg[1] * sz - tg[2] * sy, by = tg[2] * sx - tg[0] * sz, bz = tg[0] * sy - tg[1] * sx, u = i / (M - 1), r = this.R(u) * sc, wd = this.Wd(u) * sc;
+      const dd = sx * tg[0] + sy * tg[1] + sz * tg[2]; sx -= tg[0] * dd; sy -= tg[1] * dd; sz -= tg[2] * dd; const l = Math.hypot(sx, sy, sz) || 1; sx /= l; sy /= l; sz /= l; let bx = tg[1] * sz - tg[2] * sy, by = tg[2] * sx - tg[0] * sz, bz = tg[0] * sy - tg[1] * sx, ox = sx, oy = sy, oz = sz; const u = i / (M - 1), r = this.R(u) * sc, wd = this.Wd(u) * sc;
+      // 带面自己会翻：沿长度慢慢拧过去再拧回来，近处才看得出是绸子，不是一块板。拧的只是画出来的面，不影响下一格的平行移动
+      if (tw) { const an = tw * (Math.sin(u * 5.1 + ph - T * 0.9) * Math.pow(u, 0.7) + 0.4 * Math.sin(u * 11 + ph * 2 - T * 2.3) * u), cs = Math.cos(an), sn = Math.sin(an); ox = sx * cs + bx * sn; oy = sy * cs + by * sn; oz = sz * cs + bz * sn; bx = bx * cs - sx * sn; by = by * cs - sy * sn; bz = bz * cs - sz * sn; }
+      const cut = sl ? sl * wd * smoothstep(0.86, 1, u) : 0;
       for (let j = 0; j < K; j++) {
-        const k = (i * K + j) * 3; let ca, sa, na, nb;
+        const k = (i * K + j) * 3; let ca, sa, na, nb, nt = 0;
         if (kind === 'tube') { const an = (j / (K - 1)) * Math.PI * 2, end = i === 0 || i === M - 1 ? 0.15 : 1; na = Math.cos(an); nb = -Math.sin(an); ca = na * r * end; sa = nb * r * end; }
-        else { const q = (j / (K - 1)) * 2 - 1; ca = q * wd; sa = kind === 'feather' ? (1 - Math.abs(q)) * wd * 0.7 : (1 - q * q) * wd * 0.12; na = q * (kind === 'feather' ? 0.6 : 0.24); nb = 1; const e = Math.hypot(na, nb); na /= e; nb /= e; }
-        P[k] = c[0] + sx * ca + bx * sa; P[k + 1] = c[1] + sy * ca + by * sa; P[k + 2] = c[2] + sz * ca + bz * sa; Nn[k] = sx * na + bx * nb; Nn[k + 1] = sy * na + by * nb; Nn[k + 2] = sz * na + bz * nb;
+        else { const q = (j / (K - 1)) * 2 - 1; ca = q * wd; sa = kind === 'feather' ? (1 - Math.abs(q)) * wd * 0.7 : (1 - q * q) * wd * 0.12; na = q * (kind === 'feather' ? 0.6 : 0.24); nb = 1; const e = Math.hypot(na, nb); na /= e; nb /= e; if (rp) { const w0 = u * wk - T * 6.5 + ph + q * 0.7, A0 = rp * wd * (0.35 + 0.65 * Math.abs(q)) * Math.min(1, u * 2.5); sa += A0 * Math.sin(w0); nt = -A0 * Math.cos(w0) * 9 * nb; } }
+        const al = cut * (kind === 'tube' ? 0 : (j / (K - 1)) * 2 - 1);
+        P[k] = c[0] + ox * ca + bx * sa + tg[0] * al; P[k + 1] = c[1] + oy * ca + by * sa + tg[1] * al; P[k + 2] = c[2] + oz * ca + bz * sa + tg[2] * al; Nn[k] = ox * na + bx * nb + tg[0] * nt; Nn[k + 1] = oy * na + by * nb + tg[1] * nt; Nn[k + 2] = oz * na + bz * nb + tg[2] * nt;
       }
     }
     this.geo.attributes.position.needsUpdate = true; this.geo.attributes.normal.needsUpdate = true;

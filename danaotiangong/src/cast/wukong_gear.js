@@ -216,17 +216,17 @@ export function gear(stage, base = {}) {
   if (G.dai) { geos.budai = G.dai; mats.budai = K.clothMat({ color: 0x9a8c76, silk: 0, hemGold: 0, ...st }); geos.kulu = G.ku; mats.kulu = K.clothMat({ color: 0x4a4238, lining: 0x8f8270, silk: 0, hemGold: 0, ...st }); }
   // —— 翎子
   const strands = {}, cloths = {}, pipe = d.meta.pipe, mir = (p, m) => [p[0] * m, p[1], p[2]], plume = [pipe, [0.085, 1.79, -0.085], [0.165, 2.02, -0.24], [0.25, 2.11, -0.48], [0.33, 2.03, -0.74], [0.39, 1.83, -0.96]];
-  const wid = (u) => 0.029 * Math.min(1, 0.3 + u * 2.2) * Math.pow(Math.max(0, 1 - Math.pow(u, 3.2)), 0.55), ling = lingMat(0), lingB = lingMat(1), FS = { bone: 'head', n: 15, kind: 'feather', width: wid, stiff: [36, 7.5], zeta: 0.32, gravity: 0.22, drag: 1.1, collide: false, flutter: 0.35, seg: 4 };
+  const wid = (u) => 0.029 * Math.min(1, 0.3 + u * 2.2) * Math.pow(Math.max(0, 1 - Math.pow(u, 3.2)), 0.55), ling = lingMat(0), lingB = lingMat(1), FS = { bone: 'head', n: 15, kind: 'feather', width: wid, stiff: [36, 7.5], zeta: 0.32, gravity: 0.22, drag: 1.1, collide: false, flutter: 0.35, maxBend: [10, 19], dev: [16, 95], hang: 0.9, seg: 4 }; // hang：低头时翎子仍往上扬，不会整根朝前戳出去
   for (const [s, m] of [['L', 1], ['R', -1]]) strands['ling' + s] = { ...FS, sideDir: [0.75, 0, m * 0.66], pts: plume.map((p) => mir(p, m)), mat: ling };
   strands.lingRw = { ...FS, sideDir: [0.75, 0, -0.66], pts: plume.map((p) => tv(mir(p, -1))), mat: ling };
   strands.lingLw = { ...FS, sideDir: [0.75, 0, 0.66], n: 8, pts: [[0, 1], [1, 0.5], [2, 0.12]].map(([i, k]) => tv(i === 2 ? [0.14, 1.95, -0.17] : plume[i])), width: (u) => wid(u * 0.45), stiff: [38, 22], mat: lingB };
   // —— 尾巴：卷起来时别钻进甲里（真身的定义上补一层腰背碰撞）
   if (def.strands?.tail) strands.tail = { ...def.strands.tail, skip: ['hips', 'legL', 'legR', 'armL', 'armR'], pad: 0.042 };
   // —— 围巾两条飘带
-  const RB = { bone: 'chest', n: 18, kind: 'ribbon', seg: 3, stiff: [9, 0.6], zeta: 0.35, gravity: 0.62, drag: 2.6, carry: 0.5, flutter: 0.9, pad: 0.058, skip: ['head', 'neck', 'armL', 'armR', 'foreL', 'foreR'], width: (u) => 0.03 + 0.03 * ss(0, 0.25, u) };
+  const RB = { bone: 'chest', n: 32, kind: 'ribbon', seg: 2, cross: 5, stiff: [9, 0.6], zeta: 0.35, gravity: 0.62, drag: 2.6, carry: 0.5, flutter: 0.9, pad: 0.058, maxBend: 26, twist: 0.85, ripple: 0.2, slant: 1.1, skip: ['neck', 'armL', 'armR', 'foreL', 'foreR'], width: (u) => 0.014 + 0.024 * ss(0, 0.22, u) + 0.012 * ss(0.35, 1, u) }; // 结子底下收拢、往下渐渐放宽、梢头斜裁：等宽齐头看着像块木板
   const tail = (m, k) => [[m * 0.032, 1.13, -0.124], [m * 0.07, 1.06, -0.2], [m * 0.115, 0.8, -0.36], [m * 0.15, 0.42, -0.5 - 0.06 * m], [m * 0.24, 0.1, -0.78 - 0.1 * m]].slice(0, k), red = chouMat({}), redB = chouMat({ burn: 1 });
   strands.jinL = { ...RB, pts: tail(1), mat: red }; strands.jinR = { ...RB, pts: tail(-1), mat: red };
-  strands.jinLb = { ...RB, n: 9, pts: tail(1, 3), mat: redB }; strands.jinRb = { ...RB, n: 10, pts: [...tail(-1, 3), [-0.12, 0.62, -0.42]], mat: redB };
+  strands.jinLb = { ...RB, slant: 0, n: 16, pts: tail(1, 3), mat: redB }; strands.jinRb = { ...RB, slant: 0, n: 18, pts: [...tail(-1, 3), [-0.12, 0.62, -0.42]], mat: redB };
   // —— 丝绦：腰结垂下两条，梢上打穗
   const tao = chouMat({ hem: 0.6, tassel: 0.24 }); for (const [k, x, l] of [['taoA', 0.075, 0.36], ['taoB', 0.1, 0.29]]) strands[k] = { bone: 'hips', n: 8, kind: 'ribbon', seg: 3, pts: [[x, 0.765, 0.098], [x + 0.018, 0.765 - l * 0.4, 0.142], [x + 0.03, 0.765 - l, 0.15]], width: (u) => 0.011 + 0.005 * u, stiff: [16, 4], zeta: 0.5, gravity: 1, drag: 1.4, carry: 0.8, pad: 0.05, skip: ['hips', 'spine', 'chest', 'armL', 'armR', 'foreL', 'foreR', 'head', 'neck'], mat: tao };
   // —— 虎皮裙：一整张皮围一圈，襟口开在左前；毛是真的壳层毛
@@ -248,6 +248,8 @@ export function gear(stage, base = {}) {
   function setup(w) {
     const HU = w.cloths.hupi; { const m = HU.mesh, f = fur(m.geometry, { rest: true, length: 0.0125, density: 300, color: 0xffffff, tip: 0xd9c49a, mask: 'mix(.55,1.15,smoothstep(.75,1.,uv.y))', comb: 'vec3(0.,-1.,0.)', lean: 0.85, clump: 0.6, rim: 0.7, dark: 0.42, frag: TIGER, colorGLSL: 'float bb; c=tiger(p,uv,bb)*(.8+.5*id)*(.75+.5*h);', stateGLSL: '' }); f.matrixAutoUpdate = f.matrixWorldAutoUpdate = false; f.frustumCulled = false; w.addPart('hupiF', f, f.material, { cast: false }); }
     for (const [k, ra, rb] of [['hupi', 0.1, 0.086], ['buT', 0.09, 0.077]]) if (w.cloths[k]) drape(w, w.cloths[k], ra, rb);
+    // 围巾的飘带不许钻进头发、翻上冠去：头本来有一个球，再给冠补一截
+    { const b = new THREE.Box3().setFromBufferAttribute(geos.guan.attributes.position), cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, r = (b.max.x - b.min.x) * 0.30, cap = { i: w.caps.find((c) => c.a === w.hc).i, a: [cx, b.min.y + r * 0.8, cz], b: [cx, b.max.y - r * 0.5, cz], ra: r, rb: r * 0.7, A: [0, 0, 0], B: [0, 0, 0] }; w.caps.push(cap); for (const k of ['jinL', 'jinR', 'jinLb', 'jinRb']) w.strands[k]?.caps.push(cap); }
     const hat = makeHat(); w.attach('head', hat.root); let hatOn = false, hatO = {};
     const heG = strip(G.he), heM = K.jadeMat({ color: 0x7a4424, rough: 0.55, bake: false, sss: 0x3a1408, freq: 260 }), pits = {};
     const pit = (k, bone, pos, rot, sc = 1.15) => { const m = mesh(heG, heM); m.scale.setScalar(sc); m.rotation.set(...rot); const h = new THREE.Group(); h.add(m); w.attach(bone, h, { pos }); pits[k] = h; };

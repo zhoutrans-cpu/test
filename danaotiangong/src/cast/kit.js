@@ -44,9 +44,9 @@ export const stateU = (o = {}) => ({ uChest: F(0), uCrack: F(0), uDust: F(0), uF
  * 为什么要它：贴脸的橘灯会把整个人染成灯的颜色，冷月光又会把朱砂脸洗成灰；人眼看真人会自动白平衡，画面里得替观众做掉一半
  */
 export const KEEP = `
-vec3 keep(vec3 lit, vec3 emit, vec3 alb, float k, float fl){ vec3 r=max(lit-emit,0.), W=vec3(.3,.55,.15); float l=dot(r,W), la=max(dot(alb,W),.004); return mix(r,alb*(l/la),k*(1.-.7*smoothstep(.8,2.5,l)))+emit+alb*fl; }
+vec3 keep(vec3 lit, vec3 emit, vec3 alb, float k, float fl){ vec3 r=max(lit-emit,0.), W=vec3(.3,.55,.15); float l=dot(r,W), la=max(dot(alb,W),.004); return mix(r,alb*(l/la),k*(1.-uYe)*(1.-.7*smoothstep(.8,2.5,l)))+emit+alb*fl; }
 /* 毛的色相再夹一道：金棕在 32–42 度之间，不许落到灯的橘红里去，也不许发绿发灰 */
-vec3 keepFur(vec3 c, vec3 emit){ vec3 r=max(c-emit,0.), q=r; float hi=mix(.42,.7,smoothstep(.02,.45,r.r)); q.g=clamp(r.g,r.r*.37,r.r*hi); q.b=clamp(r.b,q.g*.16,q.g*.62); /* 越暗越往赭红里走，暗处的金毛才不发绿 */ q*=dot(r,vec3(.3,.55,.15))/max(dot(q,vec3(.3,.55,.15)),1e-4); return mix(r,q,.75)+emit; }`;
+vec3 keepFur(vec3 c, vec3 emit){ vec3 r=max(c-emit,0.), q=r; float hi=mix(.42,.7,smoothstep(.02,.45,r.r)); q.g=clamp(r.g,r.r*.37,r.r*hi); q.b=clamp(r.b,q.g*.16,q.g*.62); /* 越暗越往赭红里走，暗处的金毛才不发绿 */ q*=dot(r,vec3(.3,.55,.15))/max(dot(q,vec3(.3,.55,.15)),1e-4); return mix(r,q,.75*(1.-uYe))+emit; }`;
 /* 猴脸的桃心形裸皮边界（头部坐标，1 = 头高），逐像素算，边缘不受网格疏密影响 */
 export const HEART = `
 float heartMask(vec3 f){ float ax=abs(f.x), a=length(vec2((ax-.155)/.19,(f.y-.06)/.17))-1., b=length(vec2(ax/.27,(f.y+.17)/.255))-1.; float h=max(.35-abs(a-b),0.)/.35; float d=min(a,b)-h*h*.35*.25; d+=(vnoise(f*26.)-.5)*.09; return 1.-(1.-smoothstep(-.12,.1,d))*smoothstep(.1,.2,f.z); }`;

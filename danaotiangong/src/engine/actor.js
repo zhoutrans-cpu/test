@@ -167,7 +167,7 @@ export class Actor {
   // —— 生命周期
   reset() {
     this.S.set(BASE.v); const w = this.w; w.p.set(0, 0, 0); w.yaw = 0; w.tilt[0] = w.tilt[1] = w.tilt[2] = 0; w.sc = 1; w.sq = 0; w.m = null; this.gz.length = 0;
-    this.life = { breathe: 1, drift: 1, blink: 1, rate: 1 }; this.ho = null; this.pin = {}; this.air = 0; this.fl = 0; this.addHead = [0, 0, 0]; this.shut = 0; this.eyeAdd = null; this.floorY = -1e9; this.dirty = true;
+    (this.ext ??= []).length = 0; this.life = { breathe: 1, drift: 1, blink: 1, rate: 1 }; this.ho = null; this.pin = {}; this.air = 0; this.fl = 0; this.addHead = [0, 0, 0]; this.shut = 0; this.eyeAdd = null; this.floorY = -1e9; this.dirty = true;
     for (const k in this.props) this.props[k].visible = false;
     for (const k in this.parts) this.parts[k].visible = true;
     for (const k in this.strands) this.strands[k].reset(); for (const k in this.cloths) this.cloths[k].reset(); this.look(this.def.defaultLook);
@@ -260,6 +260,15 @@ export class Actor {
   /** 尾巴目标形状：{ lift 尾根仰角(0 平伸, 90 竖起, -60 垂), curl 总卷曲角, side 侧摆, wave 摆动幅度, stiff 听话程度 0..2 } */
   tail(o, k = 1) { return this.one(() => putAll({ tail: o }, false), k); }
   strand(name) { return this.strands[name]; }
+  /**
+   * 翎子、飘带、尾巴绕开别人：w.avoid(二郎神)，或 w.avoid({ p:世界点, r:米 })、{ a, b, r } 一段胶囊。每帧写（写在对方的动作前后都行），下一帧自动清掉。
+   * o: { pad 再让开几米 .03, bones 只避这些骨（默认头、躯干、四肢全避）, who 只有这几条避（默认全部），如 ['lingL','lingR'] }
+   */
+  avoid(q, { pad = 0.03, bones, who } = {}) {
+    if (q.caps) { const s = q.w.sc; for (const c of q.caps) if (!bones || bones.some((b) => INDEX[b] === c.i)) this.ext.push({ A: c.A, B: c.B, ra: c.ra * s + pad, rb: c.rb * s + pad, k: 1, who }); } // A、B 是对方胶囊的活引用：对方 commit 之后才是这一帧的位置，而柔体步进总在所有人 commit 之后
+    else { const v = (p) => { const x = this.pt(p); return [x.x, x.y, x.z]; }, a = v(q.p || q.a), b = q.b ? v(q.b) : a; this.ext.push({ A: a, B: b, ra: q.r + pad, rb: (q.rb ?? q.r) + pad, k: 1, who }); }
+    return this;
+  }
   /** 尾巴、飘带、披风不穿过的地面高度（世界 y）；不写就没有地面 */
   floor(y = this.w.p.y) { this.floorY = y; return this; }
   /** 生命感：alive(0) 完全静止；alive({breathe:2, drift:.5, blink:0, rate:1.6}) 喘息 */

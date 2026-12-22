@@ -16,6 +16,8 @@ export const U = {
   uKeyCol: { value: new THREE.Color(1, 1, 1) },          // 已乘强度
   uWind: { value: new THREE.Vector4(1, 0, 0.3, 1) },     // xyz 方向, w 强度
 };
+/** 悟空的眼光照在东西上的那片光斑（见 fx/yanguang.js、mat.js）：uYanP xyz 眼睛的位置 w 亮度；uYanD xyz 方向 w 张角的半宽(每米)；uYanK 近处半径, 从多远起亮, 走多远散尽, 平方衰减。uYe 夜戏里主角“守住本色”放掉几成（见 kit.js 的 KEEP、acts/common.js 的 night）。每帧由 stage.reset() 关掉 */
+export const YAN = { uYe: { value: 0 }, uYanP: { value: new THREE.Vector4(0, 0, 0, 0) }, uYanD: { value: new THREE.Vector4(0, 0, -1, 0.25) }, uYanK: { value: new THREE.Vector4(0.05, 0.1, 5, 0.3) } };
 /** 平面镜（水面、玉石地面）。材质的 surf 里写了 mirror(...) 才会绑定这几个 uniform。 */
 export const MIR = { uMir: { value: null }, uMirVP: { value: new THREE.Matrix4() }, uMirK: { value: 0 } };
 

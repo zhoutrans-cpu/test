@@ -8,5 +8,6 @@ export { Emitter, Chunks, combo, PAL, rgb } from './particles.js';
 export { Strip, Disc, glowMat, place, cols } from './energy.js';
 export { Fire, moltenMat, CRACKLE } from './elements.js';
 export { punch } from './impact.js';
+import './yanguang.js'; // 悟空的眼光
 import './title.js';   // 片名烧金
 import './tianque.js'; // 补天的五色石与金缮石缝

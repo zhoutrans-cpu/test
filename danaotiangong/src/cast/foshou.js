@@ -134,7 +134,7 @@ class Foshou {
     const mk = (fs, o, g = sp) => { const x = new THREE.Mesh(g, fx({ uniforms: { ...u, uHz: this.hz ||= { value: 1 } }, decl: 'uniform float uK2, uHz; uniform vec3 uC;', fs, fog: 0, ...o })); x.frustumCulled = false; L.add(x); return x; };
     // 芯：没有轮廓的一团光，中间一粒白、边上软，和 0-1 石缝深处那盏（a0_deng）同一个配方。朝着镜头的一片，大小 = 灯半径的 7 倍；uTwo 是第二粒（他的两只眼）离正中多远
     const bb = { vs: 'p=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*position.x+vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*position.y;' };
-    const FS = `vec2 q=(vUv-.5)*2.; float r=length(q); vec2 d=q/max(r,1e-3); float n=vnoise(vec3(d*1.6,r*2.2-uTime*.22)), n2=vnoise(vec3(d*3.4+7.,r*3.-uTime*.35)); float co=exp(-r*r*1100.), bo=exp(-r*r*40.)*(.78+.44*n), ha=exp(-r*5.2)*(.7+.6*n2);
+    const FS = `vec2 q=(vUv-.5)*2.; float r=length(q); vec2 d=q/max(r,1e-3); float n=vnoise(vec3(d*1.6,r*2.2-uTime*.22)), n2=vnoise(vec3(d*3.4+7.,r*3.-uTime*.35)); float co=exp(-r*r*650.), bo=exp(-r*r*30.)*(.78+.44*n), ha=exp(-r*5.2)*(.7+.6*n2);
       col=((uC+vec3(0.,.36,.20))*co*3.4+(uC+vec3(0.,.070,.015))*bo*1.5+uC*ha*.24)*uK2*(1.-smoothstep(.6,1.,r)); a=1.;`, qd = new THREE.PlaneGeometry(2, 2);
     this.core = mk(FS, bb, qd); this.core2 = mk(FS, bb, qd); this.core.renderOrder = this.core2.renderOrder = 13; this.core2.visible = false; this.halo = mk('float d=max(dot(-normalize(vNW),vView),0.); col=uC*(pow(d,40.)*.9+pow(d,14.)*.15+pow(d,5.)*.018)*uK2; a=1.;', { side: THREE.BackSide }); this.haze = mk('float d=max(dot(normalize(vNW),vView),0.); col=uC*pow(d,8.)*.03*uHz*uK2; a=1.;', { depthTest: false }); this.haze.renderOrder = 30; this.halo.renderOrder = 12; this.lu = u; this.wroot = L;
   }
