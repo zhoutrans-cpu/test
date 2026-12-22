@@ -153,7 +153,7 @@ function depthMat({ vert, vdecl, bake, iid, uniforms }) {
 	vert(transformed, nn, uv, toWorld(position).xyz, idd, bb); }`);
     Object.assign(s.uniforms, { uTime: U.uTime, uWind: U.uWind }, uniforms);
   };
-  m.customProgramCacheKey = () => 'depth|' + vert + vdecl + bake + iid;
+  m.customProgramCacheKey = () => 'depth|' + vert + vdecl + bake + iid; m.userData.bind = Object.keys(uniforms).filter((k) => vert.includes(k) || vdecl.includes(k)).map((k) => uniforms[k]); // 引擎把写法与 uniform 都相同的部件的影子合成一次画，见 passes.js
   return m;
 }
 

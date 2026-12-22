@@ -1,7 +1,7 @@
 // 补天。mode:
 //   'gap'   0-1 五座石影拢着一盏灯，只看得见一道缝
-//   'sky'   0-2 黑天里的一粒石子、星云的巨手与女娲、五色石嵌满天穹
-//   'last'  0-3 前半 最后一块石头，按亮又松灭
+//   'sky'   0-2 与 0-3 前半：只有黑。女娲用 c.actor('nvwa')，天幕用 c.fx('tianque')，飞上天的石子用 c.fx('wushi')，手里那块用 c.fx('shitou')
+//   'last'  同 'sky'（旧名保留）
 import * as THREE from 'three';
 import { defineSet, defineFx } from '../engine/registry.js';
 import { makeSky } from '../engine/sky.js';
@@ -11,7 +11,7 @@ import { pillarGeo, lampSide } from './kit/crag.js';
 import { geoOf, bakeCurv } from './kit/nature/core.js';
 import '../fx/tianque.js';
 import './kit/shitou.js';
-import { Nuwa } from './kit/nuwa.js';
+import './kit/wushi.js';
 
 const HOMEC = 'vec3(1.,.195,.045)';
 
@@ -39,7 +39,6 @@ defineSet('butian', (stage) => {
   const gap = new THREE.Group(); root.add(gap); const rock = shadeRock(), pg = pillarGeo(3, 30, { seed: 2 }), LIT = [0.1, 0.4, 0.5];
   const PL = [[-3.2, 1.0, 1, 0.4], [-7.6, 5.5, 1.12, 2.1], [3.45, 0.2, 0.95, 3.4], [7.1, 4.6, 1.06, 5.0], [11.2, 9.0, 1.25, 0.9]], pil = PL.map(([x, z, s, r]) => { const o = mesh(pg, rock, { pos: [x, 0, z], rot: [0, r, 0], scale: [s, 1, s], cast: false }); o.updateMatrix(); o.geometry = lampSide(pg, o.matrix, LIT); gap.add(o); return o; });
   const gl = lampGlow(); gl.o.position.set(0.1, 0.4, -9); gap.add(gl.o);
-  const nuwa = new Nuwa(); root.add(nuwa.root);
   console.log(`# 构建 补天 ${(performance.now() - T0).toFixed(0)} ms`);
   let o = {};
   return {
@@ -49,7 +48,7 @@ defineSet('butian', (stage) => {
     reset() { o = {}; },
     set(q) { Object.assign(o, q); },
     commit(t, c) {
-      nuwa.set(o.nuwa || { gain: 0 }); const { mode = 'gap', lamp = 1, shake = 0, open = 1 } = o; gap.visible = mode === 'gap';
+      const { mode = 'gap', lamp = 1, shake = 0, open = 1 } = o; gap.visible = mode === 'gap';
       if (gap.visible) { pil[0].position.x = -3.2 - open * 0.75; pil[2].position.x = 3.45 + open * 0.85; pil[1].position.x = -7.6 - open * 0.3; pil[3].position.x = 7.1 + open * 0.4; const j = shake * (Math.sin(t * 46) * 0.6 + Math.sin(t * 71 + 1) * 0.4), b = lamp * (1 + 0.03 * Math.sin(t * 2.1)) * (1 + 0.16 * j); gl.o.position.set(0.1 + j * 0.05, 0.4 + Math.sin(t * 58) * shake * 0.035, -9); gl.m.uniforms.uB.value = b; gl.m.uniforms.uR.value = 15 * (1 + j * 0.02); rock.uniforms.uL.value.set(gl.o.position.x, 0.5, LIT[2]); rock.uniforms.uB.value = b; }
     },
   };

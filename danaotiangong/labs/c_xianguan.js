@@ -10,7 +10,7 @@ export default castLab('xianguan', { poses: {
   hands: (w, t, c) => { w.attend(); near(c, w, 'handL', 0.16, 40, 10); },
   gaze: (w, t, c) => { w.robe('qing').attend().gaze(1); near(c, w, 'chest', 0.6, 40); LIGHTS.hall(c); },
   tea: (w, t, c) => { w.offerTea(1).mood('客气').expr({ open: talk(t) }); near(c, w, 'chest', 0.75, 22); },
-  eat1: (w, t, c) => { w.sit().eatAir(0.21); near(c, w, 'chest', 0.6, 30); }, eat2: (w, t, c) => { w.sit().eatAir(0.45); near(c, w, 'chest', 0.6, 30); }, eat3: (w, t, c) => { w.robe('jin').sit().eatAir(0.72); near(c, w, 'hips', 0.95, 40); },
+  eat1: (w, t, c) => { w.sit().eatAir(0.21); near(c, w, 'chest', 0.6, 30); }, eat2: (w, t, c) => { w.sit().eatAir(0.45); near(c, w, 'chest', 0.6, 30); }, eat3: (w, t, c) => { w.look('jin').sit().eatAir(0.72); near(c, w, 'hips', 0.95, 40); },
 }, extra: [
   hall('rows', { look: 0 }, (c) => c.cam([0, 1.7, 9.5], [0, 1.2, 0], 34)), hall('rowsup', { look: 1 }, (c) => c.cam([0, 1.7, 9.5], [0, 1.4, 0], 34)), hall('gust', { wind: 1 }, (c) => c.cam([0, 1.7, 9.5], [0, 1.2, 0], 34)),
   hall('lo', { places: [{ p: [-0.8, 0, 0], yaw: 25 }, { p: [0, 0, 0], yaw: 25 }, { p: [0.8, 0, 0], yaw: 25 }] }, (c) => c.cam([0, 1.3, 4.6], [0, 1.05, 0], 28)), hall('loup', { look: 1, wind: 0.8, places: [{ p: [-0.8, 0, 0], yaw: 25 }, { p: [0, 0, 0], yaw: 25 }, { p: [0.8, 0, 0], yaw: 25 }] }, (c) => c.cam([0, 1.3, 4.6], [0, 1.05, 0], 28)),

@@ -8,6 +8,8 @@ import { U } from '../engine/globals.js';
 import { V, clamp, lerp, smooth, rng, noise3, TAU } from '../lib/util.js';
 import { mesh } from '../engine/mat.js';
 import * as N from './kit/nature.js';
+import { luan, luanGeo, qlMat } from './kit/qinglv.js';
+import { merge } from './kit/nature/core.js';
 import { lamps } from './kit/lamp.js';
 import { HG, weather, weatherAll } from './kit/hg_state.js';
 import { grove } from './kit/hg_tree.js';
@@ -46,14 +48,19 @@ defineSet('huaguo', (stage) => {
   const top = N.cliff({ r: [11, 10], drop: 45, seed: 6, relief: 0.32, cut: 0.34, buttress: 10, detail: 0.8, lift, look: { ...ROCK, moss: 1 }, scale: 0.42 }), H = top.height; weather(cloneInto(top.root), 1); add(top, false);
   const h0 = H(0, 0), height = (x, z) => H(x, z) - h0; top.root.position.y = -h0;
 
-  // —— 群峰与台地。左后方的高峰挂瀑布；右边一级级低下去
-  const pk = (p, H, R0, seed, style, detail = 2, extra = {}) => { const o = add(N.peak({ H, R: R0, seed, style, detail, scale: 0.36, look: { ...ROCK, ...extra } }), true, H > 50 ? 0 : -1); o.root.position.set(...p); o.root.rotation.y = seed; return o; };
-  const peaks = [pk([-13.5, -46, -20.5], 60, 7.6, 3, 'needle', 2, { hue: 0.12 }), pk([10, -46, -15], 49.5, 5.2, 8, 'needle', 1), pk([18, -46, -8], 38, 6.2, 26, 'needle', 1), pk([20, -46, 5], 29, 6.6, 12, 'dome', 1, { hue: -0.1 }), pk([3, -46, 20], 30, 4.6, 5, 'needle', 1), pk([-9, -46, 16], 21, 5, 21, 'needle', 1, { hue: -0.12 }), pk([17, -46, 17], 22, 4.6, 14, 'needle', 1), pk([-3, -46, -19], 46, 4.2, 17, 'needle', 1), pk([-22, -46, -10], 24, 4.4, 41, 'needle', 1)];
-  const ter = (p, r, drop, seed) => { const o = add(N.cliff({ r, drop, seed, relief: 0.4, cut: 0.4, buttress: 6, detail: 0.5, look: { ...ROCK, moss: 1, hue: -0.08 }, scale: 0.42 }), true, -1); o.root.position.set(...p); o.at = (x, z) => V(p[0] + x, p[1] + o.height(x, z), p[2] + z); return o; };
-  const T = [ter([-10.5, -15, 8], [6.5, 6], 28, 31), ter([-3, -25, 14.5], [8.5, 6], 19, 32), ter([11, -11, 9.5], [6, 5.5], 32, 33), ter([-13, -31, 6], [6, 6], 13, 34)];
-  // 山脚与悬空的岩根
-  const base = add(N.island({ r: [26, 23], depth: 36, seed: 4, relief: 1.6, cut: 0.42, spikes: 22, look: { ...ROCK, moss: 1 }, scale: 0.3, detail: 0.7 }), true, -1); base.root.position.set(7, -43.5, -1);
-  const base2 = add(N.island({ r: [11.5, 11], depth: 25, seed: 13, relief: 0.8, cut: 0.4, spikes: 12, look: { ...ROCK, moss: 1 }, scale: 0.36, detail: 0.55 }), true, -1); base2.root.position.set(-13.5, -44, -23);
+  // —— 群峰。山顶平台是主山的肩；背后几座尖峰一层层退进雾里，前面的小峰低下去，把平台的直壁全挡住
+  const QL = { gold: 0.55 }, geoAt = (o, x, y, z, ry = 0) => { o.root.position.set(x, y, z); o.root.rotation.y = ry; o.root.updateMatrixWorld(true); return o; };
+  const pk = (p, H, R, seed, o = {}, tall = 0) => geoAt(add(luan({ H, R, seed, ...o, look: { ...QL, scale: 0.17, ...o.look } }), true, tall ? 0 : -1), p[0], -46, p[1], seed);
+  const body = pk([1.5, -1.5], 82, 25, 31, { n: 17, wide: 1.18, low: 0.2, cut: 42.6, hmax: 37, detail: 1.25, sharp: 0.9, tone: 0.42 });
+  const peaks = [
+    pk([-31, -40], 76, 15, 5, { n: 11, tone: 0.55, detail: 1.15, low: 0.3 }, 1), pk([24, -41], 60, 13, 3, { n: 9, tone: 0.35, low: 0.3 }, 1), pk([-15.5, -17.5], 58, 9.5, 8, { n: 6, tone: 0.45, wide: 1.1, face: 3.6 }, 1), pk([42, -22], 47, 11, 14, { n: 7, tone: 0.6 }), pk([-3, -56], 55, 12, 17, { n: 8, tone: 0.7 }, 1),
+    pk([-22, 10], 33, 8.5, 12, { n: 8, tone: 0.3, low: 0.3 }), pk([13, 22], 30, 8, 26, { n: 8, tone: 0.5, low: 0.3 }), pk([33, 4], 35, 8.5, 41, { n: 7, tone: 0.4 }), pk([-8, 24], 20, 6.5, 21, { n: 6, tone: 0.6 }), pk([-42, -18], 40, 9.5, 23, { n: 7, tone: 0.45 }),
+  ];
+  // 山脚：一片起伏的坡地，底下垂着石根
+  const base = add(N.island({ r: [47, 37], depth: 30, seed: 4, relief: 2.2, cut: 0.42, spikes: 0, look: { ...ROCK, moss: 1 }, scale: 0.3, detail: 0.8 }), true, -1); base.root.position.set(-1, -44, -12); base.root.material = weather(cloneMat(qlMat({ ...QL, scale: 0.24 })));
+  const roots = add(luan({ H: 54, R: 30, seed: 51, n: 16, wide: 1.32, inv: true, low: 0.2, sharp: 1.0, foot: 0.15, look: { gold: 0.2, scale: 0.17, moss: 0 } }), true, -1); roots.root.position.set(-2, -50, -12);
+  // 更远处还飘着几座小山，淡进天色里：山外有山
+  const isles = [[-92, -18, -120, 30, 9, 61], [78, -6, -150, 40, 11, 63], [-150, 6, -230, 56, 15, 67], [128, -30, -90, 26, 9, 69]].map(([x, y, z, H, R, sd]) => { const g = merge([{ geo: luanGeo({ H, R, seed: sd, n: 7, detail: 0.7, ao: 26, foot: 0.12 }) }, { geo: luanGeo({ H: H * 0.75, R: R * 1.15, seed: sd + 1, n: 5, detail: 0.6, ao: 26, foot: 0.05, inv: true }) }]), o = mesh(g, qlMat({ ...QL, scale: 0.3 }), { cast: false, receive: false }); o.position.set(x, y, z); add(o, true, 0); return o; });
 
   // —— 石头：完整的石卵 / 裂开后的碎石壳
   const EP = V(-2.4, height(-2.4, 0.6) - 0.1, 0.6), egg = add(stoneEgg({ back: [-0.9, 0.1], detail: 21 }), false); egg.root.position.copy(EP);
@@ -67,19 +74,19 @@ defineSet('huaguo', (stage) => {
   add(N.ferns({ points: onH({ n: 26, seed: 3, clump: 0.6, clumpSize: 2.4, avoid: [[0, 0.5, 3.6]] }), size: [0.3, 0.6], color: { a: 0x12331d, b: 0x35784a, c: 0x86b04c } }), true, 1);
   add(N.shrubs({ points: onH({ n: 12, seed: 9, avoid: [[0, 1, 4.6]] }), size: [0.3, 0.65], color: { a: 0x0f2c1b, b: 0x2c6c4a, c: 0x7f9c42 } }), true, 1);
   const rimV = []; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU + R() * 0.1, d = top.edge(a) * 0.99; rimV.push([Math.cos(a) * d, height(Math.cos(a) * d * 0.96, Math.sin(a) * d * 0.96) - 0.3, Math.sin(a) * d]); }
-  for (let i = 0; i < 44; i++) { const a = i / 44 * TAU + R() * 0.1, d = base.edge(a) * 0.985; rimV.push([7 + Math.cos(a) * d, -43.5 + base.height(Math.cos(a) * d * 0.95, Math.sin(a) * d * 0.95) - 0.5, -1 + Math.sin(a) * d]); }
+  for (let i = 0; i < 44; i++) { const a = i / 44 * TAU + R() * 0.1, d = base.edge(a) * 0.985; rimV.push([-1 + Math.cos(a) * d, -44 + base.height(Math.cos(a) * d * 0.95, Math.sin(a) * d * 0.95) - 0.5, -12 + Math.sin(a) * d]); }
   add(N.vines({ from: rimV, len: [1.5, 9], leaf: 0.42, dens: 0.8, sway: 0.08, seed: 5, color: { a: 0x123824, b: 0x2f7048, c: 0x86a448 } }), true, -1);
 
   // —— 远看的小松：山脚、台地、峰顶石台
-  const pine = []; { const f = N.farTreeGeo(1, { lite: true }), S = []; S.push(...N.onTop(base, { n: 120, seed: 3, clump: 0.5, clumpSize: 9 }).map((q) => ({ ...q, p: q.p.clone().add(base.root.position) }))); S.push(...N.onTop(base2, { n: 22, seed: 4 }).map((q) => ({ ...q, p: q.p.clone().add(base2.root.position) })));
-    peaks.forEach((o, i) => { o.root.updateMatrixWorld(true); S.push(...N.scatterOn(o.geo, 15, { seed: i + 3, up: [0.62, 1], y: [9, 200], m: o.root.matrixWorld })); }); const Q = N.strew(f, N.farTreeMat(), S, { scale: [1.5, 3.6], sink: 0.05, tilt: 0.3 }); Q.material = Q.material.clone(); pine.push(Q); }
+  const pine = []; { const f = N.farTreeGeo(1, { lite: true }), S = N.onTop(base, { n: 110, seed: 3, clump: 0.5, clumpSize: 9 }).map((q) => ({ ...q, p: q.p.clone().add(base.root.position) }));
+    [body, ...peaks].forEach((o, i) => S.push(...N.scatterOn(o.geo, i ? 46 : 110, { seed: i + 3, up: [0.42, 1], y: [5, 200], m: o.root.matrixWorld }))); const Q = N.strew(f, N.farTreeMat(), S, { scale: [1.3, 3.8], sink: 0.05, tilt: 0.3 }); Q.material = Q.material.clone(); pine.push(Q); }
   pine[0].material = weather(cloneMat(N.farTreeMat())); root.add(pine[0]); FARS.push(pine[0]);
 
   // —— 桃林：山顶几棵近的，山腰粉云，山脚散着。born 是哪一年长出来
   const on = (x, z) => V(x, height(x, z) - 0.05, z), near = [{ p: on(6.4, -4.6), H: 4.6, S: 3.6, seed: 5, lean: [-0.32, 0.12] }, { p: on(-7.4, -4.4), H: 4.0, S: 3.2, seed: 8, lean: [0.3, 0.1] }, { p: on(7.6, 3.6), H: 3.6, S: 2.9, seed: 12, lean: [-0.3, 0] }, { p: on(-6.6, 6.0), H: 3.4, S: 2.8, seed: 15, lean: [0.2, -0.1], born: 0.45 }, { p: on(1.4, -8.4), H: 3.2, S: 2.6, seed: 19, born: 0.5 }, { p: on(-3.6, -7.6), H: 3.0, S: 2.5, seed: 23, born: 0.62 }, { p: on(3.8, -6.4), H: 2.6, S: 2.2, seed: 27, born: 0.72 }];
-  const mid = [], M = (o, x, z, H, born = 0) => mid.push({ p: o.at(x, z), H: H * 1.25, S: H * 1.15, seed: mid.length * 3 + 40, det: 0.5, born });
-  M(T[0], -2, 0.5, 6.2); M(T[0], 1.6, 3, 5); M(T[0], -3.4, -3, 4.6); M(T[0], 0.4, -3.2, 5, 0.5); M(T[1], -5, 1, 6); M(T[1], -1, 2.4, 6.6); M(T[1], 3.4, 1.2, 5.6); M(T[1], 6, 2.4, 4.8, 0.5); M(T[2], 0, 1, 6.2); M(T[2], 3, -1.6, 5); M(T[2], -2.6, 3, 4.6, 0.6); M(T[3], -2.6, 0, 6); M(T[3], 0.4, 3.2, 5.4); M(T[3], -1, -3.4, 4.8);
-  base.at = (x, z) => V(7 + x, -43.5 + base.height(x, z), -1 + z); for (const [x, z, h, b] of [[-19, 6, 6.6, 0], [-14, 14, 6, 0], [-6, 19.5, 6.4, 0], [5, 19, 5.4, 0.45], [14, 15, 6, 0], [21, 5, 6, 0], [20, -8, 5.4, 0.5], [-20, 0.5, 5, 0.55], [-9, 18, 5, 0.6]]) M(base, x, z, h, b);
+  const mid = [], put = (p, H, born = 0) => { if (mid.every((o) => o.p.distanceTo(p) > 4.6)) mid.push({ p, H: H * 1.25, S: H * 1.15, seed: mid.length * 3 + 40, det: 0.5, born }); };
+  { const rq = rng(9), L = []; for (const [o, n, lo, hi] of [[body, 60, 12, 41], [peaks[5], 24, 4, 24], [peaks[6], 24, 4, 24], [peaks[8], 12, 3, 14], [peaks[7], 16, 6, 26], [peaks[2], 14, 8, 40]]) L.push(...N.scatterOn(o.geo, n, { seed: n + lo, up: [0.40, 1], y: [lo, hi], m: o.root.matrixWorld }).filter((q) => q.p.z > -12).slice(0, Math.ceil(n / 3))); for (const q of L) put(q.p.add(V(0, -0.2, 0)), 4.2 + rq() * 2.2, rq() < 0.3 ? 0.45 + rq() * 0.2 : 0); }
+  base.at = (x, z) => V(-1 + x, -44 + base.height(x, z), -12 + z); for (const [x, z, h, b] of [[-26, 22, 6.6, 0], [-16, 30, 6, 0], [-4, 33, 6.4, 0], [9, 31, 5.4, 0.45], [20, 29, 6, 0], [31, 20, 6, 0], [38, 6, 5.4, 0.5], [-37, 12, 5, 0.55], [-11, 26, 5, 0.6], [4, 27, 6, 0]]) put(base.at(x, z), h, b);
   const gN = add(grove(near, { fs: 0.17, dens: 0.55 }), false), gM = add(grove(mid, { fs: 0.125, dens: 0.62 }), false, -1);
 
   // —— 瀑布：峰腰出水，在山脚石沿上撞一下，再往太空里落
@@ -90,7 +97,7 @@ defineSet('huaguo', (stage) => {
   const ice = iceFall({ w: 5, h: 64, out: 3.6, steps: ST, spread: 1.5 }); fg.add(ice.root);
   const mk = (at, size, k, col = 0xdfeaf0) => { const q = N.mistPuffs({ at, size, flat: 0.5, k, col, amb: 0.35, ambCol: 0x8fb4c8 }); q.k0 = k; return q; };
   const mistF = mk([[0, -1.5, 3.4, 0.42], [0.4, -9, 5, 0.6], [0, -42, 7, 1.3], [1, -45, 10, 1.1]], 7, 0.3); fg.add(mistF.root); // 出水口的水雾，从山顶也看得见
-  const mistW = add(mk([[-24, -30, 6, 1], [-14, -37, 20, 1.3], [8, -33, 22, 1.2], [26, -30, 6, 1.1], [22, -22, -14, 0.9], [-6, -20, -26, 1], [-22, -46, -6, 1.2], [30, -46, 12, 1.4], [6, -48, 26, 1.4]], 13, 0.17), false);
+  const mistW = add(mk([[-27, 3, -31, 0.9], [13, 0, -33, 1.0], [35, -2, -27, 0.9], [-2, -3, -42, 1.2], [-34, -16, -20, 1.2], [30, -18, -8, 1.1], [-16, -21, 14, 0.9], [15, -20, 17, 0.9], [-1, -27, 25, 1.0], [-36, -36, 6, 1.3], [44, -36, -6, 1.3], [22, -38, 26, 1.2], [-12, -40, 34, 1.3]], 13, 0.17), false); // 峰腰的云：近处几团在山顶也看得见，把后面的尖峰一层层推远
   const e0 = V(0, -FH * 0.66, 10.6), fw = (v) => v.applyAxisAngle(V(0, 1, 0), FY).add(FP), bd = add(beads([fw(e0.clone()), fw(V(0, -58, 11.6)), fw(V(-0.6, -67, 13.2)), fw(V(-3, -75, 16.5)), fw(V(-8, -80, 22)), fw(V(-16, -81.5, 28)), fw(V(-27, -78, 33)), fw(V(-40, -70, 36))], { n: 1500 }), false);
 
   // —— 山边飘着的小石头：悬浮感
@@ -152,7 +159,7 @@ defineSet('huaguo', (stage) => {
   };
   /** 人在山顶时，山腰以下看不见，不画；从外面看时，草叶石子看不见，也不画 */
   E.commit = () => { const d = stage.camPos.distanceTo(V(0, 2, 0)), near = st.near ?? (d < 24), far = near ? 0 : 1; for (const o of NEARS) o.visible = !far; for (const o of FARS) o.visible = !near; for (const o of NOCAST) o.castShadow = !far; gN.sync(far); gM.sync(far ? smooth((d - 60) / 60) : 0); mote.root.visible &&= near; };
-  const NOCAST = [gN.root.children[1], lipR.root, lipL.root]; pine[0].castShadow = false; base2.root.castShadow = false;
+  const NOCAST = [gN.root.children[1], lipR.root, lipL.root]; pine[0].castShadow = false;
   E.reset(); console.log(`# 构建 花果山 ${(performance.now() - t0).toFixed(0)}ms`); return E;
 });
 /** 山顶那块石头要单独一份材质（带草皮） */

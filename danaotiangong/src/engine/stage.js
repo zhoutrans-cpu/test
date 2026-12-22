@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { U, Q, MIR } from './globals.js';
 import { Post, postDefaults } from './post.js';
+import { Passes } from './passes.js';
 import './mat.js';
 
 const col = (c) => (c && c.isColor ? c : Array.isArray(c) ? new THREE.Color(c[0], c[1], c[2]) : new THREE.Color(c));
@@ -31,7 +32,7 @@ export class Stage {
     this.post = new Post(renderer); this.pmrem = new THREE.PMREMGenerator(renderer);
     this.envs = {}; this.envDefs = {}; this.aspect = 16 / 9; this.peek = { yaw: 0, pitch: 0 }; // peek：暂停时观众拖动环视
     this.defEnv('studio', { top: 0x6f86b8, mid: 0xb9b4b0, bot: 0x2a2220, soft: [{ dir: [0.6, 0.7, 0.5], col: 0xfff2e0, int: 9, size: 0.35 }, { dir: [-0.8, 0.3, 0.2], col: 0x9cc0ff, int: 4, size: 0.4 }, { dir: [0, 0.2, -1], col: 0xffffff, int: 5, size: 0.25 }] });
-    this.reset();
+    this.passes = new Passes(this); this.reset();
   }
   /** 环境反射预设：top/mid/bot 渐变 + 若干柔光块 soft:[{dir,col,int,size(弧度半径)}]。金属的质感主要来自这里。 */
   defEnv(id, def) { this.envDefs[id] = def; }
@@ -102,10 +103,10 @@ export class Stage {
     this.key.shadow.normalBias = tx * 1.6; this.key.shadow.bias = -0.00035;
     this.key.target.updateMatrixWorld(); this.key.updateMatrixWorld();
   }
-  /** 平面镜：以 y=h 水平面为镜面，先用镜像相机画一遍（半分辨率） */
+  /** 平面镜：以 y=h 水平面为镜面，先用镜像相机画一遍（分辨率随画质档 Q.mirror） */
   renderMirror() {
-    const { y, k } = this.mir, cam = this.camera, m = (this.mcam ??= new THREE.PerspectiveCamera()), W = Math.max(16, this.post.w >> 1), H = Math.max(16, this.post.h >> 1);
-    if (!this.mrt || this.mrt.width !== W || this.mrt.height !== H) { this.mrt?.dispose(); this.mrt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: Q.msaa > 0 ? 2 : 0 }); MIR.uMir.value = this.mrt.texture; }
+    const { y, k } = this.mir, cam = this.camera, m = (this.mcam ??= new THREE.PerspectiveCamera()), W = Math.max(16, Math.round(this.post.w * Q.mirror)), H = Math.max(16, Math.round(this.post.h * Q.mirror));
+    if (!this.mrt || this.mrt.width !== W || this.mrt.height !== H) { this.mrt?.dispose(); this.mrt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: Q.msaa > 2 ? 2 : 0 }); MIR.uMir.value = this.mrt.texture; }
     if (cam.position.y <= y + 0.01) { MIR.uMirK.value = 0; return; }
     const dir = cam.getWorldDirection(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), R = (v, p) => new THREE.Vector3(v.x, p ? 2 * y - v.y : -v.y, v.z);
     m.position.copy(R(cam.position, true)); m.up.copy(R(up)).negate().negate(); m.lookAt(m.position.clone().add(R(dir))); m.near = cam.near; m.far = cam.far; m.fov = cam.fov; m.aspect = cam.aspect; m.updateProjectionMatrix(); m.updateMatrixWorld(true); m.matrixWorldInverse.copy(m.matrixWorld).invert();
@@ -114,7 +115,13 @@ export class Stage {
     const q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w; m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
     MIR.uMirVP.value.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse); MIR.uMirK.value = 0; // 镜中不再套镜；渲染期间换成空贴图，否则会形成反馈回路而整块地面不画
     MIR.uMir.value = this.mblank ??= new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); if (!this.mblank.version) this.mblank.needsUpdate = true;
-    this.r.setRenderTarget(this.mrt); this.r.clear(); this.r.render(this.scene, m); MIR.uMirK.value = k; MIR.uMir.value = this.mrt.texture;
+    this.r.setRenderTarget(this.mrt); this.r.clear(); this.passes.apply('mirror', m); this.r.render(this.scene, m); MIR.uMirK.value = k; MIR.uMir.value = this.mrt.texture;
   }
-  render(out = null) { if (this.mir) this.renderMirror(); else MIR.uMirK.value = 0; this.post.render(this.scene, this.camera, this.post.p, out); }
+  /** 三遍共用一份物件清单：阴影（一帧只画一次）→ 倒影 → 主画面。每遍画多细由 passes.js 决定 */
+  render(out = null) {
+    const P = this.passes; P.begin();
+    try { if (this.mir) this.renderMirror(); else MIR.uMirK.value = 0; P.apply('main', this.camera); this.post.render(this.scene, this.camera, this.post.p, out); } finally { P.restore(); P.end(); }
+  }
+  /** 只走一遍取舍、不画：预热时用它把这一帧要用的减面网格都排进队里 */
+  plan() { const P = this.passes; P.begin(); try { P.apply('main', this.camera); if (this.mir) P.apply('mirror', this.camera); P.apply('shadow', this.camera); } finally { P.restore(); P.end(); } }
 }

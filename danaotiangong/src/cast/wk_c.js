@@ -21,35 +21,48 @@ vec3 hxFlow(vec3 q){ return ${flow('q')}; }
 float hxStreak(vec3 q){ vec3 f=normalize(hxFlow(q)), a=normalize(cross(f,vec3(.1,.2,1.))), b=cross(f,a); return vnoise(vec3(dot(q,a)*75.,dot(q,b)*75.,dot(q,f)*7.))*.6+vnoise(vec3(dot(q,a)*170.,dot(q,b)*170.,dot(q,f)*12.+4.))*.4; }
 float hxG(vec2 q, vec2 c, vec2 r){ vec2 d=(vec2(abs(q.x),q.y)-c)/r; return exp(-dot(d,d)); }
 /* 叠晕：把连续的浓淡压成三档，档间留软边 */
-float hxStep(float v){ return mix(v, .5*smoothstep(.22,.36,v)+.5*smoothstep(.62,.78,v), .62); }
+float hxStep(float v){ return mix(v, .5*smoothstep(.16,.4,v)+.5*smoothstep(.58,.84,v), .5); }
 float hxRed(vec2 q){ float a=abs(q.x), up=smoothstep(-.02,.17,q.y);
-  float mid=exp(-pow(a/(.05+.075*up),2.))*smoothstep(-.2,-.08,q.y), muz=exp(-pow(length(vec2(a/.185,(q.y+.31)/.145)),4.)), jaw=smoothstep(-.2,-.38,q.y);
-  return clamp(.95-.55*mid-.95*muz-.4*jaw,0.,1.); }
+  float mid=exp(-pow(a/(.05+.075*up),2.))*smoothstep(-.2,-.08,q.y), muz=exp(-pow(length(vec2(a/.185,(q.y+.31)/.15)),2.6)), jaw=smoothstep(-.2,-.38,q.y);
+  return clamp(.95-.55*mid-.95*muz-.4*jaw-.3*hxG(q,vec2(.1,.06),vec2(.08,.06)),0.,1.); }
 `;
-const PRE = `vec3 hf=(p-uFace.xyz)/uFace.w; float hz=smoothstep(.02,.13,hf.z)*smoothstep(-.62,-.5,hf.y), hd=hxHeart(hf.xy), inM=smoothstep(.85,.95,bk.w)*step(bk.z,.2);
-  if(hz>0.){ float nz=(vnoise(vec3(hf.x*70.,hf.y*22.,hf.z*70.))-.5)*.03; bk.z=mix(bk.z,smoothstep(-.03,.05,hd+nz),hz*(1.-inM)); }
+const PRE = `float nz=0.; vec3 hf=(p-uFace.xyz)/uFace.w; float hz=smoothstep(.02,.13,hf.z)*smoothstep(-.62,-.5,hf.y), hd=hxHeart(hf.xy), inM=smoothstep(.85,.95,bk.w)*step(bk.z,.2);
+  if(hz>0.){ nz=(hxStreak(hf)-.5)*.07; bk.z=mix(bk.z,smoothstep(-.035,.06,hd+nz),hz*(1.-inM)); }
 `;
 const SKIN = `if(hz>0.){ float v=hxStep(hxRed(hf.xy)+(vnoise(hf*9.)-.5)*.06);
     vec3 c=mix(${L(NAI)},${L(TAO)},smoothstep(0.,.5,v)); c=mix(c,${L(ZHU)},smoothstep(.5,1.,v));
     c=mix(c,${L(0xd9705a)},.55*hxG(hf.xy,vec2(0.,-.135),vec2(.06,.035)));
-    c*=.95+.1*vnoise(p*110.); c*=mix(vec3(.55,.3,.26),vec3(1.),smoothstep(.15,.9,bk.x))*mix(.88,1.06,smoothstep(.3,.65,bk.y));
-    c=mix(c,${L(0xe8b070)},.6*smoothstep(-.05,.02,hd)); /* 靠近毛边：绒毛先把肤色染成浅金 */
+    c*=.95+.1*vnoise(p*110.); c*=mix(vec3(.72,.46,.4),vec3(1.),smoothstep(.1,.85,bk.x))*mix(.88,1.06,smoothstep(.3,.65,bk.y));
+    c=mix(c,${L(0xe8b070)},.7*smoothstep(-.085,.015,hd+nz)); /* 靠近毛边：绒毛先把肤色染成浅金 */
     sk=mix(mix(sk,c,hz),vec3(.17,.02,.02),inM);
     fc=mix(fc,mix(${L(0xe0a86c)},fc,smoothstep(-.01,.12,hd)),hz*.8); }
   if(hf.y>-.62) fc=mix(s.col,uPale,bk.w*.8)*mix(.35,1.35,hxStreak(hf))*mix(.7,1.08,smoothstep(.3,.7,bk.y));
 `;
+
+/* 眼神光：左上一大、右上一小，落在上睑线以下；虹膜下半一弯亮金 */
+const EYE = `s.emit+=ic*inI*pu*fib*.09;s.emit+=vec3(1.,.96,.9)*(2.*smoothstep(.9855,.989,dot(nv,normalize(vec3(-.2,.2,.96))))+1.5*smoothstep(.9968,.9982,dot(nv,normalize(vec3(.17,.27,.95)))));`;
+/* 眼皮：上睑朱砂，越近眼线越沉；下睑浅一档；眼线是全脸最重的墨 */
+const LID = `float up=step(.5,bk.w), v=uv.y; vec3 lc=mix(mix(${L(0xd98a6c)},${L(ZHU)},smoothstep(.12,.5,v)),mix(${L(SHEN)},${L(0xbf4e38)},smoothstep(.04,.34,v)),up); lc*=1.-.35*up*exp(-pow((v-.40)/.022,2.)); lc=mix(lc,${L(ZHU)},up*smoothstep(.42,.6,v)); s.col=mix(lc*(.94+.1*vnoise(p*160.)),uHair,smoothstep(.3,.7,bk.z)); s.rough=mix(.5,.6,bk.z); s.sss*=1.-bk.z; s.rim=1.-.8*bk.z; `;
+
+const MOODS = {
+  平静: { smile: 0.3, lid: 0.04, brow: 0.2 }, 得意: { smile: 1.05, squint: 0.35, wide: 0.25, brow: 0.1, L: { brow: 0.9, smile: 0.5 }, R: { brow: -0.2 } }, 坏笑: { smile: 0.55, squint: 0.55, brow: -0.5, L: { smile: 1.0, brow: 1.5, lid: -0.1 }, R: { smile: -0.2, lid: 0.08 } },
+  大笑: { smile: 1.4, open: 1, squint: 1, wide: 0.8, brow: 1.0 }, 憋笑: { smile: 1.0, squint: 0.95, brow: 0.9, pucker: 0.9, mouthY: 0.5, open: -0.03 }, 愣: { wide: 1.1, brow: 0.4, open: 0.26, smile: -0.2, pucker: 0.35 },
+  疑惑: { smile: -0.35, pucker: 0.25, L: { brow: 1.7, lid: -0.12 }, R: { brow: -1.1, lid: 0.16, smile: 0.3 } }, 馋: { wide: 0.7, brow: 0.6, smile: 0.95, open: 0.32 }, 心疼: { brow: 1.5, browIn: 0.5, wide: -0.6, lid: 0.1, smile: -1.6, L: { smile: 0.6 } },
+  强笑: { smile: 1.15, open: 0.13, brow: 1.4, browIn: 0.6, lid: 0.14 }, 怒: { brow: -0.9, browIn: 0.5, squint: 0.35, wide: 0.1, smile: -1.1 }, 困: { lid: 0.6, brow: 0.6, smile: -0.1, R: { lid: 0.1 } }, 睡: { lid: 1, brow: 0.3, smile: 0.5, blink: false },
+};
 
 defineActor('wkC', (stage) => {
   const d = decodeMesh(head), N = d.joints.head, HC = d.meta.HC.map((v, i) => N[i] + (v - N[i]) * HK), F = [...HC, d.meta.HD * HK], q = `((p-vec3(${HC.map((v) => v.toFixed(5))}))/${(d.meta.HD * HK).toFixed(5)})`;
   return makeWukong(stage, {
     head, headK: HK,
     skin: { color: 0xa8641f, pale: 0xe2ae66, skin: TAO, blush: ZHU, face: F, artDecl: DECL, artPre: PRE, artSkin: SKIN },
-    eye: { iris: 0xe09a18, r: 0.64, pupil: 0.28, sclera: 0xe2cfb0 },
-    lid: { color: 0xa8362a, line: 0x120504 },
-    brow: { color: 0x2a0f06, tip: 0x6e3412, fray: 0, streak: 16, gloss: 0.5 },
+    eye: { iris: 0xeea31a, r: 0.67, pupil: 0.28, sclera: 0xe2cfb0, spark: 0, art: EYE },
+    lid: { color: ZHU, line: 0x050202, lidArt: LID },
+    brow: { color: 0x170803, tip: 0x3c190a, fray: 0, streak: 16, gloss: 0.4, rim: 0.5 },
     tuft: { color: 0x8a4c14, tip: 0xf2bc62, fray: 0, streak: 16 },
-    headFur: [0.019, 600, { clump: 0.4, tip: 0xf0bc62, frag: `${DECL}`, comb: flow(q), colorGLSL: `c*=mix(.55,1.3,hxStreak(${q}));` }],
+    headFur: [0.019, 640, { clump: 0.4, dark: 0.5, tip: 0xf0bc62, frag: `${DECL}`, comb: flow(q), colorGLSL: `c*=mix(.55,1.3,hxStreak(${q})); { float sk=1.-smoothstep(.25,.8,vFl); c=mix(c,mix(${L(0xc98a48)},${L(0xe8b878)},hxStreak(${q}))*.8,sk*.7); c*=mix(1.,1./mix(uFk.y,1.12,smoothstep(0.,.85,h)),sk*.75); }` }],
     tuftFur: [0.013, 600, { clump: 0.4, tip: 0xf0bc62, comb: 'vec3(0.,.5,-.8)' }],
-    moods: {},
+    face: { brow: 24, lidClose: 52, lidCloseD: 22 },
+    moods: MOODS,
   });
 });

@@ -1,52 +1,64 @@
 // 悟空的脸·甲“小猴长大了”：换头版演员。身体、披挂、本事都用 wukong.js 的，这里只给头部网格，与皮毛、眼睛、须发、神态的参数。
 import { defineActor } from '../engine/registry.js';
+import { CH } from '../engine/actor.js';
 import { INDEX } from '../lib/skeleton.js';
 import { qeul, qmul, qrot, qt, v3 } from '../engine/ik.js';
 import { makeWukong } from './wukong.js';
 import head from '../assets/mesh/wk_a.bin';
 
 /** 毛流：脸周先贴着往外，再往后上方卷，像火；头顶从额往后梳 */
-const COMB = `(abs(p.x)>.05&&p.y<1.42&&p.y>1.2?mix(vec3(sign(p.x)*1.,(p.y-1.34)*4.,-.75),vec3(sign(p.x)*.5,1.,-.75),smoothstep(.085,.17,abs(p.x))):vec3(p.x*5.,mix(-1.1,.5,smoothstep(1.17,1.36,p.y)),-1.))`;
+const COMB = `mix(vec3(0.,-1.,-.25),(abs(p.x)>.05&&p.y<1.42&&p.y>1.2?mix(vec3(sign(p.x)*1.,(p.y-1.34)*4.,-.75),vec3(sign(p.x)*.5,1.,-.75),smoothstep(.085,.17,abs(p.x))):vec3(p.x*5.,mix(-1.1,.5,smoothstep(1.17,1.36,p.y)),-1.)),smoothstep(1.13,1.2,p.y))`;
+/** 眼里的光：上方一大一小，位置跟着镜头走，两只眼永远一样 */
+const GLINT = 'vec3 gv=normalize((viewMatrix*vec4(n,0.)).xyz); s.emit+=vec3(1.,.95,.88)*(3.2*smoothstep(.9885,.9925,dot(gv,normalize(vec3(-.2,.27,.94))))+1.5*smoothstep(.9955,.9975,dot(gv,normalize(vec3(.12,.36,.92)))));';
+/** 脸边的绒毛：越靠近裸皮越短、越稀、越像皮肤的桃粉色，没有边线 */
+const EDGE = 's.a*=smoothstep(.06,.46,bk.z+(t.g-.5)*.4); if(s.a<.06) discard; { float e=1.-smoothstep(.1,.7,bk.z); s.col=mix(s.col,vec3(.86,.42,.24)*(.85+.3*t.g),e); s.ao=mix(s.ao,1.,e); }';
 
 /**
  * 神态。除通用参数外另有几项只归这张脸（见 makeWkA）：
+ *   up   下眼睑另外往上顶的角度（笑弯了眼）
  *   tilt 眉绕眉心转的角度（正 = 眉头抬起、眉梢垂下，忧；负 = 眉头压低，怒）  droop 上睑外角垂下的角度（负 = 内角压低，凶）
  */
 const MOODS = {
   平静: { smile: 0.3, lid: 0.03 },
   得意: { smile: 0.95, squint: 0.3, lid: 0.08, brow: 0.5, tilt: -6, L: { brow: 0.7, smile: 0.35 } },
   坏笑: { smile: 0.55, squint: 0.5, lid: 0.1, brow: -0.3, tilt: -4, R: { smile: -0.35, brow: -0.2 }, L: { smile: 0.85, brow: 1.5 } },
-  大笑: { smile: 1.2, open: 0.85, squint: 0.8, brow: 1.1, tilt: 0 },
+  大笑: { smile: 1.2, open: 0.85, squint: 0.3, up: 17, brow: 1.3, tilt: -2 },
   憋笑: { smile: 0.9, squint: 0.9, brow: 1.1, tilt: 8, pucker: 0.75, mouthY: 0.35, open: -0.03, L: { smile: 0.3 }, R: { smile: 0.3 } },
   愣: { brow: 1.2, wide: 0.8, open: 0.18, smile: -0.1 },
   疑惑: { brow: 0.2, browIn: 0.4, squint: 0.15, smile: -0.25, L: { brow: 1.7, lid: -0.1 }, R: { brow: -0.8, lid: 0.16 } },
   馋: { brow: 1.0, wide: 0.6, smile: 0.75, open: 0.22 },
-  心疼: { brow: 0.9, tilt: 14, droop: 7, browIn: 0.9, lid: 0.16, smile: 0.12, squint: 0.1 },
+  心疼: { brow: 0.9, tilt: 14, droop: 7, browIn: 0.9, lid: 0.1, smile: 0.12 },
   强笑: { brow: 0.7, tilt: 12, droop: 6, browIn: 0.6, smile: 0.95, lid: 0.1, open: 0.05 },
   怒: { brow: -1.0, tilt: -14, droop: -9, browIn: 0.9, squint: 0.4, smile: -0.9 },
   困: { lid: 0.55, brow: 0.7, tilt: 5, droop: 4, smile: 0.1 },
   睡: { lid: 1, brow: 0.3, smile: 0.4, blink: false },
 };
 
-const XK = ['tilt', 'droop'];
+const XK = ['tilt', 'droop', 'up'];
 /** 给演员接上这张脸多出来的几项表情。逐帧无状态：reset 归零，mood 写入 */
 export function makeWkA(stage, tw = {}) {
   const w = makeWukong(stage, {
     head,
-    skin: { color: 0xa0601f, pale: 0xe8be84, skin: 0xf4b088, blush: 0xb52a10 },
-    eye: { iris: 0xd98a10, r: 0.63, pupil: 0.3 },
-    lid: { color: 0xc4573a, line: 0x140604 },
-    brow: {}, tuft: {},
-    headFur: [0.02, 700, { clump: 0.35, comb: COMB }],
+    skin: { color: 0xa0601f, pale: 0xe8be84, skin: 0xf4b088, blush: 0xa42008 },
+    eye: { iris: 0xd98a10, r: 0.69, pupil: 0.33, spark: 0, art: GLINT },
+    lid: { color: 0xc05a3c, sss: 0xa84428, lidArt: 's.rim=.3;', line: 0x140604 },
+    brow: {}, tuft: { color: 0xb0722c, tip: 0xffd88c },
+    headFur: [0.02, 700, { clump: 0.55, comb: COMB, faceGLSL: EDGE, colorGLSL: 'c*=.78+.42*vnoise(vec3(p.x*46.,p.y*20.,p.z*20.));' }],
     moods: MOODS, face: { lidClose: 48, lidCloseD: 16, brow: 7, jaw: 24 }, ...tw,
   });
-  const X = Object.fromEntries(XK.map((k) => [k, 0])), F = { reset: w.reset, mood: w.mood, faceUp: w.faceUp }, q1 = qt(), t = v3();
+  const X = Object.fromEntries(XK.map((k) => [k, 0])), F = { reset: w.reset, mood: w.mood, faceUp: w.faceUp }, q1 = qt();
   w.reset = function () { F.reset.call(w); for (const k of XK) X[k] = 0; return w; };
   w.mood = function (n, k = 1) { const m = w.def.moods?.[n]; for (const a of XK) X[a] += ((m?.[a] || 0) - X[a]) * k; return F.mood.call(w, n, k); };
   w.faceUp = function (...a) {
     F.faceUp.apply(this, a); const Q = this.rot;
-    for (const s of 'LR') { const m = s === 'L' ? 1 : -1; if (X.tilt) { qeul(q1, 0, 0, m * X.tilt); const b = Q[INDEX['brow' + s]]; qmul(b, b.slice(), q1); } if (X.droop) { qeul(q1, 0, 0, m * X.droop); const b = Q[INDEX['lidU' + s]]; qmul(b, b.slice(), q1); } }
+    const h = Q[INDEX.head], S = this.S, e = CH.expr, sm0 = S[e + 5], up = qrot(v3(), h, [0, 1, 0]), fw = qrot(v3(), h, [0, 0, 1]), rot = (b, x, z) => { qeul(q1, x, 0, z); const q = Q[INDEX[b]]; qmul(q, q.slice(), q1); };
+    rot('jaw', -1.3 * (1 - Math.min(1, Math.max(0, S[e + 6]) * 8)), 0); // 闭嘴时下颌再抬一点，唇缝合成一道细线
+    for (const s of 'LR') {
+      const m = s === 'L' ? 1 : -1, sm = sm0 + (w.X.side[s].smile || 0) + w.X.wink[s] * 0.35, c = this.pos[INDEX['mouth' + s]], pos = Math.max(0, sm), neg = Math.min(0, sm);
+      if (X.tilt) rot('brow' + s, 0, m * X.tilt); if (X.droop) rot('lidU' + s, 0, m * X.droop); if (X.up) rot('lidD' + s, -X.up, 0);
+      if (sm) { rot('mouth' + s, 14 * pos, 0); for (let i = 0; i < 3; i++) c[i] += fw[i] * 0.03 * pos * this.hd + up[i] * 0.055 * neg * this.hd; } // 笑：颧肉往前往上鼓，顶住下眼睑；撇嘴：吻部厚，多往下拽一点才看得出
+    }
   };
-  void qrot; void t; w.reset(); return w;
+  w.reset(); return w;
 }
 defineActor('wkA', (stage) => makeWkA(stage));

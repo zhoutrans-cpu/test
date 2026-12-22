@@ -35,7 +35,9 @@ void main(){ vec3 p=position; float size=.01, k=1.; vec3 col=vec3(1.); vS=0.;
   });
   const o = new THREE.Points(geo, m); o.frustumCulled = false; o.renderOrder = order; o.castShadow = o.receiveShadow = false; m.userData.u = m.uniforms;
   // 点也能跟骨：渲染器只认 isSkinnedMesh 这个标记来绑骨骼贴图
-  if (skel) { o.isSkinnedMesh = true; o.skeleton = skel; o.bindMode = 'attached'; o.bindMatrix = new THREE.Matrix4(); o.bindMatrixInverse = new THREE.Matrix4(); }
+  if (skel) { o.isSkinnedMesh = true; o.skeleton = skel; o.bindMode = 'attached'; o.bindMatrix = new THREE.Matrix4(); o.bindMatrixInverse = new THREE.Matrix4(); o.userData.bound = true;
+    // 点云不是真的 SkinnedMesh，没人替它更新逆绑定矩阵：身子一离开原点，星尘就会被多乘一遍世界矩阵、飞到别处去
+    const up = o.updateMatrixWorld; o.updateMatrixWorld = function (f) { up.call(this, f); this.bindMatrixInverse.copy(this.matrixWorld).invert(); }; }
   return o;
 }
 

@@ -58,7 +58,7 @@ export class Crowd {
       const src = parts[k], g = new THREE.BufferGeometry(); g.setIndex(src.index); for (const a of ['position', 'normal', 'uv', 'bake', 'skinIndex', 'skinWeight']) if (src.attributes[a]) g.setAttribute(a, src.attributes[a]); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
       g.setAttribute('iA', this.A); g.setAttribute('iB', this.B); g.setAttribute('iC', this.C); g.setAttribute('iid', this.I);
       const mo = o.props?.[k]?.mat || o.mats?.[k] || o.mats?.default || {}, m = mat({ ...mo, iid: true, bake: !!g.attributes.bake, vdecl: VDECL + (mo.vdecl || ''), vert: VERT + (mo.vert || ''), decl: 'varying vec3 vCrowd;' + (mo.decl || ''), surf: 's.col*=vCrowd;' + (mo.surf || ''), uniforms: { uBones: { value: tex }, uClock: this.clock, ...mo.uniforms } });
-      const x = mesh(g, m, { count: this.max, cast: o.cast ?? true }); x.instanceMatrix = this.M; x.frustumCulled = false; x.name = k; this.meshes[k] = x; this.root.add(x);
+      const x = mesh(g, m, { count: this.max, cast: o.cast ?? true }); x.instanceMatrix = this.M; x.frustumCulled = false; x.userData.cull = true; x.name = k; this.meshes[k] = x; this.root.add(x);
     }
     this.k = 1;
   }
