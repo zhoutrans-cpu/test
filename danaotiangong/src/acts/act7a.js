@@ -121,7 +121,8 @@ export default {
       } else { const h = w.point('head').clone(); c.light(0, h.clone().add(V(-0.7, 0.30, -0.6)), 0xe6b468, 5, 1.5); c.light(2, h.add(V(0.5, 0.35, -0.55)), 0xe6b468, 2.5, 1.2); } // 如来的光给他勾一圈暗金
     }
     c.key({ int: sh === 2 ? 0.05 : 0.12 }); c.shadow(sh ? [0, 3, -21] : [0, 2.8, -22.2], sh ? 4 : 1.5); c.fill({ dir: [-0.4, 0.5, 1], col: 0x7f9ad8, int: sh === 2 ? 0.42 : 0.30 });
-    if (sh === 0) { const form = kf(t, [[-1, 0.02], [a.at, 0.16, 'lin'], [b.at, 0.50, 'lin'], [T1, 0.80, 'lin']]); c.fx('rulai', { at: [-1500, 300, -880], scale: 1000, rot: [4, 60, 0], form, eyes: 0.25, k: 0.85, sky: 1, say: say * 1.2 }); }
+    // 散星以脸为心、往外渐稀（soft），一颗颗离开：原先那只星盒子的棱正好竖在他脸前。4 秒往后是原样
+    if (sh === 0) { const form = kf(t, [[-1, 0.02], [a.at, 0.16, 'lin'], [b.at, 0.50, 'lin'], [T1, 0.80, 'lin']]); c.fx('rulai', { at: [-1500, 300, -880], scale: 1000, rot: [4, 60, 0], form, eyes: 0.25, k: 0.85, sky: 1, say: say * 1.2, soft: 1 - at(t, 3.55, 4.0, 'lin') }); }
     if (sh === 1) {
       const v = pullBack(kf(t, [[T1, 0.30], [d.end + 0.35, 0.462, 'io'], [c.dur, 0.466, 'lin']])), z = v.p[2], q = at(t, T1, d.end + 0.35); c.cam([v.p[0], v.p[1] + 1.1 * smooth((z + 9) / 12), z], v.l, v.fov); c.clip(0.3, 9000); c.rim({ col: COLD, int: 2.6, dir: [0.1, 0.5, -1], p: 2.0 });
       c.fx('motes', { pos: [0, 5, -6], area: [16, 9, 30], n: 260, colors: [0xcfdcff, 0xe8ecff, 0xcfdcff], int: 0.9 });

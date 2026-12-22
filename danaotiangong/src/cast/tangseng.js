@@ -137,15 +137,17 @@ defineActor('tangseng', (stage) => {
   const cub = (P) => { // 过四点的三次曲线，系数交给着色器画眉
     const c = [0, 0, 0, 0]; P.forEach(([xi, yi], i) => { let q = [1], den = 1; P.forEach(([xj], j) => { if (j === i) return; const n = new Array(q.length + 1).fill(0); q.forEach((v, k) => { n[k] -= v * xj; n[k + 1] += v; }); q = n; den *= xi - xj; }); q.forEach((v, k) => { c[k] += (v * yi) / den; }); }); return c; };
   const skin = sengSkin({ ...st, u, cy: mt.cy, cz: mt.cz, brow: cub(mt.brow), color: 0xeec19c, lip: 0xc65a48, hair: 0x3a3634, sss: 0x642a16 }), eye = K.eyeMat({ iris: 0x7d4e28, r: 0.55, pupil: 0.29, sclera: 0xfdf4ea, scleraRim: [1, 0.88, 0.82], spark: 1.2 }), ink = K.hairMat({ color: 0x2e2521, tip: 0x4a3c33, gloss: 0.04, rim: 0.08, sss: 0 }), teeth = K.mouthMat(0xf0e6d2), tongue = K.mouthMat(); for (const m of [teeth, tongue]) m.userData.u.uRim.value = 0.05; // 轮廓光照不进嘴里
+  const EDGE = (e) => `vec3 vw=normalize(cameraPosition-vWPos); float nv0=dot(normalize(vNW),vw), kn=length(fwidth(vNW)), eg=${e}; outgoingLight=mix(outgoingLight,min(outgoingLight,reflectedLight.indirectDiffuse*1.25),eg);`;
   const cloth = { color: 0xc8d0d3, trim: 0x64798a, gold: 0x64798a, lining: 0xb4bcc0, silk: 0.05, gilt: 0, hemGold: 0, hemFreq: 1, pat: K.PAT.none, sss: 0x3c4044,
-    // 布面拐到背后去的那一线，常有一两个像素是几乎侧对镜头的薄片：法线已经朝里，绒光和轮廓光却在那儿最亮，轮廓上就是一串断续的白点，人一动就闪。这种薄片干脆不画，露出后面本来的东西；敞着看得见里子的地方不管
-    tail: 'float bd=floor(mod(gl_FragCoord.y,96.)/16.); if(bd<1.){} else if(bd<2.) s.rim=0.; else if(bd<3.){ if(!gl_FrontFacing) discard; } else if(bd<4.){ s.rim=0.; s.sss*=0.; } else if(bd<5.){ s.rim=0.; s.sss*=0.; s.ao=0.; s.rough=1.; } else { s.rim=0.; if(!gl_FrontFacing) discard; }' }, robe = K.clothMat({ ...st, ...cloth }), patched = (tex) => K.clothMat({ ...st, ...cloth, rest: true, uv: true, art: tex, artGold: 0, artRed: 0x8d9fac, artBlue: 0x4d5b68 });
+    // 布面拐到背后去的那一线，常有一两个像素轮到刚翻过去的那片三角：双面材质把它的法线掉个头，正好接住对面的灯，轮廓上就是一串断续的白点，人一动就闪。
+    // 反面里法线还几乎垂直于视线的就是它：只留环境光，和旁边背光的布接成一片；敞着看得见里子的地方照常受光
+    fin: EDGE('gl_FrontFacing?smoothstep(0.,-.12,nv0):smoothstep(-.20,-.06,nv0)') }, robe = K.clothMat({ ...st, ...cloth }), patched = (tex, o) => K.clothMat({ ...st, ...cloth, ...o, rest: true, uv: true, art: tex, artGold: 0, artRed: 0x8d9fac, artBlue: 0x4d5b68 });
   const blue = K.clothMat({ ...st, color: 0x64798a, silk: 0.05 }), under = K.clothMat({ ...st, color: 0xc9c6bb, silk: 0.05 }), rollM = K.clothMat({ ...st, color: 0x4f6779, silk: 0.05 }), web = K.clothMat({ ...st, color: 0x6b6250, silk: 0.05 }), shoe = K.clothMat({ ...st, color: 0x4d545c, lining: 0xd6d0c0, silk: 0.05 }), sash = K.clothMat({ ...st, color: 0x75868f, silk: 0.05 }), sashS = K.clothMat({ ...st, color: 0x75868f, silk: 0.05, rest: true, uv: true });
   const woodM = (color, roughness = 0.42) => mat({ color, roughness, bake: true, sss: 0x2a1408, surf: 's.col*=(.7+.6*vnoise(p*vec3(70.,22.,70.)))*mix(.4,1.,bk.x)*mix(.7,1.15,smoothstep(.3,.7,bk.y));' }), wood = woodM(0x6a3f26, 0.36), bamboo = woodM(0x9a7f4a), slips = woodM(0x7d5a36, 0.6), gourdM = woodM(0xa88448, 0.34), basket = strawMat({ size: [1, 1], cell: 62, color: 0xb0905a, dark: 0x4c3a22, bake: true });
   const mats = { default: robe, head: skin, hands: skin, eyeL: eye, eyeR: eye, lash: ink, teethU: teeth, teethD: teeth, tongue, robe, inner: blue, belt: sash, legs: under, cuff: under, shoes: shoe, beads: wood, pack: basket, packf: bamboo, roll: rollM, books: slips, gourd: gourdM, strap: web };
   const tail = (x, L) => ({ bone: 'hips', pts: [mt.knot, [mt.knot[0] + x * 0.4, mt.knot[1] - 0.06, mt.knot[2] + 0.045], [mt.knot[0] + x, mt.knot[1] - L * 0.55, mt.knot[2] + 0.09], [mt.knot[0] + x * 1.3, mt.knot[1] - L, mt.knot[2] + 0.125]], n: 10, kind: 'ribbon', width: 0.028, sideDir: [1, 0, 0.1], collide: false, stiff: [30, 11], hang: 0.95, gravity: 0.35, drag: 1.6, flutter: 0.35, pad: 0.05, skip: ['hips', 'spine', 'chest'], mat: sashS });
   const T1 = patchTex(1024, 512, [[0.1, 0.56, 0.085, 0.2, -7]], [[[0.985, 0], [0.972, 0.5], [0.955, 1]]]), T2 = patchTex(512, 512, [[0.36, 0.42, 0.2, 0.24, 12]]), T0 = patchTex(8, 8, []);
-  const cloths = { skirt: bell(J, H, mt.waist, { mat: patched(T1) }), sleeveL: bigSleeve(J, H, 'L', { mat: patched(T0) }), sleeveR: bigSleeve(J, H, 'R', { mat: patched(T2) }) };
+  const cloths = { skirt: bell(J, H, mt.waist, { mat: patched(T1) }), sleeveL: bigSleeve(J, H, 'L', { mat: patched(T0, { fin: EDGE('gl_FrontFacing?(1.-smoothstep(.15,.55,nv0))*max(1.-smoothstep(-.02,.06,nv0),smoothstep(.05,.16,kn)):0.') }) /* 左袖是右袖镜像过来的，正反面颠倒：露馅的是“正面”，而且对折的弯很急，一个像素里法线就转一大截，凭这个认 */ }), sleeveR: bigSleeve(J, H, 'R', { mat: patched(T2) }) };
   const PACK = ['pack', 'packf', 'roll', 'books', 'gourd', 'strap'], base = [...Object.keys(d.geos).filter((k) => !PACK.includes(k)), 'skirt', 'sleeveL', 'sleeveR', 'sashA', 'sashB'], gan = new THREE.Group(); { const L = 0.62, c = new THREE.CylinderGeometry(0.0055, 0.008, L, 9); gan.add(mesh(c, mat({ color: 0x9a8448, roughness: 0.5, surf: 'float k=fract(p.y*9.); s.col*=(.75+.4*vnoise(vec3(p.x*90.,p.y*30.,p.z*90.)))*(1.-.4*(1.-smoothstep(.0,.06,abs(k-.5))));' }))); const hk = new THREE.TorusGeometry(0.008, 0.002, 5, 14); hk.translate(0, L / 2 - 0.004, 0); gan.add(mesh(hk, mats.beads)); gan.userData.len = L; }
   const w = new Actor(stage, { name: 'tangseng', joints: J, geos: d.geos, mats, height: H, headH: hd, seed: 12, body: { chest: 0.08, spine: 0.082, hips: 0.08, neck: 0.034, arm: 0.036, fore: 0.028, leg: 0.062, shin: 0.05 }, face: { lidClose: 50, lidCloseD: 17, brow: 13, jaw: 14 },
     parts: { lash: { cast: false }, eyeL: { cast: false }, eyeR: { cast: false }, beads: { cast: false } }, props: { gan }, cloths, strands: { sashA: tail(-0.03, 0.4), sashB: tail(0.03, 0.31) }, sockets: { finger: { bone: 'indexL2' }, packTop: { bone: 'chest', pos: [0, mt.pack[1] + mt.packH + 0.09, mt.pack[2]] } },
@@ -160,7 +162,7 @@ defineActor('tangseng', (stage) => {
   const hatH = makeHat(), hatB = new THREE.Group(); hatH.position.set(mt.hat[0], mt.cy + 0.2 * u, mt.cz - 0.04 * u); hatH.rotation.x = -5 * D; w.attach('head', hatH); hatB.add(...makeHat().children); hatB.position.set(0.012, mt.pack[1] + 0.02, mt.pack[2] - mt.packD - 0.03); hatB.rotation.set(-82 * D, 0, 6 * D); w.attach('chest', hatB);
   const cordM = mat({ color: 0x7a6a52, roughness: 0.9 }), cv = (l, r = 0.0021) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l.map((p) => new THREE.Vector3(...p))), 20, r, 5), cordM), h = (x, y, z) => [x * u, mt.cy + y * u, mt.cz + z * u], cordH = new THREE.Group(); for (const s of [1, -1]) cordH.add(cv([h(s * 0.36, 0.3, 0.03), h(s * 0.345, 0.08, 0.1), h(s * 0.312, -0.16, 0.12), h(s * 0.205, -0.37, 0.18), h(0, -0.475, 0.245)])); w.attach('head', cordH);
   // —— 灯笼
-  const LN = makeLantern(); LN.g.matrixAutoUpdate = true; w.root.add(LN.g); w.track(LN.g.children.map((x) => x.material)); const gan2 = gan.clone(); w.root.add(gan2);
+  const LN = makeLantern(); LN.g.matrixAutoUpdate = true; w.root.add(LN.g); w.track(LN.g.children.map((x) => x.material)); const gan2 = gan.clone(); w.root.add(gan2); gan2.matrixAutoUpdate = true; /* 手里那根的矩阵由骨架直接写，克隆出来的没人写，不打开就一直躺在脚底、灯笼一落地竿子便不见了 */
   const S = {}, P0 = Actor.prototype, V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
   const init = () => Object.assign(X, { crescent: 0, innerUp: 0, pu: 0, jaw: 0, cock: 0 }) && Object.assign(S, { on: true, lit: 1, side: 'R', at: null, swing: 0.35, smoke: 0, yaw: 0, hat: 'back', flick: 0 }); init();
   /** 斗笠：'wear' 戴着 | 'back' 背着 | 'none' */
@@ -172,6 +174,26 @@ defineActor('tangseng', (stage) => {
    * at:[x,y,z] 搁在地上某点（手里就空了），yaw 竿子搭的方向；不写 at 就挑在 side 手的竿头
    */
   w.lantern = function (o = {}) { if (o === false) S.on = false; else Object.assign(S, { at: null }, o); return this; };
+  /** 灯笼竿此刻两头的世界坐标 [底, 梢]。接手之前先记下来 */
+  w.ganEnds = function () { return [this.tip(0).clone(), this.tip(1).clone()]; };
+  /**
+   * 弯腰搁灯：原先提灯的 from 手送一程，另一只手凑过来捏住竿子前头接走、放到地上 at。写在姿势后面、灯笼落地前每帧调用；落地后接 lantern({at, yaw}).letGo(…)。
+   * ends 是摆弯腰姿势之前的 ganEnds()：竿子走自己的一条路，不跟着弯下去的身子——跟着身子走，竿子会从袍子正面捅进去。
+   * near 0..1 接手的手凑过来；move 0..1 竿子从原处到地面（near 到 1 时换手，那以后才该走远）；yaw 竿尾朝向，与 lantern 的 yaw 相同，朝镜头这边让开袍子
+   */
+  w.setDown = function (ends, { at, yaw = 0, near = 1, move = 1, from = 'L' } = {}) {
+    const to = from === 'L' ? 'R' : 'L', [B, T] = groundGan(at, yaw), h = ends[1].clone().lerp(T, move), d0 = ends[1].clone().sub(ends[0]).normalize(), d = T.clone().sub(B).normalize().lerp(d0, 1 - smooth(move * 3.2)).normalize(), b = h.clone().addScaledVector(d, -0.62), g = 0.36, f = 0.8; // 竿梢走全程，竿尾先甩开：膝盖随后才顶上来
+    // 握竿时手掌朝向由竿子定，所以改写 p（顺带清掉姿势里写死的手指指向，两样一起给，手会错位）
+    this.arm(to, { p: [0.05, -0.62, 0.62], pole: [1, -0.3, 0] }, near); if (near < 1) this.arm(from, { p: [0.14, -0.9, 0.1], pole: [0.8, 0, -0.9] });
+    if (near < 1) { this.hold('gan', from, { mode: 'free', pos: b, dir: d, grip: g }); return near > 0 ? this.pose({ two: f }, near) : this; }
+    this.pose({ two: g }, 1 - smooth(move * 4)); return this.hold('gan', to, { mode: 'free', pos: b, dir: d, grip: f });
+  };
+  /** 灯笼搁稳之后手松开：k 1→0。先摆成刚放下的样子取腕点，再慢慢让位给后面的姿势，手不会跳 */
+  w.letGo = function (k, { at, yaw = 0, side = 'R' } = {}) {
+    let p; if (k > 0) { const [B, T] = groundGan(at, yaw), S0 = this.S.slice(); this.arm(side, { p: [0.05, -0.62, 0.62], pole: [1, -0.3, 0] }).hold('gan', side, { mode: 'free', pos: B, dir: T.clone().sub(B).normalize(), grip: 0.8 }); p = this.point('hand' + side).clone(); this.S.set(S0); }
+    this.drop(); this.dirty = true; return p ? this.arm(side, { p, space: 'world' }, k) : this;
+  };
+  const groundGan = (at, yaw) => { const y = yaw * D, T = new THREE.Vector3(...(at.isVector3 ? at.toArray() : at)), n = new THREE.Vector3(Math.sin(y) * Math.cos(0.3), -0.3, Math.cos(y) * Math.cos(0.3)).normalize(); T.y += DROP + 0.094; return [T.clone().addScaledVector(n, 0.62), T]; };
   /** 灯笼灯心的世界坐标（给灯光、特效用） */
   w.lampAt = function (out = new THREE.Vector3()) { this.place(); return LN.g.localToWorld(out.set(0, -DROP, 0)); };
   /** 真的照亮周围：c.light(slot, 灯心, 米黄白, 强度)。强度随 lit、flick 一起变 */
@@ -227,7 +249,7 @@ defineActor('tangseng', (stage) => {
     const pl = (t) => Math.sin(t * 15 + 0.6 * Math.sin(t * 9)) * 0.7 + 0.3 * Math.sin(t * 31 + 1);
     for (let j = 0; j <= NJ; j++) for (let i = 0; i <= NI; i++) { const k = j * (NI + 1) + i, t = i / NI, q = j / NJ; uv[k * 2] = t * 0.4; uv[k * 2 + 1] = q * 0.45; rest[k * 3] = t * 0.4; rest[k * 3 + 1] = -q * 0.45; bk[k * 4] = 255 * (0.62 + 0.3 * q); bk[k * 4 + 1] = 255 * (0.55 + 0.16 * pl(t) * q); if (i < NI && j < NJ) ix.push(k, k + NI + 1, k + 1, k + 1, k + NI + 1, k + NI + 2); }
     for (const [nm, a, z] of [['position', P, 3], ['normal', N, 3], ['uv', uv, 2], ['rest', rest, 3]]) g.setAttribute(nm, new THREE.BufferAttribute(a, z)); g.setAttribute('bake', new THREE.BufferAttribute(bk, 4, true)); g.setIndex(ix); g.userData.dyn = true; g.attributes.position.usage = g.attributes.normal.usage = THREE.DynamicDrawUsage;
-    const m = new THREE.Mesh(g, w.cloths.sleeveL.mesh.material); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.name = 'chenbu'; m.userData.lod = false; w.root.add(m);
+    const m = new THREE.Mesh(g, w.cloths.sleeveL.mesh.material) /* 左袖那张料上没有补丁 */; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.name = 'chenbu'; m.userData.lod = false; w.root.add(m);
     const yN = J.neck[1], yB = J.spine[1] - 0.02, arm = (q) => mix3(J.armR, J.foreR, q), T0 = new THREE.Vector3(), tmp = [0, 0, 0];
     const at = (b, p, o) => { w.skin(tmp, INDEX[b], p); return o.set(tmp[0], tmp[1], tmp[2]).applyMatrix4(w.root.matrixWorld); }, vs = (k) => Array.from({ length: k }, () => new THREE.Vector3()), A = vs(8), B = vs(8), pa = new THREE.Vector3(), pb = new THREE.Vector3();
     const on = (L, q, o) => { const f = clamp(q) * (L.length - 1), i = Math.min(L.length - 2, Math.floor(f)); return o.copy(L[i]).lerp(L[i + 1], f - i); };

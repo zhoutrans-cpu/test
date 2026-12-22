@@ -90,9 +90,9 @@ const JIN = {
   /** 双手把盾顶过头：手心托着盾底，脖子缩进肩里，两条腿乱蹬。盾心在返回的 dunAt() 那里，另画。phase 走一圈 = 两脚蹬一轮 */
   dun: { frames: 16, pose: (w, u) => ji0(w.pose({ lift: 0, hips: [0, 0, 0], lean: [4, 0, 0], spine: [-4, 3 * S(u), 0], head: [-14, 5 * S(u, 1, .2), 5 * S(u, 2)], armL: { ...W([.10, .70, .30]), pole: [1, -.35, .15], hand: 'palm' }, armR: { ...W([.10, .70, .30]), pole: [1, -.35, .15], hand: 'palm' }, legL: AIRL(.26, .30 + .16 * S(u), .22 + .14 * S(u, 1, .2)), legR: AIRL(.24, .26 - .16 * S(u), .04 - .16 * S(u, 1, .2)) })).at(0, -.98, 0) },
   /** 被人踩住：同一个姿势往下一矬，膝盖张开、脑袋缩没了。phase 0 刚挨上 → 1 压到底 */
-  dunYa: { frames: 10, once: true, pose: (w, u) => ji0(w.pose({ lift: 0, hips: [0, -.10 * u, 0], lean: [6 + 8 * u, 0, 0], spine: [-4 + 16 * u, 0, 0], head: [-16 - 16 * u, 0, 6 * u], armL: { ...W([.10 + .14 * u, .70 - .22 * u, .30]), pole: [1, -.35, .15], hand: 'palm' }, armR: { ...W([.10 + .14 * u, .70 - .22 * u, .30]), pole: [1, -.35, .15], hand: 'palm' }, legL: AIRL(.26 + .20 * u, .30 + .18 * u, .20), legR: AIRL(.24 + .22 * u, .26 + .22 * u, .06) })).at(0, -.98, 0) },
+  dunYa: { frames: 10, once: true, pose: (w, u) => ji0(w.pose({ lift: 0, hips: [0, -.10 * u, 0], lean: [6 + 8 * u, 0, 0], spine: [-4 + 16 * u, 0, 0], head: [-16 - 16 * u, 0, 6 * u], armL: { ...W([.10 + .08 * u, .72 - .02 * u, .28]), pole: [1, -.35, .15], hand: 'palm' }, armR: { ...W([.10 + .08 * u, .72 - .02 * u, .28]), pole: [1, -.35, .15], hand: 'palm' }, legL: AIRL(.26 + .20 * u, .30 + .18 * u, .20), legR: AIRL(.24 + .22 * u, .26 + .22 * u, .06) })).at(0, -.98, 0) },
   /** 挺枪直刺：两手攥着戟，前腿弓、后腿蹬直。phase 0 收在腰间 → 1 捅到头 */
-  ci: { frames: 14, once: true, pose: (w, u) => ji(w.pose({ lift: 0, hips: [0, -.04, .10 * u], lean: [10 + 12 * u, 24 - 46 * u, 0], spine: [4, 12 - 26 * u, 0], head: [-16, -8 + 20 * u, 0], armR: { ...W([.18 - .1 * u, -.38 + .16 * u, .02 + .72 * u]), pole: [1, -.3, -.6], hand: 'grip' }, armL: { ...W([-.02, -.24 + .06 * u, .66 + .30 * u]), pole: [1, -.6, 0], hand: 'grip' }, legL: AIRL(.12, .30, .52), legR: AIRL(.16, .16, -.62) }), { aim: [.02, .16, 1], grip: .34 }).at(0, -.98, 0) },
+  ci: { frames: 14, once: true, pose: (w, u) => ji(w.pose({ lift: 0, hips: [0, -.04, .10 * u], lean: [10 + 12 * u, 24 - 46 * u, 0], spine: [4, 12 - 26 * u, 0], head: [-16, -8 + 20 * u, 0], armR: { ...W([.18 - .1 * u, -.38 + .16 * u, .02 + .72 * u]), pole: [1, -.3, -.6], hand: 'grip' }, armL: { ...W([-.02, -.24 + .06 * u, .66 + .30 * u]), pole: [1, -.6, 0], hand: 'grip' }, legL: AIRL(.12, .30, .52), legR: AIRL(.16, .16, -.62) }), { aim: [-.10, .14, 1], grip: .30, two: .54 }).at(0, -.98, 0) },
   /** 挨了一棍，身子对折成一张弓：肚子往后凹，手脚全甩到前头，脸仰着朝前喊。phase 0 还直着 → 1 弓到底 */
   gong: { frames: 14, once: true, pose: (w, u) => { const k = smooth(clamp(u * 1.15)), q = .08 * Math.sin(u * 9) * u; ji0(w.pose({ lift: 0, hips: [0, 0, -.30 * k], lean: [6 + 22 * k, 0, 0], spine: [-10 + 58 * k, 0, 4 * k], head: [-10 - 44 * k, 6 * k, -8 * k], armL: { ...W([.52 - .16 * k, .10 + .10 * k + q, .30 + .62 * k]), pole: [1, -.2, -.4], hand: 'palm' }, armR: { ...W([.56 - .10 * k, .24 - .02 * k - q, .20 + .70 * k]), pole: [1, -.2, -.4], hand: 'palm' }, legL: AIRL(.20 + .06 * k, .14 + .48 * k + q, .10 + .72 * k), legR: AIRL(.24 + .10 * k, .06 + .36 * k - q, -.10 + .84 * k) })).at(0, -.98, 0); } },
   /** 丢了兵器往下掉：四肢扑腾 */
@@ -101,7 +101,7 @@ const JIN = {
 /** 空着手：戟缩没（bake 里认 visible） */
 const ji0 = (w) => { if (!w.props.ji) { const g = new THREE.Group(); g.userData.len = LEN; w.addProp('ji', g); } w.props.ji.visible = false; return w; };
 /** 顶盾的人，盾心离身体中心多高、多靠前（米，随人缩放）。ya：dunYa 的 phase */
-export const DUN_AT = (ya = 0) => [0, lerp(1.20, .98, ya), lerp(.16, .20, ya)];
+export const DUN_AT = (ya = 0) => [0, lerp(1.20, 1.11, ya), lerp(.16, .20, ya)];
 export function makeTianbingJin(stage, max = 8) {
   const d = decodeMesh(binJin), { u, cy, er, mouth } = d.meta, uR = { value: 1 }, uniforms = { uR }, f = (x) => x.toFixed(4);
   // 冷白勾边自己画：场子是一片金黄，全局的轮廓光也是金的，不单给他们一道冷边就和柱子糊在一起

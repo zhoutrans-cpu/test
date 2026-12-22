@@ -1,5 +1,5 @@
 // 灯下人家的小孩 haizi。全片“每一盏灯底下都有一户人家”，那户人家就是他：村里窗口探头的、灯还回来时推窗仰头的、孤岛上跳起来的，都是这一张脸。
-// 造型 look('nan') 桃子头、细辫、蓝布小袄（默认）／look('nv') 两个小揪揪、花布袄。远看自动换成减面档 .far()。
+// 造型 look('nan') 桃子头、细辫、蓝布小袄（默认）／look('nv') 两个小揪揪、枣红花布袄／look('zhu') 同一个小姑娘的头，竹绿碎花袄、鹅黄头绳（6-7 窗里那一家）。远看自动换成减面档 .far()。
 import * as THREE from 'three';
 import { defineActor } from '../engine/registry.js';
 import { Actor, POSES, CH } from '../engine/actor.js';
@@ -51,24 +51,26 @@ let flower; const flowerTex = () => {
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const D = Math.PI / 180, TAIL = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => 'tail' + i);
 export function makeHaizi(stage) {
-  const d = decodeMesh(bytes), J = d.joints, H = d.meta.H, geos = { ...d.geos }; geos.coatN = geos.coat; geos.pantsN = geos.pants; geos.loCoatN = geos.loCoat; geos.loPantsN = geos.loPants;
+  const d = decodeMesh(bytes), J = d.joints, H = d.meta.H, geos = { ...d.geos }; geos.coatN = geos.coat; geos.pantsN = geos.pants; geos.loCoatN = geos.loCoat; geos.loPantsN = geos.loPants; geos.coatV = geos.coat; geos.loCoatV = geos.loCoat; geos.knotV = geos.knot; geos.trimV = geos.trimB; geos.kouV = geos.kouB;
   // 薄片（滚边、补丁、针脚）贴着衣面只有几毫米，引擎按误差减面会让里外两层翻个儿、露出发白的反面；这几件不减，远了整个人换 .far() 那一档
   for (const k of ['coat', 'trimA', 'trimB', 'buA', 'buB', 'stitch', 'stitchB', 'collar', 'inner', 'kouA', 'kouB']) geos[k].userData.dyn = true;
   const skin = skinMat(d.meta), eye = K.eyeMat({ iris: 0x4a2814, r: 0.7, pupil: 0.4, sclera: 0xeee4dc, scleraRim: [1, 0.8, 0.74], spark: 1.15, art: 's.rough=.16;' }), hair = K.hairMat({ color: 0x17120f, tip: 0x2c201a, gloss: 0.42, sss: 0x120a06, rim: 0.9, bake: true, streak: 26 }), ink = K.hairMat({ color: 0x2e1d16, tip: 0x3a261c, gloss: 0.12, rim: 0.25, sss: 0, bake: true }), teeth = K.mouthMat(0xe6d6bc); eye.clearcoat = 0.35; // 头顶的光束下，角膜的高光不许糊白了黑眼珠
   const cloth = (color, o = {}) => K.clothMat({ color, silk: 0.05, hemGold: 0, trim: color, lining: color, rim: 0.4, ...o });
   const blue = cloth(0x3f5f80, { sss: 0x0c1a2c }), navy = cloth(0x1d2f4a), white = cloth(0xefe6d2), pants = cloth(0x5b5246), bu1 = cloth(0x7e9db4), bu2 = cloth(0x8a7a5e), black = cloth(0x1c1a20), sole = cloth(0xe6dcc6), thread = cloth(0xf0e8d6), red = cloth(0xa81f22, { silk: 0.4 });
   const flowerC = K.clothMat({ color: 0x96202c, silk: 0.1, hemGold: 0, trim: 0x96202c, lining: 0x96202c, rim: 0.4, sss: 0x2a060a, art: flowerTex(), artMode: 1, artMap: [6.4, 6.4, 0.1, 0.05], artGold: 0.55, artRed: 0xf3e4cf, artBlue: 0x3f8f6e }), green = cloth(0x24483f), pantsN = cloth(0x34425e);
-  const S0 = ['head', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'lash', 'brows', 'teethU', 'teethD', 'tongue', 'hands', 'collar', 'inner', 'shoes', 'soles'], NAN = [...S0, 'hair', 'wisps', 'braid', 'tie', 'coat', 'trimA', 'kouA', 'buA', 'buB', 'stitch', 'stitchB', 'pants', 'bian'], NV = [...S0, 'hairN', 'locksN', 'knot', 'coatN', 'trimB', 'kouB', 'pantsN'], LO = ['loHead', 'loEyeL', 'loEyeR', 'loCoat', 'loPants'], LON = ['loHead', 'loEyeL', 'loEyeR', 'loCoatN', 'loPantsN'];
-  const nc = Object.fromEntries(['eyeL', 'eyeR', 'lash', 'teethU', 'teethD', 'tongue', 'kouA', 'kouB', 'stitch', 'stitchB', 'buA', 'buB', 'inner'].map((k) => [k, { cast: false }]));
+  // 竹绿那件：和枣红花袄是同一块料子换了颜色（只动 uniform，不多出着色程序），花是米白的，叶子深一层
+  const flowerV = K.clothMat({ color: 0x74905c, silk: 0.1, hemGold: 0, trim: 0x74905c, lining: 0x74905c, rim: 0.4, sss: 0x14240e, art: flowerTex(), artMode: 1, artMap: [6.4, 6.4, 0.1, 0.05], artGold: 0.4, artRed: 0xf0e8cc, artBlue: 0x2f6146 }), pine = cloth(0x274a38), ehuang = cloth(0xe2cf7c, { silk: 0.4 });
+  const S0 = ['head', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'lash', 'brows', 'teethU', 'teethD', 'tongue', 'hands', 'collar', 'inner', 'shoes', 'soles'], NAN = [...S0, 'hair', 'wisps', 'braid', 'tie', 'coat', 'trimA', 'kouA', 'buA', 'buB', 'stitch', 'stitchB', 'pants', 'bian'], NV = [...S0, 'hairN', 'locksN', 'knot', 'coatN', 'trimB', 'kouB', 'pantsN'], LO = ['loHead', 'loEyeL', 'loEyeR', 'loCoat', 'loPants'], LON = ['loHead', 'loEyeL', 'loEyeR', 'loCoatN', 'loPantsN'], ZHU = NV.map((k) => ({ knot: 'knotV', coatN: 'coatV', trimB: 'trimV', kouB: 'kouV' })[k] || k);
+  const nc = Object.fromEntries(['eyeL', 'eyeR', 'lash', 'teethU', 'teethD', 'tongue', 'kouA', 'kouB', 'kouV', 'stitch', 'stitchB', 'buA', 'buB', 'inner'].map((k) => [k, { cast: false }]));
   const w = new Actor(stage, { ...d, geos, name: 'haizi', height: H, headH: d.meta.u, seed: 23, parts: nc,
-    mats: { default: skin, eyeL: eye, eyeR: eye, lash: ink, brows: ink, teethU: teeth, teethD: teeth, tongue: K.mouthMat(0xc0605a), hair, wisps: hair, braid: hair, hairN: hair, locksN: hair, tie: red, knot: red, coat: blue, coatN: flowerC, trimA: navy, trimB: green, collar: navy, inner: white, kouA: navy, kouB: green, buA: bu1, buB: bu2, stitch: thread, stitchB: thread, pants, pantsN, shoes: black, soles: sole, loEyeL: eye, loEyeR: eye, loHair: hair, loHairN: hair, loCoat: blue, loCoatN: flowerC, loPants: pants, loPantsN: pantsN },
-    looks: { nan: NAN, nv: NV, nanLo: [...LO, 'loHair'], nvLo: [...LON, 'loHairN'] }, defaultLook: 'nan', moods: MOODS, face: { lidClose: 64, lidCloseD: 17, brow: 7, jaw: 21 }, body: { hips: 0.098, spine: 0.1, chest: 0.088, neck: 0.05, arm: 0.05, fore: 0.046, leg: 0.06, shin: 0.05 },
+    mats: { default: skin, eyeL: eye, eyeR: eye, lash: ink, brows: ink, teethU: teeth, teethD: teeth, tongue: K.mouthMat(0xc0605a), hair, wisps: hair, braid: hair, hairN: hair, locksN: hair, tie: red, knot: red, coat: blue, coatN: flowerC, trimA: navy, trimB: green, collar: navy, inner: white, kouA: navy, kouB: green, buA: bu1, buB: bu2, stitch: thread, stitchB: thread, pants, pantsN, shoes: black, soles: sole, loEyeL: eye, loEyeR: eye, loHair: hair, loHairN: hair, loCoat: blue, loCoatN: flowerC, loPants: pants, loPantsN: pantsN, coatV: flowerV, loCoatV: flowerV, knotV: ehuang, trimV: pine, kouV: pine },
+    looks: { nan: NAN, nv: NV, nanLo: [...LO, 'loHair'], nvLo: [...LON, 'loHairN'], zhu: ZHU, zhuLo: [...LON.map((k) => (k === 'loCoatN' ? 'loCoatV' : k)), 'loHairN'] }, defaultLook: 'nan', moods: MOODS, face: { lidClose: 64, lidCloseD: 17, brow: 7, jaw: 21 }, body: { hips: 0.098, spine: 0.1, chest: 0.088, neck: 0.05, arm: 0.05, fore: 0.046, leg: 0.06, shin: 0.05 },
     strands: { bian: { bones: TAIL, bone: 'head', tail: false, stiff: [15, 5], zeta: 0.4, gravity: 0.5, drag: 1.2, flutter: 0.3, bend: 0.95, pad: 0.012, skip: ['head', 'neck'] } },
   });
   const P0 = Actor.prototype, V3 = THREE.Vector3; let lk = 'nan', far = null;
   w.pose = function (p, q) { return P0.pose.call(this, p === 'stand' ? 'haiStand' : p === 'sit' ? 'haiBao' : p, q); };
   w.reset = function () { P0.reset.call(this); lk = 'nan'; far = null; P0.pose.call(this, 'haiStand'); P0.mood.call(this, '平静'); return this; };
-  w.look = function (n) { if (n === 'nan' || n === 'nv') lk = n; return P0.look.call(this, n); };
+  w.look = function (n) { if (n === 'nan' || n === 'nv' || n === 'zhu') lk = n; return P0.look.call(this, n); };
   /** 哭刚停 0..1：眼圈鼻头红、两道泪痕、眼里汪着水。之后可接 awe()，泪痕留在脸上 */
   w.cry = (k = 1) => w.mood('哭刚停', k).u('uCry', k).u('uSpark', 1.15 + 0.45 * k);
   /** 一点点睁大：0 原来的神态 → 1 惊喜。眼先开，眉再起，嘴最后才慢慢张开——先看见，再明白 */

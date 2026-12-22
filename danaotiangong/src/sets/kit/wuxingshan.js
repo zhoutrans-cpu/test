@@ -161,12 +161,12 @@ function flip(g) { const P = g.attributes.position.array, N2 = g.attributes.norm
 function join(L) { const n = L.reduce((a, g) => a + g.attributes.position.count, 0), out = new THREE.BufferGeometry(), I = []; let o = 0; for (const g of L) { const x = g.index.array; for (let i = 0; i < x.length; i++) I.push(x[i] + o); o += g.attributes.position.count; } for (const k of ['position', 'normal', 'uv', 'bake', 'skinIndex', 'skinWeight', 'aHug', 'aHw']) { const s = L[0].attributes[k].itemSize, A = new (k === 'skinIndex' ? Uint16Array : Float32Array)(n * s); let p = 0; for (const g of L) { A.set(g.attributes[k].array.subarray(0, g.attributes[k].array.length), p); p += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(A, s)); } out.setIndex(I); return out; }
 defineActor('wuxingshan', function* (stage) { const w = new Wuxing(stage); yield* w.build(); return w; });
 
-/** 山腰的云、两道细瀑。set({ at, S, A 同 stand, k 云量, fall 水量 0..1, amb 环境亮度 }) */
+/** 山腰的云、两道细瀑。set({ at, S, A 同 stand, k 云量, fall 水量 0..1, amb 环境亮度, floor [地面高, 厚] 云片贴着地的那一截化开 }) */
 defineFx('wuxing_yun', () => {
   const root = new THREE.Group(), r = rng(4), L = []; for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283 + r() * 0.3, d = 0.30 + 0.13 * r(); L.push([Math.cos(a) * d * 100, -9 + 11 * (r() - 0.5), Math.sin(a) * d * 100, 0.75 + 0.6 * r()]); }
   L.push([-46, 16, 10, 0.7], [44, 24, -14, 0.8], [-30, -34, 22, 0.8], [34, -30, 16, 0.7]); const m = N.mistPuffs({ at: L, size: 17, flat: 0.42, k: 0.4, col: 0xdfe8f0, amb: 0.35, ambCol: 0x8fb4c8 }); root.add(m.root);
   const F = [[-15, -3, 32.5, 1.5, 46, -0.35], [23, -5, 27.5, 1.1, 40, 0.7]].map(([x, y, z, w, h, ry], i) => { const f = N.waterfall({ w, h, out: 2.2, bow: 0.1, freq: 2.2, dens: 0.6, layers: 2, steps: [[0.25, 0.8]], seed: 4 + i, spread: 2.0, amb: 0.5, mist: 0 }); f.root.position.set(x, y, z); f.root.rotation.y = ry; root.add(f.root); return f; });
-  return { root, set({ at = WX.at, S = WX.S, k = 0.4, fall = 1, amb = 1 } = {}) { root.position.set(...at); root.scale.setScalar(S / 100); m.set({ k }); m.u.uAmb.value.setRGB(0.10, 0.17, 0.24).multiplyScalar(amb); m.root.visible = k > 0.01; for (const f of F) { f.root.visible = fall > 0.02; f.set({ alpha: fall }); f.u.uAmbL.value.setRGB(0.05, 0.10, 0.15).multiplyScalar(amb); f.u.uAmbH.value.setRGB(0.24, 0.34, 0.42).multiplyScalar(amb); } } };
+  return { root, set({ at = WX.at, S = WX.S, k = 0.4, fall = 1, amb = 1, floor = [-1e6, 1] } = {}) { root.position.set(...at); root.scale.setScalar(S / 100); m.set({ k, floor }); m.u.uAmb.value.setRGB(0.10, 0.17, 0.24).multiplyScalar(amb); m.root.visible = k > 0.01; for (const f of F) { f.root.visible = fall > 0.02; f.set({ alpha: fall }); f.u.uAmbL.value.setRGB(0.05, 0.10, 0.15).multiplyScalar(amb); f.u.uAmbH.value.setRGB(0.24, 0.34, 0.42).multiplyScalar(amb); } } };
 });
 /** 从指缝里漏下来的那一线光：一片永远朝着镜头的软光带，中间浓、两边散，里头有浮尘在走。set({ a 起点, b 落点, w0, w1 两头宽, k }) */
 defineFx('wuxing_guang', () => {

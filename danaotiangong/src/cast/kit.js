@@ -162,6 +162,7 @@ float pattern(vec2 q){ int k=int(uPat.x+.5); if(k==1) return tuan(q); if(k==2) r
     c=mix(c,uG*(.8+.4*vnoise(p*300.)),gd*.92); s.col=c; s.metal=gd*.85; s.rough=mix(mix(.86,.5,uPat.w)-pa*.1*uPat.w,.36,gd); s.h=wv*.00008+gd*.0004+vnoise(p*46.)*.0007*(1.-uPat.w); s.sss=max(s.sss,c*.18);
     if(uBurn>0.){ float e=vnoise(p*34.)*.5+vnoise(p*90.)*.2+m.y*0.; float d=smoothstep(1.-uBurn,1.15-uBurn,e+uBurn*.2); s.col*=mix(1.,.08,d); }
     bodyState(s,p,wp,n,bk,0.);${o.tail || ''}`,
+  ...(o.fin ? { fin: o.fin } : {}), // 光都算完之后的最后一手（可改 outgoingLight），见 engine/mat.js
 });
 /** 半透明纱（飘带、混天绫、披帛）。需要 uv：v 沿长度 */
 export const gauzeMat = (o = {}) => mat({

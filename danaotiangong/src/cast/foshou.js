@@ -72,8 +72,9 @@ const handMat = (sh, kind, FR) => mat({
     float cv=smoothstep(.3,.7,bk.y), v=vnoise(q*13.)*.6+vnoise(q*41.)*.4, v0=vnoise(q*5.+40.)*.65+v*.35, wear=smoothstep(.44,.80,cv*.75+v0*.45)*smoothstep(.45,.95,bk.x), pit=max(smoothstep(.50,.26,bk.y),smoothstep(.70,.20,bk.x)*.7); /* wear 磨亮，pit 凹处 */
     vec3 c=mix(vec3(.128,.098,.060),vec3(.215,.165,.092),smoothstep(.30,.72,v0*.8+cv*.25)); c=mix(c,vec3(.480,.355,.170),wear*.75); /* 暗青铜 → 磨出来的暗金 */
     c=mix(c,vec3(.050,.092,.076)*(.7+.7*v),clamp(pit*.62+smoothstep(.56,.80,vnoise(q*6.+11.)*.65+v*.35)*.42*(1.-wear),0.,.85)); /* 铜绿：褶里积着，平处只有几片，边上洇开 */
-    c*=mix(.62,1.,smoothstep(.1,.95,bk.x)); { /* 指甲：比皮肉浅一号的磨亮的铜，四周一圈暗沟 */ float ng=bk.w*(1.-bk.w)*4.; c=mix(c,vec3(.520,.415,.235),bk.w*.80)*(1.-.55*ng)*mix(1.,.12,bk.w*smoothstep(.92,.60,bk.x)); /* 甲片底下、贴着指肚的那道窄台：压成暗沟，不许漏出一排亮牙 */ }
+    c*=mix(.62,1.,smoothstep(.1,.95,bk.x)); { /* 指甲：比皮肉浅一号的磨亮的铜，四周一圈暗沟 */ float ng=bk.w*(1.-bk.w)*4.; c=mix(c,vec3(.520,.415,.235),bk.w*.80)*(1.-.55*ng); }
     s.metal=mix(.38,.62,wear)*(1.-.70*pit)*(1.-.35*bk.w); s.rough=mix(.62,.55,wear)+.12*pit+.10*(vnoise(q*9.+70.)-.5)-.06*bk.w; s.sss=vec3(.020,.026,.024)*mix(.6,1.,bk.z); s.rim=.85;
+    { /* 甲片底下、贴着指肚的那道窄台（是指甲，却朝着掌侧）：压暗、不反光，免得漏出一排亮牙 */ float gu=smoothstep(.45,.90,bk.w*bk.z); c*=mix(1.,.42,gu); s.metal*=1.-gu; s.rough=mix(s.rough,1.,gu); s.rim*=1.-gu; }
     if(uGold>.001){ float leaf=smoothstep(.34,.66,v*.62+cv*.50); vec3 g=mix(vec3(.12,.030,.016),vec3(.40,.235,.085),leaf); g=mix(g,vec3(.40,.17,.085),bk.z*.42*(1.-.5*cv)); g*=mix(.38,1.08,cv)*mix(.45,1.,smoothstep(.1,.95,bk.x)); g=mix(g,vec3(.62,.44,.24),bk.w*.7); c=mix(c,g,uGold); s.metal=mix(s.metal,mix(.12,.62,leaf)*(1.-bk.z*.35)*(1.-bk.w*.4),uGold); s.rough=mix(s.rough,mix(.66,.44,leaf)-.14*bk.w,uGold); s.sss=mix(s.sss,vec3(.30,.09,.035)*mix(.5,1.,bk.z),uGold); s.rim=mix(.45,1.,uGold); }
     s.col=c;
     /* 夜里的天光：背着灯的那半边不沉成一团黑，留一点铜绿和夜色。正对着看的面稍亮、转过去的边稍暗，褶和甲沟照样是黑的，手指的圆和节才读得出来 */

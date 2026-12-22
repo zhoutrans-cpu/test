@@ -22,14 +22,14 @@ export const YAN_COL = /* glsl */`vec3 yanCol(float i){ return mix(mix(vec3(1.,.
 float yanToe(float s){ return s*s/(s+.045)*1.045; }\n`;
 const LIT = 0xff9458, O = new THREE.Vector3();
 
-/** 一束锥光（朝着镜头的一片面，厚薄写在着色器里）。掌心布景也用它。aim(o, 起点, 方向, { len, slope 半宽每米, w0 起头半宽, k, floor }) */
+/** 一束锥光（朝着镜头的一片面，厚薄写在着色器里）。掌心布景也用它。aim(o, 起点, 方向, { len, slope 半宽每米, w0 起头半宽, k, floor, stop 走到几米为止（照着一张脸时到脸为止，不穿到身后去；不写就一直走到散尽） }) */
 export function yanStrip(order = 6) {
-  const m = fx({ fog: 0, side: THREE.DoubleSide, uniforms: { uO: { value: V() }, uD: { value: V(0, 0, -1) }, uL: { value: 5 }, uS: { value: 0.5 }, uW: { value: 0.02 }, uFl: { value: -1e6 } }, vdecl: 'uniform vec3 uO,uD; uniform float uL,uS,uW; varying vec3 vSn;',
-    vs: 'float d0=uv.y*uv.y*uL; vec3 m0=uO+uD*d0; vec3 sd=cross(uD,normalize(cameraPosition-m0)); float sl=length(sd), hw=uW+d0*uS; sd/=max(sl,1e-3); vSn=vec3(sl,(uv.x-.5)*2.*hw,hw); p=m0+sd*vSn.y;', decl: `uniform float uL,uFl; varying vec3 vSn;\n${YAN_COL}`,
+  const m = fx({ fog: 0, side: THREE.DoubleSide, uniforms: { uO: { value: V() }, uD: { value: V(0, 0, -1) }, uL: { value: 5 }, uS: { value: 0.5 }, uW: { value: 0.02 }, uFl: { value: -1e6 }, uSt: { value: 1e6 } }, vdecl: 'uniform vec3 uO,uD; uniform float uL,uS,uW; varying vec3 vSn;',
+    vs: 'float d0=uv.y*uv.y*uL; vec3 m0=uO+uD*d0; vec3 sd=cross(uD,normalize(cameraPosition-m0)); float sl=length(sd), hw=uW+d0*uS; sd/=max(sl,1e-3); vSn=vec3(sl,(uv.x-.5)*2.*hw,hw); p=m0+sd*vSn.y;', decl: `uniform float uL,uFl,uSt; varying vec3 vSn;\n${YAN_COL}`,
     fs: `float x=abs(vSn.y)/max(vSn.z,1e-5), v=vUv.y*vUv.y; /* 横坐标按“离轴多远 ÷ 半宽”在像素里现算：直接用 uv 插值，扇形上会出一道道褶 */ float g=exp(-x*x*5.)*(1.-smoothstep(.5,1.,x)); float n=.72+.36*vnoise(vWPos*1.2+vec3(0.,-uTime*.10,uTime*.07))+.05*vnoise(vWPos*6.+vec3(uTime*.12,0.,0.));
-      float i=yanToe(g*exp(-v*4.8))*(1.-smoothstep(.25,.92,v))*smoothstep(0.,.010,v)*n*smoothstep(.08,.5,vSn.x)*smoothstep(0.,.6,vWPos.y-uFl); col=yanCol(i*uK)*i; a=1.;` });
+      float i=yanToe(g*exp(-v*4.8))*(1.-smoothstep(.25,.92,v))*smoothstep(0.,.010,v)*n*smoothstep(.08,.5,vSn.x)*smoothstep(0.,.6,vWPos.y-uFl)*(1.-smoothstep(uSt*.72,uSt,v*uL)); col=yanCol(i*uK)*i; a=1.;` });
   const o = mesh(new THREE.PlaneGeometry(1, 1, 1, 28), m, { cast: false, receive: false, cull: false, order }), u = m.uniforms;
-  o.userData.lod = false; o.aim = (p, d, { len = 5, slope = 0.5, w0 = 0.02, k = 1, floor = -1e6 } = {}) => { u.uO.value.copy(p); u.uD.value.copy(d); u.uL.value = len; u.uS.value = slope; u.uW.value = w0; u.uFl.value = floor; u.uK.value = k; o.visible = k > 0.002; };
+  o.userData.lod = false; o.aim = (p, d, { len = 5, slope = 0.5, w0 = 0.02, k = 1, floor = -1e6, stop = 1e6 } = {}) => { u.uSt.value = stop; u.uO.value.copy(p); u.uD.value.copy(d); u.uL.value = len; u.uS.value = slope; u.uW.value = w0; u.uFl.value = floor; u.uK.value = k; o.visible = k > 0.002; };
   return o;
 }
 /** 眼珠上的光晕：count 团，全朝着镜头。put(i, 点, 半径, 亮度) 之后 flush() */
@@ -54,7 +54,7 @@ defineFx('yanguang', () => {
       if (!w && A.distanceToSquared(B) < 1e-8) { const g = (o.gap ?? 0.12) / 2; A.addScaledVector(N, -g); B.addScaledVector(N, g); }
       const len = (o.len ?? 5.2) * (o.len ? 1 : sc), half = Math.tan((o.spread ?? 25) * Math.PI / 360), fl = o.floor ?? (w && w.floorY > -1e8 ? w.floorY : -1e6), cam = c.stage.camPos, toCam = N.copy(cam).sub(E).normalize().dot(D);
       // 半宽取到高斯落到五六成的地方正好是张角的边；画出来的片子要宽一倍多，边才化得开
-      const bk = 0.36 * k * (o.beam ?? 1); S[0].aim(X.copy(A).addScaledVector(D, 0.03 * sc), D, { len, slope: half * 2.5, w0: 0.022 * sc, k: bk, floor: fl }); S[1].aim(X.copy(B).addScaledVector(D, 0.03 * sc), D, { len, slope: half * 2.5, w0: 0.022 * sc, k: bk, floor: fl });
+      const bk = 0.36 * k * (o.beam ?? 1); S[0].aim(X.copy(A).addScaledVector(D, 0.03 * sc), D, { len, slope: half * 2.5, w0: 0.022 * sc, k: bk, floor: fl, stop: o.stop }); S[1].aim(X.copy(B).addScaledVector(D, 0.03 * sc), D, { len, slope: half * 2.5, w0: 0.022 * sc, k: bk, floor: fl, stop: o.stop });
       // 眼珠：两小团；正对着镜头看过来时，外头再晕开一大团（锥光这时是迎面来的，看不出形）
       const gk = k * (o.glow ?? 1); G.put(0, A, 0.10 * sc, gk * 0.75); G.put(1, B, 0.10 * sc, gk * 0.75); G.put(2, E, 0.42 * sc, gk * 0.55 * smooth((toCam - 0.55) / 0.45)); G.flush(); G.visible = gk > 0.003;
       // 光斑：记进全片共用的那盏“眼灯”。同一帧里写了几份，留最亮的那一份

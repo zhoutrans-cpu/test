@@ -126,10 +126,10 @@ defineSet('xingzuo', function* (stage) {
   const beam = mesh(new THREE.PlaneGeometry(1, 1, 1, 40), bm, { cast: false, receive: false, cull: false, order: 5 }); root.add(beam);
   yield;
   // 前景：一排被推倒的天舟，只剩剪影。船头一粒将灭未灭的冷灯
-  const sm = mat({ color: 0x05070d, roughness: 0.9, rim: 1, envMapIntensity: 0.15, side: THREE.DoubleSide, surf: 's.col*=.6+.7*vnoise(p*vec3(.6,3.,1.2)); s.rim=.12;' }), geos = [shipGeo(3), shipGeo(8)], lamps = []; const list = [];
+  const sm = mat({ color: 0x05070d, roughness: 0.9, rim: 1, envMapIntensity: 0.15, side: THREE.DoubleSide, surf: 's.col*=.6+.7*vnoise(p*vec3(.6,3.,1.2)); s.rim=.12;' }), geos = [shipGeo(3), shipGeo(8)], lamps = [], boats = []; const list = [];
   const S = [[-150, -9, -190, 0.35, 30, 10, 1.15], [-108, -8, -165, 2.7, -24, -8, 0.9], [-70, -9.5, -205, 0.2, -34, 16, 1.05], [-40, -8.5, -190, 3.4, 21, -12, 0.8], [47, -9, -185, -0.25, 26, -14, 0.95], [84, -9, -200, 3.0, -28, 12, 1.1], [118, -8, -160, 0.4, 33, 8, 0.85], [160, -9.5, -195, 2.8, -22, -10, 1.2], [-205, -10, -230, 2.6, -28, 10, 1.2], [212, -10, -235, 0.3, 25, 9, 1.2], [-16, -12, -300, 0.5, 26, 9, 0.9], [22, -12, -310, 2.9, -30, 8, 0.9]];
   S.forEach(([x, y, z, yaw, roll, pitch, s], i) => { const m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(roll * DEG, yaw, pitch * DEG, 'YXZ')), V(s, s, s)); (list[i % 2] ??= []).push(m); lamps.push(V(15.6, 6.2, 0).applyMatrix4(m)); });
-  list.forEach((M, i) => { const o = mesh(geos[i], sm, { count: M.length, cast: false, receive: false }); M.forEach((m, j) => o.setMatrixAt(j, m)); root.add(o); });
+  list.forEach((M, i) => { const o = mesh(geos[i], sm, { count: M.length, cast: false, receive: false }); M.forEach((m, j) => o.setMatrixAt(j, m)); root.add(o); boats.push(o); });
   const lm = starMat(0.3), lampM = starMesh(lamps.length, lm, true); lamps.forEach((p, i) => { lampM.userData.P.array.set([p.x, p.y, p.z, 0.009], i * 4); lampM.userData.K.array.set([0.72, 0.85, 1, 0.9], i * 4); }); root.add(lampM);
   yield;
   // 站人的那截船底：离镜头 24 米
@@ -142,15 +142,15 @@ defineSet('xingzuo', function* (stage) {
     look: { key: { dir: [0.35, 0.5, -1], col: 0x8fb4ff, int: 1.6 }, fill: { dir: [-0.6, 0.2, 0.6], col: 0x2a4a80, int: 0.16 }, hemi: { sky: 0x2a4a86, gnd: 0x05070d, int: 0.28 }, env: { id: 'studio', k: 0.05 }, fog: { col: 0x0a1a38, sun: [0, 0, 0], dens: 0.0022, hk: 0, hy: 0, max: 0.82 }, rim: { col: 0x7fa8e8, int: 1.3, dir: [0, 0.55, -1], p: 3.2 }, bg: 0x01030a, post: { exposure: 1.05, bloom: 0.62, bloomThr: 0.85, bloomWide: 0.5, vig: 0.42, grain: 0.03, ca: 0.12, sat: 1.05, mblur: 0.3 } },
     reset() { o = {}; },
     /**
-     * field 0..1 繁星亮度（1 = 满天一样亮）；ships 0..1 倒船船灯；hull 是否要脚下那截船底；
+     * field 0..1 繁星亮度（1 = 满天一样亮）；ships 0..1 倒船船灯；boats 要不要那一排倒船的剪影（默认要；5-5 开头镜头很长，它们会顶到人背后，先收起来）；hull 是否要脚下那截船底；
      * gold / silver: null 不出现，或 { a,b 形体名, k 变形 0..1, act,actB 动态, pos:[x,y] 天幕米, z, rot:[转,俯,滚]度, s 身长米, birth 0..1 从 from(世界坐标) 飞上天连成形, scatter 0..1 碎开混进繁星, alpha, light }
      * loose 0..1 变形之前先松开：星往四面漂一点、线断开；
      * hide: 0..1 那颗星在不在；tremble 0..1 憋不住的程度（自带乱抖）；shiver: { x, y 天幕米, k 发热 0..1.5, s 大小倍数 } 由导演自己指挥它怎么抖，写了就不用 tremble；beam: { from 世界坐标, to:[x,y] 天幕坐标, k }
      */
     set(q) { Object.assign(o, q); },
     commit(t) {
-      const { field: f = 1, ships = 1, hull: hu = true, gold: g, silver: s, hide: hd = 0, tremble = 0, beam: b, shiver } = o, px = (2 * Math.tan(stage.fov * DEG / 2)) / Math.max(200, stage.post.h);
-      fm.userData.u.uAll.value = f; field.visible = f > 0.001; for (const m of [fm, hm, lm]) m.userData.u.uPx.value = px; hull.visible = hu; lampM.visible = ships > 0; lm.userData.u.uAll.value = ships * (0.8 + 0.2 * wob(t * 3, 1));
+      const { field: f = 1, ships = 1, boats: bo = true, hull: hu = true, gold: g, silver: s, hide: hd = 0, tremble = 0, beam: b, shiver } = o, px = (2 * Math.tan(stage.fov * DEG / 2)) / Math.max(200, stage.post.h);
+      fm.userData.u.uAll.value = f; field.visible = f > 0.001; for (const m of [fm, hm, lm]) m.userData.u.uPx.value = px; hull.visible = hu; lampM.visible = bo && ships > 0; for (const b of boats) b.visible = bo; lm.userData.u.uAll.value = ships * (0.8 + 0.2 * wob(t * 3, 1));
       gold.show(!!g); silver.show(!!s); if (g) gold.pose(g, px, t); if (s) silver.pose(s, px, t);
       hide.visible = hd > 0; if (hd > 0) { const T = shiver ? shiver.k || 0 : tremble, e = shiver ? 0 : Math.sin(t * 57) * 0.6 + Math.sin(t * 91 + 1) * 0.4, e2 = shiver ? 0 : Math.sin(t * 73 + 2), w = shiver ? sky2w(HIDE[0] + shiver.x, HIDE[1] + shiver.y, -30, v) : sky2w(HIDE[0] + e * T * 1.25, HIDE[1] + e2 * T * 0.9, -30, v); hide.userData.P.array.set([w.x, w.y, w.z, FIELD_R * (shiver?.s || 1) * (1 + T * (0.35 + 0.3 * e))]); hide.userData.K.array.set([lerp(FC[0], 1, T), lerp(FC[1], 0.84, T), lerp(FC[2], 0.5, T), FIELD_I * hd * (1 + T * (1.1 + 0.6 * e2))]); hide.userData.P.needsUpdate = hide.userData.K.needsUpdate = true; }
       const bk = b?.k || 0; beam.visible = bk > 0.002; bm.uniforms.uK.value = bk; for (const m of [fm, hm]) m.userData.u.uBeamK.value = bk; if (bk > 0) { const O = b.from.isVector3 ? b.from : V(...b.from), D = sky2w(b.to[0], b.to[1], -30, v).sub(O).normalize(); bm.uniforms.uO.value.copy(O); bm.uniforms.uD.value.copy(D); for (const m of [fm, hm]) { m.userData.u.uBeamO.value.copy(O); m.userData.u.uBeamD.value.copy(D); } }

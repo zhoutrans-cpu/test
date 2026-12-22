@@ -36,7 +36,7 @@ function finger({ L, r, curl, thumb, tong }) {
   const rx = tilt(2), nailE = S.ellipsoid(tong ? [0.94 * r * T, L[2] * 0.68, (thumb ? 0.72 : 0.68) * r] : [0.98 * r * T, L[2] * 0.86, 0.685 * r], P(2, L[2] * 0.5, 0, 0.015 * r), rx), plate0 = nailE.inter(S.extrude(out, 1.0 * r, { smooth: true, round: 0.05 * r }).rot(...rx).at(P(2, L[2] * nc, 0, -0.75 * r)), 0.04 * r),
     plate = tong ? plate0.sub(S.ellipsoid([0.94 * r * T, L[2] * 0.58, (thumb ? 0.48 : 0.44) * r], P(2, L[2] * 0.5, 0, 0.015 * r), rx), 0.03 * r) : plate0;
   const rimL = (k, z = -0.7) => S.spline(out.map(([x, y]) => P(2, L[2] * nc + y * k, x * k, z * r)), 24, true).map((p) => p);
-  f = f.push(P(2, L[2] * nc - hl * 1.32, 0, -0.68 * r), [hw * 1.15, 0.3 * r, 0.3 * r], 0.05 * r * A).add(plate, (tong ? 0.09 : 0.02) * r); const ring = rimL(1.05); ring.push(ring[0]); f = f.stroke(ring.slice(0, 15), 0.105 * r, -0.075 * r * (tong ? 0.6 : 1), { sharp: true, taper: 0.06, snap: true }).stroke(ring.slice(13), 0.105 * r, -0.075 * r * (tong ? 0.6 : 1), { sharp: true, taper: 0.06, snap: true });
+  f = f.push(P(2, L[2] * nc - hl * 1.32, 0, -0.68 * r), [hw * 1.15, 0.3 * r, 0.3 * r], 0.05 * r * A).add(plate, (tong ? 0.14 : 0.02) * r); const ring = rimL(1.05); ring.push(ring[0]); f = f.stroke(ring.slice(0, 15), 0.105 * r, -0.075 * r * (tong ? 0.6 : 1), { sharp: true, taper: 0.06, snap: true }).stroke(ring.slice(13), 0.105 * r, -0.075 * r * (tong ? 0.6 : 1), { sharp: true, taper: 0.06, snap: true });
   const nail = (p) => { const q = v3.sub(p, c), y = v3.dot(q, d[2]), h = v3.dot(q, n[2]); return (1 - sstep(0.9, 1.04, Math.max(Math.abs(q[0]) / hw, tong && y > 0 ? y / (hl * FE * 1.06) : Math.abs(y) / hl))) * sstep(0.1 * r, -0.2 * r, h); };
   return { f, J, d, n, r, L, nail };
 }

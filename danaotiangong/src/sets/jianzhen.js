@@ -35,6 +35,9 @@ defineSet('jianzhen', function* (stage) {
   yield;
   const foreA = mesh(foreRig(false).build(), SM1), foreB = mesh(foreRig(true).build(), SM1); g2.add(foreA, foreB); // 前帆两份：完好的、倒了一半的，按 wreck 换
   yield;
+  // 颔下那枚铜锥能收起来（bare）：5-4 要让指头直接顶在木头上，锥子夹在中间看着像他伸手扶着一盏吊灯。锥子的顶点在网格里是连号的一段，换一份不含它的索引就行
+  let bareG = null; const coneless = () => { if (bareG) return bareG; const g = hero.geometry, P = g.attributes.position, B = g.attributes.bake, X = g.index.array; let a = 0; while (a < P.count && !(Math.round(B.getY(a)) === SM.trim && Math.hypot(P.getX(a) - BEAK[0], P.getY(a) - BEAK[1], P.getZ(a) - BEAK[2]) < 0.02)) a++; let b = a; while (b < P.count && Math.round(B.getY(b)) === SM.trim) b++;
+    const ix = []; for (let i = 0; i < X.length; i += 3) if (X[i] < a || X[i] >= b) ix.push(X[i], X[i + 1], X[i + 2]); bareG = new THREE.BufferGeometry(); for (const k in g.attributes) bareG.setAttribute(k, g.attributes[k]); bareG.setIndex(new THREE.BufferAttribute(P.count > 65535 ? new Uint32Array(ix) : new Uint16Array(ix), 1)); bareG.boundingSphere = g.boundingSphere?.clone() ?? null; if (!bareG.boundingSphere) bareG.computeBoundingSphere(); return bareG; }, fullG = hero.geometry;
   // 喙下的宫灯：单独一件，船怎么倒它都往下垂，晃多少由导演给
   const DR = 0.27, hd = new THREE.Group(), hdM = shipMat(), dg = mesh(gongdeng(DR).build(), hdM); dg.position.y = -HANG * DR; hd.add(dg); root.add(hd); SM1.userData.u.uLampK.value = 0.42;
   yield;
@@ -70,14 +73,14 @@ defineSet('jianzhen', function* (stage) {
       // hold 贴地仰拍：整颗龙头、断帆、人、狗、石台都在；low 只看靴子；up 落幅：脸、指尖、铜锥、一排獠牙和一只龙眼
       '5-4': { hold: { p: [PIER[0] + 2.6, PIER[1] + 0.12, PIER[2] + 5.6], l: [PIER[0] + 0.9, PIER[1] + 2.5, PIER[2] - 0.6], fov: 50 }, low: { p: [PIER[0] + 1.5, PIER[1] + 0.22, PIER[2] + 3.2], l: [PIER[0] + 0.2, PIER[1] + 0.62, PIER[2]], fov: 34 }, up: { p: [PIER[0] + 1.62, PIER[1] + 0.86, PIER[2] + 2.2], l: [PIER[0] + 0.62, PIER[1] + 2.42, PIER[2] - 0.12], fov: 41 }, side: { p: [PIER[0] + 4, PIER[1] + 0.4, PIER[2] + 3], l: [PIER[0] + 1, PIER[1] + 9, PIER[2] - 12], fov: 46 } },
     },
-    reset() { fleet.reset(); O = { hero: null, heroLean: 0, heroLamp: 0.42, swing: [0, 0], heroDir: [0, 1], deck: false, pier: false, heroScale: null, wreck: null, hook: null, haze: null, disc: null, heroFill: null, heroEye: null }; },
+    reset() { fleet.reset(); O = { hero: null, heroLean: 0, heroLamp: 0.42, swing: [0, 0], heroDir: [0, 1], deck: false, pier: false, heroScale: null, wreck: null, hook: null, haze: null, disc: null, heroFill: null, heroEye: null, bare: false }; },
     set(q, c) { const f = {}; for (const k in q) if (k in O) { if (q[k] !== undefined) O[k] = q[k]; } else f[k] = q[k]; if (O.deck) f.dull ??= 0.85, f.shy ??= [DECK[0], DECK[1] + 0.85, DECK[2] - 0.2, 0.42], f.lamp ??= 0.5, f.trail = Math.min(f.trail ?? 0, 5); /* 太白那一镜，后面的船是背景板：不反光、灯减半、拖痕缩短，灯落到他头边就熄 */ fleet.set(f);
       if (O.pier && c) c.light(3, [FINGER[0] - 7.2, FINGER[1] + 6.4, FINGER[2] - 3.2], 0xdce8ff, 72, 20); // 从船头左上后方打来的一盏冷白，把龙头从船帆里剪出来（占用 3 号灯，镜头里再叫 c.light(3) 就归镜头）
     },
     commit() {
       g2.visible = !!O.hero; SM1.userData.u.uLampK.value = O.heroLamp; deck.visible = O.deck; pier.visible = O.pier;
       // 有石台的那一镜（5-4）是贴脸看的：船放大到 K 倍，绕着颔下那个尖放，所以受力点、机位、人都不用动；前帆换成倒了一半的，船身往后沉进天色里
-      const K = O.heroScale ?? (O.pier ? 1.5 : 1), wr = O.wreck ?? O.pier; foreA.visible = !wr; foreB.visible = !!wr;
+      const K = O.heroScale ?? (O.pier ? 1.5 : 1), wr = O.wreck ?? O.pier; foreA.visible = !wr; foreB.visible = !!wr; { const G = O.bare ? coneless() : fullG; if (hero.geometry !== G) hero.geometry = G; }
       if (O.hero) { const p = O.hero === true ? LEAD : O.hero, a = O.heroLean * DEG, d = O.heroDir, l = Math.hypot(...d) || 1; g2.quaternion.setFromAxisAngle(new THREE.Vector3(d[1] / l, 0, -d[0] / l), a); g2.position.set(...BEAK).multiplyScalar(1 - K).applyQuaternion(g2.quaternion).add(V(...p)); g2.scale.setScalar(K); }
       { const z = O.haze ?? (O.pier ? 0.6 : 0), u = SM1.userData.u.uHaze.value; u.set(0.085, 0.128, 0.205, z); SM1.userData.u.uNear.value.set(0, 0, O.heroFill ?? (O.pier ? 0.42 : O.deck ? 0 : 0.35), O.heroEye ?? (O.pier ? 0.42 : 0)); }
       hd.visible = !!O.hero; if (O.hero) { g2.updateMatrix(); hd.position.set(...(O.hook || (O.pier ? HOOK_NEAR : HOOK))).applyMatrix4(g2.matrix); hd.rotation.set(O.swing[0] * DEG, 0, O.swing[1] * DEG); hdM.userData.u.uLampK.value = O.heroLamp; }

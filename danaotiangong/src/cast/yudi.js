@@ -28,8 +28,10 @@ let ART; const art = () => (ART ??= (() => {
   const sleeve = artTexture({ size: [2.2, 0.75], px: 1536, py: 768, stretch: (u, v) => 0.3 + 0.7 * v, draw(g, put) { for (const u of [0.27, 0.73]) { put((q) => roundel(q, { flip: u < 0.5 ? 1 : -1 }), 2.2 * u, 0.42, 0.15); for (const [a, b, z] of [[-0.12, 0.17, 'huo'], [0.12, 0.2, 'zao'], [-0.13, 0.6, 'mi'], [0.13, 0.6, 'fu']]) put(ZHANG[z], 2.2 * (u + a * 0.8), b, 0.052); } g.fillStyle = GOLD; for (const y of [0.655, 0.735]) g.fillRect(0, y, 2.2, 0.006); g.strokeStyle = GOLD; g.lineWidth = 0.0045; for (let x = 0; x < 2.2; x += 0.06) { g.strokeRect(x + 0.008, 0.672, 0.042, 0.048); g.strokeRect(x + 0.02, 0.684, 0.018, 0.024); } } });
   const bib = artTexture({ size: [0.62, 1.45], px: 512, draw(g, put) { put((q) => roundel(q), 0.31, 0.5, 0.17); put(ZHANG.huo, 0.17, 0.86, 0.065); put(ZHANG.shan, 0.45, 0.86, 0.065); put((q) => roundel(q, { flip: -1 }), 0.31, 1.1, 0.13); g.save(); g.translate(0, 1.42); haishui(g, 0.62, 0.17, { blue: false }); g.restore(); g.strokeStyle = GOLD; g.lineWidth = 0.008; g.strokeRect(0.028, -0.1, 0.564, 1.52); g.lineWidth = 0.004; g.strokeRect(0.046, -0.1, 0.528, 1.5); } });
   // 上衣：静止姿态的正面投影，日在左肩、月在右肩、两袖山龙
-  const uw = 1.0, uh = 0.75, upper = artTexture({ size: [uw, uh], px: 1024, draw(g, put) { const at = (x, y) => [x + 0.5, uh - (y - 1.0)]; put(ZHANG.ri, ...at(0.185, 1.555), 0.052); put(ZHANG.yue, ...at(-0.185, 1.555), 0.052); for (const m of [1, -1]) { put((q) => roundel(q, { flip: m, ring: false }), ...at(m * 0.262, 1.462), 0.056, m * 0.75); put(ZHANG.xing, ...at(m * 0.125, 1.43), 0.03); put(ZHANG.shan, ...at(m * 0.135, 1.335), 0.036); put(ZHANG.yi, ...at(m * 0.135, 1.225), 0.034); } } });
-  return { skirt, sleeve, bib, upper, uw, uh };
+  const uw = 1.0, uh = 0.75, coat = (more) => artTexture({ size: [uw, uh], px: 1024, draw(g, put) { const at = (x, y) => [x + 0.5, uh - (y - 1.0)]; put(ZHANG.ri, ...at(0.185, 1.555), 0.052); put(ZHANG.yue, ...at(-0.185, 1.555), 0.052); for (const m of [1, -1]) { put((q) => roundel(q, { flip: m, ring: false }), ...at(m * 0.262, 1.462), 0.056, m * 0.75); put(ZHANG.xing, ...at(m * 0.125, 1.43), 0.03); put(ZHANG.shan, ...at(m * 0.135, 1.335), 0.036); put(ZHANG.yi, ...at(m * 0.135, 1.225), 0.034); } more?.(put, at); } }), upper = coat();
+  // 贴脸的近景（6-8）只看得见肩头那一窄条，日月团龙都在画外，两肩就成了两块光面。那一格换上这份：肩头多绣一道云
+  const jian = coat((put, at) => { for (const m of [1, -1]) { for (const [x, y, r] of [[0.118, 1.652, 0.026], [0.182, 1.660, 0.030], [0.252, 1.655, 0.030], [0.312, 1.628, 0.026], [0.150, 1.612, 0.022], [0.284, 1.594, 0.026], [0.345, 1.575, 0.024], [0.092, 1.600, 0.020]]) put((q) => cloud(q, GOLD, 0.13), ...at(m * x, y), r, m * (x > 0.27 ? 0.5 : 0)); } });
+  return { skirt, sleeve, bib, upper, jian, uw, uh };
 })());
 
 // —————————————————————————————————————————— 旒：24 串白玉珠
@@ -101,7 +103,7 @@ class Curtain {
 const KEYS = [[0, 0], [0.4, 0], [0.7, 0], [1, 0], [1, 0.648], [1, 1]], stage6 = (r, a) => (a > 0 ? 3 + (a < 0.648 ? a / 0.648 : 1 + (a - 0.648) / 0.352) : r < 0.4 ? r / 0.4 : r < 0.7 ? 1 + (r - 0.4) / 0.3 : 2 + (r - 0.7) / 0.3);
 class Robe {
   constructor(actor, geos, mats) {
-    this.a = actor; this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; this.parts = []; this.k = -1;
+    this.a = actor; this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; this.parts = []; this.k = -1; this.tuck = 0;
     for (const [n, bones, m] of [['skirt', ['hips'], mats.skirt], ['bib', ['hips'], mats.bib], ['sleeveL', ['armL', 'foreL', 'handL'], mats.sleeve], ['sleeveR', ['armR', 'foreR', 'handR'], mats.sleeve]]) {
       const G = KEYS.map((_, i) => geos[n + i]), g = new THREE.BufferGeometry(), nv = G[0].attributes.position.count; for (const q of ['position', 'normal', 'bake']) { const s = G[0].attributes[q], b = new THREE.BufferAttribute(s.array.slice(), s.itemSize, s.normalized); b.usage = THREE.DynamicDrawUsage; g.setAttribute(q, b); } g.setAttribute('uv', G[0].attributes.uv); g.setAttribute('rest', G[0].attributes.position); g.setIndex(G[0].index); { const q = (g.userData.pose = new THREE.BufferGeometry()); q.setAttribute('position', G[3].attributes.position); q.setAttribute('normal', G[3].attributes.normal); q.setIndex(g.index); } // 减面按坐姿算
       const ms = new THREE.Mesh(g, m); ms.frustumCulled = false; ms.castShadow = ms.receiveShadow = true; ms.name = n; ms.userData.host = actor; ms.userData.r = 0.9; this.group.add(ms); this.parts.push({ g, P: G.map((x) => x.attributes.position.array), N: G.map((x) => x.attributes.normal.array), B: G.map((x) => x.attributes.bake.array), uv: G[0].attributes.uv.array, bones: bones.map((b) => INDEX[b]), nv, top: n === 'skirt' || n === 'bib' });
@@ -109,13 +111,14 @@ class Robe {
   }
   /** 记下六个关键形状里身体各骨的位置：身体稍有出入（呼吸、前倾）时，衣料跟着补差 */
   calibrate() { const a = this.a; this.K = KEYS.map(([r, s]) => { a.reset(); a.alive(0); yudiPose(a, r, s); a.resolve(); return a.pos.map((p) => [p[0], p[1], p[2]]); }); a.reset(); }
-  reset() { this.group.visible = true; for (const m of this.group.children) m.visible = true; } show(v) { this.group.visible = v; return this; } simReset() {} simStep() {}
+  reset() { this.tuck = 0; this.group.visible = true; for (const m of this.group.children) m.visible = true; } show(v) { this.group.visible = v; return this; } simReset() {} simStep() {}
   follow() {
     if (!this.group.visible) return; const f = stage6(this.a.rise_, this.a.aside_), i = Math.min(4, Math.floor(f)), t = f - i, a0 = Math.max(0, i - 1), a3 = Math.min(5, i + 2), t2 = t * t, t3 = t2 * t, T = 0.35, w0 = T * (-t3 + 2 * t2 - t), w3 = T * (t3 - t2), w1 = (2 - T) * t3 + (T - 3) * t2 + 1, w2 = (T - 2) * t3 + (3 - 2 * T) * t2 + T * t, a = this.a, KP = this.K, off = [0, 0, 0], O = [];
     for (const p of this.parts) {
       const P = p.g.attributes.position.array, N = p.g.attributes.normal.array, A = p.P, B = p.N, uv = p.uv; O.length = 0; for (const b of p.bones) { const o = [0, 0, 0]; if (KP) for (let q = 0; q < 3; q++) o[q] = a.pos[b][q] - (KP[a0][b][q] * w0 + KP[i][b][q] * w1 + KP[i + 1][b][q] * w2 + KP[a3][b][q] * w3); O.push(o); }
       for (let k = 0; k < p.nv; k++) { const j = k * 3, v = uv[k * 2 + 1]; let w = 1; if (p.top) { w = Math.max(0, 1 - v * 3); w *= w; off[0] = O[0][0] * w; off[1] = O[0][1] * w; off[2] = O[0][2] * w; } else { const e = v < 0.45 ? 0 : 1, r = v < 0.45 ? v / 0.45 : (v - 0.45) / 0.55; for (let q = 0; q < 3; q++) off[q] = O[e][q] * (1 - r) + O[e + 1][q] * r; }
         for (let q = 0; q < 3; q++) { P[j + q] = A[a0][j + q] * w0 + A[i][j + q] * w1 + A[i + 1][j + q] * w2 + A[a3][j + q] * w3 + off[q]; N[j + q] = B[i][j + q] * (1 - t) + B[i + 1][j + q] * t; } }
+      if (this.tuck > 0 && p.g === this.parts[0].g) for (let j = 0; j < P.length; j += 3) if (P[j] > 0.75) { const s = this.tuck * smooth((P[j] - 0.75) / 0.35); P[j] = 0.75 + (P[j] - 0.75) * (1 - s); if (P[j + 1] > 0.02) P[j + 1] = 0.02 + (P[j + 1] - 0.02) * (1 - s); } // 只收铺在地上的那一圈，顺手捋平：褶子鼓着十来厘米，低机位里照样遮住旁人的脚。膝盖够不到这么宽
       p.g.attributes.position.needsUpdate = p.g.attributes.normal.needsUpdate = true; const near = t < 0.5 ? i : i + 1; const C = p.g.attributes.bake.array, c0 = p.B[i], c1 = p.B[i + 1]; if (this.k !== f) { for (let k = 0; k < C.length; k++) C[k] = c0[k] * (1 - t) + c1[k] * t; p.g.attributes.bake.needsUpdate = true; }
     } this.k = f;
   }
@@ -151,7 +154,11 @@ defineActor('yudi', (stage) => {
   w.gesture = (k = 1, o = {}) => w.arm('R', { p: [0.1, -0.36, 0.62], pole: [1, -0.4, -0.2], fingers: [-0.15, 0.25, 0.9], palm: [-0.35, 0.75, 0.1], hand: 'relax', ...o }, k);
   /** 星光：珠子上一粒粒的冷光点（6-8） */
   w.starlight = (k) => { cur.mat.userData.u.uGlint.value = k; return w; };
+  /** 把他左手那一侧铺在地上的袍摆收进来几成 0..0.6（旁边要站人时用）。只管这一帧 */
+  w.shou = (k = 0.4) => { robe.tuck = k; return w; };
+  /** 肩头的云纹（贴脸近景用，见上面 jian）：换贴图，布面也粗一点，不再像缎子一样滑成一片。只管这一帧 */
+  w.jian = () => { const u = upper.userData.u; u.uArt.value = A.jian; u.uArtK.value.y = 0.6; u.uPat.value.w = 0.35; return w; };
   const p0 = w.pose; let inside = false; w.pose = function (p, k = 1) { if (typeof p === 'string' && !inside) { inside = true; w.rise_ = p === 'sit' ? 0 : p === 'stand' || p === 'proud' || p === 'neutral' ? 1 : w.rise_; w.aside_ = 0; pose(); inside = false; return w; } return p0.call(w, p, k); };
-  const r0 = w.reset; w.reset = function () { r0.call(w); w.rise_ = w.aside_ = 0; cur.mat.userData.u.uGlint.value = 0; pose(); w.alive({ breathe: 0.5, drift: 0.12 }); return w.mood('端坐'); };
+  const r0 = w.reset; w.reset = function () { r0.call(w); w.rise_ = w.aside_ = 0; cur.mat.userData.u.uGlint.value = 0; { const u = upper.userData.u; u.uArt.value = A.upper; u.uArtK.value.y = 1; u.uPat.value.w = 0.75; } pose(); w.alive({ breathe: 0.5, drift: 0.12 }); return w.mood('端坐'); };
   w.reset(); return w;
 });
