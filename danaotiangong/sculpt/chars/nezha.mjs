@@ -65,7 +65,7 @@ export default ({ fast } = {}) => {
   const hipW = (x, y) => { const k = clamp((.62 - y) / .2) * .5, s = clamp(.5 + x * 7); return { hips: 1 - k, legL: k * s, legR: k * (1 - s) }; };
   const handBox = (x, y, z) => (Math.abs(x) > W0[0] - .01 ? 1 : 0), footBox = (x, y) => (y < .06 ? 1 : 0);
   return {
-    H, joints: J, meta: { eyeR: F.er, heads, spear: QL, arm: A, bun: bunB, bunN: bunR }, occluder: S.union(0, skinS, vest, pants, F.sdf, R.cap, gold),
+    H, joints: J, meta: { u: F.u, cy: F.cy, eyeR: F.er, heads, spear: QL, arm: A, bun: bunB, bunN: bunR }, occluder: S.union(0, skinS, vest, pants, F.sdf, R.cap, gold),
     parts: {
       head: { sdf: head, voxel: fast ? .0012 : .0009, tris: 5400, dense: [{ at: F.faceBox, tris: 1700 }, { at: F.eyeBox, tris: 2600 }], m1: F.m1, m2: F.m2, ao: { dist: .035 }, skin: { bones: ['head', 'neck', 'chest'], over: F.skinNeck } },
       ...F.parts, dot: { sdf: F.dot, voxel: .0007, tris: 120, skin: 'head' },

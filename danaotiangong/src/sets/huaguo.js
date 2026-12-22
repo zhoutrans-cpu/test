@@ -77,6 +77,10 @@ defineSet('huaguo', function* (stage) {
   yield;
   // —— 石头：完整的石卵 / 裂开后的碎石壳
   const EP = V(-2.4, height(-2.4, 0.6) - 0.1, 0.6), egg = add(stoneEgg({ back: [-0.9, 0.1], detail: 21 }), false); egg.root.position.copy(EP);
+  // 剩下那半边石壳立了许多年：口沿上长出一丛丛短草和蕨，再老一些就垂下藤来。只在石片早已落定（burst 很大）时出现，跟着石壳走
+  const lipG = new THREE.Group(), lipOld = new THREE.Group(); { const rl = rng(41), up = egg.lip.filter((q) => q.p.y > 0.42), pick = (n, f = () => true) => { const o = []; for (let i = 0; i < n * 12 && o.length < n; i++) { const q = up[Math.floor(rl() * up.length)]; if (f(q)) o.push(q); } return o; }, on = (q, d) => ({ p: q.p.clone().addScaledVector(q.t, d).addScaledVector(q.n, (rl() - 0.6) * 0.12), n: V(0, 1, 0).lerp(q.t, 0.45).normalize(), k: rl() });
+    lipG.add(N.grass({ points: pick(70).map((q) => on(q, -0.02)), h: [0.05, 0.17], blades: 7, seg: 3, wide: 0.10, seed: 6, color: { a: 0x0b2f28, b: 0x2a6a48, c: 0x86a052, sss: 0x2a5a24 } }).root); lipG.add(N.ferns({ points: pick(6, (q) => q.p.y > 0.7).map((q) => on(q, -0.03)), size: [0.10, 0.2], seed: 4, color: { a: 0x12331d, b: 0x35784a, c: 0x86b04c } }).root);
+    lipOld.add(N.vines({ from: pick(15, (q) => q.p.y > 0.8).map((q) => q.p.clone().addScaledVector(q.n, (rl() < 0.5 ? -1 : 1) * 0.05)), len: [0.22, 0.85], leaf: 0.075, dens: 1.5, sway: 0.02, seed: 12, color: { a: 0x123824, b: 0x2f7048, c: 0x86a448 } }).root); for (const q of [lipG, lipOld]) { weatherAll(q); egg.root.add(q); } }
   const onH = (o) => N.scatter({ height, area: { c: [0, 0], r: 10.2 }, slope: [0, 0.35], ...o }), clear = [[-2.4, 0.6, 1.5]];
   add(N.pebbles({ points: onH({ n: 90, seed: 5, avoid: [[1.2, 1, 2]] }), size: [0.05, 0.2], look: { ...ROCK, scale: 1.4 }, cast: false }), true, 1);
   yield;
@@ -179,7 +183,7 @@ defineSet('huaguo', function* (stage) {
       const amb = { day: 1, dusk: 0.7, night: 0.05, frost: 0.05, lamp: 0.22, stars: 0.3 }[m] ?? 1; const aL = wf.u.uAmbL.value, aH = wf.u.uAmbH.value; aL.setRGB(0.055, 0.12, 0.17).multiplyScalar(amb * 1.2); aH.setRGB(0.3, 0.42, 0.5).multiplyScalar(amb * 1.1);
       for (const q of [mistF, mistW]) { const kk = q === mistF ? water : 0.3 + 0.7 * water; q.set({ k: q.k0 * st.mist * kk }); q.u.uAmb.value.setRGB(0.10, 0.19, 0.24).multiplyScalar(amb * 1.25); q.root.visible = kk * st.mist > 0.01; }
       bd.root.visible = water > 0.05; bd.u.uBk.value = water;
-      egg.root.position.copy(EP); egg.root.position.y += st.eggUp; egg.set({ crack: st.crack, burst: st.burst, heart: st.heart, pop: st.pop }); rain.set({ t: st.rainT, k: st.rain }); wish.set({ p: st.wishAt || anchors.wish, r: 0.42, k: st.wish });
+      egg.root.position.copy(EP); egg.root.position.y += st.eggUp; egg.set({ crack: st.crack, burst: st.burst, heart: st.heart, pop: st.pop }); lipG.visible = st.burst > 50; lipOld.visible = lipG.visible && y > 0.6; rain.set({ t: st.rainT, k: st.rain }); wish.set({ p: st.wishAt || anchors.wish, r: 0.42, k: st.wish });
       const dk = { day: [0.9, 0.5, 0.26], dusk: [0.6, 0.3, 0.15], night: [0.05, 0.065, 0.09], frost: [0.05, 0.075, 0.1], lamp: [0.42, 0.18, 0.07], stars: [0.14, 0.17, 0.24] }[m]; mote.set({ c: st.moteAt || [0, 1.8, 1], col: dk.map((x) => x * st.dust * (m === 'day' ? k : 1)) });
       L.root.visible = st.seeds > 0; if (st.seeds > 0) L.set({ k: 1, cone: 0.9, breath: 0.35, each: (i) => smooth((st.seeds * 1.12 - rank[i]) / 0.05) });
       // 五百年后的满天星：第一次用到才烘

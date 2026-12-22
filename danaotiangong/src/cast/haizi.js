@@ -52,6 +52,8 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t *
 const D = Math.PI / 180, TAIL = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => 'tail' + i);
 export function makeHaizi(stage) {
   const d = decodeMesh(bytes), J = d.joints, H = d.meta.H, geos = { ...d.geos }; geos.coatN = geos.coat; geos.pantsN = geos.pants; geos.loCoatN = geos.loCoat; geos.loPantsN = geos.loPants;
+  // 薄片（滚边、补丁、针脚）贴着衣面只有几毫米，引擎按误差减面会让里外两层翻个儿、露出发白的反面；这几件不减，远了整个人换 .far() 那一档
+  for (const k of ['coat', 'trimA', 'trimB', 'buA', 'buB', 'stitch', 'stitchB', 'collar', 'inner', 'kouA', 'kouB']) geos[k].userData.dyn = true;
   const skin = skinMat(d.meta), eye = K.eyeMat({ iris: 0x4a2814, r: 0.7, pupil: 0.4, sclera: 0xeee4dc, scleraRim: [1, 0.8, 0.74], spark: 1.15, art: 's.rough=.16;' }), hair = K.hairMat({ color: 0x17120f, tip: 0x2c201a, gloss: 0.42, sss: 0x120a06, rim: 0.9, bake: true, streak: 26 }), ink = K.hairMat({ color: 0x2e1d16, tip: 0x3a261c, gloss: 0.12, rim: 0.25, sss: 0, bake: true }), teeth = K.mouthMat(0xe6d6bc); eye.clearcoat = 0.35; // 头顶的光束下，角膜的高光不许糊白了黑眼珠
   const cloth = (color, o = {}) => K.clothMat({ color, silk: 0.05, hemGold: 0, trim: color, lining: color, rim: 0.4, ...o });
   const blue = cloth(0x3f5f80, { sss: 0x0c1a2c }), navy = cloth(0x1d2f4a), white = cloth(0xefe6d2), pants = cloth(0x5b5246), bu1 = cloth(0x7e9db4), bu2 = cloth(0x8a7a5e), black = cloth(0x1c1a20), sole = cloth(0xe6dcc6), thread = cloth(0xf0e8d6), red = cloth(0xa81f22, { silk: 0.4 });

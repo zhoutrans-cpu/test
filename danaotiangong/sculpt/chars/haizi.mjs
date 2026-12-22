@@ -142,7 +142,13 @@ export const make = ({ fast = false } = {}) => {
   const cuffOver = (x, y, z) => { const p = [Math.abs(x), y, z]; if (p[0] < El[0]) return null; const t = v3.dot(v3.sub(p, W0), dF), k = sstep(-0.03, 0.045, t) * 0.6, sd = x > 0 ? 'L' : 'R'; return t < -0.05 ? null : { ['hand' + sd]: k, ['fore' + sd]: 1 - k }; };
   // 下摆不跟腿走得太死：站着是一口小钟，抬腿时前片跟一半
   const hipW = (x, y, z) => { if (Math.abs(x) > 0.17 || y > 0.42) return null; const k = 0.45 * sstep(0.42, 0.31, y), q = sstep(-0.05, 0.05, x); return { hips: 1 - k, legL: k * q, legR: k * (1 - q) }; };
-  const coatOver = (x, y, z) => cuffOver(x, y, z) || hipW(x, y, z);
+  // 小袄自己配权重：默认按骨头远近分，胸口正中会分到两条胳膊各三成，手一垂前襟就拧成麻花
+  const Ya = J.spine[1], Yb = J.chest[1], coatSkin = (x, y, z) => {
+    const c = cuffOver(x, y, z); if (c && Math.abs(x) > 0.17) return c; const hw = hipW(x, y, z); if (hw) return hw;
+    const p = [Math.abs(x), y, z], sd = x > 0 ? 'L' : 'R', AB = v3.sub(El, A), len = v3.dist(El, A), dA = v3.mul(AB, 1 / len), t = v3.dot(v3.sub(p, A), dA), tf = v3.dot(v3.sub(p, El), dF), near = v3.add(A, dA, clamp(t, 0, len)), dArm = tf > 0 ? -0.05 : v3.dist(p, near) - 0.05, dBody = p[0] - 0.097;
+    const arm = tf > 0 ? 1 : sstep(-0.028, 0.034, dBody - dArm) * sstep(-0.035, 0.05, t), fo = arm * sstep(-0.035, 0.035, tf), rest = 1 - arm, clav = rest * 0.55 * sstep(0.035, 0.09, p[0]) * sstep(0.55 + dy, 0.625 + dy, y), b = rest - clav, up = sstep(Yb - 0.045, Yb + 0.045, y), mid = sstep(Ya - 0.05, Ya + 0.05, y);
+    return { hips: b * (1 - mid), spine: b * mid * (1 - up), chest: b * mid * up, ['clav' + sd]: clav, ['arm' + sd]: arm - fo, ['fore' + sd]: fo };
+  };
 
   // —— 遮罩
   const mouthIn = (X, Y, Z) => Math.hypot((X - cavC[0]) / cav[0], (Y - cavC[1]) / cav[1], (Z - cavC[2]) / cav[2]) < 1.05 || (Math.abs(X) < W && Math.abs(Y - seam(X)) < g * 1.25 && Z > 0.1 && Z < zl(X, -0.008));
@@ -160,7 +166,7 @@ export const make = ({ fast = false } = {}) => {
   // 减面档：远景里只剩几十个像素高，眉、睫毛、扣子、针脚都不要；嘴缝靠 m2 的红
   const loHead = S.union(0.004, skull, neck, S.union(0, S.tube([al(El, W0, 0.9), al(El, W0, 1.6)], [0.026, 0.03])).mirrorX());
   const v = fast ? 1 : 0.8, handSkin = { bones: ['foreL', 'foreR', ...B.hands, 'handL', 'handR'], k: 0.6 };
-  return { H, J, u, cy, cz, er, heads, h, S, coat, pants, head, skull, tao, hands, shoe, soleS, hairN, eye, eyeUv, side, lidU, m1, m2, headSkin, coatOver, handSkin, hipW, bAt, chain, TAU,
+  return { H, J, u, cy, cz, er, heads, h, S, coat, pants, head, skull, tao, hands, shoe, soleS, hairN, eye, eyeUv, side, lidU, m1, m2, headSkin, coatSkin, handSkin, hipW, bAt, chain, TAU,
     parts: {
       head: { sdf: head, voxel: fast ? 0.0015 : 0.00115, tris: 6700, dense: [{ at: faceBox, tris: 3000 }, { at: mouthBox, tris: 1300 }, { at: earBox, tris: 800 }], m1, m2, skin: headSkin },
       eyeL: { sdf: eye.at(J.eyeL), voxel: er / 17 * v, tris: 560, skin: 'eyeL', uv: eyeUv(J.eyeL) }, eyeR: { sdf: eye.at(J.eyeR), voxel: er / 17 * v, tris: 560, skin: 'eyeR', uv: eyeUv(J.eyeR) },
@@ -170,7 +176,7 @@ export const make = ({ fast = false } = {}) => {
       teethU: { sdf: teethU, voxel: 0.0016, tris: 160, skin: 'head', ao: false }, teethD: { sdf: teethD, voxel: 0.0016, tris: 100, skin: 'jaw', ao: false }, tongue: { sdf: tongue, voxel: 0.002, tris: 90, skin: 'jaw' },
       hair: { sdf: S.union(0, tao, coin), voxel: 0.0015, tris: 1900, skin: 'head' }, wisps: { mesh: merge([...wisps, ...cow]), skin: 'head', ao: { dist: 0.02 } }, braid: { mesh: merge([...strand3, ...tail]), skin: chain, ao: { dist: 0.02, self: false } }, tie: { sdf: tie, voxel: 0.0012, tris: 160, skin: 'tail8', ao: false },
       hairN: { sdf: hairN, voxel: 0.0019, tris: 3000, skin: 'head', occlude: false }, locksN: { mesh: merge([...spr, ...bang, ...sideL]), skin: 'head', ao: { dist: 0.02 } }, knot: { sdf: knot, voxel: 0.0014, tris: 640, skin: 'head', occlude: false, ao: false },
-      coat: { sdf: coat, voxel: 0.0022, tris: 4100, skin: { bones: ['hips', 'spine', 'chest', 'clavL', 'clavR', 'armL', 'armR', 'foreL', 'foreR'], over: coatOver } },
+      coat: { sdf: coat, voxel: 0.0022, tris: 4100, skin: coatSkin },
       trimA: { mesh: trimNan, skin: { from: 'coat' }, ao: { dist: 0.03 } }, trimB: { mesh: trimNv, skin: { from: 'coat' }, ao: { dist: 0.03 } }, collar: { sdf: collar, voxel: 0.0018, tris: 360, skin: (x, y) => ({ chest: 0.75, neck: 0.25 }) }, inner: { sdf: inner, voxel: 0.0018, tris: 220, skin: (x, y) => ({ chest: 0.6, neck: 0.4 }) },
       kouA: { mesh: kouNan, skin: { from: 'coat' }, ao: { dist: 0.02 } }, kouB: { mesh: kouNv, skin: { from: 'coat' }, ao: { dist: 0.02 } },
       buA: { sdf: S.union(0, p1.sd, p2.sd), voxel: 0.0016, tris: 420, skin: { from: 'coat' }, occlude: false }, buB: { sdf: p3.sd, voxel: 0.0016, tris: 200, skin: { from: 'pants' }, occlude: false },

@@ -109,7 +109,7 @@ export function nezhaHead({ J, H, heads, fast }) {
 
 /** 发：中缝分开，左右各梳向自己那边的揪揪；额前几绺压不住的碎发，鬓边两绺往前翘 */
 export function nezhaHair({ h, r3, u, cy, cz, sdf, fast }) {
-  const nz = S.noise, BC = [.305, .488, -.055], BR = .138, bunC = h(...BC), bunN = v3.norm(v3.sub(bunC, h(.03, .1, -.05)));
+  const nz = S.noise, BC = [.305, .479, -.055], BR = .138, bunC = h(...BC), bunN = v3.norm(v3.sub(bunC, h(.03, .1, -.05)));
   // 每一缕都朝揪揪收：以“头心→揪揪”为轴的方位角分绺
   const ax = bunN, e1 = v3.norm(v3.cross([0, 0, 1], ax)), e2 = v3.cross(ax, e1), az = (x, y, z) => { const q = v3.sub([Math.abs(x), y, z], h(.03, .1, -.05)); return [Math.atan2(v3.dot(q, e1), v3.dot(q, e2)), v3.dot(v3.norm(q), ax)]; };
   const comb = (x, y, z) => { const [a, k] = az(x, y, z), w = a + .1 * nz(x * 14, y * 14, z * 14); return u * (.0105 * (Math.sqrt(Math.abs(Math.sin(w * 8.5))) - .55) + .002 * Math.sin(w * 47)) * sstep(.995, .9, k); };
