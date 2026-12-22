@@ -12,7 +12,9 @@ svg { display: block; width: 100%; height: 100%; fill: currentColor; }
 [hidden] { display: none !important; }
 
 #film { position: absolute; left: 0; top: 0; overflow: hidden; background: #000; }
-#view { display: block; width: 100%; height: 100%; }
+#view { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.4s var(--ease); } body.has-view #view { opacity: 1; } body.is-ready #view { transition-duration: .3s; }
+/* 跳到还没备好的镜头：先收成黑场，稍久才出一行小字 */
+body.is-hold #view { opacity: 0; transition-duration: .12s; } #film::after { content: "布景中"; position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--head); font-size: 17px; letter-spacing: .5em; text-indent: .5em; color: var(--dim); opacity: 0; pointer-events: none; } body.is-hold #film::after { opacity: 1; transition: opacity .6s 1s; }
 body.is-paused #view { cursor: grab; } body.is-paused #view:active { cursor: grabbing; }
 body.is-quiet, body.is-quiet #view { cursor: none; }
 

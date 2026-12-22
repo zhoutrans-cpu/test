@@ -19,32 +19,39 @@ const LOOK = {
 /** 背光的山谷：几乎全黑，只剩石壁与人的轮廓 */
 const NIGHT = { key: { dir: [0.35, 0.6, -0.75], col: 0x9db8ea, int: 0.32 }, fill: { int: 0.035 }, hemi: { sky: 0x6f8cc8, gnd: 0x20263a, int: 0.075 }, env: { id: 'studio', k: 0.012 }, fog: { col: 0x02040a, dens: 0.006, max: 0.75 }, rim: { col: 0xa8c0f0, int: 0.42, dir: [0.25, 0.6, -1], p: 2.6 }, post: { exposure: 1.12, bloom: 0.5, sat: 1.0, grain: 0.034, lift: [0.002, 0.003, 0.006] } };
 
-defineSet('yinzhi', (stage) => {
+defineSet('yinzhi', function* (stage) {
   const t0 = performance.now(), root = new THREE.Group(), R = rng(31), add = (o) => { root.add(o.root || o); return o; };
   const sky = add(makeSky(stage, { top: 0x050816, mid: 0x0c1430, bot: 0x04050c, midH: 0.5, gain: 0.8, stars: 14000, starK: 1.25, seed: 21, nebK: 0.5, nebula: { seed: 14, c1: 0x24407c, c2: 0x54437a, c3: 0xdfe2ff, c4: 0x4a5674, base: 0x02030a, band: [0.62, 1, 0.35], width: 0.34, dust: 0.9, fill: 0.10, coreGlow: 0.04, cores: [[-0.8, 0.45, -1, 0.8, 0.5], [0.5, 0.0, -1, 0.5, 0.5]] } }));
 
+  yield;
   // —— 路：一根枝背压平的长枝
   const PTS = [[70, 10, 64], [44, 3, 34], [22, -0.9, 13], [8, -1.25, 2.6], [0, -1.2, 0], [-9, -1.2, -1.6], [-24, -1.6, -8], [-40, -1.0, -22], [-52, 1.4, -44], [-50, 5, -74], [-66, 11, -112], [-104, 18, -150], [-160, 27, -186], [-236, 42, -262], [-300, 64, -380]];
   const sp = spine({ pts: PTS, seed: 5, gnarl: 0.085, flat: 0.8, radii: [1.9, 1.75, 1.62, 1.55, 1.5, 1.42, 1.3, 1.15, 0.95, 0.65, 0.2] }), bm = branchMat(), am = auraMat();
   const side = []; { const r = rng(9); for (let i = 0; i < 34; i++) { const u = 0.05 + 0.9 * (i + r() * 0.7) / 34, F = sp.frame(u), e = i % 2 ? 1 : -1, rr = sp.rad(u), L = 3 + r() * 9, a = F.p.clone().addScaledVector(F.S, e * rr * 0.9).addScaledVector(F.U, -rr * 0.4), d = F.S.clone().multiplyScalar(e).addScaledVector(F.T, 0.5 * (r() - 0.3)).addScaledVector(F.U, 0.35 * r()).normalize(); if (F.p.length() < 9 && e * F.S.z > 0) continue; const pts = [0, 1, 2, 3, 4].map((k) => { const v = k / 4; return a.clone().addScaledVector(d, L * v).add(V(0, L * (0.45 * v - 0.75 * v * v), 0)); }); side.push(spine({ pts, r0: rr * 0.24, r1: 0.03, seed: i, gnarl: 0.15 })); } }
   const tw = side.flatMap((s, i) => twigsOf(s, { n: 3, seed: i, u0: 0.35, len: 0.4, droop: 0.6, r: 0.4 })), list = [{ sp, rad: 30, seg: 300, aura: 0.75, head: 1 }, ...side.map((s) => ({ sp: s, rad: 8, seg: 16, aura: 0.8 })), ...tw.map((s) => ({ sp: s, rad: 5, seg: 8, aura: 0.8 }))];
+  yield;
   const road = add(mesh(branchGeo(list), bm, { cast: true, receive: true, cull: false })), halo = add(new THREE.Mesh(auraGeo(list), am)); halo.frustumCulled = false; halo.renderOrder = 3; void road;
+  yield;
   const dustP = add(stardust([{ sp }], 2600, 8)), lv = add(leaves([...side, ...tw].map((s) => ({ sp: s })), 4));
   const uOf = (x) => { let a = 0, b = 1; for (let i = 0; i < 28; i++) { const m = (a + b) / 2; sp.at(m).x > x ? (a = m) : (b = m); } return (a + b) / 2; }; // 前半段 x 单调
   const lenU = (d) => clamp(uOf(0) + d / sp.len), onRoad = (d, off = 0) => { const u = lenU(d), F = sp.frame(u); const p = sp.at(u); return p.addScaledVector(F.S, off); }, yawAt = (d) => { const T = sp.dir(lenU(d)); return Math.atan2(T.x, T.z); };
 
+  yield;
   // —— 枝梢上的桃灯，底下各有一户；更远处也是
   const NL = [], NW = [], KD = ['cun', 'dao', 'tian', 'an'], TT = ['bai', 'qing', 'fen', 'bai'];
   for (const s of [...side, ...tw]) { if (R() < 0.45) continue; const p = s.at(0.98); if (Math.abs(p.x) < 5 && p.z > -1.5) continue; const sz = 0.11 + R() * 0.06, len = 6 + R() * 8, w = len * 0.11, tint = TT[Math.floor(R() * 4)]; NL.push({ p: p.add(V(0, -sz * 1.5, 0)), s: sz, len, w, tint }); NW.push({ p: p.clone().add(V(0, -len, 0)), s: w * 0.94, kind: KD[Math.floor(R() * 4)], tint, seed: Math.floor(R() * 4) }); }
   for (let i = 0; i < 260; i++) { const a = R() * TAU, d = 170 + R() * 620, y = lerp(-140, 330, R()) * (0.4 + d / 700), s = 0.7 + R() * 0.7, len = 26 + R() * 26, w = len * 0.11, tint = TT[Math.floor(R() * 4)], p = V(Math.cos(a) * d, y, Math.sin(a) * d); NL.push({ p, s, len, w, tint, k: 0.8 }); NW.push({ p: p.clone().add(V(0, -len, 0)), s: w * 0.94, kind: KD[Math.floor(R() * 4)], tint, seed: Math.floor(R() * 6) }); }
   const L = add(lamps({ items: NL, detail: 0 })), W = add(worlds({ items: NW, detail: 0, smoke: false }));
 
+  yield;
   // —— 路边歇脚的石头
   const ST = V(1.62, 0, -0.12), stone = N.rock({ size: 0.44, seed: 7, n: 2, detail: 9, flat: 0.8, look: { gold: 0.05, pig: 0.15, moss: 0, qing: 0x8a98ae, zhe: 0x6c7488 } }); ST.y = sp.at(uOf(ST.x)).y; stone.root.position.copy(ST).add(V(0, 0.06, 0)); add(stone);
+  yield;
   // —— 背光的山谷：两列石峰夹着路
   const GD = 66, gp = onRoad(GD), gy = yawAt(GD), gu = new THREE.Group(); gu.position.copy(gp); gu.rotation.y = gy; add(gu); const GM = { gold: 0.12, pig: 0.35, moss: 0.2, qing: 0x33506e, zhe: 0x3c4252 };
   const pk = N.peaks({ list: [[-9.5, -16, 34, 6], [-8.2, -2, 27, 5], [-10.5, 12, 38, 7], [-15, 2, 52, 9], [9.2, -13, 30, 5.5], [8.6, 3, 25, 4.6], [11, 17, 41, 7], [16, -2, 56, 9], [-13, 30, 30, 6], [14, 34, 34, 6]].map(([x, z, H, R0], i) => ({ p: [x, -13, z], H, R: R0, yaw: i * 1.3, tone: 0.5 })), eye: [0, 0], lod: [60, 200], details: [1, 1, 1], variants: 3, look: GM, scale: 0.34 }); gu.add(pk.root);
 
+  yield;
   // —— 家：一座小青山，头顶一盏橘红的小太阳
   const SUN = { s: 1, at: V(0, 0, 0) }, hm = new THREE.Group(); add(hm); const hl = lamps({ items: [{ p: [0, -0.5, 0], s: 0.2, tint: 'home', len: 2.1, w: 1.5, seed: 0.4 }], detail: 2, twig: false }), hw = worlds({ items: [{ p: [0, -2.75, 0], s: 1.45, kind: 'shan', seed: 1, yaw: 0.3, tint: [1, 0.62, 0.36] }], detail: 1, smoke: false }); hm.add(hl.root, hw.root);
 

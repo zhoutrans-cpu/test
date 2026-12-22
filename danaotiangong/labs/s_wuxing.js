@@ -20,9 +20,9 @@ export default {
       const down = at(t, 5.0, 6.3), L = A.lamp, P = V(A.touch.x, A.touch.y, s.wallZ(A.touch.x, A.touch.y));
       if (t < 4.9) m.scald((t - 2) / 2.2, P, { n: [0, 0, 1], side: 'R' }); if (down > 0) m.pose('sengSet', at(t, 4.9, 5.6) * (1 - at(t, 5.9, 6.5))).pose('sengSquat', at(t, 5.9, 6.5)); t > 5.75 ? m.lantern({ at: L, yaw: 120, lit: 1 }) : m.lantern({ side: 'L', lit: 1, swing: 0.3 }).hold('gan', 'L');
       const op = 0.55 * at(t, 2.4, 3.1) + 0.45 * at(t, 3.1, 3.5), bl = Math.max(hit(t, 4.4, 14), hit(t, 7.7, 14)); m.gaze(E, at(t, 3.3, 3.8)).mood('愣', at(t, 3.3, 3.6) * (1 - at(t, 4.6, 5.2))).mood('温和', at(t, 5, 5.6)); c.say(m, '唐僧');
-      c.fx('fengyan', { pos: V(E.x, E.y - 0.10 * down + 0.012 * c.mouth('悟空'), E.z), dir: [0.55, 0.06, 1], gap: 0.118, r: 0.046, open: Math.max(0, op * (1 - bl)) * (1 + 0.12 * at(t, 6.9, 7.2)), look: [lerp(0.2, 0.5, at(t, 3.0, 3.6)), lerp(0.25, -0.05, down)], k: 0.9 });
-      m.lamp(c, 0, 1.15); c.light(1, [E.x, E.y, E.z + 0.12], 0xff7a3c, 0.10 * op).light(2, [-1.6, 0.9, 1.0], 0xff5520, 0.35);
-      c.key({ dir: [0.75, 0.55, 0.45], col: 0x8fa8e0, int: 0.8 }); c.shadow([0.4, 0.9, 0.4], 2.2); c.focus(lerp(5.0, 4.9, at(t, 2, 4)), 0.10);
+      c.fx('fengyan', { pos: V(E.x, E.y - 0.10 * down + 0.012 * c.mouth('悟空'), E.z), dir: [0.55, 0.06, 1], gap: 0.150, r: 0.062, open: Math.max(0, op * (1 - bl)) * (1 + 0.12 * at(t, 6.9, 7.2)), look: [lerp(0.2, 0.5, at(t, 3.0, 3.6)), lerp(0.25, -0.05, down)], k: 0.9 });
+      m.lamp(c, 0, 1.15); c.light(1, [E.x, E.y, E.z + 0.12], 0xff8a4c, 0.03 * op).light(2, [-2.2, 1.6, 1.6], 0x7fa4e0, 0.55);
+      c.key({ dir: [0.75, 0.55, 0.45], col: 0x9ab4e6, int: 1.15 }); c.shadow([0.4, 0.9, 0.4], 2.2); c.focus(lerp(5.0, 4.9, at(t, 2, 4)), 0.10);
       c.fx('motes', { pos: [0.2, 1, 1], area: [2.4, 1.6, 1.4], n: 70, colors: [0xffe8c0, 0xb0a890, 0x403830], int: 0.35, size: [0.003, 0.008] });
     } },
     { ...S('8-3'), run(t, u, c) {

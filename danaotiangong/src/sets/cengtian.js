@@ -86,18 +86,21 @@ const SURF = /* glsl */`
   else { s.col=mix(T*.35,vec3(.5,.46,.4),.4)*(.6+.7*vnoise(wp*3.)); s.rough=.8; s.emit+=pal(min(id+1.,5.))*.05; }
 `;
 
-defineSet('cengtian', (stage) => {
+defineSet('cengtian', function* (stage) {
   const T0 = performance.now(), root = new THREE.Group(), R = rng(21);
   const pal = { value: COLS.map((h) => new THREE.Color(h)) }, uT = { value: 0 }, uLit = { value: 1 };
   stage.defEnv('ceng', { top: 0x9a9488, mid: 0x4a4650, bot: 0x14121a, soft: [{ dir: [0, 1, 0.1], col: 0xfff2d8, int: 6, size: 0.6 }, { dir: [0.8, 0.1, 0.4], col: 0xffe6b8, int: 3, size: 0.4 }, { dir: [-0.8, 0.0, -0.4], col: 0xc8d4ff, int: 2, size: 0.4 }] });
   const mt = mat({ color: 0xffffff, bake: true, iid: true, side: THREE.DoubleSide, decl: PAL + 'uniform float uLit;', uniforms: { uPal: pal, uLit }, surf: SURF });
+  yield;
   // —— 擎天金柱：真的如意金箍棒，按细棒的花纹尺度建好再整体放大，云头才不会糊成木纹
   const RK = ROD / 0.42, rod = makeRuyi(stage); rod.scale.setScalar(RK); root.add(rod);
+  yield;
   // —— 楼层实例：每层按高度分成若干模块
   const L = [], bottoms = [SLAB[0] - 44, ...SLAB.slice(0, 5)], tops = SLAB; for (let i = 0; i < 6; i++) { const h = tops[i] - bottoms[i], n = Math.max(1, Math.round(h / 24)); for (let k = 0; k < n; k++) { if (i === 5 && k >= n - 2) continue; L.push([i, bottoms[i] + (h * k) / n, h / n / HS]); } }
   const inst = (G, list, f, id) => { const g = G.build(), im = mesh(g, mt, { count: list.length, cast: false, receive: false }); g.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array(list.map(id)), 1)); list.forEach((x, i) => im.setMatrixAt(i, f(x, i))); root.add(im); return im; };
   inst(storey(), L, (x, i) => M4(0, x[1], 0, (i % 2) * (Math.PI / N), 1, x[2], 1), (x) => x[0]);
   inst(slabGeo(), SLAB.slice(0, 5), (y, i) => M4(0, y, 0, i * 0.7), (y) => SLAB.indexOf(y)); inst(slabGeo(90), [SLAB[5]], (y) => M4(0, y, 0, 3.5), () => 5);
+  yield;
   // —— 豁口里的碎块：炸开前严丝合缝，炸开后向外向上抛再落下，全在顶点着色器里算
   const CH = []; for (let s = 0; s < 6; s++) for (let ring = 0; ring < 5; ring++) { const r0 = [0, 1.3, 2.6, 3.9, 5.1][ring], r1 = [1.3, 2.6, 3.9, 5.1, 6.6][ring], n = [4, 9, 14, 19, 24][ring]; for (let k = 0; k < n; k++) CH.push({ s, a: ((k + 0.5 * (ring % 2)) / n) * TAU + s * 0.7, r: (r0 + r1) / 2, w: (TAU * ((r0 + r1) / 2)) / n, d: r1 - r0 }); }
   const cg = box(1, 1, 1, 0.06, M.slab).build(), cu = { uT, uBr: { value: [...BREAK, DUR + 0.25] } }; cg.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array(CH.map((c) => c.s)), 1)); cg.setAttribute('cA', new THREE.InstancedBufferAttribute(new Float32Array(CH.flatMap((c) => [c.a, c.r, R(), R()])), 4));
@@ -107,14 +110,17 @@ defineSet('cengtian', (stage) => {
       p+=off/sc;`,
     surf: 'vec3 T=pal(id), nx=pal(min(id+1.,5.)); float wt=step(4.5,id); float top=step(.5,abs(bk.y-3.)<.5?abs(n.y):0.); s.col=mix(mix(T,vec3(.55,.53,.50),.45)*.7,vec3(.8,.76,.68),wt)*(.6+.6*vnoise(p*4.+id)); s.col=mix(s.col,vec3(.78,.56,.22),step(.42,abs(p.x))*.6); s.rough=.55; s.sss=nx*.2;' });
   const chunks = mesh(cg, chunkM, { count: CH.length, cast: false, receive: false }); CH.forEach((c, i) => chunks.setMatrixAt(i, new THREE.Matrix4().makeRotationY(c.a).setPosition(Math.sin(c.a) * c.r, SLAB[c.s] - 0.45, Math.cos(c.a) * c.r).multiply(new THREE.Matrix4().makeScale(c.w * 0.985, 0.88, c.d * 0.985)))); root.add(chunks);
+  yield;
   // —— 金色螺旋：悟空踩过的地方留下一道光
   const HX = 700, hp = []; const hu = { uY: { value: 0 }, uLen: { value: 60 } };
   { const g = new Geo(), pts = []; for (let i = 0; i <= HX; i++) { const t = lerp(-0.4, DUR + 0.4, i / HX), a = phiOf(t); pts.push([Math.sin(a) * (ROD + 0.06), yOf(t), Math.cos(a) * (ROD + 0.06), t]); } pts.forEach((p, i) => { for (const s of [-1, 1]) g.v(p[0], p[1] + s * 0.55, p[2], p[0] / ROD, 0, p[2] / ROD, p[3], s, 1, 0); if (i) { const k = i * 2; g.q(k - 2, k, k + 1, k - 1); } });
     const hel = mesh(g.build(), fx({ uniforms: { uT }, decl: 'uniform float uT;', side: THREE.DoubleSide, fog: 0.3, fs: 'float e=uT-vUv.x; float on=smoothstep(0.,.03,e)*exp(-e*1.35); float v=vUv.y; float f=vnoise(vec3(vUv.x*26.,v*3.,uTime*2.)); float core=exp(-v*v*16.), gl=exp(-v*v*3.5)*(.3+.9*f); col=(vec3(1.,.93,.70)*core*2.4+vec3(.95,.72,.26)*gl*1.3)*on*(1.-smoothstep(.8,1.,abs(v))); a=1.;' }), { cast: false, receive: false, order: 3 }); root.add(hel); }
+  yield;
   // —— 天兵瀑布的远处：几十个三角一个的剪影，近处由 fx('tianbing') 的真兵接上
   const NB = 420, bu = { uT, uYw: { value: 0 }, uPhi: { value: 0 }, uK: { value: 0 }, uNr: { value: -20 } }, bg = bingGeo().build(); bg.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: NB }, (_, i) => i)), 1)); bg.setAttribute('cA', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: NB * 4 }, () => R())), 4));
   const bing = mesh(bg, mat({ color: 0x10131a, bake: true, iid: true, roughness: 0.4, metalness: 0.6, rim: 1.6, uniforms: { ...bu }, vdecl: `attribute vec4 cA; uniform float uT,uYw,uPhi,uK,uNr; mat3 rot(vec3 k,float a){ float c=cos(a),s=sin(a),t=1.-c; return mat3(t*k.x*k.x+c,t*k.x*k.y+s*k.z,t*k.x*k.z-s*k.y,t*k.x*k.y-s*k.z,t*k.y*k.y+c,t*k.y*k.z+s*k.x,t*k.x*k.z+s*k.y,t*k.y*k.z-s*k.x,t*k.z*k.z+c); }`,
     vert: `float L=95.; float fall=22.+10.*cA.w; float y=mod(cA.x*L-uT*fall-uYw+20.,L)-20.; float a=uPhi+(cA.y-.5)*6.2831853; float da=(cA.y-.5)*2.; float r=mix(2.3,8.5,sqrt(cA.z)); float near=smoothstep(26.,1.,y); float w=exp(-da*da*9.); a+=sign(da+1e-4)*near*w*.9; r+=near*w*2.6; float spn=near*w*3.+uT*(1.5+4.*cA.w); vec3 k=normalize(vec3(cA.z-.5,.25,cA.y-.5)); float sz=1.*smoothstep(0.,.25,uK-cA.w*.75)*(smoothstep(uNr,uNr+6.,y)*smoothstep(75.,66.,y)); mat3 Q=rot(k,spn+cA.x*40.); p=Q*(p*sz); n=Q*n; p+=vec3(sin(a)*r,y+uYw,cos(a)*r);`, surf: 's.col*=.8+.5*vnoise(p*6.); s.sss=vec3(0.);' }), { count: NB, cast: false, receive: false }); const id4 = new THREE.Matrix4(); for (let i = 0; i < NB; i++) bing.setMatrixAt(i, id4); root.add(bing);
+  yield;
   // —— 廊台：伸到柱子跟前的三座小台
   const tg = new Geo(), semi = (r, z0) => { const o = []; for (let i = 0; i <= 12; i++) { const q = Math.PI * (i / 12); o.push([Math.cos(q) * r, z0 - Math.sin(q) * r]); } return o; }; // 台口朝柱子鼓出去半圆
   { const lay = (r, y, h, m) => { const p = semi(r, 0.6).concat([[-r, 12], [r, 12]]).map(([x, z]) => [x, -z]); const g = new Geo(); g.add(prism(p, h, 0.05, { mode: m })); tg.add(g, new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(0, y - h / 2, 0)); }; lay(1.9, 0, 0.22, M.slab); lay(2.05, -0.22, 0.16, M.gold); lay(1.7, -0.38, 0.3, M.eave); lay(1.35, -0.68, 0.16, M.gold); lay(1.0, -0.84, 0.4, M.eave);

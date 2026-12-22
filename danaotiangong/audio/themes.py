@@ -21,7 +21,7 @@ STAR_B = "6:1 1':2v 6:1~ | 5:1.5 3:.5~ 2:2 | 3:1~ 2:1 1:1 5,:1 | 6,:4v"
 STAR_HOME = "6:1 1':2v 6:1~ | 5:1.5 3:.5~ 2:2 | 3:1~ 5:1 2:1.5 3:.5~ | 1:4v"   # 结尾版：终于落到宫音
 STAR_CH = "B2,F#3,D4:4 G2,D3,A3,B3:4 D3,A3,E4,F#4:4 A2,E3,D4:4 G2,D3,B3,F#4:4 E2,B2,G3,D4:4 F#2,C#3,A3:2 A2,E3,B3:2 B2,F#3,C#4,D4:4"
 
-LAUGH = "5,:.5. 1:.5. 5:.5. 3:.5. 6:.25 5:.25 3:.25 2:.25 3:1. | 5:.5. 3:.25 2:.25 1:.5. 2:1.5 5,:1 1:1"   # 最后两个音 = 「5, 1」（第 7、8 拍）
+LAUGH = "5,:.5. 1:.5. 5:.5. 3:.5. 6:.25 5:.25 3:.25 2:.25 3:1. | 5:.5. 3:.25 2:.25 1:.25. 2:.75 5,:1 1:1"   # 最后两个音 = 「5, 1」（第 7、8 拍）；整句恰好八拍
 LAUGH_END = "5,:1 1:2"
 BITE = [(0, '咔嚓'), (1, '吐核'), (1.5, '叮', 5), (2, '咔嚓'), (2.75, '叮', 3), (3, '吐核'), (3.5, '叮', 6), (4, '咔嚓'), (4.5, '咔嚓'), (5, '吐核'), (5.5, '叮', 5), (6, '叮', 3), (6.5, '叮', 2), (7, '叮', 1)]  # 吃桃的固定节奏（拍, 声, 度数）：4-2 原速，8-1 放慢许多倍，8-4 换钟琴
 class Mix:
@@ -104,7 +104,7 @@ def laugh(bpm=126, whole=True, soft=False, key=None, drum=True):
     """笑主题。whole=False 缺最后两个音，第六拍处干净切断、没有余响；soft=True 慢板温柔版（箫+筝）"""
     b = 60 / bpm; k = key or ('D4' if soft else 'D5'); A = parse(LAUGH, k, bpm, vel=.7); A = A if whole else A[:-2]; M = Mix(8 * b + (3.5 if whole else 0) if whole else 6 * b, 'canyon' if soft else 'hall')
     M.add('笛', line('xiao' if soft else 'dizi', [{**n, 'fl': n['fl'].replace('.', '')} for n in A] if soft else A, length=M.n / SR, seed=3), 0, -18, .3 if soft else .16)
-    acc = parse("1,:.5 5,:.5 3:.5 5,:.5 6,,:.5 3,:.5 1:.5 3,:.5 | 5,,:.5 2,:.5 5,:.5 2,:.5 6,,:.5 3,:.5" + (" 5,,:.5 5,:.5 1,:1" if whole else ""), 'D4', bpm, vel=.45)
+    acc = parse("1,:.5 5,:.5 3:.5 5,:.5 6,,:.5 3,:.5 1:.5 3,:.5 | 5,,:.5 2,:.5 5,:.5 2,:.5" + (" 5,,:.5 5,:.5 1,:1" if whole else ""), 'D4', bpm, vel=.45)
     M.add('拨', plucked('guzheng' if soft else 'pipa', acc, -.2, length=M.n / SR), 0, -25, .2)
     if drum and not soft: M.add('板鼓', beats('x..ox.o.x.oox.' + ('..X...X.' if whole else ''), .75 if not whole else 1.9, bpm, 'bangu', .7, 3, (.2,)), 0, -27, .1); M.add('低拨', orch('celli_pizz', [n for n in mv(acc, 0) if abs((n['t'] / b) % 2) < .01], length=M.n / SR), 0, -26, .1)
     y = M.out(-18); return (fade(y, .003, 1.2) if whole else fade(y, .003, .03)), M

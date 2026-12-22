@@ -17,14 +17,17 @@ export const LOOK = {
 };
 export { RINGS, BOTTOM } from './kit/tiancheng.js';
 
-defineSet('tianting', (stage) => {
+defineSet('tianting', function* (stage) {
   const T0 = performance.now(), root = new THREE.Group(), R = rng(9);
   stage.defEnv('tian', { top: 0x3f7fc4, mid: 0xa8cdea, bot: 0xb9d2e6, gain: 0.9, soft: [{ dir: SUN, col: 0xfff0d2, int: 14, size: 0.4 }, { dir: [0.8, 0.5, 0.4], col: 0xcfe6ff, int: 1.6, size: 0.5 }] });
   const sky = makeSky(stage, { top: 0x052352, mid: 0x5f9fd4, bot: 0xd6e8f4, midH: 0.30, stars: 6000, starK: 1, seed: 5, sun: { dir: SUN, col: 0xfff3da, int: 9, size: 0.035, halo: 1.1 }, nebula: { c1: 0x3f86ab, c2: 0x7a5a9e, c3: 0xf6e2b8, c4: 0x6a7ab0, c5: 0x2f6f7a, base: 0x010208, band: [-0.5, 1, 0.45], width: 0.4, amount: 1.4, dust: 0.9, scale: 1.6, fill: 0.15, rim: 1, cores: [[0.15, 1, -0.1, 1.1, 0.6], [-0.75, 0.5, -0.6, 0.6, 0.4], [0.6, 0.5, 0.7, 0.6, 0.5]] } });
+  yield;
   const T = buildCity(), city = T.root, u = T.u; root.add(sky.root, city);
+  yield;
   // —— 金箍棒：一道金线，尖头带一圈白热
   const rodM = mat({ color: 0xd9a441, metalness: 0.9, roughness: 0.3, decl: 'uniform float uHot;', uniforms: { uHot: { value: 1 } }, surf: 's.rim=0.; float y=fract(wp.y*.02-uTime*0.); s.emit+=vec3(1.,.74,.30)*uHot*(.55+.5*smoothstep(.985,1.,p.y+.5));' });
   const rod = mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1), rodM, { cast: false }), tip = mesh(new THREE.SphereGeometry(1, 24, 14), rodM, { cast: false }); root.add(rod, tip);
+  yield;
   // —— 太空段：掠过的水球与星（只在前三秒用）
   const space = new THREE.Group(); root.add(space);
   const drops = mesh(new THREE.IcosahedronGeometry(1, 4), mat({ color: 0x0b3a48, roughness: 0.06, metalness: 0.1, rim: 2.4, surf: `float f=pow(1.-clamp(dot(n,normalize(cameraPosition-wp)),0.,1.),2.5); s.col=mix(vec3(.01,.07,.10),vec3(.05,.35,.40),f); vec3 q=refract(normalize(wp-cameraPosition),n,.75); float st=pow(vnoise(q*22.),14.)*30.; float nb=fbm3(q*2.3+3.); s.emit+=mix(vec3(.01,.10,.14),vec3(.10,.42,.46),smoothstep(.35,.75,nb))*.55+vec3(.7,.9,1.)*st+vec3(.35,.8,.85)*f*.7;`, vert: 'float k=vnoise(position*2.+wp0*.2+uTime*1.5)-.5; p+=normal*k*.16;' }), { count: 70, cast: false, receive: false }); space.add(drops);

@@ -63,7 +63,7 @@ float aged(vec3 p){ vec3 f=(p-uFace.xyz)/uFace.w; f.xy+=(vec2(vnoise(f*22.),vnoi
 /** 给 bodyMat 的几何长毛（壳层）。颜色随 bodyMat；mask 默认用 m1。gm = 对应的 bodyMat，状态量共用同一份 uniform */
 export const furOn = (geo, gm, o = {}) => {
   const u = gm.userData.u, share = {}; for (const k of ['uPale', 'uGrey', 'uChest', 'uCrack', 'uDust', 'uFrost', 'uSoot', 'uCheek', 'uChestP', 'uCheekP', 'uCheekC']) if (u[k]) share[k] = u[k];
-  return fur(geo, { color: gm.color.getHex(), tip: o.tip ?? 0xf0c078, length: 0.018, ...o, uniforms: { ...share, ...o.uniforms }, decl: `uniform vec3 uPale; uniform float uGrey;`, frag: STATE + (o.frag || ''),
+  return fur(geo, { color: gm.color.getHex(), tip: o.tip ?? 0xf0c078, length: 0.018, ...o, uniforms: { ...share, ...o.uniforms }, decl: `uniform vec3 uPale; uniform float uGrey;${o.decl || ''}`, frag: STATE + (o.frag || ''),
     colorGLSL: `c=mix(c,uPale*(.8+.4*h),bk.w*.8); c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.5,1.52,1.56)+.1,uGrey); ${o.colorGLSL || ''}`, stateGLSL: 'bodyState(s,p,wp,normalize(vFn),bk,h);' + (o.faceGLSL || '') });
 };
 /** 人的皮肤。color 肤色，lip 唇与红润，hair 画眉须的颜色，age 0..1 皱纹加深 */

@@ -294,7 +294,11 @@ class Orch:
             t = i / SR; x = float(np.interp(t, D_[:, 0], D_[:, 1])) * (1 + .025 * np.sin(t * 2.1 + seed)); cc(2, 127 * x); cc(11, 60 + 67 * min(1, x)) 
             while k < len(ev) and ev[k][0] <= t + q / SR: (L.fluid_synth_noteon(y, ch, ev[k][2], ev[k][3]) if ev[k][1] else L.fluid_synth_noteoff(y, ch, ev[k][2])); k += 1
             m = min(q, total - i); a = np.zeros(m * 2, np.float32); pt = a.ctypes.data; L.fluid_synth_write_float(y, m, C.c_void_p(pt), 0, 2, C.c_void_p(pt), 1, 2); out[i:i + m] = a.reshape(-1, 2); i += m
-        L.fluid_synth_all_sounds_off(y, ch); return out * gain
+        L.fluid_synth_all_sounds_off(y, ch); a = np.zeros(8192, np.float32); pt = a.ctypes.data   # 合成器只有一台：上一件乐器的余音要在这里放完，否则会漏进下一轨的开头
+        for _ in range(25):
+            L.fluid_synth_write_float(y, 4096, C.c_void_p(pt), 0, 2, C.c_void_p(pt), 1, 2)
+            if np.abs(a).max() < 1e-7: break
+        return out * gain
 def orch(prog, notes, **k): return Orch.get().part(prog, notes, **k)
 def chords(s, bpm, t0=0., v=.7):
     """'D3,A3,F#4:4 …' → 音符列表；- 休止"""

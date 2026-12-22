@@ -79,7 +79,6 @@ ${o.vert ? '	vert(pV, objectNormal, uv, toWorld(position).xyz, vId, vBake);' : '
   s.fragmentShader = D + s.fragmentShader
     .replace('#include <common>', `#include <common>
 ${NOISE}${PATTERN}${FOG_PARS}${SURF_PARS}${useMir ? MIRROR : ''}
-${/\bs\.g\s*[+=]/.test(o.surf || '') ? 'uniform mat3 normalMatrix;' : ''}
 ${o.decl || ''}
 void surf(inout Surf s, vec3 p, vec3 wp, vec3 n, vec2 uv, float id, vec4 bk){
 ${o.surf || ''}
@@ -97,7 +96,7 @@ ${o.surf || ''}
 	{ vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); vec3 r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1) * faceDirection;
 	  vec3 gr = sign(det) * (dFdx(S.h) * r1 + dFdy(S.h) * r2); vec3 nb = abs(det) * normal - gr; float nl = dot(nb, nb); if (nl > 1e-28) normal = nb / sqrt(nl); }
 #endif
-${/\bs\.g\s*[+=]/.test(o.surf || '') ? '	normal = normalize(normal - normalMatrix * S.g * faceDirection);' : ''}`)
+${/\bs\.g\s*[+=]/.test(o.surf || '') ? '	{ vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1) * faceDirection; vec3 dpx = dFdx(vPos), dpy = dFdy(vPos); float ks = (length(px) + length(py)) / (length(dpx) + length(dpy) + 1e-20); vec3 nb = abs(det) * normal - sign(det) * ks * (dot(S.g, dpx) * r1 + dot(S.g, dpy) * r2); float nl = dot(nb, nb); if (nl > 1e-28) normal = nb / sqrt(nl); }' : ''}`)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n	totalEmissiveRadiance += S.emit;')
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 	float bAo = clamp(mix(1., vBake.x, uAo) * S.ao, 0., 1.);

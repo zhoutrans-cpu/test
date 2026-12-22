@@ -63,10 +63,11 @@ export default ({ fast }) => {
     he: { sdf: he, voxel: 0.0005, tris: 1200, skin: 'head', ao: false },
   };
 
+  // 散列会撞格（左手撞上右手），所以按真实距离再滤一遍。
   // 从粗胎抄权重（按 3 厘米格子找最近六点反距离加权）；at() 可给刚性小件指定一个取样点
   const cell = 0.03, grid = new Map(), key = (a, b, c) => a * 73856093 ^ b * 19349663 ^ c * 83492791; for (let i = 0; i < ref.pos.length / 3; i++) { const k = key(Math.floor(ref.pos[i * 3] / cell), Math.floor(ref.pos[i * 3 + 1] / cell), Math.floor(ref.pos[i * 3 + 2] / cell)); (grid.get(k) || grid.set(k, []).get(k)).push(i); }
   const NAMES = Object.keys(J), IDX = {}; { const { INDEX } = sk; for (const b of NAMES) IDX[INDEX[b]] = b; }
-  const skinOf = (x, y, z) => { const c = [x, y, z].map((v) => Math.floor(v / cell)); let L = []; for (let r = 1; r < 8 && L.length < 6; r++) { L = []; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let d = -r; d <= r; d++) for (const j of grid.get(key(c[0] + a, c[1] + b, c[2] + d)) || []) L.push([(ref.pos[j * 3] - x) ** 2 + (ref.pos[j * 3 + 1] - y) ** 2 + (ref.pos[j * 3 + 2] - z) ** 2, j]); } L.sort((a, b) => a[0] - b[0]); const o = {}; let s = 0; for (const [d, j] of L.slice(0, 6)) { const w = 1 / (d + 1e-5); for (let q = 0; q < 4; q++) { const k = ref.sw[j * 4 + q]; if (k) { const b = IDX[ref.si[j * 4 + q]]; o[b] = (o[b] || 0) + w * k; s += w * k; } } } for (const b in o) o[b] /= s; return o; };
+  const skinOf = (x, y, z) => { const c = [x, y, z].map((v) => Math.floor(v / cell)); let L = []; for (let r = 1; r < 14 && L.length < 6; r++) { L = []; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let d = -r; d <= r; d++) for (const j of grid.get(key(c[0] + a, c[1] + b, c[2] + d)) || []) { const q = (ref.pos[j * 3] - x) ** 2 + (ref.pos[j * 3 + 1] - y) ** 2 + (ref.pos[j * 3 + 2] - z) ** 2; if (q < ((r + 1) * cell * 1.75) ** 2) L.push([q, j]); } } L.sort((a, b) => a[0] - b[0]); const o = {}; let s = 0; for (const [d, j] of L.slice(0, 6)) { const w = 1 / (d + 1e-5); for (let q = 0; q < 4; q++) { const k = ref.sw[j * 4 + q]; if (k) { const b = IDX[ref.si[j * 4 + q]]; o[b] = (o[b] || 0) + w * k; s += w * k; } } } for (const b in o) o[b] /= s; return o; };
   const at = (p) => { const w = skinOf(...p); return () => w; };
 
   // ═══════════════════════ 甲：锁子内衬 + 整块胸背甲 + 护心镜 + 兽头吞肩 + 披膊 + 护腕 + 兽头带扣
@@ -127,7 +128,7 @@ export default ({ fast }) => {
   const kn = [0.083, 0.772, 0.096], knot = S.union(0.004, S.ellipsoid([0.0135, 0.015, 0.012], kn), S.tube([kn, v3.add(kn, [0.018, 0.016, 0.004]), v3.add(kn, [0.034, 0.008, 0.002]), v3.add(kn, [0.026, -0.008, 0.004]), kn], [[0.006, 0.005], [0.0095, 0.004], [0.01, 0.004], [0.008, 0.004], [0.005, 0.004]], { up: [0.4, 0.2, 1] }), S.tube([kn, v3.add(kn, [-0.012, 0.018, 0.008]), v3.add(kn, [-0.03, 0.013, 0.012]), v3.add(kn, [-0.024, -0.007, 0.011]), kn], [[0.006, 0.005], [0.0088, 0.004], [0.009, 0.004], [0.007, 0.004], [0.005, 0.004]], { up: [-0.2, 0.2, 1] }));
   const dai = S.union(0.002, sash, knot).displace((x, y, z) => { const a = Math.atan2(x, z); return 0.0011 * Math.sin(y * 520 + 2.2 * Math.sin(a * 3) + 2 * S.noise(x * 14, y * 14, z * 14)); }, 0.0016);
   const loop = (r, y0, fz, dy, n = 26) => range(n, (i) => { const a = (i / n) * Math.PI * 2, c = Math.cos(a), f = Math.max(0, c); return [Math.sin(a) * (r + 0.004 * Math.sin(a * 2 + 1)), y0 - dy * Math.pow(f, 1.6) + 0.004 * Math.sin(a * 3), c * (r * 0.96) + fz * Math.pow(f, 1.4) - 0.012]; });
-  const jz = S.union(0.006, S.tube(loop(0.071, 1.168, 0.006, 0.02), [[0.0165, 0.0205]], { closed: true, seg: 110, up: [0, 1, 0] }), S.tube(loop(0.083, 1.15, 0.018, 0.042), [[0.0175, 0.0215]], { closed: true, seg: 110, up: [0, 1, 0] }), S.tube(loop(0.09, 1.138, 0.03, 0.068).map((p) => [p[0] * 0.98 + 0.004, p[1], p[2]]), [[0.0125, 0.0195]], { closed: true, seg: 110, up: [0, 1, 0] }),
+  const jz = S.union(0.006, S.tube(loop(0.0745, 1.181, 0.006, 0.026), [[0.0165, 0.025]], { closed: true, seg: 110, up: [0, 1, 0] }), S.tube(loop(0.083, 1.15, 0.018, 0.042), [[0.0175, 0.0215]], { closed: true, seg: 110, up: [0, 1, 0] }), S.tube(loop(0.09, 1.138, 0.03, 0.068).map((p) => [p[0] * 0.98 + 0.004, p[1], p[2]]), [[0.0125, 0.0195]], { closed: true, seg: 110, up: [0, 1, 0] }),
     S.ellipsoid([0.024, 0.021, 0.018], [0, 1.146, -0.112]), S.tube([[0, 1.146, -0.112], [0.026, 1.148, -0.116], [0.036, 1.12, -0.122]], [[0.01, 0.008], [0.018, 0.007], [0.026, 0.004]], { up: [0, 0, 1] }).mirrorX(0.004))
     .displace((x, y, z) => { const a = Math.atan2(x, z + 0.012), n = S.noise(x * 11, y * 11, z * 11); return 0.0026 * Math.sin(y * 300 + a * 2.2 + 3.4 * n) * (0.6 + 0.4 * S.noise(x * 30 + 4, y * 9, z * 30)); }, 0.0035);
 
@@ -181,23 +182,27 @@ export default ({ fast }) => {
 
   // ═══════════════════════ 尾声：灰褐短直裰（上身雕刻，下摆交给布料）
   const Ap = (t) => (t < 1 ? v3.mix(J.armL, J.foreL, t) : v3.mix(J.foreL, J.handL, t - 1));
-  const sleeve = S.tube([v3.add(J.armL, armD, -0.03), Ap(0.25), Ap(0.7), Ap(1.0), Ap(1.35), Ap(1.7), Ap(1.94)], [0.068, 0.07, 0.064, 0.062, 0.06, 0.06, 0.064], { seg: 60 });
-  let bu = S.union(0.035, R.torso.round(0.016).inter(S.box([0.6, 0.42, 0.6], 0, [0, 0.95, 0]), 0.002), R.torso.round(0.031).inter(S.box([0.6, 0.27, 0.6], 0, [0, 0.98, 0]), 0.03), sleeve.mirrorX());
-  bu = bu.sub(S.capsule(Ap(1.8), Ap(2.3), 0.054).mirrorX(), 0.004);
+  const sleeve = S.tube([v3.add(J.armL, armD, -0.03), Ap(0.25), Ap(0.7), Ap(1.0), Ap(1.35), Ap(1.7), Ap(1.94)], [0.057, 0.063, 0.066, 0.07, 0.073, 0.079, 0.087], { seg: 60 });
+  let bu = S.union(0.035, R.torso.round(0.016).inter(S.box([0.6, 0.42, 0.6], 0, [0, 0.95, 0]), 0.002), R.torso.round(0.029).inter(S.box([0.6, 0.27, 0.6], 0, [0, 0.98, 0]), 0.03), R.torso.round(0.05).inter(S.box([0.5, 0.075, 0.6], 0, [0, 0.872, 0]), 0.045), sleeve.mirrorX()); // 腰上松出一截，压在腰绳上
+  bu = bu.sub(S.capsule(Ap(1.78), Ap(2.3), 0.066).mirrorX(), 0.004);
   for (const [i, w] of [[0, 0.02], [1, 0.024], [2, 0.018]]) bu = bu.stroke2([[0.135 - i * 0.01, 1.07 - i * 0.045, 0.05], [0.08, 0.99 - i * 0.04, 0.1], [0.02, 0.95 - i * 0.04, 0.1]], w, -0.007, { sharp: true });
   bu = bu.stroke2([[0.13, 1.06, -0.05], [0.07, 0.98, -0.12], [0.02, 0.96, -0.12]], 0.022, -0.007, { sharp: true });
-  for (const t of [0.86, 0.96, 1.07]) { const q = Ap(t); bu = bu.stroke2([v3.add(q, [0.03, 0.045, 0.02]), v3.add(q, [0.0, 0.0, 0.055]), v3.add(q, [-0.03, -0.045, 0.03])], 0.013, -0.006, { sharp: true }); }
-  bu = bu.displace((x, y, z) => { const g = sstep(0.86, 0.79, y) * (Math.abs(x) < 0.15 ? 1 : 0), a = Math.atan2(x, z); return 0.0045 * S.noise(x * 16, y * 9, z * 16) + 0.0035 * g * Math.sin(a * 17 + 3 * S.noise(x * 9, y * 9, z * 9)); }, 0.009);
+  for (const t of [0.86, 0.96, 1.07]) { const q = Ap(t); bu = bu.stroke2([v3.add(q, [0.03, 0.045, 0.02]), v3.add(q, [0.0, 0.0, 0.055]), v3.add(q, [-0.03, -0.045, 0.03])], 0.017, -0.011, { sharp: true }); }
+  // 大褶：两肩往领口交叠处坠，腰绳上一圈收褶
+  for (const [a, b, c, w, d] of [[[0.125, 1.09, 0.06], [0.085, 1.0, 0.115], [0.05, 0.9, 0.125], 0.02, -0.012], [[0.15, 1.0, 0.03], [0.13, 0.94, 0.08], [0.09, 0.86, 0.12], 0.017, -0.012], [[-0.13, 1.07, 0.06], [-0.11, 0.98, 0.1], [-0.1, 0.89, 0.1], 0.018, -0.011], [[0.1, 1.1, -0.1], [0.05, 1.0, -0.14], [0.0, 0.9, -0.14], 0.022, -0.012], [[-0.1, 1.08, -0.1], [-0.07, 0.98, -0.14], [-0.03, 0.88, -0.14], 0.02, -0.011]]) bu = bu.stroke2([a, b, c], w, d, { sharp: true });
+  bu = bu.displace((x, y, z) => { const g = sstep(0.86, 0.79, y) * (Math.abs(x) < 0.15 ? 1 : 0), a = Math.atan2(x, z); return 0.006 * S.noise(x * 14, y * 8, z * 14) + 0.006 * g * Math.sin(a * 17 + 3 * S.noise(x * 9, y * 9, z * 9)); }, 0.013);
   // 交领：一条顺着胸口走的宽边，左襟压右襟，绕到颈后合拢
-  const bandO = (pts, w) => { const L = [], Q = []; pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); L.push([p[0] - dy / l * w, p[1] + dx / l * w]); Q.unshift([p[0] + dy / l * w, p[1] - dx / l * w]); }); return S.extrude([...L, ...Q], 0.4, { smooth: false }).at(0, 0, 0.19); };
-  const lapS = (o, t0, t1) => R.torso.round(t1).inter(o, 0.0025).sub(R.torso.round(t0), 0.0005), lapO = lapS(bandO([[0.064, 1.176], [0.058, 1.15], [0.036, 1.085], [0.0, 1.01], [-0.045, 0.93], [-0.092, 0.855], [-0.13, 0.8]], 0.0165), 0.022, 0.0465), lapU = lapS(bandO([[-0.064, 1.176], [-0.058, 1.15], [-0.036, 1.085], [0.0, 1.01], [0.03, 0.955]], 0.0165), 0.022, 0.0435);
-  const nape = S.tube(loop(0.069, 1.165, 0.012, 0.03), [[0.01, 0.021]], { closed: true, seg: 90, up: [0, 1, 0] }), cuffB = S.cylinder(0.0668, 0.026, 0.002).sub(S.cylinder(0.058, 0.2)).rot(MF).at(Ap(1.93)).mirrorX();
+  const bandO = (pts, w) => { const L = [], Q = []; pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); L.push([p[0] - dy / l * w, p[1] + dx / l * w]); Q.unshift([p[0] + dy / l * w, p[1] - dx / l * w]); }); return S.extrude([...L, ...Q], 0.4, { smooth: false }).at(0, 0, 0.19); }, body = bu; // 领襟骑在衣面上，不管衣服多松都贴得住
+  const lapS = (o, t0, t1) => body.round(t1).inter(o, 0.0025).sub(body.round(t0), 0.0005), lapO = lapS(bandO([[0.064, 1.176], [0.058, 1.15], [0.036, 1.085], [0.0, 1.01], [-0.045, 0.93], [-0.092, 0.855], [-0.13, 0.8]], 0.019), -0.006, 0.0125), lapU = lapS(bandO([[-0.064, 1.176], [-0.058, 1.15], [-0.036, 1.085], [0.004, 1.008]], 0.018), -0.006, 0.0085);
+  const nape = S.tube(loop(0.071, 1.17, 0.012, 0.03), [[0.011, 0.025]], { closed: true, seg: 90, up: [0, 1, 0] }), cuffB = S.cylinder(0.092, 0.026, 0.002).sub(S.cylinder(0.07, 0.2)).rot(MF).at(Ap(1.93)).mirrorX();
+  // 袖子只跟胳膊走：从粗胎抄来的权重里会混进手指骨，一握拳袖口就拉成尖刺；手与手指的份额并回前臂
+  const sleeveSkin = (x, y, z) => { const o = skinOf(x, y, z), r = {}; for (const b in o) { const m = /^(hand|fing|index|thumb)([LR])/.exec(b); if (!m) r[b] = (r[b] || 0) + o[b]; else { const k = m[1] === 'hand' ? 0.35 : 0.15; r['fore' + m[2]] = (r['fore' + m[2]] || 0) + o[b] * (1 - k); r['hand' + m[2]] = (r['hand' + m[2]] || 0) + o[b] * k; } } return r; };
   const ling = S.union(0.002, lapO, lapU, nape, cuffB), buA = bu, OCB = S.union(0, buA, ling, ku, R.head);
   Object.assign(parts, {
     ye: { mesh: skirtL, skin: hangSkin(0.77, 0.63, 0.8), ao: { occluder: R.body, dist: 0.06 } },
     cao: { mesh: cao, skin: skinOf, ao: { occluder: R.body, dist: 0.04 } },
-    bu: { sdf: buA, voxel: 0.0028, eps: 0.0018, tris: 6000, skin: skinOf, ao: { occluder: OCB, dist: 0.08 }, m1: 0, m2: 0 },
-    ling: { sdf: ling, voxel: 0.0022, eps: 0.0014, tris: 2600, skin: skinOf, ao: { occluder: OCB, dist: 0.05 }, m1: 1, m2: 0 },
+    bu: { sdf: buA, voxel: 0.0028, eps: 0.0018, tris: 6000, skin: sleeveSkin, ao: { occluder: OCB, dist: 0.08 }, m1: 0, m2: 0 },
+    ling: { sdf: ling, voxel: 0.0022, eps: 0.0014, tris: 2600, skin: sleeveSkin, ao: { occluder: OCB, dist: 0.05 }, m1: 1, m2: 0 },
   });
   return { H, joints: J, meta: { pipe: v3.add(pipeB, pipeD, 0.03), pipeD, pearl }, parts };
 };

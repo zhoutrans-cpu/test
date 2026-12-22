@@ -115,7 +115,7 @@ function makeHat() {
   for (let i = 0; i <= 60; i++) { const u = 0.25 - 0.5 * (i / 60); let v = 0.72, hit = null; for (; v > 0; v -= 0.004) if (fr(HATB(u, v)) > 0) { hit = HATB(u, v); break; } if (hit) seam.push([hit[0], hit[1] + 0.001, hit[2] + 0.002]); }
   const top = mergeGeometries([tubeG(seam, 0.0028, 90, 6), tubeG(Array.from({ length: 48 }, (_, i) => { const p = HATB(i / 48, 0.735); return [p[0] * 1.004, p[1], p[2] + (p[2] + 0.13) * 0.01]; }), 0.0018, 120, 6, true)].map(bk));
   // 帽正：一方白玉嵌在金框里
-  const fz = HATF(0, 0.27), jade = mesh(new THREE.BoxGeometry(0.034, 0.042, 0.012, 4, 4, 2).scale(1, 1, 1), K.jadeMat({ color: 0xa8b596, bake: false })), frame = mesh(bk(new THREE.TorusGeometry(0.031, 0.0042, 8, 4, Math.PI * 2).rotateZ(Math.PI / 4).scale(0.92, 1.1, 1)), gold); jade.position.set(0, 0, 0.004); frame.position.set(0, 0, 0.008); const badge = new THREE.Group(); badge.add(jade, frame); const bl = hatLift(fz, [0, 0, 0]);
+  const fz = HATF(0, 0.47), jade = mesh(new THREE.BoxGeometry(0.034, 0.042, 0.012, 4, 4, 2).scale(1, 1, 1), K.jadeMat({ color: 0xa8b596, bake: false })), frame = mesh(bk(new THREE.TorusGeometry(0.031, 0.0042, 8, 4, Math.PI * 2).rotateZ(Math.PI / 4).scale(0.92, 1.1, 1)), gold); jade.position.set(0, 0, 0.004); frame.position.set(0, 0, 0.008); const badge = new THREE.Group(); badge.add(jade, frame); const bl = hatLift(fz, [0, 0, 0]);
   // 帽翅：薄纱绷在金丝框里，长得离谱
   const wingP = (u, v) => { const x = u * 0.47, w = 0.007 + 0.047 * Math.pow(ss(0.0, 0.8, u), 0.8), e = u > 0.86 ? Math.sqrt(Math.max(0, 1 - ((u - 0.86) / 0.14) ** 2)) : 1; return [x, (v - 0.5) * 2 * w * e + 0.03 * Math.sin(u * 2.6) - 0.012 * u, -0.1 * u * u]; };
   const rimP = []; for (let i = 0; i <= 26; i++) rimP.push(wingP(i / 26, 1)); for (let i = 25; i >= 0; i--) rimP.push(wingP(i / 26, 0));
@@ -214,7 +214,7 @@ export function gear(stage, base = {}) {
   hei.sheen = 0.15; hei.sheenColor.set(0x3a3a46); hong.sheen = 0.25; hong.sheenColor.set(0xa03020);
   put('ye', K.clothMat({ color: 0x4d6b2a, trim: 0x5e4a26, lining: 0x8a7a2e, silk: 0.3, hemGold: 0, sss: 0x33480e, rim: 0.7, ...st })); mats.ye.sheen = 0.25; if (G.cao) { geos.cao = G.cao; mats.cao = mats.ye; }
   put('bu', K.clothMat({ color: 0x7a6248, trim: 0x3f3226, silk: 0, hemGold: 0, ...st }));
-  if (G.ling) { geos.ling = G.ling; mats.ling = mats.bu; }
+  if (G.ling) { geos.ling = G.ling; mats.ling = K.clothMat({ color: 0xa8946f, trim: 0xa8946f, silk: 0, hemGold: 0, ...st }); }
   if (G.dai) { geos.budai = G.dai; mats.budai = K.clothMat({ color: 0x9a8c76, silk: 0, hemGold: 0, ...st }); geos.kulu = G.ku; mats.kulu = K.clothMat({ color: 0x4a4238, lining: 0x8f8270, silk: 0, hemGold: 0, ...st }); }
   // —— 翎子
   const strands = {}, cloths = {}, pipe = d.meta.pipe, mir = (p, m) => [p[0] * m, p[1], p[2]], plume = [pipe, [0.085, 1.79, -0.085], [0.165, 2.02, -0.24], [0.25, 2.11, -0.48], [0.33, 2.03, -0.74], [0.39, 1.83, -0.96]];
@@ -239,7 +239,7 @@ export function gear(stage, base = {}) {
   const buD = chouMat({ color: 0x94866f, hem: 0, fray: 0.1, sheen: 0x5a5048, sss: 0x120e0a }); strands.buA = { ...strands.taoA, width: (u) => 0.012 + 0.003 * u, mat: buD }; strands.buB = { ...strands.taoB, width: (u) => 0.012 + 0.003 * u, mat: buD };
   // 甲下、护腕下的皮毛一律剪掉：只留肘弯那一段，免得毛从金甲里扎出来
   const along = (a, b) => (x, y) => ((Math.abs(x) - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), tA = along(J.armL, J.foreL), tF = along(J.foreL, J.handL), elbow = [];
-  for (const [k, from, keep] of [['zhou', 'uarm', (x, y) => tA(x, y) > 0.2], ['wan', 'farm', (x, y) => tF(x, y) < 0.45 || tF(x, y) > 0.55], ['f_zhou', 'f_uarm', (x, y) => tA(x, y) > 0.3], ['f_wan', 'f_farm', (x, y) => tF(x, y) < 0.14 || tF(x, y) > 0.86]]) {
+  for (const [k, from, keep] of [['zhou', 'uarm', (x, y) => tA(x, y) > 0.2], ['wan', 'farm', (x, y) => tF(x, y) < 0.45 || tF(x, y) > 0.55], ['f_zhou', 'f_uarm', (x, y) => tA(x, y) > 0.3], ['f_wan', 'f_farm', (x, y) => tF(x, y) < 0.14 || tF(x, y) > 0.76]]) {
     const src = BG[from]; if (!src) continue; const g = trim(src.isMesh ? src.geometry : src, keep); elbow.push(k); mats[k] = src.isMesh ? src.material : def.mats[from];
     if (src.isMesh) { const m = new THREE.SkinnedMesh(g, src.material); m.castShadow = false; m.receiveShadow = true; m.renderOrder = 1; geos[k] = m; } else geos[k] = g;
   }

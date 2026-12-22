@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { defineActor } from '../engine/registry.js';
 import { Actor } from '../engine/actor.js';
 import { decodeMesh } from '../lib/meshbin.js';
+import { INDEX } from '../lib/skeleton.js';
 import { mesh, fx } from '../engine/mat.js';
 import { U } from '../engine/globals.js';
 import { clamp, lerp, smooth } from '../lib/util.js';
@@ -21,7 +22,7 @@ const E3V = `uniform vec4 uE3; uniform vec3 uE3r;`, E3 = /* glsl */`
     float a=-sign(th)*w*te*1.06*(1.-uE3.w), c=cos(a), s=sin(a); p.x=uE3.x+c*q.x+s*q.z; p.z=uE3.z-s*q.x+c*q.z; n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z); } }`;
 
 export function makeErlang(stage) {
-  const d = decodeMesh(bytes), J = d.joints, H = 2.05, hd = H / 7.2, cy = H - hd / 2, e = d.meta.eye3, st = { chestP: [0, 1.46, .16] };
+  const d = splitFingers(decodeMesh(bytes)), J = d.joints, H = 2.05, hd = H / 7.2, cy = H - hd / 2, e = d.meta.eye3, st = { chestP: [0, 1.46, .16] };
   const h = (x, y, z) => [x * hd, cy + y * hd, z * hd + .008];
   const uE3 = { value: new THREE.Vector4(...e.c, 0) }, uE3r = { value: new THREE.Vector3(e.r[0], e.r[1], e.pw) };
   const skin = K.skinMat({ ...st, color: 0xf0d2bc, lip: 0xb0605a, hair: 0x14141a, sss: 0x5a2820, vert: E3, vdecl: E3V, uniforms: { uE3, uE3r } });
@@ -69,4 +70,17 @@ export function makeErlang(stage) {
   return w;
 }
 const tail2 = (m) => m;
+/** 雕刻时按最近的骨头绑权重，中指被算到了食指名下：一伸食指就变成两根。按手指的左右位置重新分：食指归食指，其余三指归三指；指节以远的部分跟末节走，弯得下去 */
+function splitFingers(d) {
+  const g = d.geos.hands; if (g.userData.split) return d; g.userData.split = true; const { position: P, skinIndex: I, skinWeight: W } = g.attributes, J = d.joints, side = new Int8Array(P.count);   // side：1 食指 2 其余三指（只记手指根以外的部分）
+  for (const s of 'LR') { const m = s === 'L' ? 1 : -1, B = (n) => INDEX[n.replace('#', s)], [i1, i2, f1, f2] = [B('index#1'), B('index#2'), B('fing#1'), B('fing#2')], a = J['hand' + s], b = J['fing' + s + '1'], u = b.map((x, q) => x - a[q]), L = Math.hypot(...u), k = Math.hypot(...J['fing' + s + '2'].map((x, q) => x - b[q]));
+    for (let i = 0; i < P.count; i++) { if (P.getX(i) * m < 0) continue; const z = P.getZ(i), al = ((P.getX(i) - b[0]) * u[0] + (P.getY(i) - b[1]) * u[1] + (z - b[2]) * u[2]) / L, idx = z > 0.054, w = [0, 1, 2, 3].map((c) => [I.getComponent(i, c), W.getComponent(i, c)]); let q = 0; const o = []; for (const [n, v] of w) if (n === i1 || n === i2 || n === f1 || n === f2) q += v; else if (v > 0) o.push([n, v]); if (q <= 0.001) continue; if (al > -0.004) side[i] = idx ? 1 : 2;
+      const t = clamp((al - k + 0.012) / 0.024), e = t * t * (3 - 2 * t); o.push([idx ? i1 : f1, q * (1 - e)], [idx ? i2 : f2, q * e]); o.sort((x, y) => y[1] - x[1]); const r = o.slice(0, 4), S = r.reduce((x, y) => x + y[1], 0); for (let c = 0; c < 4; c++) { I.setComponent(i, c, r[c]?.[0] ?? 0); W.setComponent(i, c, (r[c]?.[1] ?? 0) / S); } } }
+  // 两指之间在雕刻时是连着的，一分开会扯出一片膜：跨两指的三角面整片归多数那一指，另一指的顶点另复制一份、权重抄多数方的
+  const X = g.index.array, add = []; let nx = P.count; const ix = Array.from(X);
+  for (let f = 0; f < ix.length; f += 3) { const t = [ix[f], ix[f + 1], ix[f + 2]], k = t.map((v) => side[v]); if (!k.includes(1) || !k.includes(2)) continue; const maj = k.filter((x) => x === 1).length >= 2 ? 1 : 2, src = t[k.indexOf(maj)]; for (let c = 0; c < 3; c++) if (k[c] && k[c] !== maj) { add.push([t[c], src]); ix[f + c] = nx++; } }
+  if (add.length) { for (const [name, a] of Object.entries(g.attributes)) { const n = a.itemSize, o = new a.array.constructor(nx * n); o.set(a.array.subarray(0, P.count * n)); add.forEach(([v, src], i) => { const from = name === 'skinIndex' || name === 'skinWeight' ? src : v; for (let c = 0; c < n; c++) o[(P.count + i) * n + c] = a.array[from * n + c]; }); g.setAttribute(name, new THREE.BufferAttribute(o, n, a.normalized)); } g.setIndex(ix); }
+  return d;
+}
+
 defineActor('erlang', makeErlang);

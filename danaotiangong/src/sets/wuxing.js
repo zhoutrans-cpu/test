@@ -13,10 +13,10 @@ export { stoneSkin };
 /** 石缝黑影里的一双眼：c.fx('fengyan', { pos 两眼中间, dir 朝向, gap 瞳距, r 眼宽的一半, open 0..1 睁开, look:[x,y] 眼神, k 亮度 }) */
 defineFx('fengyan', () => {
   const root = new THREE.Group(), m = fx({ add: false, fog: 0, uniforms: { uOp: { value: 0 }, uLk: { value: new THREE.Vector2() } }, decl: 'uniform float uOp; uniform vec2 uLk;', iid: true,
-    fs: `float sg=vId*2.-1.; vec2 q=(vUv-.5)*2.; q.x*=sg; q.y+=q.x*.16; float x=clamp(q.x,-1.,1.), arc=1.-x*x; float up=(.10+.62*uOp)*arc-.06, dn=-(.05+.40*uOp)*arc-.06; float aa=.03+fwidth(q.y); float in_=smoothstep(0.,aa,up-q.y)*smoothstep(0.,aa,q.y-dn)*smoothstep(.02,.16,uOp); vec2 c=uLk*vec2(.28*sg,.22)+vec2(-.04,.04); float r=length((q-c)*vec2(1.,.9)); float an=atan(q.y-c.y,q.x-c.x);
+    fs: `float sg=vId*2.-1.; vec2 q=(vUv-.5)*2.; q.x*=sg; q.y+=q.x*.07; float x=clamp(q.x,-1.,1.), arc=1.-x*x; float up=(.10+.62*uOp)*arc-.06, dn=-(.05+.40*uOp)*arc-.06; float aa=.03+fwidth(q.y); float in_=smoothstep(0.,aa,up-q.y)*smoothstep(0.,aa,q.y-dn)*smoothstep(.02,.16,uOp); vec2 c=uLk*vec2(.28*sg,.22)+vec2(-.04,.04); float r=length((q-c)*vec2(1.,.9)); float an=atan(q.y-c.y,q.x-c.x);
       float fib=.75+.4*vnoise(vec3(an*7.,r*4.,1.)); vec3 ir=mix(vec3(1.,.34,.09)*2.4,vec3(1.,.195,.045)*1.5,smoothstep(.12,.46,r))*fib; float pu=smoothstep(.10,.15,r); col=mix(vec3(.10,.030,.012),ir,1.-smoothstep(.50,.58,r))*mix(.12,1.,pu); col*=1.-.55*smoothstep(up-.26,up,q.y); col+=vec3(1.,.92,.8)*1.8*exp(-dot(q-c-vec2(-.14*sg,.17),q-c-vec2(-.14*sg,.17))*180.); a=in_;` });
   const g = new THREE.PlaneGeometry(2, 2); g.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array([0, 1]), 1)); const o = mesh(g, m, { count: 2, cast: false, receive: false, order: 4 }); root.add(o);
-  const gm = fx({ fog: 0, uniforms: { uB: { value: 0 } }, decl: 'uniform float uB;', fs: `float r=length(vUv-.5)*2.; col=${HOMEC}*(exp(-r*5.)*.42+exp(-r*2.4)*.05)*uB*(1.-smoothstep(.7,1.,r)); a=1.;` }), gl = mesh(new THREE.PlaneGeometry(2, 2), gm, { count: 2, cast: false, receive: false, order: 5 }); root.add(gl); const M = new THREE.Matrix4();
+  const gm = fx({ fog: 0, uniforms: { uB: { value: 0 } }, decl: 'uniform float uB;', fs: `float r=length(vUv-.5)*2.; col=${HOMEC}*(exp(-r*5.)*.15+exp(-r*2.4)*.025)*uB*(1.-smoothstep(.7,1.,r)); a=1.;` }), gl = mesh(new THREE.PlaneGeometry(2, 2), gm, { count: 2, cast: false, receive: false, order: 5 }); root.add(gl); const M = new THREE.Matrix4();
   return { root, set({ pos = [0, 0, 0], dir = [0, 0, 1], gap = 0.085, r = 0.03, open = 1, look = [0, 0], k = 1 }) { const P = pos.isVector3 ? pos : V(...pos); root.position.copy(P); root.lookAt(P.clone().add(V(...dir))); m.uniforms.uOp.value = open; m.uniforms.uLk.value.set(...look); m.uniforms.uK.value = k; gm.uniforms.uB.value = k * smooth(open * 1.4); for (let i = 0; i < 2; i++) { const x = (i - 0.5) * gap; o.setMatrixAt(i, M.makeScale(r, r, r).setPosition(x, 0, 0)); const R2 = r * 5; gl.setMatrixAt(i, M.makeScale(R2, R2, R2).setPosition(x, 0, 0.004)); } o.instanceMatrix.needsUpdate = gl.instanceMatrix.needsUpdate = true; } };
 });
 
@@ -24,30 +24,40 @@ const HOMEC = 'vec3(1.,.195,.045)';
 /** 近壁石缝的中线与半宽（米），y 离地 */
 const CL = (y) => -0.62 + 0.16 * Math.sin(y * 1.15 + 0.5) + 0.05 * Math.sin(y * 4.1), CW = (y) => 0.36 + 0.07 * Math.sin(y * 1.7 + 2) + 0.02 * Math.sin(y * 7) - 0.10 * smooth((y - 1.7) / 2.2);
 
-defineSet('wuxing', (stage) => {
+defineSet('wuxing', function* (stage) {
   const T0 = performance.now(), root = new THREE.Group(), R = rng(11);
   const sky = makeSky(stage, { top: 0x04060f, mid: 0x0c1630, bot: 0x0a0c14, midH: 0.25, gain: 0.9, stars: 5200, starK: 0.9, seed: 9 }); root.add(sky.root);
+  yield;
   // —— 远：整面岩壁。右边收在画外不远处，露一条夜空
-  const far = new THREE.Group(); root.add(far); const farM = hotRock({ fq: 0.17, tone: 1.15, heat: 1, center: [-16, 26, 0], radius: 60, bump: 1.3, moss: 0.25, rim: 0.25 });
+  const far = new THREE.Group(); root.add(far); const farM = hotRock({ fq: 0.17, tone: 1.15, heat: 1, center: [-16, 26, 0], radius: 60, bump: 1.3, moss: 0.9, ash: 1, rim: 0.25 });
   const farG = weave(300, 210, (u, v) => { const x = lerp(-78, 46, u), y = lerp(-6, 74, v), edge = smooth((x - 24 - 7 * noise3(y * 0.06, 1, 2) - y * 0.10) / 17); const h = cragH(x / 9, y / 9, 4) * 6.5 + ridge3(x * 0.035 + 3, y * 0.012, 1, 3) * 11 - 34 * edge * edge - y * 0.05 + 3.5 * smooth(1 - y / 9); return [x, y, h]; }, { curv: 2.0 }); far.add(mesh(farG, farM, {}));
   const ground = hotRock({ fq: 0.5, tone: 0.7, moss: 1, bump: 1, rim: 0 }); const GY = (x, z) => 0.55 * (fbm3(x * 0.16, z * 0.16, 7, 3) - 0.5) + 0.22 * (fbm3(x * 0.9, z * 0.9, 2, 3) - 0.5);
+  yield;
   const gG = weave(150, 100, (u, v) => { const x = lerp(-60, 60, u), z = lerp(52, 2, v); return [x, GY(x, z) - 0.2, z]; }, { curv: 1.5 }); far.add(mesh(gG, ground, {}));
+  yield;
   // —— 近：石缝两侧加密，缝往里深两米多
-  const near = new THREE.Group(); root.add(near); const nearM = hotRock({ fq: 1.05, tone: 1.35, heat: 0.8, center: [-0.7, 1.1, -0.9], radius: 2.6, moss: 0.55, bump: 1, rim: 0.3 });
+  const near = new THREE.Group(); root.add(near); const nearM = hotRock({ fq: 1.05, tone: 1.35, heat: 0.8, center: [-0.7, 1.1, -0.9], radius: 2.6, moss: 1, ash: 1, bump: 1, rim: 0.3 });
   const su = (u) => { const k = 2 * u - 1; return 0.5 + 0.5 * Math.sign(k) * Math.abs(k) ** 1.9; };
   const nearZ = (x, y) => { const c = CL(y), d = Math.abs(x - c), w = CW(y); const wall = cragH(x / 1.5 + 3, y / 1.5, 8) * 0.62 + ridge3(x * 0.3, y * 0.1, 5, 3) * 0.7 - 0.5 + 0.35 * smooth(1 - y / 0.7), k = smooth((w * 1.35 - d) / (w * 0.75)); return lerp(wall, -2.3, k ** 0.8) + 0.10 * Math.exp(-(((d - w * 1.5) / 0.16) ** 2)); };
+  yield;
   const nearG = weave(216, 122, (u, v) => { const y = -0.25 + 5.6 * v, x = CL(y) + (u - 0.5) * 11.5; return [x, y, nearZ(x, y)]; }, { su, curv: 1.2 }); { const P = nearG.attributes.position.array, B = nearG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) B[i * 4] = 0.04 + 0.96 * smooth((P[i * 3 + 2] + 1.0) / 0.95); } near.add(mesh(nearG, nearM, {}));
+  yield;
   const ngM = hotRock({ fq: 1.4, tone: 0.95, moss: 1, bump: 0.8, rim: 0 }), nG = weave(170, 120, (u, v) => { const x = lerp(-7, 9, u), z = lerp(7, -2.5, v); return [x, 0.4 * GY(x * 1.3 + 9, z * 1.3), z]; }, { curv: 1.6 }); near.add(mesh(nG, ngM, { cast: false }));
+  yield;
   const pebM = hotRock({ fq: 3, tone: 1.2, moss: 0.7, bump: 0.7, rim: 0.2 }), pg = pebbleGeo(9, 5, 0.2), peb = mesh(pg, pebM, { count: 110 }); { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); for (let i = 0; i < 110; i++) { const x = -3.5 + 8 * R(), z = 0.45 + 3.4 * R() ** 1.6, s = 0.02 + 0.13 * R() ** 4; m.compose(V(x, 0.4 * GY(x * 1.3 + 9, z * 1.3) + s * 0.3, z), q.setFromEuler(e.set(R() * 6, R() * 6, R() * 6)), V(s, s * 0.7, s)); peb.setMatrixAt(i, m); } } near.add(peb);
+  yield;
   // 草：石脚下几丛
   const gm = mat({ color: 0x3a4a1c, side: THREE.DoubleSide, roughness: 0.9, iid: true, sss: 0x202c08, vert: 'float b=uv.y*uv.y; p.x+=b*(.35*sin(id*31.)+.10*sin(uTime*1.3+wp0.x*2.+id*9.)); p.z+=b*.3*cos(id*17.);', surf: 's.col=mix(vec3(.030,.040,.012),vec3(.16,.17,.05),uv.y)*(.7+.6*id); s.rim=.3;' }), bl = new THREE.PlaneGeometry(0.014, 1, 1, 4).translate(0, 0.5, 0); { const p = bl.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - p.getY(i) * 0.92)); }
   const NG = 900, ids = new Float32Array(NG); const grass = mesh(bl, gm, { count: NG, cast: false }); { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0); for (let i = 0; i < NG; i++) { const cl = Math.floor(R() * 26), cx = -3.2 + 7.6 * hash(cl + 3), cz = 0.35 + 2.6 * hash(cl + 41) ** 1.7, a = R() * TAU, r = 0.22 * Math.sqrt(R()), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, s = 0.10 + 0.22 * R(); ids[i] = R(); m.compose(V(x, 0.4 * GY(x * 1.3 + 9, z * 1.3) - 0.01, z), q.setFromAxisAngle(up, R() * TAU), V(1, s, 1)); grass.setMatrixAt(i, m); } } bl.setAttribute('iid', new THREE.InstancedBufferAttribute(ids, 1)); near.add(grass);
+  yield;
   // 缝里的暖气：石头自己的体温
-  const hazeM = fx({ fog: 0, uniforms: { uB: { value: 1 } }, decl: 'uniform float uB;', fs: `vec2 q=(vUv-.5)*2.; float n=fbm2(vec2(q.x*1.4,q.y*2.4-uTime*.16)); float m=exp(-q.x*q.x*4.)*exp(-q.y*q.y*2.4); col=${HOMEC}*m*n*n*.07*uB; a=1.;` }), haze = mesh(new THREE.PlaneGeometry(1.5, 3.6), hazeM, { cast: false, receive: false, pos: [-0.62, 1.2, -1.2], order: 3 }); near.add(haze);
+  const hazeM = fx({ fog: 0, uniforms: { uB: { value: 1 } }, decl: 'uniform float uB;', fs: `vec2 q=(vUv-.5)*2.; float n=fbm2(vec2(q.x*1.4,q.y*2.4-uTime*.16)); float m=exp(-q.x*q.x*4.)*exp(-q.y*q.y*2.4); col=${HOMEC}*m*n*n*.028*uB; a=1.;` }), haze = mesh(new THREE.PlaneGeometry(1.5, 3.6), hazeM, { cast: false, receive: false, pos: [-0.62, 1.2, -1.2], order: 3 }); near.add(haze);
+  yield;
   // —— 微距：石缝口。单位是米，整块不过一米
-  const mac = new THREE.Group(); root.add(mac); const macM = hotRock({ fq: 9, tone: 1.5, heat: 0.5, center: [-0.22, 0, -0.10], radius: 0.16, moss: 0.9, bump: 1, rim: 0.35 });
+  const mac = new THREE.Group(); root.add(mac); const macM = hotRock({ fq: 9, tone: 1.5, heat: 0.5, center: [-0.22, 0, -0.10], radius: 0.16, moss: 0.6, ash: 1, bump: 1, rim: 0.35 });
   const macG = weave(190, 110, (u, v) => { const y = lerp(-0.26, 0.26, v), c = -0.150 + 0.02 * Math.sin(y * 9), x = c + (u - 0.5) * 1.25, d = Math.abs(x - c), w = 0.062 + 0.016 * Math.sin(y * 17); const wall = cragH(x * 5.2 + 9, y * 5.2, 5) * 0.075 - 0.075 + 0.05 * smooth(-y * 6 - 0.4) + 0.05 * Math.max(0, x - 0.1), k = smooth((w * 1.4 - d) / (w * 0.8)); return [x, y, lerp(wall, -0.36, k ** 0.8)]; }, { su, curv: 1.4 }); { const P = macG.attributes.position.array, B = macG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) B[i * 4] = 0.05 + 0.95 * smooth((P[i * 3 + 2] + 0.26) / 0.2); } mac.add(mesh(macG, macM, {}));
   const chip = mesh(pg, macM, { count: 26 }); { const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); for (let i = 0; i < 26; i++) { const s = 0.003 + 0.010 * R() ** 2; m.compose(V(-0.26 + 0.6 * R(), -0.128 + 0.01 * R(), 0.02 + 0.10 * R()), q.setFromEuler(e.set(R() * 6, R() * 6, R() * 6)), V(s, s, s)); chip.setMatrixAt(i, m); } } mac.add(chip);
+  yield;
   // 灯笼与微距的部件在镜头里另取：fx 'denglong'、'peachsprout'
   console.log(`# 构建 五行山 ${(performance.now() - T0).toFixed(0)} ms`);
   let o = {};
@@ -58,7 +68,7 @@ defineSet('wuxing', (stage) => {
     reset() { o = {}; },
     /** heat 0..1 石纹里的橘红；breath 0..1 它随呼吸起伏 */
     set(q) { Object.assign(o, q); },
-    commit(t) { const { mode = 'near', heat = 1, breath = 1 } = o, b = heat * (1 + 0.16 * breath * Math.sin(t * 1.5)); far.visible = mode === 'far'; near.visible = mode === 'near'; mac.visible = mode === 'macro'; macM.userData.u.uHeat.value = b * 0.5; farM.userData.u.uHeat.value = b * 0.72; nearM.userData.u.uHeat.value = b * 0.38; hazeM.uniforms.uB.value = b; },
+    commit(t) { const { mode = 'near', heat = 1, breath = 1 } = o, b = heat * (1 + 0.16 * breath * Math.sin(t * 1.5)); far.visible = mode === 'far'; near.visible = mode === 'near'; mac.visible = mode === 'macro'; macM.userData.u.uHeat.value = b * 0.5; farM.userData.u.uHeat.value = b * 0.24; nearM.userData.u.uHeat.value = b * 0.38; hazeM.uniforms.uB.value = b; },
   };
 });
 

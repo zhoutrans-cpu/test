@@ -22,11 +22,12 @@ const DV = V(0, -0.30, 0.954);                            // 炉外：炉门朝�
 const RINGS = [[2.30, 0.44, 0.13, 0.35, 0.2, 0.42, 0.0], [2.46, 0.36, 0.12, 1.25, 0.9, -0.36, 1.1], [2.62, 0.48, 0.13, 0.85, 2.1, 0.31, 2.3], [2.79, 0.34, 0.12, 1.42, 2.9, -0.28, 0.6], [2.95, 0.46, 0.13, 0.62, 3.9, 0.25, 3.4], [3.11, 0.34, 0.12, 1.10, 4.7, -0.22, 1.9], [3.27, 0.42, 0.13, 1.50, 5.5, 0.19, 4.2], [3.44, 0.50, 0.14, 0.22, 5.9, -0.16, 5.2]];
 const FLY = [[0.95, 0.35, 0.55], [-0.75, 0.65, 0.35], [0.45, 0.95, -0.4], [-0.95, 0.1, -0.35], [0.15, 0.55, 1.0], [-0.5, 0.35, 0.9], [0.85, 0.75, -0.55], [-0.2, 1.0, -0.15]];
 
-defineSet('bagualu', (stage) => {
+defineSet('bagualu', function* (stage) {
   const T0 = performance.now(), root = new THREE.Group(), IG = new THREE.Group(), OG = new THREE.Group(); root.add(IG, OG);
   stage.defEnv('lunei', { top: 0x3a4a4e, mid: 0x8fb4bc, bot: 0xe8f6f6, soft: [{ dir: [0.9, 0.0, 0.2], col: 0xeafcff, int: 7, size: 0.5 }, { dir: [-0.9, 0.0, 0.2], col: 0xfff4d8, int: 6, size: 0.5 }, { dir: [0, 0.1, -1], col: 0xfff6e4, int: 4, size: 0.3 }] });
   stage.defEnv('luwai', { top: 0x9fc0dc, mid: 0xf4efe2, bot: 0xcfc4ac, soft: [{ dir: [0, 0.35, 1], col: 0xf4fcff, int: 5, size: 0.5 }, { dir: [0.7, 0.8, 0.2], col: 0xffefd0, int: 8, size: 0.35 }] });
 
+  yield;
   // ———————————————— 炉内
   const cham = L.chamber(3.35, 0.86, 0); cham.position.set(0, 1.35, 0); cham.scale.set(1.12, 0.92, 0.86); IG.add(cham);
   const door = L.furnaceDoor({}); door.root.position.copy(DOOR); door.root.scale.setScalar(DR); IG.add(door.root);
@@ -37,6 +38,7 @@ defineSet('bagualu', (stage) => {
   [[0.20, -2.05], [0.34, -1.05], [0.72, -0.35], [0.56, 1.05]].forEach(([y, z], i) => { S[i].root.position.set(0, y, z); IG.add(S[i].root); });
   const quilt = L.fireQuilt(); quilt.root.position.set(0, 0.76, 0.22); quilt.root.scale.set(0.60, 0.40, 0.42); IG.add(quilt.root);
 
+  yield;
   // ———————————————— 炉外
   const sky = makeSky(stage, { top: 0x1c5aa0, mid: 0xf4e6c4, bot: 0xa9bccb, midH: 0.07, gain: 1.5, stars: 0, sun: { dir: [-0.5, 0.35, -1], col: 0xfff0d2, int: 3, size: 0.0001, halo: 0.6 } }); OG.add(sky.root);
   const far = palaceFar({ count: 40, radius: 300, depthZ: 380, rise: 70, seed: 11 }); far.root.position.set(-30, -34, -90); OG.add(far.root);

@@ -35,34 +35,40 @@ function flight(h, s, out) {
   out.yaw = k * (1 - k) * -1.6 + Math.min(0.95, c * 0.75); out.pitch = Math.min(0.7, c * 0.55) + (jump < 1 ? Math.cos(jump * Math.PI) * 0.35 : 0); out.run = e * (2.9 + r * 0.5); return out;
 }
 
-defineSet('mawu', (stage) => {
+defineSet('mawu', function* (stage) {
   const t0 = performance.now(), root = new THREE.Group(), M = baiyu(), k = new Kit(M);
   if (!stage.envDefs.baiyu) stage.defEnv('baiyu', ENV_BAIYU);
   root.add(makeSky(stage, { top: 0x4a90ba, mid: 0xfff0cb, bot: 0xc9d6da, midH: 0.09, gain: 2.25, stars: 0, sun: { dir: [0.52, 0.2, -1], col: 0xfff0d2, int: 7, size: 0.05, halo: 0.5 } }).root);
 
+  yield;
   // —— 云台：每层一条玉阶边、一片玉地
   const rows = ROWS.map(([z, y, n], j) => { const x1 = EDGE - 1.9 - (j ? hash(j * 3.1) * 14 - 6 : 0); return { z, y, n, x1, xs: Array.from({ length: n }, (_, i) => x1 - 1.4 - i * PITCH) }; });
   const fl = new Geo(), slab = (x0, x1, z0, z1, y) => { const a = fl.v(x0, y, z1, 0, 1, 0, x0, z1, 1, 0, 20, 20), b = fl.v(x1, y, z1, 0, 1, 0, x1, z1, 1, 0, 20, 20), c = fl.v(x1, y, z0, 0, 1, 0, x1, z0, 1, 0, 20, 20), d = fl.v(x0, y, z0, 0, 1, 0, x0, z0, 1, 0, 20, 20); fl.q(a, b, c, d); };
   slab(-70, EDGE, -5.6, 5.0, 0); k.put('jadeFloor', fl);
   k.put('jade', box(EDGE + 70, 0.5, 0.36, 0.08, 4), M4((EDGE - 70) / 2, -0.24, 5.1)); k.put('jade', box(0.4, 0.5, 10.8, 0.14, 0), M4(EDGE + 0.1, -0.25, -0.3)); k.put('gold', box(0.1, 0.06, 10.6, 0.02), M4(EDGE - 0.12, 0.0, -0.3));
   rows.forEach((r, j) => { if (!j) return; const x0 = r.xs[r.n - 1] - 3, x1 = r.x1 + 2; k.put('jade', box(x1 - x0, 1.2, 5.4, 0.12, 5), M4((x0 + x1) / 2, r.y - 0.6, r.z)); k.put('gold', box(x1 - x0, 0.07, 0.07, 0.02), M4((x0 + x1) / 2, r.y - 0.02, r.z + 2.7)); });
+  yield;
   // —— 栏柱、背栏（不动的部分）
   const post = (fine) => { const g = new Geo(); g.add(box(0.34, 0.16, 0.34, 0.03), M4(0, 0.08, 0)).add(box(0.2, 1.5, 0.2, 0.035), M4(0, 0.85, 0)).add(box(0.27, 0.09, 0.27, 0.025), M4(0, 1.62, 0)); return g; };
   const cap = (n) => { const p = [[0.05, 1.66], [0.12, 1.7], [0.14, 1.76], [0.085, 1.82], [0.075, 1.86], [0.15, 1.93], [0.175, 2.03], [0.13, 2.16], [0.05, 2.27], [0.001, 2.33]]; return lathe(p, n, { sharp: 80 }); };
   rows.forEach((r, j) => { const f = j === 0; for (let i = 0; i <= r.n; i++) { const x = r.x1 + 0.45 - i * PITCH; for (const z of f ? [1.35, -1.35] : [1.35]) { k.inst('jade', 'post' + f, () => post(f), M4(x, r.y, r.z + z)); k.inst('gold', 'cap' + f, () => cap(f ? 18 : 7), M4(x, r.y, r.z + z)); } if (i < r.n) k.inst('jade', 'back' + f, () => panel(f), M4(x - PITCH / 2, r.y, r.z - 1.35)); if (f) k.inst('jade', 'side', () => new Geo().add(box(0.09, 0.62, 2.5, 0.02), M4(0, 0.5, 0)).add(box(0.13, 0.1, 2.5, 0.03), M4(0, 0.98, 0)), M4(x, r.y, r.z)); } });
   for (let x = EDGE - 9.2; x > -66; x -= PITCH) { k.inst('jade', 'fpost', () => new Geo().add(box(0.2, 0.62, 0.2, 0.035), M4(0, 0.31, 0)).add(box(0.27, 0.08, 0.27, 0.02), M4(0, 0.64, 0)), M4(x, 0, 4.7)); k.inst('gold', 'fcap', () => { const g = cap(14); for (let j = 1; j < g.p.length; j += 3) g.p[j] = (g.p[j] - 1.66) * 0.62 + 0.68; return g; }, M4(x, 0, 4.7)); }
   const lan = k.done('lan'); lan.traverse((o) => { if (/false$/.test(o.name)) o.castShadow = false; }); root.add(lan); // 远排不投影
+  yield;
   // 每层云台的脚下都压着一道云，台子像是从云里长出来的
   const CB = []; rows.forEach((r, j) => { if (j) for (let i = 0; i < 5; i++) CB.push({ p: [-6 - i * 26 + (j % 2) * 9 + (j ? 14 : 0), r.y - 2.0 - j * 0.2, r.z + 3.6], w: 34, h: 3.1 + j * 0.8, seed: j * 0.31 + i * 0.173 }); }); for (let i = 0; i < 6; i++) CB.push({ p: [-150 + i * 66, -1 + (i % 2) * 3, -118 - (i % 3) * 12], w: 100, h: 13, seed: i * 0.21 + 0.07 }, { p: [-260 + i * 105, 2, -240 - (i % 2) * 14], w: 170, h: 34 + (i % 3) * 7, seed: i * 0.29 + 0.13 });
   const bands = cloudBands(CB.sort((a, b) => a.p[2] - b.p[2]), { gain: 1.4 }); root.add(bands);
 
+  yield;
   // —— 栏门：云头花板，下缘为轴，一齐向走道拍倒
   const gates = rows.map((r, j) => { const g = mesh(panel(j === 0).build(), M.jade, { count: r.n, cast: j === 0 }); g.frustumCulled = false; root.add(g); return g; });
 
+  yield;
   // —— 天马
   const H = []; rows.forEach((r, row) => r.xs.forEach((x, i) => { const q = H.length, a = hash(q * 1.7 + 3), b = hash(q * 2.9 + 11); H.push({ x: x - 0.12, y: r.y, z: r.z, row, i, r: a, delay: 0.04 + b * 0.22 + row * 0.1, lane: row === 0 && x > -13 ? [-1.8, 0.4, 2.4, 5.7, 6.2, 3.6][i % 6] + a * 0.4 : row === 0 ? lerp(-5.5, -1.2, b) : r.z + (b - 0.2) * 7 }); }));
   const nF = rows[0].n, ma = herd(stage, nF, H.length - nF); root.add(ma.group);
 
+  yield;
   // —— 光尾：每匹沿自己跑过的路往回取一串点，存进一张小贴图；显卡上把七条光带挂在这串点上散开
   const SEG = 22, RB = 7, NH = H.length, pd = new Float32Array((SEG + 1) * NH * 4), ptex = new THREE.DataTexture(pd, SEG + 1, NH, THREE.RGBAFormat, THREE.FloatType), tg = new THREE.InstancedBufferGeometry(), tp = [], tu = [], ti = [];
   for (let r = 0; r < RB; r++) for (let q = 0; q <= SEG; q++) for (const e of [-1, 1]) { tp.push(e, q / SEG, r); tu.push(e, q / SEG); const v = tu.length / 2 - 1; if (e < 0 && q < SEG) ti.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
@@ -73,6 +79,7 @@ vec3 tr(float s, float r, float h){ float a=r*2.4+h*30., sp=.05+s*(.55+.35*fract
     vs: `{ float s0=uv.y, r0=position.z, h0=fract(iH*.618); vR=r0; vId=h0; vL=texelFetch(uPts,ivec2(0,int(iH)),0).w; p=tr(s0,r0,h0); vec3 T=normalize(tr(min(s0+.04,1.),r0,h0)-tr(max(s0-.04,0.),r0,h0)+1e-5), V0=cameraPosition-p; float dl=length(V0); vec3 S0=cross(T,V0/max(dl,1e-3)); S0/=max(length(S0),.2); p+=S0*uv.x*max(.15*(.4+.6*smoothstep(0.,.15,s0))*pow(max(1.-s0,0.),.4),dl*.0009); }`,
     fs: 'float x=abs(vUv.x), s=vUv.y; float st=vnoise2(vec2(vUv.x*2.5+vR*9.+vId*30.,s*5.-uTime*2.)); a=(1.-smoothstep(.1,1.,x))*pow(max(1.-s,0.),1.5)*(.3+.8*st)*vL; col=mix(vec3(.08,.32,1.),vec3(.66,.88,1.),pow(max(1.-x,0.),2.)*(1.-s*.75))*.95;' }), { cast: false, receive: false, order: 5 }); tails.frustumCulled = false; root.add(tails);
 
+  yield;
   // —— 远处宫阙剪影与散云
   root.add(farPalaces([[-120, 20, -330, 1.6, 4], [-60, 30, -420, 1.9, 5], [10, 24, -360, 1.3, 3], [60, 34, -460, 2.4, 5], [120, 26, -400, 1.5, 4], [165, 40, -520, 2.2, 5], [-190, 24, -400, 1.9, 5], [-20, 16, -270, 0.8, 3], [90, 14, -280, 0.9, 3]].map(([x, y, z, s, n]) => ({ p: [x, y, z], s, n }))));
 

@@ -1,4 +1,4 @@
-"""正片配乐总装。作曲甲写 score_a.py（M1–M21），作曲乙写 score_b.py（M22–M32 与片尾），都用这里的 @cue 和时钟；配器用 themes.py / inst.py。
+"""正片配乐总装。作曲甲写 score_a.py（M1–M11，序幕至第三幕），乙写 score_b.py（M12–M21，第四、五幕），丙写 score_c.py（M22–M32，第六幕至尾声，外加片尾），都用这里的 @cue 和时钟；配器用 themes.py / inst.py。
 用法: python -I score.py timeline.json [M3 M4 …] [--png] [--force]   （WORK 由环境变量 DNTG_AUDIO_WORK 指定）
   → 逐条合成 WORK/score/<名>.wav（24 位），打印落点核对表；--png 另出频谱图（竖线=落点）。没改过的条目直接用缓存。
   → WORK/score/music.json：给混音用的清单 [{ t, src, name, len }]
@@ -13,6 +13,8 @@
       h = c.hit('1-2', '黑影', 0.0)              #   导演写的声音点：在 sfx / music / note 里找这个词，返回段内秒；还没有就用默认的镜内秒数
       c.mark(h, '抹掉')                          #   登记一个落点，合成后自动核对起音对不对得上（±40 毫秒）
       c.stop(h)                                  #   到这里全部切断：连混响一起，40 毫秒内收净
+      n, bpm = fit(t, h, 126, unit=4)            #   让音乐恰好走到落点：t 到 h 之间放 n 拍（unit 的整数倍），速度取最接近 126 的
+      f = bend([(0, t), (8, l.t), (16, h)])      #   几个落点间距不匀时用弹性拍子：f(拍) → 段内秒，平滑经过每个落点；notes = onto(parse(…, bpm=60), f) 把按 60 拍写的谱贴上去
       return M.out(-20)                          # 返回立体声（或 (立体声, 随便什么)）
 静默由框架保证：五处静默和所有声音点里 music:'停' 的时刻，跨过去的配乐一律在那里切断，直到下一条配乐开始。
 """
@@ -44,6 +46,14 @@ class Clock:
         return s.at(shot, default)
     def mark(s, t, name=''): s.marks.append((round(float(t), 3), name)); return t
     def stop(s, t): s.stops.append(round(float(t), 3)); return t
+def fit(t0, t1, around, unit=1): n = max(unit, round((t1 - t0) * around / 60 / unit) * unit); return n, 60 * n / (t1 - t0)
+def bend(pts):
+    """弹性拍子：过每个 (拍, 秒) 落点的单调平滑曲线，段外按端点速度延长"""
+    from scipy.interpolate import PchipInterpolator
+    b, s = np.array(pts, float).T; p = PchipInterpolator(b, s) if len(b) > 2 else None; v0, v1 = (s[1] - s[0]) / (b[1] - b[0]), (s[-1] - s[-2]) / (b[-1] - b[-2])
+    if p is not None: v0, v1 = max(float(p(b[0], 1)), v0 * .5), max(float(p(b[-1], 1)), v1 * .5)
+    return lambda x: float(s[0] + (x - b[0]) * v0 if x < b[0] else s[-1] + (x - b[-1]) * v1 if x > b[-1] else (p(x) if p is not None else s[0] + (x - b[0]) * v0))
+def onto(notes, f): return [{**n, 't': f(n['t']), 'd': f(n['t'] + n['d']) - f(n['t'])} for n in notes]
 def _src(f, seen=None):
     """函数自己和它用到的、同一个文件里的东西的源码：改了哪条只重做哪条"""
     seen = {} if seen is None else seen; m = sys.modules[f.__module__]; names = []
@@ -85,7 +95,7 @@ def render(TL, q, force=False):
     y = fade(y, .002, .05); sf.write(p, y, SR, subtype='PCM_24'); json.dump(dict(key=key, asked=c.asked, len=round(len(y) / SR, 3), marks=c.marks, stops=c.stops), open(m, 'w', encoding='utf8'), ensure_ascii=False)
     return dict(t=c.t0, src=p, name=q['name'], len=round(len(y) / SR, 3)), y, c
 def load_all():
-    for n in ('score_a', 'score_b'):
+    for n in ('score_a', 'score_b', 'score_c'):
         if os.path.exists(f'{HERE}/{n}.py'): __import__(n)
     return CUES
 if __name__ == '__main__':

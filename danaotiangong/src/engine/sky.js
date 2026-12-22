@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { U, Q } from './globals.js';
 import { NOISE } from '../lib/glsl.js';
 import { rng } from '../lib/util.js';
+import { later, jobs, cube, SEQ } from './jobs.js';
 
 const C = (c) => (c && c.isColor ? c.clone() : Array.isArray(c) ? new THREE.Color(...c) : new THREE.Color(c));
 const N3 = (v) => (v && v.isVector3 ? v.clone() : new THREE.Vector3(...v)).normalize();
@@ -47,25 +48,22 @@ void main(){
  * cirrus 高空卷云(0 关)，cirCol 颜色，cirSun 太阳方向(朝阳处更亮)，cirScale 疏密
  */
 export function bakeNebula(renderer, o = {}, size = Q.cube) { return bake(renderer, o, size).rgb; }
+const NEB = {}, BOX = new THREE.BoxGeometry(10, 10, 10);
 function bake(renderer, { seed = 1, c1 = 0x2b3f8c, c2 = 0x8c2b5a, c3 = 0xffc890, c4 = 0xb8502a, c5 = null, base = 0x05070f, band = [0.3, 1, 0.2], width = 0.42, amount = 1, dust = 0.8, scale = 1.6, fill = 0.25, warp = 2.2, rim = 0.8, fil = 1, cores = null, coreGlow = 0.5, cirrus = 0, cirCol = 0xffffff, cirSun = [0, 0.2, -1], cirScale = 1 } = {}, size = Q.cube, trans = false) {
   // 三通道 11/11/10 位浮点：高动态且只占半浮点的一半显存；烘焙时加了抖动，看不到色阶
   const ok11 = !!renderer.extensions.get('EXT_color_buffer_float');
   const mk = (s, o2) => new THREE.WebGLCubeRenderTarget(s, { generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...o2 });
-  const R = rng(seed), s = new THREE.Scene(), soft = Q.name === 'draft' || Q.name === 'low', bd = N3(band);
+  const R = rng(seed), soft = Q.name === 'draft' || Q.name === 'low', bd = N3(band);
   const co = Array.from({ length: 4 }, () => new THREE.Vector4()), cs = Array.from({ length: 4 }, () => new THREE.Vector2(1, 0));
   const sd = new THREE.Vector3(R() * 40, R() * 40, R() * 40);
   const list = cores || [0, 1, 2].map((i) => { const v = R.sphere(); v.addScaledVector(bd, -v.dot(bd) * 0.85).normalize(); return [v.x, v.y, v.z, [1, 0.6, 0.4][i], [0.6, 0.42, 0.34][i]]; });
   list.slice(0, 4).forEach((q, i) => { const v = N3(q.slice(0, 3)).multiplyScalar(1.4); co[i].set(v.x, v.y, v.z, q[3] ?? 1); cs[i].set(q[4] ?? 0.5, coreGlow); });
-  const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false,
-    uniforms: { c0: { value: C(base) }, c1: { value: C(c1) }, c2: { value: C(c2) }, c3: { value: C(c3) }, c4: { value: C(c4) }, c5: { value: C(c5 ?? c2) }, sd: { value: sd }, bd: { value: bd }, k: { value: new THREE.Vector4(width, amount, dust, scale) }, fl: { value: fill }, wp: { value: warp }, rimK: { value: rim }, fil: { value: fil }, co: { value: co }, cs: { value: cs }, cir: { value: new THREE.Vector4(cirrus, cirScale, 0, 0) }, cirC: { value: C(cirCol) }, cirS: { value: N3(cirSun) }, uOut: { value: 0 } },
-    vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: NEB_FS(4, soft ? 6 : 7),
-  });
-  const b = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), m); s.add(b); const old = renderer.getRenderTarget();
-  const rt = mk(size, ok11 ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType }); new THREE.CubeCamera(0.1, 100, rt).update(renderer, s);
-  let tr = null; if (trans) { m.uniforms.uOut.value = 1; tr = mk(Math.max(64, size >> 3), { type: THREE.UnsignedByteType }); new THREE.CubeCamera(0.1, 100, tr).update(renderer, s); }
-  renderer.setRenderTarget(old); m.dispose(); b.geometry.dispose();
+  const val = { c0: { value: C(base) }, c1: { value: C(c1) }, c2: { value: C(c2) }, c3: { value: C(c3) }, c4: { value: C(c4) }, c5: { value: C(c5 ?? c2) }, sd: { value: sd }, bd: { value: bd }, k: { value: new THREE.Vector4(width, amount, dust, scale) }, fl: { value: fill }, wp: { value: warp }, rimK: { value: rim }, fil: { value: fil }, co: { value: co }, cs: { value: cs }, cir: { value: new THREE.Vector4(cirrus, cirScale, 0, 0) }, cirC: { value: C(cirCol) }, cirS: { value: N3(cirSun) }, uOut: { value: 0 } };
+  const rt = mk(size, ok11 ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType }), tr = trans ? mk(Math.max(64, size >> 3), { type: THREE.UnsignedByteType }) : null;
+  // 星云的着色程序全片只有一份，参数临画时才装进去；一张立方体贴图切成小块画，免得一口气占住显卡
+  const m = (NEB[soft ? 6 : 7] ??= new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: Object.fromEntries(Object.keys(val).map((k) => [k, { value: null }])), vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: NEB_FS(4, soft ? 6 : 7) }));
+  const run = (which) => function* () { const s = new THREE.Scene(), b = new THREE.Mesh(BOX, m); s.add(b); if (jobs.lazy) { renderer.compile(s, new THREE.PerspectiveCamera()); const t0 = performance.now(), p = renderer.properties.get(m).currentProgram; while (jobs.lazy && p && !p.isReady() && performance.now() - t0 < 30000) yield; } for (const k in val) m.uniforms[k].value = val[k].value; m.uniforms.uOut.value = which; yield* cube(renderer, s, which ? tr : rt, which ? 1 : Math.ceil(size / 256)); };
+  const go = (t, which) => { const f = () => later(run(which)); t.texture.userData.rt = t; t.texture.userData.redo = f; t.texture.userData.seq = ++SEQ.n; f(); }; go(rt, 0); if (tr) go(tr, 1);
   return { rgb: rt.texture, dust: tr?.texture };
 }
 
@@ -107,7 +105,7 @@ function bakeMoon(renderer) {
     float ray(vec3 n,vec3 c,float s){ c=normalize(c); float a=acos(clamp(dot(n,c),-1.,1.)); vec3 t=normalize(n-c*dot(n,c)+1e-5); float w=vnoise(t*9.+c*5.)*.65+vnoise(t*23.)*.35; return exp(-a*s)*smoothstep(.46,.8,w)*smoothstep(.02,.06,a)+exp(-a*a*900.); }
     void main(){ float r2=min(dot(q,q),.9985); vec3 n=vec3(q*(sqrt(r2)/max(length(q),1e-4)),sqrt(1.-r2)); float e=.0035; vec3 t=normalize(cross(vec3(0.,1.,0.),n)),b=cross(n,t); float h=H(n); vec2 g=vec2(H(normalize(n+t*e))-h,H(normalize(n+b*e))-h)/e;
       float sea=smoothstep(.45,.60,fbm(n*1.55+vec3(2.1,7.7,4.4))+(vnoise(n*9.)-.5)*.07); float alb=mix(.86,.36,sea)*(.86+.28*fbm(n*13.)); alb+=.3*ray(n,vec3(-.25,-.72,.62),3.2)+.22*ray(n,vec3(-.42,.2,.9),5.)+.16*ray(n,vec3(.5,.45,.72),6.); gl_FragColor=vec4(clamp(alb,0.,1.),clamp(g*.55+.5,0.,1.),1.); }` });
-  const s = new THREE.Scene(), k = new THREE.Mesh(PLANE, m); k.frustumCulled = false; s.add(k); const old = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(s, new THREE.Camera()); renderer.setRenderTarget(old); m.dispose();
+  later(function* () { const s = new THREE.Scene(), k = new THREE.Mesh(PLANE, m); k.frustumCulled = false; s.add(k); if (jobs.lazy) { renderer.compile(s, new THREE.Camera()); const p = renderer.properties.get(m).currentProgram, t0 = performance.now(); while (jobs.lazy && p && !p.isReady() && performance.now() - t0 < 30000) yield; } const old = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(s, new THREE.Camera()); renderer.setRenderTarget(old); m.dispose(); });
   return (moonTex = rt.texture);
 }
 export function makeMoon(stage, o = {}) {

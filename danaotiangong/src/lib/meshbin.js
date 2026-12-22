@@ -8,6 +8,7 @@ let ok = false, MeshoptDecoder = Plain;
 /** 解码器初始化，全片只需一次；boot() 会替你等好。没等到就调 decodeMesh 会抛错。有的嵌入页面禁用 WebAssembly，那就退回纯 JS 解码（慢几倍，但能放） */
 export const initMesh = () => (Wasm.supported ? Promise.resolve(Wasm.ready).then(() => { MeshoptDecoder = Wasm; }, (e) => console.warn('WebAssembly 用不了，改用纯 JS 解码：', e.message)) : Promise.resolve()).then(() => { ok = true; });
 export const meshReady = () => ok;
+export const decoder = () => MeshoptDecoder;
 
 const cache = new Map();
 /**

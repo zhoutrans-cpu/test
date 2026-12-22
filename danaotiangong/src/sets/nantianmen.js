@@ -17,25 +17,30 @@ export const LOOK = {
 };
 export const ENV_BAIYU = { top: 0xd8e6ee, mid: 0xf2ece0, bot: 0xb7b0a0, soft: [{ dir: [-0.6, 0.7, 0.3], col: 0xfff4e0, int: 7, size: 0.4 }, { dir: [0.8, 0.3, 0.3], col: 0xcfe4f2, int: 3, size: 0.45 }, { dir: [0, 0.25, -1], col: 0xffffff, int: 5, size: 0.35 }] };
 
-defineSet('nantianmen', (stage) => {
+defineSet('nantianmen', function* (stage) {
   const t0 = performance.now(), root = new THREE.Group(), M = baiyu(), k = new Kit(M), LEDGE = 0.92;
   if (!stage.envDefs.baiyu) stage.defEnv('baiyu', ENV_BAIYU);
   const sky = makeSky(stage, { top: 0x3f8fbc, mid: 0xfaf2dc, bot: 0xd8e2e2, midH: 0.07, gain: 1.05, stars: 0 }); root.add(sky.root);
+  yield;
   // 大圆光：在最深处的宫阙背后
   const disc = lightDisc({ pos: [0, 78, -520], r: 44, k: 4.2, ext: 4, halo: 0xf2e6c8 }); root.add(disc);
 
+  yield;
   // 门洞里的两根主柱，与向深处退去的一对对柱子（越远越稀，间距递增）
   for (const s of [1, -1]) { giantColumn(k, s * 4.6, 0, { R: 1.5, H: 46, ledge: LEDGE, fine: true }); [[-13, 5.9], [-24, 6.4], [-44, 8.0], [-74, 11.4]].forEach(([z, x]) => giantColumn(k, s * x, z, { R: 1.5, H: 46, ledge: LEDGE, fine: false })); }
   root.add(k.done('zhu'));
 
+  yield;
   // 两扇大开的门：乳白门板，白金门钉，一排排钉子把视线领进去
   const leaves = []; for (const s of [1, -1]) { const q = new Kit(M); gateLeaf(3.4, 22, 2)(q); const g = q.done('men'); g.position.set(s * 3.25, 0.05, -1.75); root.add(g); leaves.push([g, s]); }
 
+  yield;
   // 地面：一条玉石御道，两侧隐进云里
   const f = new Kit(M); f.put('jadeFloor', (() => { const g = new Geo(), v = (x, z) => g.v(x, 0, z, 0, 1, 0, x, z, 1, 1, 20, 20), a = v(-26, 3.2), b = v(26, 3.2), c = v(26, -100), d = v(-26, -100); g.q(a, b, c, d); return g; })());
   f.put('gold', box(32, 0.05, 0.1, 0.01), M4(0, 0.0, 3.1)); f.put('jade', box(32, 0.5, 0.5, 0.08, 4), M4(0, -0.27, 3.25));
   root.add(f.done('di'));
 
+  yield;
   // 层层天宫：中轴对称，越远越高，浮在云上
   const P = []; const add = (x, y, z, s, n, w = 1) => { P.push({ p: [x, y, z], s, n, w }); if (x) P.push({ p: [-x, y, z], s, n, w }); };
   add(0, 22, -330, 1.55, 5, 1.1); add(27, 14, -300, 0.95, 3); add(52, 6, -270, 1.0, 3); add(16, 8, -230, 0.5, 2); add(38, 2, -210, 0.62, 2); add(64, 24, -400, 1.5, 4); add(34, 40, -430, 1.1, 3);

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { U, Q } from './globals.js';
 import { HASH, FOG_PARS } from '../lib/glsl.js';
 import { hash, V } from '../lib/util.js';
+import { later } from './jobs.js';
 
 const VS = 'varying vec2 vUv; void main(){ vUv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }';
 
@@ -20,9 +21,9 @@ function noiseTex(renderer, size = 64) {
     float G(vec3 p,float n){ p*=n; vec3 b=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.); float r[8]; for(int i=0;i<8;i++){ vec3 g=vec3(float(i&1),float((i>>1)&1),float((i>>2)&1)); vec3 v=H(b+g+31.,n)*2.-1.; r[i]=dot(v,f-g); } return mix(mix(mix(r[0],r[1],u.x),mix(r[2],r[3],u.x),u.y),mix(mix(r[4],r[5],u.x),mix(r[6],r[7],u.x),u.y),u.z); }
     void main(){ vec3 p=vec3(vUv,z); float g=G(p,4.)*.6+G(p,8.)*.3+G(p,16.)*.15; gl_FragColor=vec4(B(p,4.)*.8+B(p+.37,8.)*.2,B(p,8.)*.75+B(p+.21,16.)*.25,B(p,16.)*.7+B(p,24.)*.3,clamp(g*1.15+.5,0.,1.)); }` });
   const s = new THREE.Scene(), c = new THREE.Camera(), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-  const q = new THREE.Mesh(g, m); q.frustumCulled = false; s.add(q); const old = renderer.getRenderTarget();
-  for (let i = 0; i < size; i++) { m.uniforms.z.value = (i + 0.5) / size; renderer.setRenderTarget(rt, i); renderer.render(s, c); }
-  renderer.setRenderTarget(old); m.dispose(); g.dispose(); return rt.texture;
+  const q = new THREE.Mesh(g, m); q.frustumCulled = false; s.add(q);
+  later(function* () { for (let i = 0; i < size; i++) { const old = renderer.getRenderTarget(); m.uniforms.z.value = (i + 0.5) / size; renderer.setRenderTarget(rt, i); renderer.render(s, c); renderer.setRenderTarget(old); if (i % 8 === 7) yield; } m.dispose(); g.dispose(); });
+  return rt.texture;
 }
 
 const COMMON = /* glsl */`

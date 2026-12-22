@@ -1,7 +1,8 @@
 // 导演台：时间轴 + 镜头上下文 c。每个镜头是 run(t, u, c)：t 为镜头内秒数，u 为 0..1；同样的 t 必须得到同样的画面。
 import * as THREE from 'three';
 import { U, Q } from './globals.js';
-import { Pool } from './registry.js';
+import { Pool, HALT } from './registry.js';
+import { Prep } from './prep.js';
 import { V, clamp, smooth, wob2, hit, polar } from '../lib/util.js';
 
 const v3 = (p) => (p && p.isVector3 ? p : p && p.isObject3D ? p.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(...p));
@@ -112,7 +113,8 @@ export class Film {
   /** 只算状态，不渲染 */
   pose(shot, t) {
     const T = shot.start + t; U.uTime.value = T; this.stage.reset(); this.stage.post.vol?.reset(); this.pool.begin(); this.c.begin(shot, t, T);
-    try { shot.run(t, clamp(t / shot.dur), this.c); } catch (e) { if (!this.errors[shot.id]) { this.errors[shot.id] = e; console.error(`[镜头 ${shot.id} @${t.toFixed(2)}] ${e.stack || e}`); } }
+    this.halted = false;
+    try { shot.run(t, clamp(t / shot.dur), this.c); } catch (e) { if (e === HALT) { this.halted = true; return; } if (!this.errors[shot.id]) { this.errors[shot.id] = e; console.error(`[镜头 ${shot.id} @${t.toFixed(2)}] ${e.stack || e}`); } }
     for (const e of this.pool.used) e.commit?.(t, this.c);
   }
   sim(dt, reset) { const f = (this.simNo = (this.simNo || 0) + 1); for (const e of this.pool.used) { if (!e.simStep) continue; if (reset || e._simNo !== f - 1) e.simReset?.(); if (dt > 0) e.simStep(dt); e._simNo = f; } }
@@ -138,19 +140,10 @@ export class Film {
   }
   lineAt(T) { const s = this.at(T), t = T - s.start; for (const l of s.lines) if (t >= l.at && t < l.at + l.dur) return l; return null; }
   /**
-   * 开场准备：① 先把片头画面备好，观众立刻有东西看 ② 把每个镜头用到的角色布景都建出来 ③ 并行编译全部着色器（Windows 上逐个编译会很慢） ④ 每镜在幕后渲一帧，让贴图与缓冲进显存。
-   * 过程中画布上始终是片头画面，不会闪出后面的镜头。
+   * 开场准备（正片用，截图工具不走这里）。细节在 prep.js：
+   *   const p = film.warm({ onTitle, onReady, on })  片头画面一出来就回调 onTitle；前两幕备齐回调 onReady，这时就可以开演；
+   * 其余的由播放循环每帧调用 film.prep.step(毫秒) 接着备。返回的 Promise 在前两幕备齐时完成。
    */
-  async warm(on) {
-    const st = this.stage, breath = () => new Promise((r) => setTimeout(r)), t0 = performance.now(), back = new THREE.WebGLRenderTarget(320, 146, { depthBuffer: false });
-    let last = 0; const front = (force) => { const now = performance.now(); if (!this.extras.title || (!force && now - last < 180)) return; const c0 = performance.now(); this.extra('title', (now - t0) / 1000); last = performance.now(); if (last - c0 > 120) last += (last - c0) * 6; }; // 画一帧片头太慢的机器就少画几次
-    const compile = async () => { st.commit(); await Promise.race([st.r.compileAsync(st.scene, st.camera).catch(() => {}), new Promise((r) => setTimeout(r, 30000))]); };
-    if (this.extras.title) { this.extra('title', 0, { render: false }); await compile(); front(true); on?.(0.04); await breath(); }
-    const all = [...this.shots, ...Object.entries(this.extras).filter(([id]) => id !== 'title').map(([id, s]) => Object.assign(s, { id, start: s.start ?? 20000, lines: s.lines || [] }))], n = all.length, cost = [];
-    for (let i = 0; i < n; i++) { const a = performance.now(); for (const k of [0.02, 0.35, 0.7, 0.98]) this.pose(all[i], all[i].dur * k); cost.push([all[i].id, Math.round(performance.now() - a)]); on?.(0.04 + (0.56 * (i + 1)) / n); front(); await breath(); }
-    const b = performance.now(); await compile(); this.warmLog = { build: cost.sort((x, y) => y[1] - x[1]), compile: Math.round(performance.now() - b) }; on?.(0.78); front();
-    for (let i = 0; i < n; i++) { this.frame(all[i], all[i].dur * 0.55, { out: back }); on?.(0.78 + (0.22 * (i + 1)) / n); front(); await breath(); }
-    back.dispose(); this.T = -1; this.cur = null; this.warmLog.total = Math.round(performance.now() - t0);
-  }
+  warm(o = {}) { this.prep ??= new Prep(this); return this.prep.open(o); }
 }
 export { THREE, V, polar, Q };

@@ -1,6 +1,7 @@
 // 建筑几何底层：倒角方体、棱柱、车削、扫掠、曲面网格、隐式曲面，以及把它们按材质合并/实例化的 Kit。
 // 所有几何共用一套属性：position normal uv(米，以面心为原点) bake(x 遮蔽, y 纹样编号, z/w 面的半宽半高)，这样一个材质就能画很多种构件。
 import * as THREE from 'three';
+import { kitPart } from '../../../lib/kitbin.js';
 import { mesh } from '../../../engine/mat.js';
 
 export const M4 = (x = 0, y = 0, z = 0, ry = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(sx, sy, sz));
@@ -40,8 +41,12 @@ export class Geo {
 }
 
 const cache = new Map();
-/** 同参数的小构件只算一次 */
-export const memo = (key, f) => { if (!cache.has(key)) cache.set(key, f()); return cache.get(key); };
+/**
+ * 同参数的小构件只算一次。第三个参数写 true 的是算起来很慢的（隐式曲面塑的龙头、兽头、宾客……）：成品已经烘进 assets/mesh/kit.bin，开机只要解压；
+ * 改了这些形体或参数以后要重跑 node danaotiangong/tools/bake-kit.mjs，没烘过的键会当场现算，画面不会错，只是慢。
+ */
+export const memo = (key, f, slow = false) => { if (!cache.has(key)) { const g = (slow && !globalThis.__bakeKit && baked(key)) || f(); if (slow && globalThis.__bakeKit) globalThis.__bakeKit[key] = { p: g.p, n: g.n, u: g.u, b: g.b, i: g.i }; cache.set(key, g); } return cache.get(key); };
+function baked(key) { const a = kitPart(key); return a && Object.assign(new Geo(), a); }
 
 /** 倒角方体：宽 w(x) 高 h(y) 深 d(z)，倒角 b。面法线保持平直，倒角处法线过渡，于是边缘会吃到一线高光。 */
 export function box(w, h, d, b = 0.02, mode = 0) {
@@ -159,8 +164,9 @@ export function nets(f, lo, hi, cell, { mode = 0, aoR = 0, uvf } = {}) {
   for (let z = 0, k = 0; z < Z; z++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++, k++) F[k] = f(lo[0] + x * cell, lo[1] + y * cell, lo[2] + z * cell);
   const at = (x, y, z) => x + X * (y + Y * z), e = cell * 0.4;
   for (let z = 0; z < Z - 1; z++) for (let y = 0; y < Y - 1; y++) for (let x = 0; x < X - 1; x++) {
-    let s = 0, c = 0, px = 0, py = 0, pz = 0; const v = []; for (let q = 0; q < 8; q++) { const d = F[at(x + (q & 1), y + ((q >> 1) & 1), z + (q >> 2))]; v.push(d); if (d < 0) s |= 1 << q; }
-    if (s === 0 || s === 255) continue;
+    const o = x + X * (y + Y * z), xy = X * Y, s = (F[o] < 0 ? 1 : 0) | (F[o + 1] < 0 ? 2 : 0) | (F[o + X] < 0 ? 4 : 0) | (F[o + X + 1] < 0 ? 8 : 0) | (F[o + xy] < 0 ? 16 : 0) | (F[o + xy + 1] < 0 ? 32 : 0) | (F[o + xy + X] < 0 ? 64 : 0) | (F[o + xy + X + 1] < 0 ? 128 : 0);
+    if (s === 0 || s === 255) continue; // 先判有没有跨面，绝大多数格子到此为止
+    let c = 0, px = 0, py = 0, pz = 0; const v = [F[o], F[o + 1], F[o + X], F[o + X + 1], F[o + xy], F[o + xy + 1], F[o + xy + X], F[o + xy + X + 1]];
     for (let a = 0; a < 8; a++) for (const b of [a | 1, a | 2, a | 4]) { if (b === a || (v[a] < 0) === (v[b] < 0)) continue; const t = v[a] / (v[a] - v[b]); px += (a & 1) + (((b & 1) - (a & 1)) * t); py += ((a >> 1) & 1) + ((((b >> 1) & 1) - ((a >> 1) & 1)) * t); pz += (a >> 2) + (((b >> 2) - (a >> 2)) * t); c++; }
     const wx = lo[0] + (x + px / c) * cell, wy = lo[1] + (y + py / c) * cell, wz = lo[2] + (z + pz / c) * cell;
     let nx = f(wx + e, wy, wz) - f(wx - e, wy, wz), ny = f(wx, wy + e, wz) - f(wx, wy - e, wz), nz = f(wx, wy, wz + e) - f(wx, wy, wz - e); const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;

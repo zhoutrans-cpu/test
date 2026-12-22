@@ -3,6 +3,7 @@
 import '../src/sets/huaguo.js';
 import '../src/fx/index.js';
 import '../src/cast/foshou.js';
+import { WX } from '../src/sets/kit/wuxingshan.js';
 import '../src/cast/xiaohou.js';
 import '../src/cast/pangma.js';
 import '../src/cast/wukong.js';
@@ -16,6 +17,8 @@ import { nieA } from '../src/sets/huaguo.js';
 import { V, at, kf, hit, win, lerp, clamp, wob, hash } from '../src/lib/util.js';
 
 const S = (id) => { const s = SHOTS.find((x) => x.id === id); return { ...s, lines: s.lines }; };
+/** 站在山顶看后山：空气里多一层水色，远峰才退得开 */
+const HAZE = { col: 0x44606c, dens: 0.0062, max: 0.6 };
 const mixA = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), mixCam = (a, b, k) => ({ p: mixA(a.p, b.p, k), l: mixA(a.l, b.l, k), fov: lerp(a.fov, b.fov, k) });
 const cv = (c, m) => c.cam(m.p, m.l, m.fov, m.roll || 0);
 
@@ -58,7 +61,7 @@ export default {
       w.gaze(t < fall ? hole.clone().addScaledVector(hd, 3).add(V(0.3, 0.5, 0)) : t < sn ? [40, 15, -40] : [O.x + 9, O.y + 3, O.z + 6], at(t, 1.0, 1.4)); const e = w.point('eye');
       const pu = at(t, 0.9, 1.9, 'inOut'), a = { p: hole.clone().addScaledVector(hd, lerp(1.9, 0.72, pu)).add(V(0.06, lerp(0.16, 0.03, pu), lerp(0.55, 0.10, pu))).toArray(), l: hole.clone().addScaledVector(hd, -0.1).add(V(0.015, -0.01, -0.03)).toArray(), fov: lerp(30, 13, pu) }, b = { p: [O.x + 1.75, O.y + 0.55, O.z + 1.25], l: [O.x + 0.02, O.y + 0.60, O.z - 0.02], fov: 34 }, d = { p: [O.x + 2.35, O.y + 0.42, O.z + 1.75], l: [O.x + 0.2, O.y + 1.18, O.z - 0.2], fov: 40 };
       let m = mixCam(a, b, at(t, fall, fall + 0.7, 'expo')); m = mixCam(m, d, at(t, sn, sn + 1.1, 'expo')); cv(c, m); c.hand(0.01); c.shake(0.10 * hit(t, sn, 4) + 0.05 * hit(t, fall, 5)); c.clip(0.05, 1500);
-      c.key({ int: 5.4 }); c.fill({ int: 0.8 }); c.shadow([O.x + 0.3, O.y + 0.6, O.z], t < fall ? 1.3 : 2.6); c.focus(t < fall ? hole : e, t < fall ? 0.5 : 0.25);
+      c.fog(HAZE); c.key({ int: 5.4 }); c.fill({ int: 0.8 }); c.shadow([O.x + 0.3, O.y + 0.6, O.z], t < fall ? 1.3 : 2.6); c.focus(t < fall ? hole : e, t < fall ? 0.5 : 0.25);
       // 云海：喷嚏把它推开一圈
       c.vol('sea', { y: -7, h: 8, size: 55, cover: 0.62, softness: 0.5, dens: 0.6, lit: 0.9, ambT: [0.10, 0.12, 0.2], ambB: [0.03, 0.04, 0.08], holes: [[O.x, -5, O.z, 8 + 75 * at(t, sn, sn + 2.6, 'out3')]] });
       // 石粉喷成一个逆光的金环
@@ -69,7 +72,7 @@ export default {
     { ...S('1-1'), run(t, u, c) {
       const s = c.set('huaguo', {}), A = s.anchors, cut1 = 1.5, cut2 = 3.0, cut3 = c.line(1).at - 0.35;
       if (t < cut1) { cv(c, mixCam({ p: [-124, -2, 56], l: [5, -11, -27], fov: 48 }, { p: [-104, 0, 42], l: [6, -10, -25], fov: 48 }, at(t, 0, 2.2, 'out'))); c.clip(2, 1500); c.shadow([2, -25, -5], 62); c.key({ dir: s.FAR_KEY, int: 8.5 }); c.post({ exposure: 1.5 }); return; }
-      const sub = t >= cut2 && t < cut3, EL = t < cut2 ? A.sun : [13, 8, 1.2], k = wk(c, 'shihou').at(A.duo).face(sub ? A.sun : EL), x = c.actor('xiaohou'), n = ride(k, x); if (sub) k.root.visible = false; // 主观镜头里看不见悟空，藏起来免得头发挡镜头
+      c.fog(HAZE); const sub = t >= cut2 && t < cut3, EL = t < cut2 ? A.sun : [13, 8, 1.2], k = wk(c, 'shihou').at(A.duo).face(sub ? A.sun : EL), x = c.actor('xiaohou'), n = ride(k, x); if (sub) k.root.visible = false; // 主观镜头里看不见悟空，藏起来免得头发挡镜头
       const pin = at(t, 1.6, 2.3) * (1 - at(t, cut3 + 1.6, cut3 + 2.4)); k.gaze(EL, at(t, cut3 + 0.6, cut3 + 1.4), { head: 0.8 }); x.gaze(sub ? A.sun : EL).wink('L', pin); const G = pin > 0 && nieHand(x, sub ? A.sun : V(...(EL.isVector3 ? EL.toArray() : EL)), { k: pin, nip: win(t, 3.45, 3.62, 0.12, 0.2) });
       c.fx('houqun', { list: [[-7.6, -5.4, 20, 'splash'], [-8.3, -4.5, 160, 'splash'], [-6.9, -6.3, 290, 'squat'], [-7.9, -6.6, 40, 'splash'], [-5.6, -5.8, 220, 'cheer']].map(([X, Z, yaw, clip]) => ({ pos: [X, s.height(X, Z), Z], yaw, clip })) });
       const e = x.point('eye');
@@ -89,7 +92,7 @@ export default {
     } },
     // ———————————————————————————————— 1-3 猴塔
     { ...S('1-3'), run(t, u, c) {
-      const sunUp = V(6, 66, -52), s = c.set('huaguo', { sunAt: sunUp }), A = s.anchors, C = s.cams['1-3'], snap = 5, col = 6, B = V(1.0, s.height(1.0, -0.2), -0.2), fall = Math.max(0, t - col), sw = 0.45 * Math.sin(t * 1.5) * (1 - at(t, 4.8, 5)) + kf(t, [[5, 0], [5.25, -0.9], [5.6, 0.95], [6.0, -1.25]]);
+      const sunUp = V(6, 66, -52), s = c.set('huaguo', { sunAt: sunUp }), haze = c.fog(HAZE), A = s.anchors, C = s.cams['1-3'], snap = 5, col = 6, B = V(1.0, s.height(1.0, -0.2), -0.2), fall = Math.max(0, t - col), sw = 0.45 * Math.sin(t * 1.5) * (1 - at(t, 4.8, 5)) + kf(t, [[5, 0], [5.25, -0.9], [5.6, 0.95], [6.0, -1.25]]);
       const q = c.fx('houqun', { mode: 'tower', pos: B.toArray(), yaw: -32, t, k: 0.6, lean: sw, fall });
       const x = c.actor('xiaohou').at(q.base).turn(q.baseYaw).pose(fall > 0.3 ? 'houSit' : 'houBase').mood('盼').gaze([B.x - 1, 9, B.z - 6], 0.8);
       const k = wk(c, 'shihou').at(q.top).face([-4, 0, -6]).pose('tiptoe').tilt(q.topTilt[0], 0, q.topTilt[1]).gaze(sunUp, 1 - at(fall, 0, 0.2));
@@ -105,7 +108,7 @@ export default {
     // ———————————————————————————————— 3-5 流星雨
     { ...S('3-5'), run(t, u, c) {
       const s = c.set('huaguo', { mode: 'night', petals: 0, rain: at(t, 0.45, 1.3), rainT: t - 0.45 }), on = at(t, 0.5, 1.3), fl = on * clamp(0.62 + 0.3 * Math.sin(c.T * 17) * Math.sin(c.T * 9.3) + 0.35 * wob(c.T * 5, 2));
-      c.key({ dir: [-0.45, 0.75, -0.5], col: 0x9cc4ff, int: 0.2 + 2.0 * fl }); c.hemi({ sky: 0x7fa8f0, gnd: 0x20243a, int: 0.06 + 0.3 * on }); c.rim({ col: 0xb0d0ff, int: 0.25 + 1.5 * fl }); c.fog({ col: 0x0a1630 });
+      c.key({ dir: [-0.45, 0.75, -0.5], col: 0x9cc4ff, int: 0.2 + 2.0 * fl }); c.hemi({ sky: 0x7fa8f0, gnd: 0x20243a, int: 0.06 + 0.3 * on }); c.rim({ col: 0xb0d0ff, int: 0.25 + 1.5 * fl }); c.fog({ col: 0x10203e, dens: 0.0085 });
       const Z = 1.9, x = c.actor('xiaohou').at(0.55, s.height(0.55, Z), Z).face([-5, 0, -9]).pose('houSit').pose('houLookup', at(t, 1.5, 2.2)).mood('盼').gaze([-14, 26, -40], at(t, 0.5, 0.9));
       // 群猴一只只从石头后面探头
       const P = [[-3.6, -1.6, 0.9], [-2.9, -2.4, 1.3], [-4.7, -0.9, 1.7], [2.6, -2.6, 1.1], [3.4, -1.9, 1.9], [1.7, -3.6, 2.3], [-0.6, -4.4, 2.6], [4.6, -3.2, 1.5]]; c.fx('houqun', { list: P.map(([X, Q, T0]) => ({ pos: [X, s.height(X, Q), Q], yaw: 200 + 20 * hash(X), clip: 'peek', phase: at(t, T0, T0 + 0.8, 'lin'), rate: 0 })) });
@@ -133,16 +136,19 @@ export default {
     } },
     // ———————————————————————————————— 7-6 指尖上与山顶上，隔着一臂的黑
     { ...S('7-6'), run(t, u, c) {
-      const L4 = c.line(4), cl = L4.at + 0.7, s = c.set('huaguo', { mode: 'frost', moteAt: [0, 2, 2] }), g = s.height(0, 0.4), shut = at(t, cl, cl + 2.0, 'inOut'), warm = 1 - at(t, cl + 0.1, cl + 1.5);
-      // 上半：巨掌从右上方伸进来，掌心朝天；悟空趴在指尖上往下探头
-      const h = c.actor('foshou').scale(8).pose('flat').pose('relax', 0.35).pose('cup', shut).aim([-1, -0.10 + 0.25 * shut, 0.32], [0.06, 1, 0.25]).rock(at(t, cl, cl + 2.4)); h.at(0, 0, 0); const o = h.point('tip2'); h.at(V(-0.55, g + 1.95 + 3.7 * shut, 0.1).sub(o)); const T1 = h.point('index2');
-      const k = wk(c, 'bagua').scale(1.5).at(T1.x + 0.55, T1.y + 0.42, T1.z + 0.25).face([-4, 0, 2.6]).pose('prone').gaze([0.1, g + 0.8, 0.6]); k.at(k.w.p.clone().add(h.point('tip1').add(V(-0.05, 0.34, 0.40)).sub(k.point('eye')))); const ek = k.point('eye'); moodOf(k, '心疼', 0.7);
-      // 下半：石头上仰着头的小猴，胖马冰蓝的光
-      const x = c.actor('xiaohou').at(-0.35, g, 0.5).face([-1.0, 0, 6]).pose('houLookup').mood(t > c.line(3).at - 0.6 ? '好奇' : '盼').u('uFrost', 0.45).gaze(ek).gaze([-1.6, g + 2.4, 3.2], at(t, cl + 0.9, cl + 2.2)), ex = x.point('eye');
-      c.actor('pangma').at(0.75, g, -0.1).face(-60).pose('side').mood('疲倦').pulse(t, 0.45, 0.6, 12).lamp(c, 0, 0.9);
-      c.light(1, [ex.x - 0.05, ex.y + 0.75, ex.z + 0.55], 0xffa468, 0.7 * warm * (1 - 0.4 * hit(t, c.line(3).end + 0.2, 1.6)), 0); c.light(2, [ek.x - 0.15, ek.y - 0.10, ek.z + 0.45], 0xffa468, 0.9 * warm, 0);
-      for (const n of ['eyeL', 'eyeR']) { const p = k.point(n); c.fx('huaguo_dian', { key: n, p: p.clone().add(V(0, -0.01, 0.05)), r: 0.022, k: 1.6 * warm, col: [1, 0.3, 0.07] }); }
-      const dn = at(t, cl + 0.3, 13, 'inOut'); cv(c, mixCam({ p: [-0.75, g + 1.15, 5.6], l: [0.0, g + 1.42, 0], fov: 32 }, { p: [ex.x - 0.75, ex.y + 0.02, ex.z + 1.15], l: [ex.x + 0.16, ex.y + 0.03, ex.z], fov: 27 }, dn)); c.hand(0.005); c.clip(0.08, 900); c.shadow([0, g + 2, 0], 4); c.focus(lerp(5.4, 1.35, dn), 0.05 + 0.2 * dn); c.light(3, [ex.x - 0.7, ex.y + 0.3, ex.z + 0.6], 0x8fb8f0, 0.32 * (1 - warm), 0); c.rim({ int: 0.55, dir: [-0.4, 0.8, -0.6] });
+      const L4 = c.line(4), cl = L4.at + 0.7, s = c.set('huaguo', { mode: 'frost', moteAt: [0, 2, 2] }), g = s.height(-1.5, 0.3), shut = at(t, cl, cl + 2.0, 'inOut'), warm = 1 - at(t, cl + 0.1, cl + 1.5);
+      // 右上：巨掌从画外伸进来，掌心朝天；悟空趴在指尖上，下巴探出边沿，一只手垂下来。左下：雪地里仰着头的小猴，也举着一只手。两只手之间，是一臂宽的黑
+      const h = c.actor('foshou').scale(8).pose('flat').pose('relax', 0.35).pose('cup', shut).aim([-1, -0.06 + 0.25 * shut, 0.12], [0.04, 1, 0.16]).rock(at(t, cl, cl + 2.4)); h.at(0, 0, 0); const o = h.point('tip2'); h.at(V(0.92, g + 2.16 + 3.7 * shut, 0.55).sub(o));
+      const T2 = h.point('tip2'), x = c.actor('xiaohou').at(-1.55, g, 0.35).face([2.2, 0, 1.4]).pose('houLookup').mood(t > c.line(3).at - 0.6 ? '好奇' : '盼').u('uFrost', 0.45);
+      const k = wk(c, 'bagua').scale(1.5).at(T2.x + 0.6, T2.y + 0.3, T2.z).face([-4, 0, 3.2]).pose('prone').gaze(V(-1.35, g + 0.75, 2.6)).head({ yaw: 16, pitch: -4 }); for (let i = 0; i < 2; i++) k.at(k.w.p.clone().add(T2.clone().add(V(-0.34, 0.36, 0.30)).sub(k.point('eye')))); const ek = k.point('eye').clone(); moodOf(k, '心疼', 0.8);
+      const sway = 0.02 * Math.sin(t * 0.9), hk = ek.clone().add(V(-0.30 + sway, -0.98, 0.16)), reach = at(t, 0.5, 2.0, 'inOut') * (1 - at(t, cl - 0.2, cl + 1.2)); k.arm('L', { p: hk, space: 'world', pole: [0.4, 0, 1], fingers: [-0.45, -1, 0], palm: [-0.6, 0.15, 0.8], hand: 'relax' }, 1);
+      x.gaze(ek).gaze([-2.8, g + 2.4, 3.2], at(t, cl + 0.9, cl + 2.2)); const ex = x.point('eye').clone(), sh = x.point('armR').clone(), rd = hk.clone().sub(sh).normalize(); x.arm('R', { p: sh.clone().addScaledVector(rd, 0.40), space: 'world', pole: [0, -1, 0.5], fingers: [rd.x, rd.y, rd.z], palm: [0.5, 0.2, 0.8], hand: 'relax' }, 0.96 * reach);
+      c.actor('pangma').at(-0.62, g, -0.55).face(-60).pose('side').mood('疲倦').pulse(t, 0.45, 0.6, 12).lamp(c, 0, 0.75);
+      // 他脸上是雪地反上来的一片柔光；橘红只留在眼睛里和垂下来的那只手心
+      const pk = k.point('handL').clone(); c.light(1, [ek.x - 0.75, ek.y - 0.25, ek.z + 0.95], 0xf2e4dc, 4.2 * warm, 0); c.light(2, [pk.x - 0.10, pk.y - 0.12, pk.z + 0.14], 0xff7a3c, 0.055 * warm * (1 + 0.6 * hit(t, L4.at, 1.2)), 0.8);
+      for (const n of ['eyeL', 'eyeR']) { const p = k.point(n); c.fx('huaguo_dian', { key: n, p: p.clone().add(V(-0.02, -0.01, 0.05)), r: 0.014, k: 1.1 * warm, col: [1, 0.3, 0.07] }); } c.fx('huaguo_dian', { key: '手心', p: pk.clone().add(V(-0.02, -0.05, 0.05)), r: 0.02, k: 0.7 * warm, col: [1, 0.26, 0.06] });
+      const dn = at(t, cl + 0.3, 13, 'inOut'); cv(c, mixCam({ p: [-0.30, g + 1.05, lerp(5.8, 5.45, at(t, 0, cl, 'lin'))], l: [-0.12, g + 1.62, 0], fov: 33.5 }, { p: [ex.x - 0.75, ex.y + 0.02, ex.z + 1.15], l: [ex.x + 0.16, ex.y + 0.03, ex.z], fov: 27 }, dn)); c.hand(0.005); c.clip(0.08, 900); c.shadow([-0.2, g + 1.4, 0.3], 3.6); c.focus(lerp(5.1, 1.35, dn), 0.04 + 0.2 * dn);
+      c.light(3, [ex.x - lerp(-0.9, 0.7, dn), ex.y + 0.45, ex.z + 0.9], lerp(0, 1, dn) > 0.5 ? 0x8fb8f0 : 0xc9d8ee, lerp(0.42, 0.32 * (1 - warm), dn), 0); c.rim({ int: 0.75, dir: [0.4, 0.8, -0.6] }); c.key({ dir: [0.35, 0.75, -0.45], col: 0x9cc0f0, int: 0.6 }); c.post({ exposure: 1.25 });
       c.say(x, '小猴'); c.say(k, '悟空');
     } },
     // ———————————————————————————————— 7-7 五座山峰拢着一盏灯（全片最重要的一格）
@@ -155,34 +161,38 @@ export default {
         c.key({ dir: [0.85, 0.75, 0.28], col: 0xff9a5c, int: 0.1 + 4.4 * at(t, 1.4, 2.7) }); c.hemi({ int: 0.10 }); c.fill({ int: 0.08 });
         const p = c.actor('pangma').at(0.95, g, -0.5).face(-60).pose('side').mood('睡').pulse(t, 0.4 * (1 - at(t, 0.5, 1.2)) + 0.5 * hit(t, 0.35, 5), 0.2); p.lamp(c, 0, 0.8); return;
       }
-      // 全貌：下方是小小的花果山，上方五座山峰像五根手指，拢着一盏橘红的灯
-      const s = c.set('huaguo', { mode: 'lamp', lamp: k, thaw, thawFrom: [-6, 16, 2], sunR: 3.6, twig: 0, laugh: sh, key: false, near: false }), q = at(t, cut - 0.9, 4.2, 'out3'), cam = { p: [lerp(-128, -196, q), lerp(-14, 2, q), lerp(60, 94, q)], l: [lerp(6, 4, q), lerp(20, 10, q), -8], fov: 43 };
-      const D = V(cam.p[0] - 4, 0, cam.p[2] + 8).normalize(), h = c.actor('foshou').scale(92).pose('hold').pose('cup', 0.35).pose5({ spread: 0.35 }).aim([D.x * 0.02, 1, D.z * 0.02], [D.x, 0.10, D.z]).rock(1, { heat: 0.10 * k }).palmAt([3 - D.x * 14, 44, -8 - D.z * 14]), LP = h.point('lamp').addScaledVector(D, 2); h.lamp(0.42 * k, { r: 0.045, at: LP, shake: sh }); s.set({ sunAt: LP }, c);
-      cv(c, cam); c.clip(2, 2500); c.shadow([4, -25, -5], 62); c.key({ dir: [-0.55, 0.8, 0.25], col: 0xffa26a, int: 5.4 * k }); c.fill({ col: 0x5f9ac0, int: 0.7 }); c.hemi({ int: 0.5 }); c.rim({ col: 0xffa060, int: 0.7 * k, dir: [0.1, 0.9, -0.5], p: 2.6 }); c.rays(LP, 0.35 * k, [1, 0.45, 0.18], 0.7, 1.1);
-      // 灯亮稳了：一圈极淡的泥金石缝从它身后荡开，扫过整片天，又隐去
-      c.fx('tianque', { dir: LP.clone().sub(V(...cam.p)).toArray(), size: 0.13, fill: 89, seam: 0.05 * win(t, 4.3, 7.4, 0.6, 1.8), reach: 0.5 + 14 * at(t, 4.3, 7.2, 'out3'), gem: 0, glow: 0, star: 0 });
+      // 全貌：上面五座山峰拢着一盏灯，下面是小小的花果山；一线橘红从峰缝里漏下来，正好落在山顶那只小猴身上
+      const s = c.set('huaguo', { mode: 'lamp', lamp: 0.55 * k, thaw, thawFrom: [-6, 16, 2], twig: 0, orb: false, key: false, near: false, air: 1.15 }), q = at(t, cut - 1.2, 6.5, 'out3'), G = s.height(-1, 8.2);
+      const cam = { p: [lerp(-52, -60, q), lerp(20, 26, q), lerp(395, 440, q)], l: [lerp(12, 14, q), lerp(60, 53, q), -60], fov: 28.5 };
+      const h = c.actor('wuxingshan').stand().age({ moss: 0.12, heat: 0.16 * (1 - 0.4 * at(t, 4, 10)), pines: 0.25 }), LP = h.point('lamp').clone(); h.lamp(0.75 * k, { r: 0.036, at: LP, halo: 13, haze: 0.9, shake: sh }); s.set({ sunAt: LP }, c);
+      c.fx('wuxing_yun', { k: 0.34, fall: 0, amb: 0.55 }); c.fx('wuxing_guang', { a: LP.clone().add(V(-1, -4, 6)), b: V(-1, G - 1, 8.2), w0: 5, w1: 20, k: 0.55 * at(t, 3.0, 4.6) * (1 + 0.25 * sh) });
+      cv(c, cam); c.clip(4, 3500); c.fog({ dens: 0.00045 }); c.shadow([2, -20, -10], 66); c.key({ dir: [-0.62, 0.62, 0.45], col: 0xa8c0e4, int: 2.6 * k }); c.fill({ dir: [0.6, 0.3, 0.7], col: 0x4f86b8, int: 0.9 }); c.hemi({ int: 0.55 }); c.post({ exposure: 1.3 }); c.rim({ col: 0xffa060, int: 0.7 * k, dir: [0.2, 0.9, -0.5], p: 2.6 }); c.rays(LP, 0.15 * k, [1, 0.42, 0.16], 0.95, 1.4);
+      // 山顶的小猴和胖马放大了几倍：真按比例只有半个像素
+      c.light(1, [-1, G + 13, 12], 0xff8a4a, 150 * k, 40); c.actor('xiaohou').scale(7).at(-1, G, 8.2).face([LP.x, 0, LP.z]).pose('houLookup'); c.actor('pangma').scale(4.5).at(7.5, s.height(7.2, 6), 6).face(-60).pose('side');
       // 最后两秒：小猴的后脑勺从画面下沿升上来，仰头看着
-      if (t > 9.0) { const f = V(...cam.l).sub(V(...cam.p)).normalize(), r = V().crossVectors(f, V(0, 1, 0)).normalize(), up = V().crossVectors(r, f), x = c.actor('xiaohou').at(V(...cam.p).addScaledVector(f, 2.0).addScaledVector(r, -0.42).addScaledVector(up, lerp(-1.55, -1.12, at(t, 9.0, 10.0, 'out3')))).face([LP.x, 0, LP.z]).pose('houStand').head({ pitch: -10, roll: 10 * at(t, 10.4, 11) }).tint(0x140a06, 0.85); c.clip(0.4, 2500); c.say(x, '小猴'); }
+      if (t > 9.0) { const f = V(...cam.l).sub(V(...cam.p)).normalize(), r = V().crossVectors(f, V(0, 1, 0)).normalize(), up = V().crossVectors(r, f), x = c.actor('xiaohou', '后脑勺').at(V(...cam.p).addScaledVector(f, 2.0).addScaledVector(r, -0.56).addScaledVector(up, lerp(-1.50, -1.06, at(t, 9.0, 10.0, 'out3')))).face([LP.x, 0, LP.z]).pose('houStand').head({ pitch: -10, roll: 10 * at(t, 10.4, 11) }).tint(0x140a06, 0.85); c.clip(0.4, 3500); c.say(x, '小猴'); }
     } },
     // ———————————————————————————————— 8-1 固定机位的五百年
     { ...S('8-1'), run(t, u, c) {
       const y = at(t, 0.3, 6, 'inOut'), run = 1 - at(t, 5.2, 6.1), se = 0.15 + 12 * at(t, 0.3, 5.9, 'inOut') + 0.55 * at(t, 5.6, 6.2), s = c.set('huaguo', { mode: 'lamp', years: 0.25 + 0.75 * y, season: se, seeds: at(t, 1.2, 7.5, 'lin'), sunR: 2.3, twig: 0, key: false }), C = s.cams['8-1'];
-      cv(c, C); c.clip(0.1, 1500);
-      const h = c.actor('foshou').scale(62).pose('cup').aim([0, 1, 0.10], [-0.12, 0.08, 1]).rock(1, { heat: 0.14 }).palmAt([20, 27, -100]), LP = h.point('lamp').add(V(0, 0, 2)); h.lamp(0.8, { r: 0.045, at: LP }); s.set({ sunAt: LP }, c);
+      cv(c, { p: [C.p[0], C.p[1] - 0.40, C.p[2] + 0.6], l: [C.p[0] + 1.15, C.p[1] + 1.95, C.p[2] - 8.0], fov: 56 }); c.clip(0.1, 2500);
+      const sq = ((se % 4) + 4) % 4, sw = clamp(1.3 - Math.min(Math.abs(sq - 3), 4 - Math.abs(sq - 3)) * 1.3), aw = clamp(1.2 - Math.abs(sq - 2.1) * 1.4), h = c.actor('wuxingshan').stand().age({ moss: at(t, 0.4, 4.6), snow: sw, autumn: aw, heat: 0.10 * (1 - at(t, 0.3, 2)), pines: at(t, 0.8, 5.6) }), LP = h.point('lamp').clone(); h.lamp(0.8, { r: 0.040, at: LP, halo: 13 }); s.set({ sunAt: LP, orb: false }, c); c.fx('wuxing_yun', { k: 0.42, fall: at(t, 2.2, 4.5) * (1 - 0.8 * sw), amb: 0.6 }); c.rays(LP, 0.10, [1, 0.42, 0.16], 0.95, 1.4); c.fog({ dens: 0.0009, sun: [0.07, 0.035, 0.03] }); c.fill({ dir: [-0.4, 0.35, 0.8], col: 0x86b0d0, int: 1.5 });
       // 日影飞转：主光绕着转，越来越慢，最后停下来
       const f = 26 * at(t, 0.3, 6, 'inOut'); c.key({ dir: [0.45 + 0.75 * Math.sin(f) * run, 0.72, -0.55 + 0.35 * Math.cos(f) * run], col: 0xffac74, int: 3.0 + 0.7 * Math.sin(f * 2) * run }); c.shadow([0, 1.5, 0], 9);
       const a = s.anchors.seat, x = c.actor('xiaohou').at(a.x + 0.45, a.y + 0.22, a.z + 0.05).face([5, 0, 4]).pose('houSit').age(y).mood(y > 0.6 ? '老' : '平静').gaze([a.x + 4, 2.2, a.z + 6], 0.8), e = x.point('eye'); c.actor('pangma').scale(0.8).at(0.2, s.height(0.2, -1.6), -1.6).face(-35).pose('lie').mood('平静').fat(y).pulse(t, 0.18, 0.25); c.focus(e, 0.08); c.light(1, [e.x + 0.5, e.y + 0.5, e.z + 0.7], 0xffa870, 0.9, 0);
       // 左上：一根银白的枝条弯弯地通向五指山，枝上一粒米黄的灯笼光慢慢走来
-      const g = at(t, 5.8, 7.2), w = at(t, 6, 9.5, 'lin'); if (g > 0) { const B = c.fx('huaguo_yinzhi', { pts: [[-150, 95, -210], [-95, 82, -190], [-48, 62, -165], [-12, 50, -140], [12, 44, -118]], k: 0.8 * g }); c.fx('huaguo_dian', { p: B.at(lerp(0.30, 0.52, w)).add(V(0, 0.9 + 0.12 * Math.abs(Math.sin(t * 5)), 0)), r: 0.75, k: 1.2 * g, col: [1, 0.86, 0.55] }); }
+      const g = at(t, 5.8, 7.2), w = at(t, 6, 9.5, 'lin'); if (g > 0) { const B = c.fx('huaguo_yinzhi', { pts: [[-230, 165, -330], [-160, 152, -300], [-95, 128, -270], [-45, 112, -235], [-8, 104, -200]], k: 0.8 * g }); c.fx('huaguo_dian', { p: B.at(lerp(0.30, 0.52, w)).add(V(0, 0.9 + 0.12 * Math.abs(Math.sin(t * 5)), 0)), r: 1.2, k: 1.2 * g, col: [1, 0.86, 0.55] }); }
     } },
     // ———————————————————————————————— 8-4 前段：光升回老地方，五指张开
     { ...S('8-4'), run(t, u, c) {
-      const s = c.set('huaguo', { mode: 'lamp', twig: 0, seeds: 1, key: false, years: 1, near: false, air: lerp(0.15, 1, at(t, 1.6, 3)) }), q = at(t, 0.3, 2.4, 'inOut'), open = at(t, 0.8, 2.8, 'inOut'), far = at(t, 1.7, 3.6, 'inOut'), P = V(16, 18, -58);
-      // 巨掌的真实大小说不准（山有多大它就多大）：近处按 12 米搭，好让人站在里头；镜头后拉的同时按同样的倍数放大，画面上看不出接缝
-      const z = Math.exp(lerp(0, Math.log(4.8), at(t, 1.7, 2.6))), h = c.actor('foshou').scale(12 * z).pose('cup').pose('release', open).aim([0.04, 1, 0.10], [-0.72, 0.25, 0.55]).rock(1, { heat: 0.10 * (1 - open) }).palmAt(P), pm = h.point('palm'), pd = h.dir('palm'), L0 = pm.clone().addScaledVector(pd, 1.6 * z).add(V(0, 1.6 * z, 0)), LP = L0.clone().lerp(pm.clone().add(V(0, 11.5 * z, 0)), Math.min(q, 0.75)).lerp(s.anchors.sun, at(t, 1.7, 3.0)); h.lamp(0.35, { r: 0.04, at: LP }); s.set({ sunAt: LP, sunR: lerp(0.10, 0.5, q) * lerp(1, 4.6, at(t, 1.7, 2.8)) }, c);
-      const k = wk(c, 'bagua').scale(1.7 * z).at(pm.clone().addScaledVector(pd, 4.2 * z).add(V(0, -1.5 * z, 0))).face([-60, 0, 30]).pose('houSquat').pose('cheer', at(t, 0.9, 1.7)).lean([-16 * at(t, 1.4, 2.0), 0, 0]);
-      const R = V(-0.86, 0.10, 0.50).normalize(), near = { p: pm.clone().addScaledVector(R, 13 * z).add(V(0, 0.4 * z, 0)).toArray(), l: pm.clone().add(V(0, 2.5 * z, 0)).toArray(), fov: 40 };
-      cv(c, mixCam(near, { p: [-150, 26, 60], l: [6, 6, -28], fov: 42 }, far)); c.clip(0.5, 2500); c.shadow(pm.clone().lerp(V(2, -20, -10), far), lerp(9, 80, far)); c.key({ dir: LP.clone().sub(pm).normalize().lerp(V(-0.4, 0.75, -0.3), Math.max(0.7, far)).toArray(), int: 6.5 }); c.hemi({ int: 0.5 }); c.fill({ int: 0.6 }); { const e = k.point('eye'); c.light(1, e.clone().addScaledVector(R, 1.6 * z).add(V(0, 1.2 * z, 0)).toArray(), 0xffb070, 5 * z * z * (1 - far), 6 * z); }
+      const s = c.set('huaguo', { mode: 'lamp', twig: 0, seeds: 1, key: false, years: 1, near: false, air: lerp(0.35, 1, at(t, 1.2, 3)) }), open = at(t, 0.35, 2.3, 'inOut'), far = at(t, 2.4, 4.6, 'inOut'), Sz = WX.S;
+      const h = c.actor('wuxingshan').stand({ tilt: 6 * open }).age({ moss: 1 }).bloom(open), pm = h.point('palm').clone(), L0 = pm.clone().add(V(0, 0.30 * Sz, 0)), LP = L0.clone().lerp(pm.clone().add(V(0, 0.82 * Sz, 0)), at(t, 0.5, 2.4, 'inOut')).lerp(s.anchors.sun, at(t, 2.5, 4.6, 'inOut')); h.lamp(lerp(0.75, 0.9, open) * (1 - 0.7 * far), { r: lerp(0.036, 0.05, open), at: LP, halo: 13 }); s.set({ sunAt: LP, sunR: 4.6, orb: far > 0.2 }, c); c.fx('wuxing_yun', { k: 0.4, fall: 1 - open, amb: 0.7 });
+      // 悟空跟山一般大（他本来就想多大就多大）：先蜷在花心里，花瓣一开，伸着懒腰站起来
+      const up = at(t, 0.9, 1.9), k = wk(c, 'bagua').scale(0.235 * Sz).at(pm.clone().add(V(0, -0.02 * Sz, 0.05 * Sz))).face([-60, 0, 330]).pose('houSquat').pose('stand', up).pose('cheer', at(t, 1.2, 2.0)).lean([lerp(16, -13 * at(t, 1.5, 2.2), up), 0, 0]);
+      // 五百年的石屑和青苔抖落下来
+      for (let i = 0; i < 5; i++) { const a = i * 1.256 + 0.5, p = pm.clone().add(V(Math.cos(a) * 0.26 * Sz, 0.18 * Sz, Math.sin(a) * 0.26 * Sz)); c.fx('emitter', { key: '石屑' + i, pos: p, at: 0.4 + i * 0.06, over: 1.6, burst: false, until: 2.3, n: 150, dir: [Math.cos(a), 0.2, Math.sin(a)], cone: 50, speed: [4, 22], drag: 0.4, life: [1.2, 2.6], size: [0.35, 1.1], grow: [1, 1, 0.8], colors: [0x6f7a58, 0x7a6e5c, 0x4f6a48], sprite: 'flake', add: 0, lit: 1, k: 1, grav: 26 }); }
+      const near = { p: [pm.x - 0.32 * Sz, pm.y + 0.46 * Sz, pm.z + 1.48 * Sz], l: [pm.x + 0.02 * Sz, pm.y + 0.30 * Sz, pm.z], fov: 42 };
+      cv(c, mixCam(near, { p: [-60, 26, 450], l: [11, 38, -60], fov: 33 }, far)); c.clip(4, 3500); c.fog({ dens: 0.00045 }); c.shadow(pm.clone().add(V(0, 20, 0)).lerp(V(2, -20, -10), far), lerp(95, 80, far)); c.key({ dir: [-0.78, 0.52, 0.34], col: 0xf4e6dc, int: lerp(1.6, 4.6, open) }); c.fill({ dir: [0.6, 0.3, 0.7], col: 0x4f86c8, int: 0.7 }); c.hemi({ int: lerp(0.4, 0.6, open) }); { const e = k.point('eye'); c.light(1, [e.x - 14, e.y + 6, e.z + 32], 0xffb070, 700 * up * (1 - far), 120); } c.rays(LP, 0.09 * (1 - 0.6 * far), [1, 0.45, 0.18], 0.95, 1.3);
     } },
     // ———————————————————————————————— 8-6 第一次满天星
     { ...S('8-6'), run(t, u, c) {
@@ -191,8 +201,14 @@ export default {
       const E = nieHand(x, W, { fwd: 0.33, out: 0.24 }); pov(c, x, W, E); const cm = nieA(E, W), f = V(...cm.l).sub(V(...cm.p)).normalize(), r = V().crossVectors(f, V(0, 1, 0)).normalize(), uu = V().crossVectors(r, f), H0 = x.point('handR').clone();
       // 小手被按下、摊开、举高，左右摇一摇（按他手的那只老手在画外，没有拍进来）
       const hx = H0.clone().addScaledVector(uu, -0.012 * pr * (1 - up) + 0.010 * up).addScaledVector(r, 0.014 * wv), q0 = E.arm, dw = V().addScaledVector(uu, -0.02 * pr * (1 - up)), nx = { p: q0.p.clone().add(dw).lerp(hx, op), space: 'world', pole: mixA(q0.pole, [0.9, -0.8, 0], op), fingers: mixA(q0.fingers, [0.12 * wv, 1, 0.1], op), palm: mixA(q0.palm, [0, 0, 1], op) }; if (pr > 0) x.arm('R', nx, 1); if (op > 0) x.hand('R', 'palm', op);
-      // 老猴坐在画外右侧（再近，他的长胡须会戳进画面）；要让他的手入画，请导演单独摆位
-      c.shadow([A.seat.x, A.seat.y + 0.6, A.seat.z], 0.9); c.focus(lerp(0.3, 60, at(t, 4.7, 5.6, 'inOut')), 0.10); c.key({ dir: [0.5, 0.5, 0.25], int: 1.1 }); c.light(0, V(...cm.p).addScaledVector(r, 0.12).addScaledVector(uu, 0.16).toArray(), 0xffb890, 0.05, 0); c.say(o, '老猴');
+      // 老猴的手：从画面右边慢慢伸进来，覆在小手背上，轻轻按下去，再从后面托住手腕，带着它左右摇。
+      // 单独请一位只出一条胳膊的老猴，身子坐在画外；长须长眉（tuft）收掉，免得戳进画面
+      x.u('uPale', 0x8a5a2a).u('uTip', 0xc98a48); // 贴着镜头看，小手的浅毛会白成老猴的毛：压回棕色，一老一小才分得清
+      const inn = at(t, 1.15, 2.05, 'inOut'), hd = at(t, 2.8, 3.5, 'inOut'), Hk = x.point('handR').clone(), lz = c.actor('xiaohou', '老手').age(1).pose('houSit').hide('tuft', 'tail', 'eyeL', 'eyeR', 'lidUL', 'lidUR', 'lidDL', 'lidDR', 'teethU', 'teethD', 'tongue');
+      const on = Hk.clone().addScaledVector(r, lerp(0.062, 0.066, hd)).addScaledVector(uu, lerp(0.036, -0.016, hd)).addScaledVector(f, lerp(-0.034, -0.024, hd)), T = on.clone().addScaledVector(r, 0.34 * (1 - inn)).addScaledVector(uu, -0.10 * (1 - inn) + 0.006 * Math.sin(t * 1.7)), w3 = (a, b2, d) => V().addScaledVector(r, a).addScaledVector(uu, b2).addScaledVector(f, d), fh = V(f.x, 0, f.z).normalize(), loc = (v) => [-v.dot(r), v.y, v.dot(fh)]; // 指向与掌向按身体坐标给：左臂 x 朝左为正
+      lz.at(A.seat).face(V(...cm.p).addScaledVector(f, 9)); const arm = { p: T, space: 'world', pole: loc(w3(0.6, -1, -0.2)), fingers: loc(w3(-1, lerp(0.42, 0.75, hd) + 0.10 * wv, lerp(0.35, 0.2, hd))), palm: loc(w3(0.25, -0.12, 1)), hand: 'relax' }; for (let i = 0; i < 2; i++) { const sh = lz.point('armL').clone(); lz.at(lz.w.p.clone().add(T.clone().add(w3(0.22, -0.16, -0.05)).sub(sh))); }
+      lz.arm('L', arm, 1); for (let i = 0; i < 2; i++) lz.at(lz.w.p.clone().add(T).sub(lz.point('handL')));
+      c.shadow([A.seat.x, A.seat.y + 0.6, A.seat.z], 0.9); c.focus(lerp(0.3, 60, at(t, 4.7, 5.6, 'inOut')), 0.10); c.key({ dir: [0.5, 0.5, 0.25], int: 1.1 }); c.light(0, V(...cm.p).addScaledVector(r, 0.12).addScaledVector(uu, 0.16).toArray(), 0xffc8a0, 0.075, 0); c.say(o, '老猴');
     } },
   ],
 };

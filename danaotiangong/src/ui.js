@@ -49,7 +49,7 @@ export class UI {
   fullText() { let act = null, o = '《太空西游记之大闹天宫》\n'; for (const s of this.film.shots) { if (s.act !== act) { act = s.act; const a = this.acts.find((x) => x.id === act); o += `\n${[a?.no, a?.name].filter(Boolean).join(' ')}\n`; } if (s.desc) o += `（${s.desc}）\n`; for (const l of s.lines) o += `${l.who}：${l.text}\n`; } return o; }
   toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => e.classList.remove('on'), 1700); }
   progress(k, label) { $('start').querySelector('.arc').style.strokeDasharray = `${(k * 100).toFixed(1)} 100`; $('loadB').textContent = label ?? Math.round(k * 100) + '%'; }
-  ready() { B.classList.add('is-ready'); $('start').disabled = false; $('loadA').textContent = '开演'; $('loadB').textContent = ''; this.t0 = performance.now(); }
+  ready() { this.isReady = true; B.classList.add('is-ready'); $('start').disabled = false; $('loadA').textContent = '开演'; $('loadB').textContent = ''; this.t0 = performance.now(); }
   bind() {
     addEventListener('resize', () => this.layout()); document.addEventListener('fullscreenchange', () => this.layout());
     $('start').onclick = () => this.play(); $('again').onclick = () => { this.seek(0); this.play(); }; $('play').onclick = () => this.toggle();
@@ -81,7 +81,7 @@ export class UI {
   setMuted(v, quiet) { this.muted = v; this.sound.setMuted(v); $('mute').setAttribute('aria-pressed', v); store.set('muted', v ? '1' : '0'); if (!quiet) this.toast(v ? '已静音' : '声音已打开'); }
   setVoice(v, quiet) { this.voice = v; this.sound.setVoice(v); $('vo').setAttribute('aria-pressed', v); $('voice0').checked = v; store.set('voice', v ? '1' : '0'); if (!quiet) this.toast(v ? '配音已打开' : '配音已关闭，看字幕即可'); }
   setMode(m) { const was = this.mode; this.mode = m; B.classList.toggle('is-title', m === 'title'); B.classList.toggle('is-paused', m === 'pause'); B.classList.toggle('is-end', m === 'end'); $('end').inert = m !== 'end'; if ((was === 'title') !== (m === 'title') || (was === 'end') !== (m === 'end')) this.layout(); }
-  play() { this.film.stage.peek.yaw = this.film.stage.peek.pitch = 0; if (this.T >= this.total - 0.1) this.seek(0); this.setMode('play'); this.sound.play(); this.wake(); }
+  play() { if (!this.isReady) return; this.film.stage.peek.yaw = this.film.stage.peek.pitch = 0; if (this.T >= this.total - 0.1) this.seek(0); this.setMode('play'); this.sound.play(); this.wake(); }
   pause() { if (this.mode !== 'play') return; this.sound.pause(); this.setMode('pause'); this.dirty = true; }
   toggle() { this.mode === 'play' ? this.pause() : this.play(); }
   seek(T, soft) { this.T = clamp(T, 0, this.total - 0.05); this.film.stage.peek.yaw = this.film.stage.peek.pitch = 0; if (!soft) this.sound.seek(this.T); if (this.mode === 'end' || this.mode === 'title') this.setMode('pause'); this.dirty = true; this.hud(); }
@@ -93,14 +93,26 @@ export class UI {
     const s = this.film.at(T), c = s.card, el = $('card'); const u = T - s.start; if (c && this.cardOf !== s) { this.cardOf = s; el.replaceChildren(); const b = document.createElement('b'); b.textContent = c.name; el.append(b); if (c.no) { const i = document.createElement('span'); i.textContent = c.no; el.prepend(i); } }
     const at0 = c?.at ?? 0.7, len = c?.dur ?? 3.2; el.style.opacity = c ? clamp((u - at0) / 0.7) * clamp((at0 + len - u) / 0.7) : 0;
   }
+  /** 要放的镜头还没备好：停在黑场，备好了再接着放 */
+  waiting() {
+    const P = this.film.prep; if (!P) return false; const s = this.film.at(this.T); P.focus(s); const no = !P.ready(s);
+    if (no !== !!this.held) { this.held = no; B.classList.toggle('is-hold', no); if (no) { this.heldAt = performance.now(); if (this.mode === 'play') this.sound.pause(); } else { if (this.mode === 'play' && !$('track').classList.contains('drag')) { this.sound.seek(this.T); this.sound.play(); } this.dirty = true; } }
+    return no;
+  }
   start() {
-    let last = performance.now();
+    let last = performance.now(), cost = 8;
     const tick = (now) => {
-      requestAnimationFrame(tick); const dt = now - last; last = now;
+      requestAnimationFrame(tick); const dt = now - last, a = performance.now(), P = this.film.prep; last = now; let drew = true;
       if (this.mode === 'title') { if (B.classList.contains('is-ready')) this.film.extra('title', (now - this.t0) / 1000); }
-      else if (this.mode === 'play') { if (!$('track').classList.contains('drag')) this.T = this.sound.now(); if (this.T >= this.total - 0.06) return this.end(); this.film.show(this.T); this.hud(); this.adapt(dt); if (now - this.lastMove > 2600 && !$('drawer').classList.contains('open')) B.classList.add('is-quiet'); }
-      else if (this.mode === 'pause') { if (this.dirty) { this.dirty = false; this.film.show(this.T); this.hud(); } }
-      else if (this.mode === 'end') this.film.extra('end', (now - this.t0) / 1000);
+      else if (this.mode === 'play') {
+        if (!$('track').classList.contains('drag') && !this.held) this.T = this.sound.now(); if (this.T >= this.total - 0.06) return this.end();
+        if (this.waiting()) { drew = false; this.hud(); } else { this.film.show(this.T); this.hud(); if (!this.busy) this.adapt(dt); }
+        if (now - this.lastMove > 2600 && !$('drawer').classList.contains('open')) B.classList.add('is-quiet');
+      }
+      else if (this.mode === 'pause') { if (this.waiting()) { drew = false; this.hud(); } else if (this.dirty) { this.dirty = false; this.film.show(this.T); this.hud(); } else drew = false; }
+      else if (this.mode === 'end') { const e = this.film.extras.end; if (e && P && !P.ready(e)) { P.focus(e); drew = false; } else this.film.extra('end', (now - this.t0) / 1000); }
+      // 剩下的时间接着备后面的镜头：正在放就只取一点零头，停着、黑着就放开手脚
+      if (P) { const used = performance.now() - a; if (drew) cost += (used - cost) * 0.1; this.busy = P.step(!drew ? 40 : this.mode === 'play' ? Math.min(6, Math.max(2, 13 - cost)) : Math.max(4, 14 - cost)); }
     };
     requestAnimationFrame(tick);
   }

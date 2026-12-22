@@ -274,8 +274,8 @@ const farGeo = (kind) => memo('far|' + kind, () => {
   if (kind === 3) { for (const s of [1, -1]) { bx(6, 13, 6, s * 11, 6.5, 0, 6); } bx(18, 10, 4.4, 0, 5, 0, 6); bx(6, 7.5, 4.8, 0, 3.75, 0, 7); let y = body(8, 3, 10, 3.6, 2.2); rf({ A: 12.4, B: 7, H: 4.4, y0: y - 1.2, type: 'hip' }); const G2 = new Geo(); for (const s of [1, -1]) { const q = farGeo(4); G.add(q, M4(s * 11, 13, 0, 0, 0.62)); } }
   if (kind === 4) { let y = body(4.2, 4.2, 0, 4.4, 2.2); rf({ B: 8, H: 6, y0: y - 1.2, type: 'poly', N: 4 }); G.add(lathe([[0.6, 0], [0.8, 0.9], [0.3, 1.7], [0.001, 2.6]], 8, { mode: 3 }), M4(0, y + 4.6, 0)); }
   return G;
-});
-const farBase = () => memo('farBase', () => { const G = new Geo(), n3 = (x, y, z) => Math.sin(x * 2.1) * Math.sin(y * 3.3 + 1) * Math.sin(z * 2.4 + 2) * 0.6 + Math.sin(x * 5.3 + y * 4) * Math.sin(z * 4.7) * 0.3; G.add(lathe([[1.0, -0.05], [1.05, 0.0], [1.02, 0.05], [0.001, 0.05]], 24, { mode: 6 })); G.add(grid(30, 9, (u, v) => { const a = u * 6.28319, c = Math.cos(a), s = Math.sin(a), r = Math.pow(1 - v, 0.75) * (1 + (0.55 * n3(c * 2, v * 4, s * 2) + 0.22 * Math.sin(a * 7 + v * 9)) * Math.min(1, v * 4)); return { p: V(c * r, -0.05 - v * (1.05 + 0.45 * Math.sin(a * 3 + 1) * Math.sin(a * 5)), s * r), u: [a, v], ao: 0.8 }; }, { mode: 8, flip: false })); return G; });
+}, true);
+const farBase = () => memo('farBase', () => { const G = new Geo(), n3 = (x, y, z) => Math.sin(x * 2.1) * Math.sin(y * 3.3 + 1) * Math.sin(z * 2.4 + 2) * 0.6 + Math.sin(x * 5.3 + y * 4) * Math.sin(z * 4.7) * 0.3; G.add(lathe([[1.0, -0.05], [1.05, 0.0], [1.02, 0.05], [0.001, 0.05]], 24, { mode: 6 })); G.add(grid(30, 9, (u, v) => { const a = u * 6.28319, c = Math.cos(a), s = Math.sin(a), r = Math.pow(1 - v, 0.75) * (1 + (0.55 * n3(c * 2, v * 4, s * 2) + 0.22 * Math.sin(a * 7 + v * 9)) * Math.min(1, v * 4)); return { p: V(c * r, -0.05 - v * (1.05 + 0.45 * Math.sin(a * 3 + 1) * Math.sin(a * 5)), s * r), u: [a, v], ao: 0.8 }; }, { mode: 8, flip: false })); return G; }, true);
 /**
  * 远景宫殿群：几十到上百座低模殿宇，全部实例化，共 6 次绘制。
  *   place: 自定 [{ kind 0 单檐殿|1 重檐大殿|2 塔|3 城门阙|4 角亭, p:[x,y,z], ry, s, tint 0..1 }]；不给则按中轴线对称铺开：

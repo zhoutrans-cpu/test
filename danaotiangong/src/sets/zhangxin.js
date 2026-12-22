@@ -37,20 +37,25 @@ function creases(x, z) {
 /** 柱子在哪：轴心 (x,z)、半径 */
 export const PILLAR = { x: -13.6, z: -6.4, r: 9.4 };
 
-defineSet('zhangxin', (stage) => {
+defineSet('zhangxin', function* (stage) {
   const T0 = performance.now(), root = new THREE.Group(), near = new THREE.Group(); root.add(near);
   const sky = makeSky(stage, { top: 0x010207, mid: 0x04060f, bot: 0x010104, midH: 0.35, gain: 0.8, stars: 0, seed: 55, nebK: 0.10, nebula: { c1: 0x1a2a68, c2: 0x20305c, c3: 0x6a7ab0, c4: 0x2a2a60, base: 0x000002, band: [0.1, 1, 0.15], width: 0.3, amount: 0.5, dust: 0.8, scale: 1.8, fill: 0.05, rim: 0.5, coreGlow: 0.05, cores: [[0.3, 0.02, -1, 0.7, 0.36]] } }); root.add(sky.root);
   const M = palmSkin(), gy = (x, z) => { const [a, b] = creases(x, z), f = smooth((Math.hypot(x - PILLAR.x, z - PILLAR.z) - PILLAR.r) / 7); return 0.9 * (fbm3(x * 0.05 + 2, z * 0.05, 1, 3) - 0.5) + 0.22 * (fbm3(x * 0.4, z * 0.4, 6, 3) - 0.5) - 0.62 * a - 0.14 * b + 0.0009 * (x * x + z * z) * 0.6 + 1.5 * (1 - f) ** 2.6; }, y0 = gy(1.2, 0);
   const sq = (u) => { const k = 2 * u - 1; return 0.5 + 0.5 * Math.sign(k) * (0.35 * Math.abs(k) + 0.65 * Math.abs(k) ** 2.4); };
+  yield;
   const gG = weave(176, 176, (u, v) => { const x = (u - 0.5) * 130, z = (0.5 - v) * 130; return [x, gy(x, z) - y0, z]; }, { su: sq, sv: sq, curv: 1.8 }); { const P = gG.attributes.position.array, T = gG.attributes.uv.array, B = gG.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) { const x = P[i * 3], z = P[i * 3 + 2], [a, b] = creases(x, z); T[i * 2] = Math.hypot(x + 26, (z - 30) * 0.8) / 0.34; T[i * 2 + 1] = Math.atan2(z - 30, x + 26) * 60; B[i * 4 + 2] = clamp(Math.max(a * a * 0.95, b * 0.95)); } }
   near.add(mesh(gG, M, { cast: false }));
+  yield;
   // 柱：指腹朝着悟空。棱是一圈圈的箕纹；高处有一道指节横纹
   const pf = (u, v) => { const a = u * TAU, y = -2 + 118 * v ** 1.35, bulge = 0.95 * Math.exp(-(((y - 17) / 11) ** 2)) + 0.7 * Math.exp(-(((y - 62) / 15) ** 2)) - 1.3 * Math.exp(-(((y - 39) / 2.2) ** 2)) - 0.7 * Math.exp(-(((y - 42.5) / 1.4) ** 2)), r = PILLAR.r * (1 + 0.10 * smooth(1 - (y + 2) / 9) - 0.0016 * y) + bulge + 0.5 * (fbm3(Math.cos(a) * 2.2 + 5, y * 0.06, Math.sin(a) * 2.2, 3) - 0.5); return [Math.cos(a) * r, y, -Math.sin(a) * r]; }, pG = weave(170, 190, pf, { close: true, curv: 1.4 }), fG = weave(40, 60, pf, { close: true, curv: 1.4 });
+  yield;
   for (const G of [pG, fG]) { const P = G.attributes.position.array, T = G.attributes.uv.array, B = G.attributes.bake.array; for (let i = 0; i < P.length / 3; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let a = Math.atan2(z, x) - 0.38; a = Math.atan2(Math.sin(a), Math.cos(a)); const sx = a * PILLAR.r, dy = y - 15.5; const wh = Math.hypot(sx * 0.95, dy > 0 ? dy * 0.62 : dy * (0.85 + 0.02 * sx)); T[i * 2] = lerp(wh, Math.abs(dy) * 0.9 + Math.abs(sx) * 0.12, smooth((Math.abs(sx) - 9) / 9)) / 0.46; T[i * 2 + 1] = a * 44 + y * 0.3; const b = Math.exp(-(((y - 39) / 0.8) ** 2)) + 0.7 * Math.exp(-(((y - 42.5) / 0.6) ** 2)); B[i * 4 + 2] = clamp(b); } }
   const pil = mesh(pG, M, { pos: [PILLAR.x, 0, PILLAR.z] }); near.add(pil); for (const [x, z, s, r] of [[-42, -58, 1.15, 1.1], [16, -92, 1.3, 2.2], [66, -70, 1.1, 3.4]]) near.add(mesh(fG, M, { pos: [x, -4, z], rot: [0, r, 0], scale: [s, s * 1.2, s], cast: false }));
+  yield;
   // 眼里的光：两道淡到几乎没有的光丝；照不远就被黑吞掉
   const bm = fx({ fog: 0, side: THREE.DoubleSide, uniforms: { uO: { value: V() }, uD: { value: V(0, 0, -1) }, uL: { value: 6 }, uS: { value: 0.1 }, uW: { value: 0.03 }, uFa: { value: 1 } }, vdecl: 'uniform vec3 uO,uD; uniform float uL,uS,uW;', vs: 'float d0=uv.y*uL; vec3 m=uO+uD*d0; vec3 sd=cross(uD,normalize(cameraPosition-m)); sd/=max(length(sd),1e-4); p=m+sd*(uv.x-.5)*2.*(uW+d0*uS);', decl: 'uniform float uL,uFa;', fs: 'float x=abs(vUv.x-.5)*2., d0=vUv.y*uL; float n=.6+.8*vnoise(vWPos*vec3(2.4)/max(uL*.12,.4)+vec3(0.,-uTime*.12,uTime*.08)); col=vec3(1.,.195,.045)*exp(-x*x*4.5)*(1.-smoothstep(.8,1.,x))*exp(-vUv.y*uFa)*(1.-smoothstep(.55,1.,vUv.y))*n; a=1.;' });
   const beams = [0, 1].map(() => { const m = bm.clone(); m.uniforms.uTime = bm.uniforms.uTime; m.defines = { ...bm.defines }; const o = mesh(new THREE.PlaneGeometry(1, 1, 1, 24), m, { cast: false, receive: false, cull: false, order: 6 }); root.add(o); return o; });
+  yield;
   // 远看时两点眼睛：再小也不低于一粒的大小
   const dm = fx({ fog: 0, uniforms: { uB: { value: 0 }, uPx: { value: 0.002 } }, vdecl: 'uniform float uPx;', vs: 'vec3 c0=(instanceMatrix*vec4(0.,0.,0.,1.)).xyz; float ds=distance(cameraPosition,c0); vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), u1=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); p=(rt*position.x+u1*position.y)*uPx*ds;', decl: 'uniform float uB;', fs: 'float r=length(vUv-.5)*2.; col=(vec3(1.,.42,.14)*exp(-r*r*90.)*4.+vec3(1.,.195,.045)*(exp(-r*7.)*.9+exp(-r*3.)*.07))*uB*(1.-smoothstep(.7,1.,r)); a=1.;' }), dots = mesh(new THREE.PlaneGeometry(2, 2), dm, { count: 2, cast: false, receive: false, order: 7 }); root.add(dots);
   console.log(`# 构建 掌心 ${(performance.now() - T0).toFixed(0)} ms`);

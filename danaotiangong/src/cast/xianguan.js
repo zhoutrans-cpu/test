@@ -33,7 +33,9 @@ defineFx('xianguan', (stage) => {
   const still = (w) => w.pose({ hips: [0, 0, 0], lean: [0, 0, 0], spine: [0, 0, 0], head: [2, 0, 0] }).expr({ blink: false });
   const crowd = new Crowd(stage, { joints: d.joints, geos: d.geos, mats: { robe, skin, dark, eyeL: eye, eyeR: eye, belt, tab, lids }, height: H, headH: d.meta.headH, max: 64, clips: {
     fwd: { dur: 4, frames: 2, pose: still }, up: { dur: 1, frames: 20, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ lean: [-2.5 * k, 0, 0], spine: [-5 * k, 0, 0], head: [2 - 40 * k, 0, 0] }); } },
-    nod: { dur: 1, frames: 14, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ spine: [5 * k, 0, 0], head: [2 + 24 * k, 0, 0] }); } } } });
+    nod: { dur: 1, frames: 14, once: true, pose: (w, u) => { const k = smooth(u); still(w).pose({ spine: [5 * k, 0, 0], head: [2 + 24 * k, 0, 0] }); } },
+    // 6-8：第一次有了影子，抬脚看看它跟不跟着。0–.25 低头，.25–.45 抬起左脚，悬着点两下，.75–1 放下；相位由 places 里的 { clip:'foot', phase } 给
+    foot: { dur: 1, frames: 30, once: true, pose: (w, u) => { const d = smooth(u / 0.25), k = smooth((u - 0.25) / 0.17) * (1 - smooth((u - 0.76) / 0.2)), n = Math.sin(clamp((u - 0.45) / 0.3) * Math.PI * 4) * k; still(w).pose({ hips: [-0.06 * k, 0, 0], lean: [-4 * k, 0, 4 * k], spine: [9 * d, 0, 0], head: [2 + 30 * d, 0, 0] }); if (k > 0) w.leg('L', { p: [0.06, 0.32 * k + 0.05 * n, 0.46 * k], foot: [-20 * k + 16 * n, 0], air: k }); } } } });
   const OFF = new THREE.InstancedBufferAttribute(new Float32Array(128), 2); OFF.usage = THREE.DynamicDrawUsage; for (const k of ['dark', 'tab']) crowd.meshes[k].geometry.setAttribute('iOff', OFF);
   const yawOf = (q) => (q.yaw !== undefined ? q.yaw : ((q.ry ?? 0) * 180) / Math.PI), P = (p) => (p.isVector3 ? [p.x, p.y, p.z] : p);
   return { root: crowd.root, crowd,
@@ -47,7 +49,7 @@ defineFx('xianguan', (stage) => {
       let L = places || list; if (!L) { const r = { n: 8, cols: 2, x: 3.2, dx: 1.12, dz: 1.5, z0: -5, ...rows }; L = []; for (const s of [-1, 1]) for (let c = 0; c < r.cols; c++) for (let i = 0; i < r.n; i++) L.push({ p: [s * (r.x + c * r.dx), 0, r.z0 + i * r.dz], yaw: -s * 90 }); }
       const k = up !== undefined ? clamp(up / 0.62) : clamp(look), v = new THREE.Vector3(...windDir).normalize().multiplyScalar(clamp(g, 0, 1.5)); wind.value.set(v.x, v.y, v.z, 0);
       for (let i = 0; i < 64; i++) { const a = off ? off(i) : null; OFF.setXY(i, a?.[0] ? 1 : 0, a?.[1] ? 1 : 0); } OFF.needsUpdate = true;
-      crowd.count = 0; L.slice(0, 64).forEach((q, i) => { const r = (n) => hash(i * 1.37 + n * 71.3 + 0.21), h = k * (1 + stagger) - r(1) * stagger, c = q.robe ?? i % 3; crowd.place(i, { pos: P(q.p || q.pos), yaw: yawOf(q) + (r(2) - 0.5) * 2.5 * sway, scale: q.scale ?? 0.985 + 0.03 * r(3), clip: bow > 0 ? 'nod' : 'up', phase: bow > 0 ? clamp(bow * (1 + stagger) - r(1) * stagger) : clamp(h), rate: 0, tint: ROBES[NAMES[c]][0] }); });
+      crowd.count = 0; L.slice(0, 64).forEach((q, i) => { const r = (n) => hash(i * 1.37 + n * 71.3 + 0.21), h = k * (1 + stagger) - r(1) * stagger, c = q.robe ?? i % 3; crowd.place(i, { pos: P(q.p || q.pos), yaw: yawOf(q) + (r(2) - 0.5) * 2.5 * sway, scale: q.scale ?? 0.985 + 0.03 * r(3), clip: q.clip || (bow > 0 ? 'nod' : 'up'), phase: q.clip ? clamp(q.phase ?? 0) : bow > 0 ? clamp(bow * (1 + stagger) - r(1) * stagger) : clamp(h), rate: 0, tint: ROBES[NAMES[c]][0] }); });
       return this;
     } };
 });
@@ -71,7 +73,8 @@ defineFx('guanmao', () => {
     off: (i) => { const { t, places, o } = cur; if (!o || t < 0 || !places[i]) return [0, 0]; const P = places[i].p, w = when([P.x, P.y, P.z], i, o); return [t > w, t > w + 0.12 + 0.2 * R(i, 8)]; },
     /** places 站班（anchors.officials）；t 秒；t0 风头从左边到、speed 风头每秒走多少米；落点在 land:[[x0,x1],[z0,z1]] 里散开，avoid:[x,z,r] 这一圈不落 */
     set({ places = [], t = 0, t0 = 0.1, speed = 34, spread = 0.55, land = [[-2.9, 2.9], [-1.2, 10.5]], avoid = null }) {
-      cur = { t, places, o: { t0, speed, spread } }; root.visible = t > 0; const spot = (i, n) => { let x = land[0][0] + (land[0][1] - land[0][0]) * R(i, n), z = land[1][0] + (land[1][1] - land[1][0]) * R(i, n + 1); if (avoid) { const dx = x - avoid[0], dz = z - avoid[1], l = Math.hypot(dx, dz); if (l < avoid[2]) { x = avoid[0] + (dx / (l || 1)) * avoid[2]; z = avoid[1] + (dz / (l || 1)) * avoid[2]; } } return [x, z]; };
+      cur = { t, places, o: { t0, speed, spread } }; root.visible = t > 0; const spot = (i, n) => { const j = i + n * 7.3 + 0.35 * R(i, n); let x = land[0][0] + (land[0][1] - land[0][0]) * ((j * 0.75487767) % 1), z = land[1][0] + (land[1][1] - land[1][0]) * ((j * 0.56984029) % 1); // 低差异序列：散得匀，不成堆
+        if (avoid) { const dx = x - avoid[0], dz = z - avoid[1], l = Math.hypot(dx, dz); if (l < avoid[2]) { x = avoid[0] + (dx / (l || 1)) * avoid[2]; z = avoid[1] + (dz / (l || 1)) * avoid[2]; } } return [x, z]; };
       for (let i = 0; i < MAX; i++) { const P = places[i]?.p, w = P ? when([P.x, P.y, P.z], i, cur.o) : 1e9, s = t - w; if (s <= 0) { hats.setMatrixAt(i, HID); hus.setMatrixAt(i, HID); continue; }
         // 八成落在当中空地上，剩下的落在人堆里
         const c = R(i, 2) < 0.82 ? spot(i, 3) : [P.x + 1.5 + R(i, 5), P.z + R(i, 6)], up = R(i, 7), flip = up < 0.22; fly(hats, i, s, { a: [P.x, P.y + 1.7, P.z], b: [c[0], flip ? 0.215 : 0.012, c[1]], D: 1.5 + 1.5 * R(i, 9), h: 1.2 + 3.6 * R(i, 10) ** 1.5, spin: [(R(i, 11) - 0.5) * 26, (R(i, 12) - 0.5) * 30, (R(i, 13) - 0.5) * 18], rest: flip ? [Math.PI, 0] : [0, up > 0.8 ? 0.5 : 0], yaw: R(i, 14) * 6.28 });

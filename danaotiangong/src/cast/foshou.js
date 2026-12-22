@@ -211,3 +211,4 @@ class Foshou {
 }
 defineActor('foshou', (stage) => new Foshou(stage));
 export { Foshou };
+export { LAMP as LAMP_GLSL }; // 掌灯的遮挡光公式：别的山石要被同一盏灯照亮时直接拿去拼着色器（src/sets/kit/wuxingshan.js）

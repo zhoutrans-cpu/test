@@ -1,6 +1,9 @@
 // 桃林。枝干、花团、花、叶各合成一个网格，整片林子只有几次绘制；花叶多少、树长到多大，全由 hg_state 的 uniform 推着走。
 import * as THREE from 'three';
 import { mat, mesh } from '../../engine/mat.js';
+import { run } from '../../engine/jobs.js';
+import { Q } from '../../engine/globals.js';
+import { lite } from '../../engine/passes.js';
 import { V, clamp, lerp, rng, hash, noise3, ridge3, TAU } from '../../lib/util.js';
 import { merge, M4, bakeAO, setBake, geoOf, growLimb, blossomGeo, leafGeo, blob } from './nature.js';
 import { HG, HG_PARS, weather } from './hg_state.js';
@@ -68,10 +71,12 @@ const coreM = () => weather(mat({ color: 0xffffff, roughness: 0.95, bake: true, 
 	vec3 pk=mix(vec3(.46,.07,.15),vec3(.93,.52,.55),smoothstep(.25,.8,b*.6+a*.2+n.y*.25+.1)); vec3 gn=mix(vec3(.02,.09,.04),vec3(.12,.30,.09),b); gn=mix(gn,vec3(.5,.36,.07)*(.5+b),uHgL.z); s.col=mix(gn,pk,smoothstep(-.1,.25,fl-lf)); s.sss*=smoothstep(-.1,.25,fl-lf); s.h=(a*.1+b*.05)*lodw(bk.z*2.); s.ao=bk.x;` }));
 
 /** trees: [{ p, H, S, seed, det 1 近 .5 中远, born 0..1 哪一年长出来（0 一直在） }] → { root, twigs: 每棵树的枝梢 } */
-export function grove(trees, { fs = 0.11, dens = 1 } = {}) {
+export const grove = (...a) => run(groveG(...a));
+/** 分段版：布景的 function* 里写 yield* groveG(...)，每长完一棵歇一下 */
+export function* groveG(trees, { fs = 0.11, dens = 1 } = {}) {
   const W = [], C = [], F = [[], [], []], L = [[], [], []], wt = [], ct = [], tips = [], BL = {}; let q = 0;
   for (const t of trees) {
-    const k = skeleton(t), P = Array.isArray(t.p) ? V(...t.p) : t.p, m = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z), far = (t.det ?? 1) < 0.7, tr = [P.x, P.y, P.z, t.born ?? 0], f = t.fs ?? (far ? fs * 3.6 : fs);
+    yield; const k = skeleton(t), P = Array.isArray(t.p) ? V(...t.p) : t.p, m = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z), far = (t.det ?? 1) < 0.7, tr = [P.x, P.y, P.z, t.born ?? 0], f = t.fs ?? (far ? fs * 3.6 : fs);
     for (const g of k.wood) { W.push({ geo: g, m }); for (let i = 0; i < g.attributes.position.count; i++) wt.push(...tr); }
     tips.push(k.puffs.map((o) => o.c.clone().add(P)));
     for (const o of k.puffs) {
@@ -84,10 +89,11 @@ export function grove(trees, { fs = 0.11, dens = 1 } = {}) {
       }
     }
   }
-  const uBig = { value: 1 }, root = new THREE.Group(), w = merge(W); bakeAO(w, { res: 40, k: 0.5 }); put4(w, 'tr', wt); { const o = mesh(w, barkM()); o.castShadow = false; root.add(o); }
-  if (C.length) { const c = merge(C); put4(c, 'tr', ct); root.add(mesh(c, coreM())); }
+  yield;
+  const uBig = { value: 1 }, root = new THREE.Group(), w = merge(W); yield; bakeAO(w, { res: 40, k: 0.5 }); put4(w, 'tr', wt); { const o = mesh(w, barkM()); o.castShadow = false; root.add(o); }
+  yield; if (C.length) { const c = merge(C); put4(c, 'tr', ct); yield; c.userData.shadow = lite(c, 0.4); /* 花团芯子的影子用四成面 */ root.add(mesh(Q.lod > 1.5 ? lite(c, 0.45) : c, coreM())); }
   const inst = (geo, kind, [M, ids, tr]) => { const hk = Float32Array.from(M, (_, i) => hash(i * 1.31 + 0.7)), pr = M.map((_, i) => i).sort((a, b) => hk[a] - hk[b]), t2 = new Float32Array(tr.length); M = pr.map((i) => M[i]); ids = pr.map((i) => ids[i]); pr.forEach((i, k) => { for (let j = 0; j < 4; j++) t2[k * 4 + j] = tr[i * 4 + j]; }); tr = t2; const g = geo.clone(), m = leafyMat(kind, uBig), o = new THREE.InstancedMesh(g, m, M.length); g.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array(ids), 1)); put4(g, 'tr', tr, true); M.forEach((x, i) => o.setMatrixAt(i, x)); o.castShadow = false; o.receiveShadow = true; o.computeBoundingSphere(); root.add(o); return o; };
-  const fo = inst(blossomGeo({ open: 0.75, seed: 3, stamen: false, lite: true }), 0, F), lo = inst(leafGeo({ w: 0.34, bend: 0.5, seg: 2 }), 1, L);
+  yield; const fo = inst(blossomGeo({ open: 0.75, seed: 3, stamen: false, lite: true }), 0, F); yield; const lo = inst(leafGeo({ w: 0.34, bend: 0.5, seg: 2 }), 1, L);
   return { root, tips, count: F[0].length, /** far 0 近看 1 从外面看整座山：花少画一些、每朵放大一些，轮廓不变 */
-    sync(far = 0) { const q = 1 - far * 0.72; uBig.value = 1 / Math.sqrt(q); fo.count = Math.round(F[0].length * q); lo.count = Math.round(L[0].length * q); fo.visible = HG.uHgL.value.x > 0.005 && (HG.uHgF.value.x < 0.99 || HG.uHgF.value.y > 0); lo.visible = HG.uHgL.value.y > 0.005 && (HG.uHgF.value.x < 0.99 || HG.uHgF.value.y > 0); } };
+    sync(far = 0) { const q = (1 - far * 0.72) * Math.min(1, Q.crowd); /* 中低档少画几朵、每朵略大 */ uBig.value = 1 / Math.sqrt(q); fo.count = Math.round(F[0].length * q); lo.count = Math.round(L[0].length * q); fo.visible = HG.uHgL.value.x > 0.005 && (HG.uHgF.value.x < 0.99 || HG.uHgF.value.y > 0); lo.visible = HG.uHgL.value.y > 0.005 && (HG.uHgF.value.x < 0.99 || HG.uHgF.value.y > 0); } };
 }

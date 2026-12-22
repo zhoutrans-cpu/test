@@ -46,28 +46,38 @@ function layout(n = 1240) {
 /** 7-1 的后退：离窗的距离按指数拉开，看上去是匀速、极慢的后退。k 0..1；先穿过整条中轴，从殿门退出去，再升起来 */
 export function pullBack(k) { const d0 = 4.2, d = d0 * Math.pow(230 / d0, clamp(k)), z = -22.1 + d, y = 3.55 + 4.7 * smooth((z + 17.9) / 15) + 2.2 * smooth(z / 24) + 40 * smooth((z - 27) / 190), o = smooth((z - 30) / 130), pit = 0.02 + 0.07 * smooth((z + 17) / 14) - 0.03 * o; return { p: [0, y, z], l: [-17 * o, y - 100 * pit, z - 100], fov: 40 }; }
 
-defineSet('lingxiao', (stage) => {
+defineSet('lingxiao', function* (stage) {
   const T0 = performance.now(), root = new THREE.Group(); root.name = 'lingxiao'; const mats = lxMats(), hall = new THREE.Group(); root.add(hall);
   stage.defEnv('lingxiao', { top: 0xd9d2c4, mid: 0xb8b0a2, bot: 0x6a6258, soft: [{ dir: [0.9, 0.25, 0.1], col: 0xfff6e6, int: 3.2, size: 0.5 }, { dir: [-0.9, 0.25, 0.1], col: 0xfff6e6, int: 3.2, size: 0.5 }, { dir: [0, 1, 0.1], col: 0xffffff, int: 3.5, size: 0.4 }, { dir: [0, 0.2, -1], col: 0x10162c, int: 1, size: 0.5 }] });
   stage.defEnv('lingxiaoNight', { top: 0x1a2038, mid: 0x141a30, bot: 0x0a0a10, soft: [{ dir: [0, 0.2, -1], col: 0x9fb8ff, int: 1.6, size: 0.35 }] });
-  const k = new Kit(mats); floor(k); dais(k); throne(k); shell(k); moon(k); hall.add(k.done('lx')); const drg = columns(hall);
+  yield;
+  const k = new Kit(mats); floor(k); dais(k); throne(k); shell(k); moon(k); yield; hall.add(k.done('lx')); yield; const drg = columns(hall);
+  yield;
   const tile = tileGeo(); hall.add(tile);
   const items = layout();
+  yield;
   // 近看得见断枝的（河面最低的那一批）用中模，其余用远模：三角省下八成
   const low = new Set(items.map((o, i) => [o.p[1] - 0.12 * Math.abs(o.p[2] + 3), i]).sort((a, b) => a[0] - b[0]).slice(0, 64).map((o) => o[1])), rest = items.map((_, i) => i).filter((i) => !low.has(i)), G = [[...low], rest.filter((i) => i % 2), rest.filter((i) => !(i % 2))];
   const Ls = G.map((ids, j) => lamps({ items: ids.map((i) => items[i]), twig: true, cone: false, detail: j ? 0 : 1 })); for (const l of Ls) hall.add(l.root);
+  yield;
   // 6-5 的灯柄近景：左前柱旁那一小簇换成特写模（near:1 才显示，平时不占面）
   const NEAR = V(-5.95, 7.35, 4.6), hero = items.map((_, i) => i).filter((i) => NEAR.distanceTo(V(...items[i].p)) < 1.35), isHero = new Set(hero), Lh = lamps({ items: hero.map((i) => items[i]), twig: true, cone: false, detail: 2 }); hall.add(Lh.root); Ls.push(Lh); G.push(hero);
+  yield;
   // 座底下那盏最大的灯：平时垫在白玉里，6-7 里走在最前
   const big = lamps({ items: [{ p: [0, D.ht + 0.12, D.zt - 0.1], s: 0.46, tint: 'bai' }], twig: true, cone: false, detail: 2 }); hall.add(big.root);
+  yield;
   const kx = new Kit(mats); exterior(kx); const ext = kx.done('ext'); ext.visible = false; root.add(ext);
+  yield;
   // 倒影那一遍不画盘龙、近景灯和一半远灯：只挂在 1 号图层，主相机看得见，镜像相机看不见
   stage.camera.layers.enable(1);
   const S = shards(); hall.add(S.m); S.m.visible = false;
+  yield;
   // 窗外（可替换层）：先用星云与银河顶着，银河树工种的树好了以后挂到 e.outside 里，把 sky 关掉即可
   const outside = new THREE.Group(); outside.name = 'outside'; root.add(outside);
+  yield;
   const sky = makeSky(stage, { top: 0x04060f, mid: 0x0b1430, bot: 0x04050b, gain: 0.8, stars: 9000, starK: 1.25, seed: 9, nebula: { seed: 21, c1: 0x24406e, c2: 0x3c4a78, c3: 0xe8e4dc, c4: 0x232c46, base: 0x03050c, band: [0.34, 1, 0.28], width: 0.3, dust: 0.75, scale: 1.7, cores: [[-0.12, 0.2, -1, 1.1, 0.34], [0.3, 0.05, -1, 0.5, 0.3], [0.12, 1, -0.25, 1.1, 0.7]] }, nebK: 0.5 }); outside.add(sky.root); const tree = farTree(); outside.add(tree.root);
   for (const o of [...drg, Ls[0].root, Ls[2].root, Lh.root, big.root, tree.root]) o.traverse((x) => x.layers.set(1));
+  yield;
   // 6-9 窗边：从窗外伸进来的断枝、他还回去的那颗桃、桃光尽头的小岛
   const zhi = branch({ pts: [[9.1, 9.0, -31], [6.0, 7.3, -27.6], [3.5, 5.7, -24.8], [1.75, 4.70, -23.5], [0.60, 4.18, -22.84]], r0: 0.34, r1: 0.075, seed: 7, twigs: 7, twigLen: 0.2, droop: 0.35, broken: true, detail: 14 }); outside.add(zhi.root);
   const TAO = [0.0, 3.36, -22.80], tao = lamps({ items: [{ p: TAO, s: 0.085, tint: 0xffe6bc, len: 46, w: 3.6 }], twig: false, cone: true, detail: 2 }); outside.add(tao.root);
@@ -104,6 +114,7 @@ defineSet('lingxiao', (stage) => {
     if (n > 0) night(c, n);
   };
   const hole = V(0, D.hc + D.dh, D.dz);
+  yield;
   // 出了破洞之后各回各家：大半奔向远处银河树上的枝头，其余散进整片夜空
   const home = items.map((_, i) => { const h = hash(i * 5.3), q = tree.items[Math.floor(hash(i * 2.9) * tree.items.length)].p; return h < 0.55 ? V(...q) : V((hash(i * 7.7) - 0.5) * 620, -90 + hash(i * 4.1) * 330, -120 - hash(i * 9.1) * 320); });
   const B1 = V(), RV = new THREE.CatmullRomCurve3([V(0, hole.y - 4, D.dz), V(0, hole.y + 9, D.dz - 1), V(5, hole.y + 26, D.dz - 8), V(9, hole.y + 42, -34), V(-4, hole.y + 58, -86), V(-34, hole.y + 62, -160), V(-60, hole.y + 70, -240)], false, 'centripetal'); RV.arcLengthDivisions = 120;
@@ -117,6 +128,7 @@ defineSet('lingxiao', (stage) => {
   /** 最大那盏：从座下升起，走在灯河最前头 */
   function bigPath(o, k) { const a = smooth(k / 0.30), b = clamp((k - 0.22) / 0.78); o.x = lerp(o.x, hole.x, a); o.y = lerp(o.y, hole.y - 5, a * a); o.z = lerp(o.z, hole.z, a) + 2.2 * Math.sin(a * Math.PI); if (b > 0) { river(Math.pow(b, 0.9), B1); o.lerp(B1, smooth(b / 0.12)); } }
   const DAY = { key: { dir: [0.12, 1, 0.42], col: 0xfff3e0, int: 1.7, shadow: 0.38, soft: 5 }, fill: { dir: [0, 0.3, 1], col: 0xfff2e2, int: 0.45 }, hemi: { sky: 0xffffff, gnd: 0xf0e6d6, int: 1.7 }, env: { id: 'lingxiao', k: 0.55 }, fog: { col: 0xf2ece2, sun: [0, 0, 0], dens: 0.0042, hk: 0, hy: 0, max: 0.4 }, rim: { col: 0xffffff, int: 0.35, dir: [0, 0.5, -1], p: 3 }, bg: 0x04060c, post: { exposure: 1.18, bloom: 0.34, bloomThr: 1.2, bloomWide: 0.6, sat: 1.1, con: 1.12, vig: 0.28, bloomTint: [1, 0.98, 0.95] } };
+  yield;
   // 天黑：先是顶上的散光没了，剩窗外星光斜斜打进来，仙官第一次有了影子；再后来连影子也没了
   const NIGHT = { key: { dir: [0.0, 0.42, -1], col: 0xa8c0ff, int: 0.10, shadow: 1, soft: 2.2 }, fill: { col: 0x5a78c8, int: 0.03 }, hemi: { sky: 0x4a62a8, gnd: 0x1a1c2c, int: 0.10 }, fog: { col: 0x070b18, dens: 0.006, max: 0.6 }, rim: { col: 0xa9c4ff, int: 0.9, dir: [0, 0.35, -1], p: 2.6 }, post: { exposure: 1.0, bloom: 0.55, sat: 1.05 } };
   function night(c, n) { const a = smooth(n / 0.55), b = smooth((n - 0.55) / 0.45); c.look({ ...NIGHT, key: { ...NIGHT.key, int: lerp(1.9, 0.12, b), shadow: lerp(0.4, 1, a) }, env: { id: n > 0.5 ? 'lingxiaoNight' : 'lingxiao', k: n > 0.5 ? 0.5 : 0.55 * (1 - a) } }, a); }
@@ -128,6 +140,7 @@ defineSet('lingxiao', (stage) => {
     taibai: V(-2.55, 0, -1.75), hole: V(0, 0, 0), wukong: V(1.55, 0, 0.4), wukongLow: V(-0.9, 0, 0.9), front: V(1.02, D.ht, daisFront - 0.2), window: V(0.0, D.ht, D.zw + 1.35), sill: V(0, D.ht + 0.46, D.zw - 0.1), moon: V(0, D.wy, D.zw), moonR: D.wr,
     dome: hole, columnTops: columnTops(), branchTip: V(0.60, 4.18, -22.84), tao: V(0.58, 3.98, -22.83), hold: V(...TAO), isle: V(TAO[0], TAO[1] - 46.4, TAO[2]), kid: V(TAO[0] + 0.98, TAO[1] - 46.30, TAO[2] + 1.18), door: V(0, 0, D.zf), lamps: items,
   };
+  yield;
   // 5-11 的金柱：从洞里斜冲上来，柱端停在玉帝鼻尖前一寸；悟空坐在柱端右侧，头正好与玉帝并排
   { const a = V(0, -1.2, 1.2), b = nose.clone().add(V(0, -0.33, 0.12)), d = b.clone().sub(V(0, 0, 0)).normalize(); a.set(0, 0, 0).addScaledVector(d, -2.2); anchors.pillar = { a, b, r: 0.24, dir: d, sit: V(0.50, 0, 0).add(b.clone().addScaledVector(d, -1.5)).add(V(0, -0.1, 0)) }; }
   anchors.taibaiBack = V(-0.42, D.ht, -17.0); anchors.wukong68 = V(3.0, D.ht, -7.6);

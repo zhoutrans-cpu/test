@@ -65,33 +65,40 @@ const HERO = V(-4.6, -2.3, 5.4), HLEN = 12.5;                      // 4-1 起幅
 const NEST = V(58.6, -10.6, 12.6);                                  // 4-3 黑云底下那颗橘红
 const ISLE = V(30, 2, 420), VISIT = [V(-420, 60, 260), V(-520, 150, 330), V(-640, 250, 380)]; // 6-9 与 7-2 的特写处，都离树远远的
 
-defineSet('pantao', (stage) => {
+defineSet('pantao', function* (stage) {
   const t0 = performance.now(), T = tree(), root = new THREE.Group(), R = rng(9), add = (o) => { root.add(o.root || o); return o; };
   const sky = add(makeSky(stage, { top: 0x04060f, mid: 0x0a1026, bot: 0x03040a, midH: 0.5, gain: 0.7, stars: 5200, starK: 0.75, seed: 12, nebK: 0.55, nebula: { seed: 6, c1: 0x223a78, c2: 0x4a3a70, c3: 0xcfd8ff, c4: 0x46506e, base: 0x02030a, band: [0.35, 1, 0.1], width: 0.5, dust: 0.9, fill: 0.12, coreGlow: 0.05, cores: [[-0.6, 0.0, -1, 0.7, 0.6], [0.5, 0.35, -1, 0.5, 0.5]] } }));
 
+  yield;
   // —— 枝干：远近各一份网格，同一套材质
   const bmN = branchMat(), amN = auraMat();
-  const gal = add(galaxy(T.L.far)), near = mesh(branchGeo(T.L.near), bmN, { cast: true, receive: true, cull: false }), nearA = new THREE.Mesh(auraGeo(T.L.near), amN);
+  yield;
+  const gal = add(galaxy(T.L.far)), near = mesh(branchGeo(T.L.near), bmN, { cast: true, receive: true, cull: false }), nearA = (yield, new THREE.Mesh(auraGeo(T.L.near), amN));
   nearA.frustumCulled = false; nearA.renderOrder = 3; root.add(near, nearA);
+  yield;
   const dustP = add(stardust(T.L.far.filter((o) => o.sp.rad(0) > 3), 15000, 5)), fog = add(mist(T, 46)), lv = add(leaves(T.tw, 5));
 
+  yield;
   // —— 远处的灯与世界
   const clear = (p) => (p.x > -70 && p.x < 95 && p.y > -70 && p.y < 60 && p.z > -46) || p.z > 40, FL = [], FW = [], META = [];
   for (const h of T.hang) { if (clear(h.p)) continue; const d = clamp((-h.p.z - 40) / 260), s = lerp(0.6, 1.05, d) * (0.8 + R() * 0.45), len = lerp(18, 44, d) * (0.7 + R() * 0.7), w = len * lerp(0.095, 0.125, R()), extra = !h.g && META.length % 4 === 3, tint = TT[Math.floor(R() * 4)]; FL.push({ p: h.p, s, len, w, tint, k: 0.8 + R() * 0.5 }); FW.push({ p: h.p.clone().add(V(0, -len + w * 0.02, 0)), s: w * 0.94, kind: KD[Math.floor(R() * KD.length)], tint, seed: Math.floor(R() * 9) }); META.push({ g: h.g, o: h.o, extra, r: R(), back: R() < 0.9 }); }
   { const a = META.map((m, i) => i).filter((i) => META[i].g).sort((x, y) => META[x].o - META[y].o); a.forEach((i, j) => (META[i].o = (j + 0.5) / a.length)); }
   const Lf = add(lamps({ items: FL, detail: 0, body: false })), Wf = add(worlds({ items: FW, detail: 0, smoke: false }));
 
+  yield;
   // —— 近处的灯与世界：挂在小枝梢上
   const NL = [], NW = [], blocked = (p, len) => (Math.abs(p.x) < 3.6 && Math.abs(p.z) < 3 && p.y > 0) || (p.x > -34 && p.x < 2 && p.z > -1 && p.z < 12) || HOPS.some((h) => Math.hypot(p.x - h._x, p.z - h._z) < 1.4);
   const at = (k, u) => T[k].at(k === 'home' ? T.onHome(u) : u); HOPS.forEach((h) => { h.at = at(...h.foot); h._x = h.at.x + h.peach[0]; h._z = h.at.z + h.peach[2]; h.p = h.at.clone().add(V(...h.peach)); });
   for (const { sp, host } of T.tw) for (const u of [0.55, 0.99]) { if (u < 0.9 && R() < 0.35) continue; const s = 0.11 + R() * 0.08, p = sp.center(u).add(V(0, -s * 1.55, 0)), len = 6.5 + R() * 9.5, w = len * (0.095 + R() * 0.03); if (blocked(p, len) || p.distanceTo(NEST) < 5.5) continue; const tint = TT[Math.floor(R() * 4)]; NL.push({ p, s: host === T.fore ? s * 1.7 : s, len: host === T.fore ? len * 1.7 : len, w: host === T.fore ? w * 1.7 : w, tint, k: 0.85 + R() * 0.3 }); const o = NL[NL.length - 1]; NW.push({ p: p.clone().add(V(0, -o.len, 0)), s: o.w * 0.94, kind: KD[Math.floor(R() * 5)], tint, seed: Math.floor(R() * 4) }); }
   const Ln = add(lamps({ items: NL, detail: 1 })), Wn = add(worlds({ items: NW, detail: 0, smoke: true }));
 
+  yield;
   // —— 主角桃：4-1 起幅、沿途 8 颗、橘红那颗
   const HL = [{ p: HERO, s: 0.17, tint: 'bai', len: HLEN, w: 1.62, seed: 0.31 }, ...HOPS.map((h, i) => ({ p: h.p, s: h.s, tint: h.tint, len: 9 + (i % 3) * 2.4, w: 1.15 + (i % 3) * 0.2 }))];
   const Lh = add(lamps({ items: HL, detail: 2 })), Wh = add(worlds({ items: [{ p: HERO.clone().add(V(0, -HLEN, 0)), s: 1.62, kind: 'cun', seed: 1, yaw: 0.4, tint: 'bai' }], detail: 2 })), Wp = add(worlds({ items: HOPS.map((h, i) => ({ p: h.p.clone().add(V(0, -HL[i + 1].len, 0)), s: HL[i + 1].w, kind: KD[i % 5], seed: i, tint: h.tint })), detail: 0 }));
   const Lo = add(lamps({ items: [{ p: NEST, s: 0.056, tint: 'home', len: 60, w: 1.1, seed: 0.5 }], detail: 2 }));
 
+  yield;
   // —— 用到才建的特写：6-9 的小岛，7-2 的三户
   let isle = null, visit = null;
   const needIsle = () => (isle ??= add(seaIsle(ISLE))), needVisit = () => { if (visit) return visit; const it = [['cun', 1.05, 2.75, 'bai', 2], ['niao', 0.82, 2.5, 'qing', 1], ['cao', 0.72, 2.3, 'bai', 1]].map(([kind, s, len, tint, seed], i) => ({ L: { p: VISIT[i], s: 0.13, tint, len, w: s * 1.06, seed: 0.2 + i * 0.3 }, W: { p: VISIT[i].clone().add(V(0, -len, 0)), s, kind, seed, tint, yaw: [0.5, 0.15, 0.3][i] } })); const g = { root: new THREE.Group(), L: lamps({ items: it.map((x) => x.L), detail: 2 }), W: worlds({ items: it.map((x) => x.W), detail: 2 }), it }; g.root.add(g.L.root, g.W.root); return (visit = add(g)); };
@@ -101,6 +108,7 @@ defineSet('pantao', (stage) => {
     platform: T.home.at(T.onHome(0)), wukong: V(0.55, 0, 0.1), taibai: V(-0.75, 0, -0.35), hero: HERO, heroWorld: HERO.clone().add(V(0, -HLEN, 0)), hops: HOPS.map((h) => ({ foot: h.at.clone(), peach: h.p.clone(), tint: h.tint })), best: HOPS[0].p,
     orange: NEST, seat: T.home.at(T.onHome(51)), hang: T.home.at(T.onHome(56)), big: T.big.sp.at(0.5), trunk: T.trunk.at(0.5), isle: ISLE, visit: VISIT, visitWorld: VISIT.map((p, i) => p.clone().add(V(0, -[2.75, 2.5, 2.3][i], 0))), up: T.up1.at(0.62), home: V(900, -420, -500),
   };
+  yield;
   // 平台站位：贴着枝背取高度
   const onHome = (x) => T.home.at(T.onHome(x)); anchors.wukong = onHome(0.75); anchors.taibai = onHome(-0.55); anchors.edge = onHome(47); anchors.onHome = onHome;
   const EYE = NEST.clone().add(V(-0.95, 1.25, 3.0)), nie = nieA(EYE, NEST); anchors.eye = EYE;
@@ -115,7 +123,7 @@ defineSet('pantao', (stage) => {
   const src = V(), ctl = V();
   console.log(`# 构建 pantao ${(performance.now() - t0).toFixed(0)} ms 远灯 ${FL.length} 近灯 ${NL.length}`);
   return {
-    root, look: LOOK, anchors, cams, sky, tree: T, nieA, get isle() { return needIsle(); },
+    root, look: LOOK, anchors, cams, sky, tree: T, nieA, get isle() { return needIsle(); }, get visit() { return needVisit(); },
     reset() { st = { ...S0 }; for (const x of all) x.reset(); isle?.reset(); if (visit) { visit.L.reset(); visit.W.reset(); } { const u = bmN.userData.u; u.uGlow.value = 1; u.uStar.value = 1; } amN.uniforms.uAura.value = 1; for (const o of [gal.root, near, nearA, dustP.root, fog.root, lv.root]) o.visible = true; lines.root.visible = false; if (isle) isle.root.visible = false; if (visit) visit.root.visible = false; },
     set(o = {}, c) {
       Object.assign(st, o); const e = st.missing ? 1 : clamp(st.eaten), lit = clamp(st.lit), W = st.wave, N1 = META.length;

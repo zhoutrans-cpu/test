@@ -38,7 +38,7 @@ export const Q = {
 export const TIERS = {
   draft: { msaa: 0, shadow: 1024, maxPx: 1e9, dprMax: 1, volScale: 0.3, volSteps: 28, cube: 256, crowd: 0.6, dofTaps: 0.5, fur: 12, lod: 1, mirror: 0.5 },
   low: { msaa: 0, shadow: 1024, maxPx: 960 * 540, dprMax: 1, volScale: 0.25, volSteps: 28, cube: 512, crowd: 0.45, dofTaps: 0.5, fur: 7, lod: 3, mirror: 0.33 },
-  mid: { msaa: 2, shadow: 2048, maxPx: 1600 * 900, dprMax: 1.5, volScale: 0.33, volSteps: 40, cube: 768, crowd: 0.75, dofTaps: 0.75, fur: 12, lod: 1.9, mirror: 0.4 },
+  mid: { msaa: 2, shadow: 2048, maxPx: 1600 * 900, dprMax: 1.5, volScale: 0.33, volSteps: 40, cube: 768, crowd: 0.75, dofTaps: 0.75, fur: 12, lod: 2.3, mirror: 0.4 },
   high: { msaa: 4, shadow: 2048, maxPx: 2560 * 1440, dprMax: 2, volScale: 0.4, volSteps: 56, cube: 1024, crowd: 1, dofTaps: 1, fur: 16, lod: 1, mirror: 0.5 },
 };
 export function setTier(name) { Object.assign(Q, TIERS[name] || TIERS.high, { name: TIERS[name] ? name : 'high' }); return Q; }

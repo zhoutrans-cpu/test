@@ -4,7 +4,8 @@ timeline.json:
 { "total": 390,
   "scenes": [{"t":0, "room":"cosmos", "wet":.2}],            // 每场的空间：音效与配音共用同一个房间（studio hall palace cave canyon cosmos plate）
   "music":  [{"t":0, "src":"theme:wukong" | "cue:名字" | "/绝对路径.wav", "gain":-2, "in":0.5, "out":2, "from":0, "dur":20, "args":{…}, "env":[[0,0],[4,-6]]}],
-  "sfx":    [{"t":3.2, "name":"雷", "gain":0, "pan":-.3, "pitch":0, "dur":6, "seed":1, "in":0, "out":0, "wet":.1, "duck":false}   ← duck 默认 true；false = 这一声不为台词让路],
+  "sfx":    [{"t":3.2, "name":"雷", "gain":0, "pan":-.3, "pitch":0, "dur":6, "seed":1, "in":0, "out":0, "wet":.1, "duck":false, "bare":true}   ← duck 默认 true；false = 这一声不为台词让路；bare = 不进静默闸门，静默里唯一允许响的声音],
+  "hush":   [{"t":281.2, "end":283.4, "in":0.04, "out":0.15}],   // 静默闸门：配乐、环境、音效连同它们的混响，从 t 起 in 秒内收到绝对的零，到 end 再用 out 秒打开。人声与 bare 不受影响
   "voice":  [{"t":12.0, "id":"w1", "gain":0, "file":"…可省"}], "voiceDir": "…" }
 theme:名字 调用 themes.py 的函数；cue:名字 调用 score.py（剧本定稿后写的正式配乐）的函数；env 为“段内秒→dB”。
 score.mp3 = 音乐+音效（配音处已闪避），voice.mp3 = 单声道人声，mix.json = 响度、峰值、每句起止时刻"""
@@ -33,11 +34,16 @@ def ducker(n, spans, depth):
         else: m.append([a, b])
     for a, b in m: g[max(0, N(a - DUCK['pre'])):N(b + DUCK['hold'])] = 1
     k = N(.05); s = gain_ar(1 - g, DUCK['pre'] / 3, DUCK['rel'] / 2.2); return db(depth * (1 - smooth(s, .05)))
+def gate(n, W):
+    g = np.ones(n, np.float32)
+    for w in W:
+        a, b, k, q = N(w['t']), N(w['end']), max(1, N(w.get('in', .04))), max(1, N(w.get('out', .15))); h = np.ones(n, np.float32); h[a:min(n, a + k)] = np.linspace(1, 0, k)[:max(0, min(n, a + k) - a)] ** 1.5; h[a + k:b] = 0; m = max(0, min(n, b + q) - b); h[b:b + m] = np.linspace(0, 1, q)[:m] ** 1.5; g = np.minimum(g, h)
+    return g
 def mp3(x, path, kbps, mono=False):
     w = path[:-4] + '.tmp.wav'; sf.write(w, x, SR, subtype='PCM_24')
     subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-i', w, '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', '-compression_level', '0'] + (['-ac', '1'] if mono else ['-joint_stereo', '1']) + [path]); os.remove(w)
 def mix(TL, dst, wav=False, rng_=None):
-    os.makedirs(dst, exist_ok=True); n = N(TL['total']); mu = np.zeros((n, 2), np.float32); fx = np.zeros((n, 2), np.float32); keep = np.zeros((n, 2), np.float32); vo = np.zeros(n, np.float32); sends = {}; sc = sorted(TL.get('scenes') or [{'t': 0, 'room': 'hall', 'wet': .12}], key=lambda s: s['t'])
+    os.makedirs(dst, exist_ok=True); n = N(TL['total']); mu = np.zeros((n, 2), np.float32); fx = np.zeros((n, 2), np.float32); keep = np.zeros((n, 2), np.float32); vo = np.zeros(n, np.float32); bare = np.zeros((n, 2), np.float32); sends = {}; sc = sorted(TL.get('scenes') or [{'t': 0, 'room': 'hall', 'wet': .12}], key=lambda s: s['t'])
     where = lambda t: [s for s in sc if s['t'] <= t + 1e-6][-1] if t >= sc[0]['t'] else sc[0]
     def send(room, x, t, g): b = sends.setdefault(room, np.zeros((n, 2), np.float32)); place(b, st(x) if x.ndim == 1 else x, t, g)
     for e in TL.get('music', []): place(mu, fit(music(e['src'], e.get('args', {})), e), e['t'])
@@ -46,7 +52,9 @@ def mix(TL, dst, wav=False, rng_=None):
         for e in TL['sfx']:
             x = X.get(e['name'], e.get('dur'), e.get('seed', 0), **e.get('args', {})); 
             if e.get('pitch'): x = shift(x, e['pitch'])
-            x = fit(x, {k: v for k, v in e.items() if k not in ('dur',)}); x = st(x, e['pan']) if e.get('pan') else x; place(fx if e.get('duck', True) else keep, x, e['t']); s = where(e['t']); send(s['room'], x, e['t'], e.get('wet', s.get('wet', .12)))
+            x = fit(x, {k: v for k, v in e.items() if k not in ('dur',)}); x = st(x, e['pan']) if e.get('pan') else x; s = where(e['t']); w = e.get('wet', s.get('wet', .12))
+            if e.get('bare'): place(bare, reverb(x, s['room'], w, tail=False) if w else x, e['t']); continue
+            place(fx if e.get('duck', True) else keep, x, e['t']); send(s['room'], x, e['t'], w)
     spans = []; cues = []
     for e in TL.get('voice', []):
         x = load(e.get('file') or f"{TL['voiceDir']}/{e['id']}.wav"); x = x.mean(1) if x.ndim == 2 else x; x = x * db(e.get('gain', 0)); place(vo, x, e['t']); spans.append((e['t'], e['t'] + len(x) / SR)); cues.append(dict(id=e['id'], t=e['t'], end=round(e['t'] + len(x) / SR, 3))); s = where(e['t'])
@@ -57,7 +65,8 @@ def mix(TL, dst, wav=False, rng_=None):
     vo = vo + vroom
     for r, b in sends.items(): fx += conv(eq(b, ('hp', 160)), room_ir(r))[:n]
     if spans: mu *= ducker(n, spans, DUCK['music'])[:, None]; fx *= ducker(n, spans, DUCK['sfx'])[:, None]; mu = midcut(mu, n, spans)
-    o = eq(mu + fx + keep, ('hp', 26)); o = fade(o, .01, .3); l0 = lufs(o); target = TL.get('lufs', -16.); o = o * db(target - l0); o = comp(o, -12, 1.6, .015, .25, 8)
+    if TL.get('hush'): g = gate(n, TL['hush'])[:, None]; mu *= g; fx *= g; keep *= g
+    o = eq(mu + fx + keep + bare, ('hp', 26)); o = fade(o, .01, .3); l0 = lufs(o); target = TL.get('lufs', -16.); o = o * db(target - l0); o = comp(o, -12, 1.6, .015, .25, 8)
     for _ in range(3): o = limiter(o * db(target - lufs(o)), -1.9)  # 留 0.4dB 给 mp3 编码过冲
     vo = comp(eq(vo, ('hp', 70)), -16, 2., .004, .12, 8); 
     if np.abs(vo).max() > 0:

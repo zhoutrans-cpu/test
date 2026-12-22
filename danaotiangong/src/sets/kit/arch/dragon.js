@@ -14,11 +14,11 @@ export function chiwen(detail = 2) {
       return d;
     };
     return nets(f, [-0.7, -0.08, -0.3], [0.62, 1.2, 0.3], detail > 1 ? 0.042 : detail ? 0.06 : 0.09, { mode: 0, aoR: 0.08 });
-  });
+  }, true);
 }
 /** 脊兽：蹲坐昂首。单位高约 1，面朝 +z */
 export function beast(fine = true) {
-  return memo('beast' + fine, () => nets((x, y, z) => { const a = Math.abs(x); let d = sdEll(x, y, z, [0, 0.26, -0.12], [0.2, 0.25, 0.26]); d = smin(d, sdCap(x, y, z, [0, 0.3, -0.05], [0, 0.62, 0.14], 0.17, 0.12), 0.08); d = smin(d, sdEll(x, y, z, [0, 0.78, 0.18], [0.14, 0.14, 0.17]), 0.05); d = smin(d, sdCap(x, y, z, [0, 0.74, 0.3], [0, 0.73, 0.42], 0.075, 0.06), 0.03); d = smin(d, sdCap(a, y, z, [0.1, 0.45, 0.12], [0.11, 0.02, 0.22], 0.06, 0.055), 0.04); d = smin(d, sdCap(a, y, z, [0.08, 0.88, 0.1], [0.12, 1.04, 0.0], 0.045, 0.012), 0.02); d = smin(d, sdCap(x, y, z, [0, 0.2, -0.34], [0, 0.72, -0.36], 0.06, 0.09), 0.06); return Math.max(d, -y); }, [-0.32, -0.04, -0.52], [0.32, 1.12, 0.52], fine ? 0.07 : 0.115, { aoR: 0.1 }));
+  return memo('beast' + fine, () => nets((x, y, z) => { const a = Math.abs(x); let d = sdEll(x, y, z, [0, 0.26, -0.12], [0.2, 0.25, 0.26]); d = smin(d, sdCap(x, y, z, [0, 0.3, -0.05], [0, 0.62, 0.14], 0.17, 0.12), 0.08); d = smin(d, sdEll(x, y, z, [0, 0.78, 0.18], [0.14, 0.14, 0.17]), 0.05); d = smin(d, sdCap(x, y, z, [0, 0.74, 0.3], [0, 0.73, 0.42], 0.075, 0.06), 0.03); d = smin(d, sdCap(a, y, z, [0.1, 0.45, 0.12], [0.11, 0.02, 0.22], 0.06, 0.055), 0.04); d = smin(d, sdCap(a, y, z, [0.08, 0.88, 0.1], [0.12, 1.04, 0.0], 0.045, 0.012), 0.02); d = smin(d, sdCap(x, y, z, [0, 0.2, -0.34], [0, 0.72, -0.36], 0.06, 0.09), 0.06); return Math.max(d, -y); }, [-0.32, -0.04, -0.52], [0.32, 1.12, 0.52], fine ? 0.07 : 0.115, { aoR: 0.1 }), true);
 }
 
 // ———————————————— 龙
@@ -54,13 +54,13 @@ export function dragonHead(fine = true) {
       return d;
     };
     return nets(f, [-0.56, -0.62, -0.82], [0.56, 0.92, 0.72], fine ? 0.03 : 0.048, { mode: 0, aoR: 0.07 });
-  });
+  }, true);
 }
 /** 龙爪连前臂：原点在肩，+z 向前伸，y 为离开附着面的方向。长约 1 */
 export const dragonLeg = (fine = true) => memo('dleg' + fine, () => {
   const C = []; for (let i = 0; i < 4; i++) { const a = (i - 1.5) * 0.42; C.push([[Math.sin(a) * 0.04, 0.02, 0.66], [Math.sin(a) * 0.22, 0.10, 0.66 + Math.cos(a) * 0.18], [Math.sin(a) * 0.32, -0.02, 0.66 + Math.cos(a) * 0.31]]); } C.push([[0, 0.02, 0.62], [0.10, 0.09, 0.50], [0.14, -0.03, 0.42]]);
   return nets((x, y, z) => { let d = sdCap(x, y, z, [0, 0.06, 0], [-0.22, 0.16, 0.28], 0.17, 0.11); d = smin(d, sdCap(x, y, z, [-0.22, 0.16, 0.28], [0, 0.04, 0.62], 0.10, 0.07), 0.06); d = smin(d, sdEll(x, y, z, [0, 0.03, 0.66], [0.10, 0.07, 0.10]), 0.05); for (const c of C) { d = smin(d, sdCap(x, y, z, c[0], c[1], 0.05, 0.045), 0.02); d = smin(d, sdCap(x, y, z, c[1], c[2], 0.042, 0.005), 0.015); } for (let i = 0; i < 3; i++) d = smin(d, sdCap(x, y, z, [-0.22, 0.18, 0.26], [-0.44 - i * 0.02, 0.20 + i * 0.05, 0.10 - i * 0.12], 0.05, 0.004), 0.03); return d; }, [-0.6, -0.16, -0.24], [0.45, 0.42, 1.1], fine ? 0.042 : 0.062, { aoR: 0.06 });
-});
+}, true);
 const FIN = () => memo('dfin', () => prism([[-0.55, 0], [0.55, 0], [0.42, 0.35], [0.05, 0.75], [-0.55, 1.0], [-0.42, 0.55]], 0.12, 0));
 
 /**
@@ -94,4 +94,4 @@ export function coilDragon(k, { Rc, y0, y1, turns = 1.8, R = Rc * 0.36, dir = 1,
 export const xiangyun = (fine = true) => memo('xiangyun' + fine, () => {
   const H = [[-0.55, 0.02, 0.34, 1], [0.0, 0.26, 0.42, -1], [0.55, 0.0, 0.32, -1], [-0.15, -0.14, 0.26, 1], [0.28, -0.12, 0.24, -1]];
   return nets((x, y, z) => { let d = 9; for (const [cx, cy, r, s] of H) { const X = (x - cx) / r, Y = (y - cy) / r, q = Math.hypot(X, Y), a = Math.atan2(Y, X * s), sp = 0.5 + 0.5 * Math.cos(6.2832 * q * 1.9 - a), th = 0.20 * Math.sqrt(Math.max(0, 1 - q * q * 0.86)) * (0.55 + 0.45 * sp) + 0.02; d = smin(d, Math.max((q - 1) * r, Math.abs(z) - th * r * 1.6), 0.03); } for (const [yy, x0, x1] of [[-0.30, -1.15, 0.9], [-0.20, -0.9, 1.2]]) d = smin(d, Math.max(Math.abs(y - yy - 0.05 * Math.sin(x * 4)) - 0.05 * (1 - Math.pow((x - (x0 + x1) / 2) / ((x1 - x0) / 2), 2)), Math.abs(z) - 0.08), 0.04); return d * 0.8; }, [-1.25, -0.48, -0.32], [1.25, 0.78, 0.32], fine ? 0.042 : 0.07, { aoR: 0.06 });
-});
+}, true);

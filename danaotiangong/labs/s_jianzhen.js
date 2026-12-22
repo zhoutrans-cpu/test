@@ -46,19 +46,26 @@ export default {
     { ...S('5-3'), run(t, u, c) {
       c.set('jianzhen', { deck: true, layers: [0, 3], front: 0, kind: 'plane', dir: [1, 0], center: [-50, 0], W: kf(t, [[-1, -90], [0.6, 0, 'lin'], [4.8, 125, 'lin'], [5.6, 165, 'lin']]), width: 34, rowDelay: 0.35, trail: 14, ang: 62 });
       c.cam([DECK[0] + 0.3, DECK[1] + 1.15, DECK[2] + 6.4], [DECK[0] - 0.1, DECK[1] + 1.02, DECK[2]], 25); c.clip(0.3, 6000);
-      const w = c.actor('taibai').at(DECK[0], DECK[1], DECK[2] - 0.4).face(0).pose('sit'); c.vol('sea', SEA); c.shadow([DECK[0], DECK[1] + 0.8, DECK[2]], 4); c.focus(6.3, 0.06); c.fog({ col: 0x0c1424, sun: [0.62, 0.76, 0.95], dens: 0.0011 });
-      c.fx('huolun', { path: { from: [DECK[0] + 3.3, DECK[1], DECK[2] + 1.2], feet: [DECK[0] + 0.1, DECK[1], DECK[2] + 0.7], R: 0.5, turns: 2, u: clamp(t / 4.6) } }); // 滚来一只风火轮，绕脚边两圈躺平
+      const w = c.actor('taibai').at(DECK[0], DECK[1], DECK[2] - 0.47).face(6).write(t).pose({ hips: [0, -0.5, -0.05], legL: { p: [0.06, 0, 0.42], pole: [0.3, 0.3, 1], foot: [0, 14] }, legR: { p: [0.06, 0, 0.42], pole: [0.3, 0.3, 1], foot: [0, 14] } }); c.vol('sea', SEA); c.shadow([DECK[0], DECK[1] + 0.8, DECK[2]], 4); c.focus(6.3, 0.06); c.fog({ col: 0x0c1424, sun: [0.62, 0.76, 0.95], dens: 0.0011 });
+      // 一只风火轮从左边滚进来，擦着他脚边绕小半圈，越滚越歪，倒在右脚前，火灭了，冒一缕烟
+      const hu = clamp((t + 0.15) / 4.1), hl = c.fx('huolun', { path: { from: [DECK[0] - 4.2, DECK[1], DECK[2] + 1.35], feet: [DECK[0] + 0.55, DECK[1], DECK[2] + 0.62], R: 0.42, turns: 0.8, u: hu }, r: 0.27 });
+      const sm = smooth((hu - 0.88) / 0.1); if (sm > 0) c.fx('emitter', { key: 'yan', pos: [hl.center.x, hl.center.y + 0.05, hl.center.z], dir: [0.1, 1, 0], shape: 'disc', area: 0.03, n: 46, life: [1.6, 2.6], speed: [0.28, 0.42], cone: 4, grav: -0.1, drag: 0.2, curl: 0.10, curlF: 2.2, curlS: 0.5, sprite: 'smoke', add: 0, lit: 0.9, colors: [0xd8dce6, 0xb8bec8], size: [0.05, 0.10], grow: [0.35, 1, 2.4], fade: [0.15, 0.7], k: 0.6 * sm, order: 12 });
       c.light(0, [DECK[0] + 1.6, DECK[1] + 2, DECK[2] + 1.4], 0xe8f0ff, 9);
     } },
     { ...S('5-4'), run(t, u, c) {
       const ts = 1.8, lean = kf(t, [[0.7, 0], [ts, REST, 'in3']]);
-      c.set('jianzhen', { hero: [0, 54, 34], heroLean: lean, heroLamp: 0.13, heroDir: [0, 1], pier: true, layers: [0, 6], front: 0, kind: 'plane', dir: [0, 1], center: [0, 0], W: kf(t, [[-0.5, -330], [1.45, 10, 'lin'], [6, 700, 'lin']]), width: 80, trail: 16, ang: 62 });
+      c.set('jianzhen', { hero: [0, 54, 34], heroLean: lean, heroLamp: 0.24, heroDir: [0, 1], pier: true, layers: [0, 6], front: 0, kind: 'plane', dir: [0, 1], center: [0, 0], W: kf(t, [[-0.5, -330], [1.45, 10, 'lin'], [6, 700, 'lin']]), width: 80, trail: 16, ang: 62, swing: t < ts ? [-lean * 0.35, 0] : [26 * Math.exp(-(t - ts) * 0.75) * Math.cos((t - ts) * 4.2) - REST * 0.35 * Math.exp(-(t - ts) * 4), 7 * Math.exp(-(t - ts) * 0.6) * Math.sin((t - ts) * 3.3)] });
       // 越过船阵往后退 → 退到末尾船正前方，它劈头倒下来 → 喙尖停在指头上
       const F = V(...FINGER), end = F.clone().add(V(0.5, -0.1, 0.95)), a = lean * DEG, head = V(LAST[0], LAST[1] + BEAK[1] * Math.cos(a) - BEAK[2] * Math.sin(a), LAST[2] + BEAK[2] * Math.cos(a) + BEAK[1] * Math.sin(a));
       const p1 = path([[12, 84, -170], [9, 88, -50], [5, 82, 36], [2.4, 64, 74]])(at(t, -0.3, 1.05, 'out')).lerp(end, at(t, 1.0, ts, 'io')), l1 = p1.clone().add(V(-3, -4, -40)).lerp(head, at(t, 0.35, 0.95));
       const low = V(PIER[0] + 1.5, PIER[1] + 0.22, PIER[2] + 3.2), k = at(t, 2.05, 2.9), up = at(t, 3.2, 5.6);
-      c.cam(p1.lerp(low, k), l1.lerp(V(PIER[0] + 0.2, PIER[1] + 0.25, PIER[2]), k).lerp(V(PIER[0] - 0.1, PIER[1] + 1.62, PIER[2]), up), kf(t, [[1.0, 46], [1.75, 27], [2.05, 27], [2.9, 34], [5.8, 21]])); c.clip(0.08, 6000);
-      const w = c.actor('erlang').at(...PIER).face(20).pose('stand').arm('R', { p: [FINGER[0], FINGER[1] - 0.14, FINGER[2] + 0.1], space: 'world', fingers: [0, 0.82, -0.57], palm: [0, -0.57, -0.82], hand: 'point' }); c.vol('sea', SEA); c.shadow([PIER[0], PIER[1] + 1, PIER[2]], 5); c.shake(0.25 * hit(t, ts, 7)); if (t > ts && t < ts + 1.2) c.fx('dust', { key: 'tap', at: ts, pos: FINGER, dir: [0, 0.3, 1], n: 40, size: [0.05, 0.2], speed: [1, 5], k: 0.5 }); c.flash(0.12 * hit(t, ts, 14)); c.fill({ int: 0.16 }); c.hemi({ int: 0.26 }); c.light(1, [PIER[0] - 1.6, PIER[1] + 2.6, PIER[2] - 1.6], 0xdce8ff, 16, 9);
+      c.cam(p1.lerp(low, k), l1.lerp(V(PIER[0] + 0.2, PIER[1] + 0.62, PIER[2]), k).lerp(V(PIER[0] + 0.16, PIER[1] + 1.78, PIER[2]), up), kf(t, [[1.0, 46], [1.75, 27], [2.05, 27], [2.9, 34], [5.6, 23]])); c.clip(0.08, 6000);
+      const w = c.actor('erlang').at(...PIER).face(20).pose('stand').handBehind('R', at(t, -1, 0));
+      // 一根食指顶住喙尖：手腕在指尖正下方 0.19 米，指头朝上，掌心朝外；顶上的一瞬整条胳膊往下沉一点再撑回去
+      const give = 0.05 * hit(t, ts, 5); w.arm('L', { p: [F.x - 0.045, F.y - 0.185 - give * 0.2, F.z + 0.03], space: 'world', pole: [1, -0.2, 0.3], fingers: [-0.06, 1, -0.2], palm: [0.15, -0.2, -1], hand: [50, 26, 42, -4, 3, 74, 78, 0] }).hips([0.02, -give, 0]).head({ roll: -3, pitch: 2 }); c.vol('sea', SEA); c.shadow([PIER[0], PIER[1] + 1, PIER[2]], 5); c.shake(0.25 * hit(t, ts, 7)); if (t > ts && t < ts + 2.6) { // 灰尘被震开一圈：一圈薄灰贴着喙尖的切面往外荡，外加一圈冷白的气环
+        c.fx('emitter', { key: 'quan', burst: true, at: ts, pos: FINGER, dir: [0, 0.82, 0.57], shape: 'ring', area: 0.05, n: 260, cone: 4, radial: 1, speed: [0.7, 2.5], drag: 2.4, life: [0.6, 1.9], sprite: 'smoke', add: 0, lit: 0.9, colors: [0xa8b6d0, 0x74839e], size: [0.018, 0.07], grow: [0.4, 1, 2.0], fade: [0.03, 0.75], curl: 0.12, curlF: 3, noise: [2.4, 0.7, 0.6], k: 0.2 });
+        c.fx('emitter', { key: 'sha', burst: true, at: ts, pos: FINGER, dir: [0, -1, 0.2], shape: 'ball', area: 0.06, n: 220, cone: 80, speed: [0.3, 2.2], drag: 0.8, grav: 2.2, life: [0.8, 2.2], sprite: 'dot', add: 0, lit: 1, colors: [0xd8e0ec, 0x8c98ac], size: [0.004, 0.012], fade: [0.02, 0.7] });
+        c.fx('shock', { key: 'huan', at: ts, pos: FINGER, dir: [0, 0.82, 0.57], r: 0.9, dur: 0.8, hot: 0xffffff, mid: 0xbcd4ff, edge: 0x6a90d0, int: 0.55, flash: 0.2, punch: 0 }); } c.flash(0.05 * hit(t, ts, 14)); c.fill({ int: 0.16 }); c.hemi({ int: 0.26 }); c.light(1, [PIER[0] - 1.6, PIER[1] + 2.6, PIER[2] - 1.6], 0xdce8ff, 16, 9);
     } },
   ],
 };

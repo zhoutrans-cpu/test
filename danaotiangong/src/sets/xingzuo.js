@@ -61,13 +61,14 @@ class Beast {
   show(on) { for (const p of this.parts) p.visible = on; }
   /** 见 set() 里 gold/silver 的参数说明 */
   pose(o, px, t) {
-    const { a, b = a, k = 0, act = {}, actB = act, pos = [0, 0], z = 0, rot = [0, 0, 0], s = 200, birth = 1, from = [0, 5, -40], scatter = 0, alpha = 1, light = 1 } = o, TA = this.tab[a], TB = this.tab[b]; if (!TA || !TB) throw new Error('这只星兽没有这个形体：' + a + '/' + b);
+    const { a, b = a, k = 0, act = {}, actB = act, pos = [0, 0], z = 0, rot = [0, 0, 0], s = 200, birth = 1, from = [0, 5, -40], scatter = 0, alpha = 1, light = 1, loose = 0 } = o, TA = this.tab[a], TB = this.tab[b]; if (!TA || !TB) throw new Error('这只星兽没有这个形体：' + a + '/' + b);
     TA.F.pose(act, this.PA); if (k > 0) TB.F.pose(actB, this.PB); const { W, v } = this, sP = this.stars.userData.P.array, sC = this.stars.userData.K.array, [cr, cg, cb] = this.col.toArray();
     this.M.makeRotationFromEuler(this.e.set(rot[1] * DEG, rot[0] * DEG, rot[2] * DEG, 'ZXY')); const f0 = V(...from), kk = clamp(k), put = (x, y, zz, i) => { v.set(x, y, zz).applyMatrix4(this.M).multiplyScalar(s); sky2w(pos[0] + v.x, pos[1] + v.y, z + v.z, v); };
     const br = smooth(birth), sc = clamp(scatter), eAll = 1 - (1 - sc) ** 3;
     for (let i = 0; i < N; i++) {
       const ia = TA.map[i] * 3; let x = this.PA[ia], y = this.PA[ia + 1], zz = this.PA[ia + 2]; const m0 = TA.F.mag[TA.map[i]]; let mag = m0, u = 0;
       if (kk > 0) { const ib = TB.map[i] * 3; u = smooth((kk * 1.5 - h1(i, 3) * 0.5)); const bx = this.PB[ib], by = this.PB[ib + 1], bz = this.PB[ib + 2], arc = Math.sin(u * Math.PI) * 0.42; const dx = bx - x, dy = by - y; x = lerp(x, bx, u) - dy * arc; y = lerp(y, by, u) + dx * arc; zz = lerp(zz, bz, u) + arc * 0.3 * (h1(i, 9) - 0.5); mag = lerp(m0, TB.F.mag[TB.map[i]], u); }
+      if (loose > 0) { const an = h1(i, 21) * TAU, d = loose * (0.35 + 0.9 * h1(i, 22)) * 0.17; x += Math.cos(an) * d; y += Math.sin(an) * d - loose * 0.05 * h1(i, 23); zz += loose * 0.2 * (h1(i, 24) - 0.5); } // 松手：每颗星往自己的方向漂开一点
       put(x, y, zz, i);
       if (birth < 1) { const q = smooth(br * 1.6 - h1(i, 5) * 0.6), sw = Math.sin(q * Math.PI) * 26; const hx = f0.x + (h1(i, 11) - 0.5) * 1.1, hy = f0.y + (h1(i, 12) - 0.3) * 1.9; v.set(lerp(hx, v.x, q ** 1.6) + sw * Math.sin(i * 2.4 + q * 5), lerp(hy, v.y, q) + sw * Math.cos(i * 2.4 + q * 5) * 0.6, lerp(f0.z, v.z, q ** 1.3)); }
       if (sc > 0) { const q = 1 - (1 - clamp(sc * 1.25 - h1(i, 6) * 0.25)) ** 4, H = this.home[i], w = sky2w(H[0], H[1]); const pop = Math.sin(Math.min(1, q * 1.4) * Math.PI) * 40, an = h1(i, 7) * TAU; w.x += Math.cos(an) * pop * (1 - q); w.y += Math.sin(an) * pop * (1 - q); v.lerp(w, q); }
@@ -76,7 +77,7 @@ class Beast {
     }
     // 线：旧形体的线先从中间断开，新形体的线再从一头牵出来
     const gA = this.lines.geometry, la = gA.attributes.aA.array, lb = gA.attributes.aB.array; let n = 0; const wire = (T, k0) => { if (k0 <= 0.004) return; T.F.edges.forEach(([i, j, w], q) => { const p = T.inv[i] * 3, r = T.inv[j] * 3, g = clamp(k0 * 1.6 - h1(q, 2) * 0.6); if (g <= 0) return; la[n * 4] = W[p]; la[n * 4 + 1] = W[p + 1]; la[n * 4 + 2] = W[p + 2]; for (let c = 0; c < 3; c++) lb[n * 4 + c] = lerp(W[p + c], W[r + c], smooth(g)); la[n * 4 + 3] = (0.1 + 0.4 * w) * g * alpha * light; lb[n * 4 + 3] = h1(q, 4); n++; }); };
-    const ln = smooth((birth - 0.62) / 0.38) * (1 - smooth(sc / 0.09)); wire(TA, ln * (1 - smooth(kk / 0.4))); if (kk > 0) wire(TB, ln * smooth((kk - 0.55) / 0.45)); gA.instanceCount = n; this.lines.visible = n > 0; gA.attributes.aA.needsUpdate = gA.attributes.aB.needsUpdate = true;
+    const ln = smooth((birth - 0.62) / 0.38) * (1 - smooth(sc / 0.09)) * (1 - smooth(loose * 2.4)); wire(TA, ln * (1 - smooth(kk / 0.4))); if (kk > 0) wire(TB, ln * smooth((kk - 0.55) / 0.45)); gA.instanceCount = n; this.lines.visible = n > 0; gA.attributes.aA.needsUpdate = gA.attributes.aB.needsUpdate = true;
     // 尘：跟着各自皮膜的三颗星走
     const dP = this.dust.userData.P.array, dC = this.dust.userData.K.array, da = TA.D, db = TB.D, ia = TA.inv, ib = TB.inv, dk = ln * 0 + smooth((birth - 0.4) / 0.6) * (1 - smooth(sc / 0.5)) * alpha * light; const nD = Math.floor(DUST * (Q.crowd < 0.5 ? 0.6 : 1)); this.dust.geometry.instanceCount = nD; this.dust.visible = dk > 0.004;
     if (dk > 0.004) for (let i = 0; i < nD; i++) {
@@ -105,27 +106,32 @@ function shipGeo(seed) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return f;
 }
 
-defineSet('xingzuo', (stage) => {
+defineSet('xingzuo', function* (stage) {
   const T0 = performance.now(), root = new THREE.Group(), R = rng(42);
   const sky = makeSky(stage, { top: 0x01030b, mid: 0x163a72, bot: 0x050a18, midH: 0.13, gain: 0.5, stars: 0, seed: 17, nebK: 0.3, nebula: { c1: 0x16356e, c2: 0x1a3a6e, c3: 0x5f8fd0, c4: 0x2a4a86, base: 0x01030a, band: [-0.55, 1, 0.55], width: 0.36, amount: 0.62, dust: 0.9, scale: 1.7, fill: 0.1, rim: 0.5, coreGlow: 0.05, cores: [[-0.5, 0.75, -0.7, 0.55, 0.7], [0.9, 0.2, -0.6, 0.5, 0.6]] } }); root.add(sky.root);
+  yield;
   // 繁星：最佳候选法撒点，疏密均匀但不成格子
   const nF = 9000, fm = starMat(0.55), field = starMesh(nF, fm, true), fp = field.userData.P.array, fc = field.userData.K.array, cell = 5, grid = new Map(), key = (x, y) => Math.floor(x / cell) + '|' + Math.floor(y / cell), v = V();
   for (let i = 0, tries = 0; i < nF && tries < nF * 30; tries++) { const x = (R() * 2 - 1) * 640, y = -190 + R() * 560, gx = Math.floor(x / cell), gy = Math.floor(y / cell); if ((x - HIDE[0]) ** 2 + (y - HIDE[1]) ** 2 < 150) continue; let ok = true; for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) for (const q of grid.get((gx + a) + '|' + (gy + b)) || []) if ((q[0] - x) ** 2 + (q[1] - y) ** 2 < 7) { ok = false; break; } if (!ok || fbm3(x * 0.011 + 3, y * 0.013 + x * 0.004, 5, 3) + 0.10 * Math.exp(-(((y - 40 - x * 0.35) / 90) ** 2)) + R() * 0.42 < 0.60) continue; const kk = key(x, y); (grid.get(kk) || grid.set(kk, []).get(kk)).push([x, y]); sky2w(x, y, -30, v); fp.set([v.x, v.y, v.z, FIELD_R], i * 4); fc.set([...FC, FIELD_I], i * 4); i++; }
   root.add(field);
   const gold = new Beast(root, ['que', 'yu', 'she'], [1.0, 0.74, 0.3], 1), silver = new Beast(root, ['ying', 'lu', 'he'], [0.62, 0.8, 1.0], 2);
+  yield;
   // 那颗星单独一份
   const hm = starMat(1), hide = starMesh(1, hm); root.add(hide);
+  yield;
   // 天眼的光：从眉心出去的一道极细的锥
   const bm = fx({ fog: 0, side: THREE.DoubleSide, uniforms: { uO: { value: V() }, uD: { value: V() }, uL: { value: 420 }, uW: { value: 0.017 }, uCol: { value: new THREE.Color(0.66, 0.82, 1.0) } }, vdecl: 'uniform vec3 uO,uD; uniform float uL,uW;',
     vs: 'float d0=pow(uv.y,2.2)*uL; vec3 m=uO+uD*d0; vec3 sd=cross(uD,normalize(cameraPosition-m)); sd/=max(length(sd),1e-4); p=m+sd*(uv.x-.5)*2.*(.018+d0*uW);', decl: 'uniform vec3 uCol; uniform float uL;',
     fs: 'float x=abs(vUv.x-.5)*2.; float d0=pow(vUv.y,2.2)*uL; float n=.75+.25*vnoise2(vec2(d0*.05-uTime*.6,x*2.)); col=uCol*(exp(-x*x*34.)*1.25+exp(-x*x*3.)*.2)*(1.-smoothstep(.85,1.,x))*n*(.16+1.5*exp(-d0*.045))*(1.-smoothstep(.9,1.,vUv.y)); a=1.;' });
   const beam = mesh(new THREE.PlaneGeometry(1, 1, 1, 40), bm, { cast: false, receive: false, cull: false, order: 5 }); root.add(beam);
+  yield;
   // 前景：一排被推倒的天舟，只剩剪影。船头一粒将灭未灭的冷灯
   const sm = mat({ color: 0x05070d, roughness: 0.9, rim: 1, envMapIntensity: 0.15, side: THREE.DoubleSide, surf: 's.col*=.6+.7*vnoise(p*vec3(.6,3.,1.2)); s.rim=.12;' }), geos = [shipGeo(3), shipGeo(8)], lamps = []; const list = [];
   const S = [[-150, -9, -190, 0.35, 30, 10, 1.15], [-108, -8, -165, 2.7, -24, -8, 0.9], [-70, -9.5, -205, 0.2, -34, 16, 1.05], [-40, -8.5, -190, 3.4, 21, -12, 0.8], [47, -9, -185, -0.25, 26, -14, 0.95], [84, -9, -200, 3.0, -28, 12, 1.1], [118, -8, -160, 0.4, 33, 8, 0.85], [160, -9.5, -195, 2.8, -22, -10, 1.2], [-205, -10, -230, 2.6, -28, 10, 1.2], [212, -10, -235, 0.3, 25, 9, 1.2], [-16, -12, -300, 0.5, 26, 9, 0.9], [22, -12, -310, 2.9, -30, 8, 0.9]];
   S.forEach(([x, y, z, yaw, roll, pitch, s], i) => { const m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(roll * DEG, yaw, pitch * DEG, 'YXZ')), V(s, s, s)); (list[i % 2] ??= []).push(m); lamps.push(V(15.6, 6.2, 0).applyMatrix4(m)); });
   list.forEach((M, i) => { const o = mesh(geos[i], sm, { count: M.length, cast: false, receive: false }); M.forEach((m, j) => o.setMatrixAt(j, m)); root.add(o); });
   const lm = starMat(0.3), lampM = starMesh(lamps.length, lm, true); lamps.forEach((p, i) => { lampM.userData.P.array.set([p.x, p.y, p.z, 0.009], i * 4); lampM.userData.K.array.set([0.72, 0.85, 1, 0.9], i * 4); }); root.add(lampM);
+  yield;
   // 站人的那截船底：离镜头 24 米
   const hull = mesh(geos[0], sm, { cast: false, receive: true, pos: [0.5, -0.76, -18], rot: [Math.PI, 0.05, 0.02], scale: [0.95, 0.5, 0.5] }); root.add(hull);
   console.log(`# 构建 星座战 ${(performance.now() - T0).toFixed(0)} ms`);
@@ -138,14 +144,15 @@ defineSet('xingzuo', (stage) => {
     /**
      * field 0..1 繁星亮度（1 = 满天一样亮）；ships 0..1 倒船船灯；hull 是否要脚下那截船底；
      * gold / silver: null 不出现，或 { a,b 形体名, k 变形 0..1, act,actB 动态, pos:[x,y] 天幕米, z, rot:[转,俯,滚]度, s 身长米, birth 0..1 从 from(世界坐标) 飞上天连成形, scatter 0..1 碎开混进繁星, alpha, light }
-     * hide: 0..1 那颗星在不在；tremble 0..1 憋不住的程度；beam: { from 世界坐标, to:[x,y] 天幕坐标, k }
+     * loose 0..1 变形之前先松开：星往四面漂一点、线断开；
+     * hide: 0..1 那颗星在不在；tremble 0..1 憋不住的程度（自带乱抖）；shiver: { x, y 天幕米, k 发热 0..1.5, s 大小倍数 } 由导演自己指挥它怎么抖，写了就不用 tremble；beam: { from 世界坐标, to:[x,y] 天幕坐标, k }
      */
     set(q) { Object.assign(o, q); },
     commit(t) {
-      const { field: f = 1, ships = 1, hull: hu = true, gold: g, silver: s, hide: hd = 0, tremble = 0, beam: b } = o, px = (2 * Math.tan(stage.fov * DEG / 2)) / Math.max(200, stage.post.h);
+      const { field: f = 1, ships = 1, hull: hu = true, gold: g, silver: s, hide: hd = 0, tremble = 0, beam: b, shiver } = o, px = (2 * Math.tan(stage.fov * DEG / 2)) / Math.max(200, stage.post.h);
       fm.userData.u.uAll.value = f; field.visible = f > 0.001; for (const m of [fm, hm, lm]) m.userData.u.uPx.value = px; hull.visible = hu; lampM.visible = ships > 0; lm.userData.u.uAll.value = ships * (0.8 + 0.2 * wob(t * 3, 1));
       gold.show(!!g); silver.show(!!s); if (g) gold.pose(g, px, t); if (s) silver.pose(s, px, t);
-      hide.visible = hd > 0; if (hd > 0) { const T = tremble, e = Math.sin(t * 57) * 0.6 + Math.sin(t * 91 + 1) * 0.4, e2 = Math.sin(t * 73 + 2), w = sky2w(HIDE[0] + e * T * 1.25, HIDE[1] + e2 * T * 0.9, -30, v); hide.userData.P.array.set([w.x, w.y, w.z, FIELD_R * (1 + T * (0.35 + 0.3 * e))]); hide.userData.K.array.set([lerp(FC[0], 1, T), lerp(FC[1], 0.84, T), lerp(FC[2], 0.5, T), FIELD_I * hd * (1 + T * (1.1 + 0.6 * e2))]); hide.userData.P.needsUpdate = hide.userData.K.needsUpdate = true; }
+      hide.visible = hd > 0; if (hd > 0) { const T = shiver ? shiver.k || 0 : tremble, e = shiver ? 0 : Math.sin(t * 57) * 0.6 + Math.sin(t * 91 + 1) * 0.4, e2 = shiver ? 0 : Math.sin(t * 73 + 2), w = shiver ? sky2w(HIDE[0] + shiver.x, HIDE[1] + shiver.y, -30, v) : sky2w(HIDE[0] + e * T * 1.25, HIDE[1] + e2 * T * 0.9, -30, v); hide.userData.P.array.set([w.x, w.y, w.z, FIELD_R * (shiver?.s || 1) * (1 + T * (0.35 + 0.3 * e))]); hide.userData.K.array.set([lerp(FC[0], 1, T), lerp(FC[1], 0.84, T), lerp(FC[2], 0.5, T), FIELD_I * hd * (1 + T * (1.1 + 0.6 * e2))]); hide.userData.P.needsUpdate = hide.userData.K.needsUpdate = true; }
       const bk = b?.k || 0; beam.visible = bk > 0.002; bm.uniforms.uK.value = bk; for (const m of [fm, hm]) m.userData.u.uBeamK.value = bk; if (bk > 0) { const O = b.from.isVector3 ? b.from : V(...b.from), D = sky2w(b.to[0], b.to[1], -30, v).sub(O).normalize(); bm.uniforms.uO.value.copy(O); bm.uniforms.uD.value.copy(D); for (const m of [fm, hm]) { m.userData.u.uBeamO.value.copy(O); m.userData.u.uBeamD.value.copy(D); } }
     },
   };

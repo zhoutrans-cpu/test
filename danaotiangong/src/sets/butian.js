@@ -32,11 +32,13 @@ const shadeRock = () => fx({
     col=c*vec3(1.,.24,.07)*nl*vBake.w*uB*58./(d*d+6.)*exp(-d*.045); col+=c*vec3(.030,.034,.055)*(.35+.65*max(nb.y*.5+.5,0.))*(.4+.6*cv); a=1.;`,
 });
 
-defineSet('butian', (stage) => {
+defineSet('butian', function* (stage) {
   const T0 = performance.now(), root = new THREE.Group();
   const sky = makeSky(stage, { top: 0x010104, mid: 0x020207, bot: 0x010103, midH: 0.3, gain: 1, stars: 0, seed: 5 }); root.add(sky.root);
+  yield;
   // —— 0-1 五座黑影：左二右三，前后错开
   const gap = new THREE.Group(); root.add(gap); const rock = shadeRock(), pg = pillarGeo(3, 30, { seed: 2 }), LIT = [0.1, 0.4, 0.5];
+  yield;
   const PL = [[-3.2, 1.0, 1, 0.4], [-7.6, 5.5, 1.12, 2.1], [3.45, 0.2, 0.95, 3.4], [7.1, 4.6, 1.06, 5.0], [11.2, 9.0, 1.25, 0.9]], pil = PL.map(([x, z, s, r]) => { const o = mesh(pg, rock, { pos: [x, 0, z], rot: [0, r, 0], scale: [s, 1, s], cast: false }); o.updateMatrix(); o.geometry = lampSide(pg, o.matrix, LIT); gap.add(o); return o; });
   const gl = lampGlow(); gl.o.position.set(0.1, 0.4, -9); gap.add(gl.o);
   console.log(`# 构建 补天 ${(performance.now() - T0).toFixed(0)} ms`);
