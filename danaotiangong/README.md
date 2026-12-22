@@ -1,0 +1,69 @@
+# 太空西游记之大闹天宫
+
+一部在浏览器里实时渲染的三维动画短片，约八分半钟，九段、五十六个镜头。
+
+> 一只石猴上天，要给怕黑的小猴，摘一盏不走的灯。
+
+造型、动画、布景、特效、配乐、音效全部由程序写成，没有使用任何现成的三维模型与贴图。
+
+## 怎么看
+
+- **最省事**：双击仓库根目录的 `太空西游记之大闹天宫.html`（单文件版，离线可看，声音也在里面）。
+- **放到网站上**：把 `danaotiangong/dist/` 整个文件夹传上去（`index.html`、`app.js` 和三条音轨）。
+- 建议用电脑上的 Chrome、Edge 或 Safari，戴耳机。需要 WebGL2；画质会按机器快慢自动调整。
+
+| 操作 | 键盘 | 鼠标、触屏 |
+|---|---|---|
+| 播放、暂停 | 空格 | 点画面（触屏先唤出控制条，再点一下暂停） |
+| 前后五秒 | ← → | 拖进度条（上面有分幕刻度） |
+| 静音、关配音、剧本、全屏 | M、V、S、F | 右下角按钮 |
+| 转动视角 | | 暂停后按住画面拖动 |
+
+剧本抽屉里点任意一句台词，就跳到那一句。
+
+## 目录
+
+| 路径 | 内容 |
+|---|---|
+| `src/script.js` | 唯一的时间表：镜头时长、台词、台词起点。画面、配音、配乐、字幕都以它为准 |
+| `src/acts/` | 逐镜的导演脚本。每个镜头是一个“时间 → 画面”的函数，拖到哪一秒都是同一幅画面 |
+| `src/cast/`、`src/sets/`、`src/fx/` | 角色、布景、特效 |
+| `src/engine/` | 渲染管线、后期、骨骼与表演、布料、毛发、备片、放映 |
+| `sculpt/` | 用数学公式雕刻角色，烘成 `src/assets/mesh/*.bin` |
+| `audio/` | 配音、作曲、音效、混音（Python），产物是 `src/assets/audio/` 里的三条音轨 |
+| `docs/` | 剧作阐述、分镜、角色设定、总谱、制作约定与各部门速查 |
+| `labs/`、`tools/` | 单件验收台；截图、动作体检、整片验收、字体裁剪 |
+
+## 重新制作
+
+在仓库根目录：
+
+```bash
+npm install
+node danaotiangong/build.mjs
+```
+
+打包出 `danaotiangong/dist/`、单文件版和 `大闹天宫-剧本.md`。
+
+看某一镜的某一秒（需要 Playwright 与 Chromium）：
+
+```bash
+node danaotiangong/tools/shot.mjs 1-2@8.4 6-1@6.0 --w 1280 --q mid --out 截图
+```
+
+声音只有在改了时间表或声音点之后才需要重做，步骤写在 `docs/速查/声音.md`。
+
+## 用到的开源成果
+
+| 用途 | 名称 | 许可 |
+|---|---|---|
+| 渲染 | [three.js](https://github.com/mrdoob/three.js) | MIT |
+| 网格压缩 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | MIT |
+| 打包 | [esbuild](https://github.com/evanw/esbuild) | MIT |
+| 配音（语音合成，角色声音经过再加工） | Kokoro-82M | Apache-2.0 |
+| 乐器采样 | MuseScore General、FluidR3（经 FluidSynth 演奏） | MIT，部分采样为 CC0 或公有领域 |
+| 片名与幕名 | 志莽行书 Zhi Mang Xing、马善政楷书 Ma Shan Zheng | SIL OFL 1.1 |
+| 标题 | 站酷小薇 ZCOOL XiaoWei | SIL OFL 1.1 |
+| 字幕与正文 | 思源宋体 Noto Serif SC | SIL OFL 1.1 |
+
+网页里只嵌入了用到的那些字。

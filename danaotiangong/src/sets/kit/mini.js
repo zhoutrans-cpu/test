@@ -68,30 +68,33 @@ const BUILD = {
     return m;
   },
   // 石上一只独坐的鸟，仰头晒着
-  niao(seed, d) {
+  niao(seed, d, bare = false) {
     const m = new Mini(), r = rng(seed * 11 + 2), q = Q(d), hi = q > 1, H = (x, z) => -0.12 + 0.16 * fbm3(x * 2 + seed, 0, z * 2, 3) - 0.16 * Math.hypot(x, z) ** 3;
     m.terrain(H, (x, z) => mixc(C.moss, C.rock, smooth((noise3(x * 5, z * 5, seed) - 0.4) * 3)), { rings: [4, 10, 26][q], segs: [12, 28, 64][q], edge: ragged(seed, 0.3), seed, root: 0.6, ao: contact([[0, 0, 0.36]], 0.55) });
     const st = [6, 16, 40][q]; m.grid(st, [4, 12, 30][q], (u, v) => { const a = u * TAU, dx = Math.sin(a), dz = Math.cos(a), y = v, w = (v >= 0.999 ? 0 : 1) * lerp(0.4, 0.24, y) * (0.8 + 0.5 * fbm3(dx * 1.6 + seed, y * 2.4, dz * 1.6, 3)) * Math.pow(Math.max(0, 1 - y ** 7), 0.5), fac = 1 + 0.12 * Math.sign(Math.sin(a * 5 + y * 3)) * 0.4; return [dx * w * fac, -0.12 + y * 0.56 + (v >= 0.999 ? 0 : 0.02 * noise3(dx * 4, y * 4, dz * 4)), dz * w * 0.85 * fac]; }, (u, v) => mixc(C.rock2, mixc(C.rock, C.moss, smooth((v - 0.75) * 5)), 0.35 + 0.65 * v), PART.stone, { ao: (u, v) => 0.5 + 0.5 * v });
-    bird(m, [0.0, 0.44, 0.02], 0.3, q);
+    if (!bare) bird(m, [0.0, 0.44, 0.02], 0.3, q);
     for (let i = 0; i < [4, 16, 60][q]; i++) { const a = r() * TAU, e = 0.42 + r() * 0.4, x = Math.sin(a) * e, z = Math.cos(a) * e; blade(m, [x, H(x, z), z], 0.1 + r() * 0.12, r() * TAU, C.grass2, hi ? 4 : 2, r()); }
     return m;
   },
   // 一株刚冒头的新芽，朝着光
-  cao(seed, d) {
+  /** 7-2 近景：石头、土丘空着，鸟和草由镜头自己放（要会动） */
+  shi(seed, d) { return BUILD.niao(seed, d, true); },
+  tu(seed, d) { return BUILD.cao(seed, d, true); },
+  cao(seed, d, bare = false) {
     const m = new Mini(), r = rng(seed * 19 + 4), q = Q(d), H = (x, z) => { const e = Math.hypot(x, z); return -0.1 + 0.17 * Math.exp(-e * e * 7) + 0.09 * fbm3(x * 3.5 + seed, 0, z * 3.5, 3) - 0.14 * e ** 3 + 0.03 * fbm3(x * 16, seed, z * 16, 2); };
     m.terrain(H, (x, z) => mixc(C.soil, hex(0x7d7058), noise3(x * 8, z * 8, seed)), { rings: [5, 16, 60][q], segs: [14, 36, 110][q], edge: ragged(seed, 0.28), seed, root: 0.55, ao: contact([[0, 0, 0.1]], 0.4) });
     const y0 = H(0, 0) - 0.01, S = q ? 1 : 1.35, bend = (v) => [0.05 * Math.sin(v * 2.6) * S, y0 + v * 0.42 * S, 0.035 * v * v * S];
-    m.grid([5, 8, 14][q], [3, 8, 18][q], (u, v) => { const a = u * TAU, w = lerp(0.021, 0.012, v) * S * (1 + 0.5 * Math.exp(-v * 12)), c = bend(v); return [c[0] + Math.sin(a) * w, c[1], c[2] + Math.cos(a) * w]; }, (u, v) => mixc(hex(0xb8cf86), hex(0x86b04e), v), PART.sprout, { r: 0.2 });
+    if (!bare) m.grid([5, 8, 14][q], [3, 8, 18][q], (u, v) => { const a = u * TAU, w = lerp(0.021, 0.012, v) * S * (1 + 0.5 * Math.exp(-v * 12)), c = bend(v); return [c[0] + Math.sin(a) * w, c[1], c[2] + Math.cos(a) * w]; }, (u, v) => mixc(hex(0xb8cf86), hex(0x86b04e), v), PART.sprout, { r: 0.2 });
     const lf = (dir, L, w0, up, curl) => m.grid([2, 6, 16][q], [3, 8, 22][q], (u, v) => { const c = bend(0.96), s = (u - 0.5) * 2, w = w0 * Math.pow(Math.sin(Math.PI * Math.pow(v, 0.72)), 0.8) * S, ox = v * L * S, y = ox * up - curl * v * v * L * S + Math.abs(s) * w * 0.42; return [c[0] + Math.sin(dir) * ox + Math.cos(dir) * s * w, c[1] + y, c[2] + Math.cos(dir) * ox - Math.sin(dir) * s * w]; }, (u, v) => mixc(hex(0x5f9a3e), hex(0xb7d46a), 0.35 + 0.5 * v), PART.sprout, { r: 0.8, flip: true, uv: (u, v) => [u, v] });
-    lf(1.35, 0.3, 0.085, 0.95, 0.35); lf(-1.7, 0.27, 0.08, 1.1, 0.42); lf(0.1, 0.11, 0.03, 2.4, 0.2);
+    if (!bare) lf(1.35, 0.3, 0.085, 0.95, 0.35), lf(-1.7, 0.27, 0.08, 1.1, 0.42), lf(0.1, 0.11, 0.03, 2.4, 0.2);
     for (let i = 0; i < [3, 10, 34][q]; i++) { const a = r() * TAU, e = 0.16 + r() * 0.6, x = Math.sin(a) * e, z = Math.cos(a) * e, s = 0.015 + r() * r() * 0.055; m.blob([x, H(x, z) + s * 0.3, z], s, mixc(C.rock, C.sand, r() * 0.5), PART.stone, { q: Math.min(1, q), seed: i, sy: 0.7 }); }
     return m;
   },
 };
 function blade(m, p, h, a, col, seg, rnd) { const dx = Math.sin(a), dz = Math.cos(a); m.grid(1, seg, (u, v) => { const w = 0.014 * (1 - v * v) * (u - 0.5) * 2, o = v * v * h * 0.5; return [p[0] + dx * o + dz * w, p[1] + v * h, p[2] + dz * o - dx * w]; }, (u, v) => mixc(C.tree, col, v), PART.leaf, { r: rnd }); }
 /** 小鸟：圆胸、收拢的翅、长尾，头微仰。朝 +x 偏 +z，身长约 s */
-function bird(m, o, s, q) {
-  const ry = -0.5, cs = Math.cos(ry), sn = Math.sin(ry), T = (x, y, z) => [o[0] + (x * cs + z * sn) * s, o[1] + y * s, o[2] + (-x * sn + z * cs) * s], nu = [6, 14, 36][q], nv = [6, 16, 44][q], cb = hex(0x6d7f92), cw = hex(0x46566c), cc = hex(0xefe4cf), ck = hex(0x2a2c36);
+function bird(m, o, s, q, ry = -0.5) {
+  const cs = Math.cos(ry), sn = Math.sin(ry), T = (x, y, z) => [o[0] + (x * cs + z * sn) * s, o[1] + y * s, o[2] + (-x * sn + z * cs) * s], nu = [6, 14, 36][q], nv = [6, 16, 44][q], cb = hex(0x6d7f92), cw = hex(0x46566c), cc = hex(0xefe4cf), ck = hex(0x2a2c36);
   // 身体：沿脊线放样。[位置x, y, 半宽, 半高]
   const K = [[-0.62, 0.27, 0.0, 0.0], [-0.56, 0.28, 0.05, 0.03], [-0.36, 0.33, 0.1, 0.085], [-0.14, 0.38, 0.19, 0.2], [0.06, 0.43, 0.225, 0.26], [0.22, 0.54, 0.2, 0.23], [0.3, 0.7, 0.145, 0.15], [0.34, 0.83, 0.15, 0.145], [0.4, 0.93, 0.115, 0.105], [0.46, 0.99, 0.045, 0.04], [0.48, 1.0, 0, 0]], S = (v) => { const x = v * (K.length - 1), i = Math.min(K.length - 2, Math.floor(x)), f = x - i, c = (j) => K[clamp(j, 0, K.length - 1)], cr = (k) => { const a = c(i - 1)[k], b = c(i)[k], e = c(i + 1)[k], g = c(i + 2)[k]; return 0.5 * (2 * b + (e - a) * f + (2 * a - 5 * b + 4 * e - g) * f * f + (3 * b - a - 3 * e + g) * f ** 3); }; return [cr(0), cr(1), Math.max(0, cr(2)), Math.max(0, cr(3))]; };
   m.grid(nu, nv, (u, v) => { const a = u * TAU, [x, y, w, h] = S(v), [x2, y2] = S(Math.min(1, v + 0.02)), [x1, y1] = S(Math.max(0, v - 0.02)), L = Math.hypot(x2 - x1, y2 - y1) || 1, tx = (x2 - x1) / L, ty = (y2 - y1) / L, k = Math.cos(a) * h; return T(x - ty * k, y + tx * k, Math.sin(a) * w); }, (u, v, p, n) => { const a = Math.cos(u * TAU), belly = smooth((-a + 0.25) * 1.6) * smooth((v - 0.12) * 6); let c = mixc(cb, cc, belly); if (v > 0.6 && a > -0.15) c = mixc(cw, cb, 0.35); return c; }, PART.bird, { r: 0.3, uv: (u, v) => [u * 14, v * 16] });
@@ -106,3 +109,5 @@ function bird(m, o, s, q) {
 const cache = {};
 /** kind 与 detail(0 远 1 中 2 特写) → 几何（带 userData.smoke 烟囱口） */
 export function miniGeo(kind = 'cun', seed = 1, detail = 0) { const k = `${kind}|${seed}|${detail}`; return (cache[k] ??= (BUILD[kind] || BUILD.cun)(seed, detail).geo()); }
+export const birdGeo = (d = 2) => { const m = new Mini(); bird(m, [0, 0, 0], 1, Q(d), 0); return m.geo(); }; // 单只鸟：头朝 +x，脚在原点，头顶高约 1
+export { Mini };

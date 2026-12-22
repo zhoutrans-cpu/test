@@ -64,4 +64,9 @@ vec3 nebulaBody(vec3 p, vec3 n, vec3 v, float cv, float ao, out float a){
   /* 两层视差星点，像是在身子里面 */
   float st=0.; for(int i=0;i<2;i++){ vec3 g=(p-v*(.03+.05*float(i))/f*3.)*f*(9.+7.*float(i)); vec3 id=floor(g); vec3 r=h33(id+float(i)*17.); vec3 e=fract(g)-.25-.5*r; float on=step(.80,h31(id+3.7)); st+=on*exp(-dot(e,e)*160.)*(.6+.4*sin(uTime*(1.+3.*r.x)+r.y*40.)); }
   c+=(uNC*.8+.35)*st*uNk.z*2.6; a=clamp((.42+.5*smoothstep(.25,.75,d1)+rim)*uNk.x,0.,1.); return c; }`;
+/** 藏进暗里（veil）：身子只剩一团很深的青黛，边光收成细细一道 —— 朝光的那边泥金，背光的那边石青。uVe 浓淡 uVL 光从哪边来(世界方向) uVg 整体明暗 */
+export const VEIL = /* glsl */`uniform float uVe, uVg; uniform vec3 uVL;
+vec3 veilCol(vec3 p, vec3 n, vec3 v, float ao, vec3 ld, float fq){ float nv=clamp(dot(n,v),0.,1.), w=clamp(dot(n,ld)*.62+.38,0.,1.), x=1.-nv; float d1=fbm3(p*fq*1.3+uTime*.03), d2=vnoise(p*fq*4.1+7.);
+  vec3 b=mix(vec3(.016,.050,.078),vec3(.050,.040,.098),smoothstep(.35,.65,d1)); vec3 c=b*(.16+1.7*w*w)*(.7+.6*d2)*mix(.35,1.,ao); float g=smoothstep(-.05,.50,dot(n,ld)); c+=mix(vec3(.030,.200,.290),vec3(1.,.660,.290),g)*mix(.45,.95,g)*(pow(x,7.)*1.25+pow(x,3.)*.10)*mix(.5,1.,ao); return c*uVg; }`;
+export const veilU = () => ({ uVe: { value: 0 }, uVg: { value: 1 }, uVL: { value: new THREE.Vector3(0.75, 0.38, 0.5).normalize() } });
 export const nebulaU = (o = {}) => ({ uNA: { value: new THREE.Color(o.a ?? 0x1c7f9e) }, uNB: { value: new THREE.Color(o.b ?? 0x5a2f9c) }, uNC: { value: new THREE.Color(o.c ?? 0xbfe0ff) }, uNk: { value: new THREE.Vector4(1, 1, 1, o.freq ?? 4) } });

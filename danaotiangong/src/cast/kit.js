@@ -31,7 +31,7 @@ float gStone=0.;
 void bodyState(inout Surf s, vec3 p, vec3 wp, vec3 n, vec4 bk, float fur){
   if(uDust>1.){ float k=uDust-1.; vec3 q=p*9.5+(vec3(vnoise(p*17.),vnoise(p*17.+9.),vnoise(p*17.+21.))-.5)*1.1, w=worley(q), w2=worley(q*2.3+4.); float n1=vnoise(p*46.), n2=vnoise(p*150.), n3=vnoise(p*7.+3.);
     float ln=k*2.35-.22-p.y+(w.z-.5)*.34+(n1-.5)*.07, cv=smoothstep(-.012,.012,ln), e=min(w.y-w.x,(w2.y-w2.x)*.75+.02), wd=.018+.05*smoothstep(.45,.75,n3), ck=(1.-smoothstep(wd*.35,wd,e))*(1.-.45*fur);
-    vec3 st=mix(vec3(.100,.098,.094),vec3(.300,.290,.265),clamp(n3*.55+n1*.5-.08+(w.z-.5)*.35,0.,1.))*(.72+.5*n2); st=mix(st,vec3(.47,.455,.415)*(.8+.35*n2),smoothstep(.25,.85,n.y*.75+n1*.45)*.62); st=mix(st,vec3(.085,.115,.045),smoothstep(.62,.80,vnoise(p*13.+31.)*.8+max(n.y,0.)*.2)*.6); st*=(.62+.55*fur)*mix(.45,1.,bk.x);
+    vec3 st=mix(vec3(.100,.098,.094),vec3(.300,.290,.265),clamp(n3*.55+n1*.5-.08+(w.z-.5)*.35,0.,1.))*(.72+.5*n2); st=mix(st,vec3(.47,.455,.415)*(.8+.35*n2),smoothstep(.25,.85,n.y*.75+n1*.45)*.62); st=mix(st,vec3(.085,.115,.045),smoothstep(.62,.80,vnoise(p*13.+31.)*.8+max(n.y,0.)*.2)*.6); st*=(.95+.30*fur)*mix(.45,1.,bk.x);
     s.emit+=vec3(1.,.50,.17)*.55*(1.-smoothstep(0.,.05,abs(ln)))*step(k,.985)*(.3+n2); /* 正在脱落的那道边：被喷出来的金光扫亮 */
     s.col=mix(s.col*(1.-.35*(1.-fur)*smoothstep(.0,.8,n.y)),mix(st,s.col*.55,ck*.85),cv); s.rough=mix(s.rough,1.,cv); s.sss*=1.-cv; s.rim*=1.-.72*cv; gStone=cv*(1.-ck*.7); }
   else if(uDust>0.){ float d=smoothstep(1.02-uDust*1.05,1.25-uDust*1.05,vnoise(p*38.)*.45+vnoise(p*9.)*.35+max(n.y,0.)*.35); s.col=mix(s.col,vec3(.42,.4,.37)*(.75+.4*vnoise(p*160.)),d*.92); s.rough=mix(s.rough,.98,d); s.sss*=1.-d*.8; }
@@ -52,7 +52,7 @@ export const stateU = (o = {}) => ({ uChest: F(0), uCrack: F(0), uDust: F(0), uF
  * 为什么要它：贴脸的橘灯会把整个人染成灯的颜色，冷月光又会把朱砂脸洗成灰；人眼看真人会自动白平衡，画面里得替观众做掉一半
  */
 export const KEEP = `
-vec3 keep(vec3 lit, vec3 emit, vec3 alb, float k, float fl){ vec3 r=max(lit-emit,0.), W=vec3(.3,.55,.15); float l=dot(r,W), la=max(dot(alb,W),.004); return mix(r,alb*(l/la),k*(1.-uYe)*(1.-.7*smoothstep(.8,2.5,l)))+emit+alb*fl; }
+vec3 keep(vec3 lit, vec3 emit, vec3 alb, float k, float fl){ vec3 r=max(lit-emit,0.), W=vec3(.3,.55,.15); float l=dot(r,W), la=max(dot(alb,W),.004); return mix(r,alb*(l/la),k*(1.-uYe)*(1.-.7*smoothstep(.8,2.5,l)))+emit+alb*fl*(1.-.8*uYe); }
 /* 毛的色相再夹一道：金棕在 32–42 度之间，不许落到灯的橘红里去，也不许发绿发灰 */
 vec3 keepFur(vec3 c, vec3 emit){ vec3 r=max(c-emit,0.), q=r; float hi=mix(.42,.7,smoothstep(.02,.45,r.r)); q.g=clamp(r.g,r.r*.37,r.r*hi); q.b=clamp(r.b,q.g*.16,q.g*.62); /* 越暗越往赭红里走，暗处的金毛才不发绿 */ q*=dot(r,vec3(.3,.55,.15))/max(dot(q,vec3(.3,.55,.15)),1e-4); return mix(r,q,.75*(1.-uYe))+emit; }`;
 /* 猴脸的桃心形裸皮边界（头部坐标，1 = 头高），逐像素算，边缘不受网格疏密影响 */
