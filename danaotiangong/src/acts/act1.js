@@ -37,6 +37,13 @@ export const DARK = {
   right: [0.951, 0, -0.309], deep: [-0.309, 0, -0.951], // 画面右、画面深处（世界坐标，好在两人之间摆尾巴、摆光）
 };
 
+/** 那个黑里的光：两道冷色的边 + 一点点托脸的光。黑但不真黑，看得见谁在往谁身边蹭 */
+export const darkLight = (c, s) => {
+  const R = V(...DARK.right), Z = V(...DARK.deep), on = (p) => V(p[0], s.height(p[0], p[1]), p[1]), B = on(DARK.big), A = on(DARK.small);
+  c.shadow([1, 0.8, 1.2], 2.2); c.rim({ col: 0x9fc0f0, int: 0.5, dir: [-0.55, 0.7, -0.7], p: 2.2 }); c.key({ dir: [-0.75, 0.55, -0.6], int: 0.3 }); c.post({ exposure: 1.2 });
+  c.light(1, B.clone().addScaledVector(Z, 1.15).addScaledVector(R, 0.05).add(V(0, 1.45, 0)), 0x9fc4ff, 5, 6); c.light(2, A.clone().addScaledVector(Z, 0.95).addScaledVector(R, 0.35).add(V(0, 1.15, 0)), 0x9fc4ff, 3, 4.5); c.light(0, [1.32, B.y + 0.62, 1.62], 0x9fc4ff, 0.20, 2.5);
+};
+
 export default {
   // ———————————————————————————————— 1-1 够不到
   // 0.0–1.45  满屏一座小山，水往下挂，桥连着桥        看：太阳那么小，山这么热闹，想住进去
@@ -117,7 +124,7 @@ export default {
     const eyeK = k.point('eye').clone(), eyeX = x.point('eye').clone(), sees = 1 - at(t, Q2.at - 0.12, Q2.at + 0.02) * (1 - at(t, Q2.end + 0.06, Q2.end + 0.22)), scan = kf(t, [[Q2.at - 0.12, 0], [Q2.at + 0.12, -62], [Q2.at + 0.30, -58], [Q2.at + 0.52, 30], [Q2.end + 0.06, 22], [Q2.end + 0.26, 0]]);
     x.gaze(V(...SUNP), 1 - at(t, 1.0, 1.2)); x.gaze(eyeK.clone().addScaledVector(R, -0.1), at(t, 1.25, 1.6) * sees).head({ yaw: scan, pitch: -6 * fear });
     // 踩空、低头看脚、抬一只脚看看
-    x.lean([-16 * jolt, 0, 10 * jolt], jolt ? 1 : 0).arm('LR', { p: [0.75, 0.30 + 0.16 * sin((t - YANK) * 17), 0.18], pole: [0.6, 0, -1], hand: 'palm' }, win(t, YANK, YANK + 0.55, 0.16, 0.28));
+    x.lean([-16 * jolt, 0, 10 * jolt], jolt ? 1 : 0).arm('LR', { p: [0.75, 0.30 + 0.16 * sin((t - YANK) * 17), 0.18], pole: [0.6, 0, -1], hand: 'palm' }, win(t, YANK, YANK + 0.60, 0.22, 0.30));
     const feet = P.clone().addScaledVector(R, -0.05); x.gaze(feet.clone().addScaledVector(R, -0.28), down * (1 - at(t, HUG + 0.1, HUG + 0.45)));
     x.pose('houGrope', grope).pose('houSit', hug).leg('L', { p: [0.16, 0.20, 0.20], pole: [0.7, 0.2, 1], foot: [-10, 20], air: 1 }, win(t, 6.40, 6.78, 0.12, 0.14));
     // 尾巴：平常摊在地上，尖儿伸到小猴脚底下 → “嗖”地抽走，卷在半空 → 又忍不住落回他手边 → 被整个抱住
@@ -140,10 +147,9 @@ export default {
     c.fx('dust', { key: 'a', pos: gnd(A1, 0.05), at: YANK, n: 26, area: 0.10, speed: [0.5, 1.9], size: [0.08, 0.20], colors: [0x5a5f66, 0x4a5058, 0x3a4048], k: 0.55 });
     c.say(x, '小猴'); c.say(k, '悟空');
     if (day) c.shadow([1, 1, 0], 9); else {
-      c.shadow([1, 0.8, 1.2], 2.2); c.fade(0.88 * (1 - at(t, DAY, 2.25))); c.rim({ col: 0x9fc0f0, int: 0.5, dir: [-0.55, 0.7, -0.7], p: 2.2 }); c.key({ dir: [-0.75, 0.55, -0.6], int: 0.3 });
-      c.light(1, B.clone().addScaledVector(Z, 1.15).addScaledVector(R, 0.05).add(V(0, 1.45, 0)), 0x9fc4ff, 5, 6); c.light(2, A1.clone().addScaledVector(Z, 0.95).addScaledVector(R, 0.35).add(V(0, 1.15, 0)), 0x9fc4ff, 3, 4.5); c.light(0, [1.32, B.y + 0.62, 1.62], 0x9fc4ff, 0.20, 2.5);
+      darkLight(c, s); c.fade(0.88 * (1 - at(t, DAY, 2.25)));
     }
-    c.focus(V(1.05, 0.9, 1.2), 0.10); if (!day) c.post({ exposure: 1.2 }); /*C2*/
+    c.focus(V(1.05, 0.9, 1.2), 0.10);
   },
   // ———————————————————————————————— 1-3 缺根杆子
   // 0.0–1.9   最底下的小猴，脸上踩着一只脚，还仰着头问“灯为什么老要走？”  看：那只睁不开的眼
@@ -189,6 +195,6 @@ export default {
       const dn = at(t, FALL, LAND, 'in2'); const bk = at(t, 5.74, 6.12, 'inOut'), p = mk(B, lerp(lerp(3.5, 5.4, bk), 2.9, dn), lerp(-0.5, 0.35, dn), 0); p.y = s.height(p.x, p.z) + lerp(lerp(1.9, 0.95, bk), 0.24, dn); cv(c, { p, l: mk(B, 0, 0.45 + 0.35 * sw * (1 - dn), lerp(lerp(2.75, 2.35, bk), 1.0, dn)), fov: 50, roll: 0.05 * sw * (1 - dn) - 0.22 * win(t, LAND - 0.25, LAND + 0.7, 0.22, 0.6) }); c.shake(0.22 * hit(t, LAND, 5) * (t > LAND));
     }
     c.clip(0.06, 900); c.shadow([B.x, 2.2, B.z], 4.5); c.focus(ask ? xe : wide ? mk(B, 0.4, 0, 1) : k.point('eye'), 0.15); c.hand(0.01);
-    c.say(x, '小猴'); c.say(k, '悟空'); /*CU*/
+    c.say(x, '小猴'); c.say(k, '悟空');
   },
 };

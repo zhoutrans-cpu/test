@@ -3,7 +3,8 @@
   --brush: "DNbrush", "Xingkai SC", "STXingkai", "KaiTi", "Kaiti SC", serif; --head: "DNhead", "Songti SC", "STSong", "SimSun", serif; --text: "DNtext", "Songti SC", "STSong", "SimSun", serif;
   --ease: cubic-bezier(.22, .8, .24, 1); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --st: env(safe-area-inset-top, 0px); }
 * { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; background: var(--ink); color: var(--shell); overflow: hidden; -webkit-tap-highlight-color: transparent; }
+/* 底色用纯黑：片子黑场时，上下黑边和画面才连成一片 */
+html, body { height: 100%; background: #000; color: var(--shell); overflow: hidden; -webkit-tap-highlight-color: transparent; }
 body { position: fixed; inset: 0; font-family: var(--text); font-size: 16px; line-height: 1.6; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-text-size-adjust: 100%; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 svg { display: block; width: 100%; height: 100%; fill: currentColor; }
@@ -129,6 +130,11 @@ noscript { position: absolute; inset: auto 0 12px; text-align: center; font-size
   #end::before { background: linear-gradient(180deg, rgba(8, 7, 12, .6), rgba(8, 7, 12, .3) 52%, transparent 70%); } #roll { --pad: 22vh; left: 20px; right: 20px; width: auto; max-width: 440px; margin: 0 auto; bottom: 42%; } #roll .in { padding-bottom: 22vh; } #roll .fin { margin-bottom: 22vh; } #again { left: 50%; }
 }
 /* 横着的手机 */
+/* 竖着的平板：离眼睛远些，字要跟着大 */
+@media (max-aspect-ratio: 1/1) and (min-width: 700px) {
+  #start { width: 112px; } #load { font-size: 29px; } #load span { font-size: 16px; } .hint, .voice { font-size: 17px; }
+  #roll { max-width: 560px; } #roll h2 { font-size: 21px; } #roll dt { font-size: 19px; } #roll dd { font-size: 18.5px; } #roll .last { font-size: 23px; } #again { font-size: 20px; min-height: 54px; padding: 0 38px; }
+}
 @media (max-height: 519px) and (min-aspect-ratio: 1/1) {
   #title h1 { height: 86vh; } #title .pre { font-size: max(12px, 3.4vh); } #start { width: 72px; } #load { font-size: 19px; } .hint, .voice { font-size: 12.5px; } .voice { min-height: 32px; }
   #roll { bottom: 66px; } #again { bottom: 14px; min-height: 40px; font-size: 15px; } #roll dt { font-size: 14px; } #roll dd { font-size: 13px; }

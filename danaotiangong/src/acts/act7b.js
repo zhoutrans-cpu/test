@@ -198,8 +198,9 @@ if (low > 0) {
     const s = c.set('huaguo', { mode: 'frost', moteAt: [0, 2, 2] }), KP = V(-0.34, s.height(-0.34, 0.45), 0.45), g = KP.y;
     // —— 小猴
     const step = at(t, a3.at - 0.32, a3.at + 0.10), lean = at(t, cl + 1.05, cl + 1.95, 'io'), x = kid(c).at(KP.x + 0.05 * step, g, KP.z).face([1.6, 0, 1.9]).pose('houLookup').alive({ blink: 0 }).mood('盼').mood('好奇', at(t, a2.end + 1.1, a3.at)); idle(x, t, 0.6);
-    // —— 指尖。掌从画外右上伸进来，只看得见两三根手指
-    const E = V(0.24, g + 1.36, 0.80), h = c.actor('foshou').scale(8).pose('flat').pose('relax', 0.35).pose('cup', shut).aim([-1, -0.10 + 0.2 * shut, 0.10], [0.04, 1, 0.12]).rock(at(t, cl + 0.2, cl + 2.2)).fade(1); h.at(0, 0, 0); const o = h.point('tip2').clone(); h.at(V(0.64 + 0.8 * dn, g + 0.99 + 1.8 * dn, 0.42 - 0.8 * dn).sub(o)); const T2 = h.point('tip2').clone();
+    // —— 指尖。掌从画外右上伸进来，只看得见两三根手指。合拢时托着他的中指不动，别的手指一根接一根从他四周立起来，像拢着
+    const cu = (d, a = [6, 9, 6], b = [58, 26, 18]) => { const k = at(t, cl + d, cl + d + 0.95, 'io'); return a.map((v, i) => lerp(v, b[i], k)); };
+    const E = V(0.24, g + 1.36, 0.80), h = c.actor('foshou').scale(8).pose('flat').pose('relax', 0.35).pose5({ pinky: cu(0), ring: cu(0.16), index: cu(0.34), thumb: cu(0.50, [6, 6, 6], [26, 22, 26]) }).aim([-1, -0.10, 0.10], [0.04, 1, 0.12]).rock(at(t, cl + 0.2, cl + 2.2)).fade(1); h.at(0, 0, 0); const o = h.point('tip2').clone(); h.at(V(0.64 + 0.8 * dn, g + 0.99 + 1.8 * dn, 0.42 - 0.8 * dn).sub(o)); const T2 = h.point('tip2').clone();
     const away = win(t, a2.end + 0.10, a2.end + 1.35, 0.32, 0.45), KE = V(KP.x + 0.1, g + 0.66, KP.z + 1.5), AW = V(1.7, g + 0.5, 2.6);
     const w = wu(c).scale(1.12).at(T2.x + 0.6, T2.y + 0.3, T2.z).face([-4, 0, 3.4]).pose('prone').gaze(KE).gaze(AW, away, { head: 0.55, chest: 0 }); w.alive({ blink: 0 }).head({ yaw: 6, pitch: -20 + 5 * win(t, a4.at - 0.05, a4.end + 0.2, 0.15, 0.4), roll: 7 * away });
     for (let i = 0; i < 2; i++) w.at(w.w.p.clone().add(E.clone().add(V(0.8 * dn, 1.8 * dn, -0.8 * dn)).sub(w.point('eye'))));
@@ -238,7 +239,7 @@ if (low > 0) {
       x.arm('L', { p: ck.clone().add(V(0.03, -0.035, 0.03)), space: 'world', pole: [1, -1, 0.2], fingers: [-0.35, 0.8, -0.1], palm: [-0.6, 0.1, -0.7], hand: 'relax' }, touch * (1 - 0.35 * up));
       cv(c, mixCam({ p: [e.x + 0.30, e.y - 0.16, e.z + 1.35], l: [e.x + 0.12, e.y - 0.01, e.z], fov: 19 }, { p: [e.x + 0.32, e.y - 0.24, e.z + 1.40], l: [e.x + 0.12, e.y + 0.02, e.z], fov: 19 }, at(t, 0.8, C1, 'io'))); c.clip(0.06, 900); c.focus(e, 0.35);
       // 主光尽量正对着脸：皮肉透光不认影子，光一斜整张脸都会泛红；缝板挡住主光，只漏一线
-      c.key({ dir, col: ORANGE_LIT, int: 4.6 * on }); c.shadow(e0, 3.4); c.fx('a7b_feng', { at: ck.clone().addScaledVector(D, 1.0), dir, n: 1, w: lerp(0.026, 0.085, at(t, 1.9, 2.9)), tilt: 0.22, size: 6 });
+      c.key({ dir, col: 0xffa468, int: 3.3 * on }); c.shadow(e0, 3.4); c.fx('a7b_feng', { at: ck.clone().addScaledVector(D, 1.0), dir, n: 1, w: lerp(0.026, 0.085, at(t, 1.9, 2.9)), tilt: 0.22, size: 6 });
       const fl = (t < 1.15 ? 0.55 + 0.45 * hit(t, 0.28, 6) - 0.5 * win(t, 0.12, 0.27, 0.05, 0.03) - 0.45 * win(t, 0.62, 0.80, 0.05, 0.05) : 0.5) * (1 - 0.8 * at(t, 0.85, 1.15)); c.actor('pangma').at(0.95, g, -0.75).face(-60).pose('side').mood('睡').pulse(t, 0.4 * fl, 0.2).lamp(c, 0, 0.9 * fl);
       c.hemi({ int: 0.05 }).fill({ int: 0.05 }).rim({ col: 0x8fb4ff, int: 0.55, dir: [-0.8, 0.4, -0.5], p: 2.6 }).light(2, e.clone().add(V(-0.7, 0.35, 0.5)), 0x7fa0e0, 0.22, 1.6).light(1, ck.clone().addScaledVector(D, 0.12), ORANGE_LIT, 0.0018 * on, 0.3); return;
     }
@@ -252,7 +253,7 @@ if (low > 0) {
     }
     // —— 全貌
     const q = at(t, C2, 5.75, 'io'), gg = giggle(t, 8.0), env = giggle.env(t, 8.0), k = lerp(0.75, 1, at(t, C2, 5.8)), s = c.set('huaguo', { mode: 'lamp', lamp: 0.55, thaw: lerp(0.55, 1, at(t, C2, 6)), thawFrom: [-6, 16, 2], twig: 0, orb: false, key: false, near: false, air: 1.0 }), G = s.height(-1, 8.2);
-    const h = c.actor('wuxingshan').stand().age({ moss: 0.12, heat: 0.14, pines: 0.25 }), LP = h.point('lamp').clone(); h.lamp(0.8 * k * (1 + 0.45 * gg), { r: lerp(0.016, 0.036, q), at: LP.clone().add(V(0.9 * gg, 0.7 * Math.abs(gg), 0)), halo: 13, haze: 0.9, shake: env }); s.set({ sunAt: LP }, c);
+    const h = c.actor('wuxingshan').stand().age({ moss: 0.12, heat: 0.14, pines: 0.25 }), LP = h.point('lamp').clone(); h.lamp(0.8 * k * (1 + 0.45 * gg), { r: lerp(0.016, 0.036, q), at: LP.clone().add(V(2.4 * gg, 1.6 * Math.abs(gg), 0)), halo: 13, haze: 0.9, shake: env }); s.set({ sunAt: LP }, c);
     c.fx('wuxing_yun', { k: 0.34 * q, fall: 0, amb: 0.55 }).root; c.fx('wuxing_guang', { a: LP.clone().add(V(-1, -4, 6)), b: V(-1, G - 1, 8.2), w0: 5, w1: 20, k: 0.5 * (1 + 0.25 * gg) });
     // 一起头外头是黑的，只有一条亮缝、一粒灯，跟 0-1 一个样；退开了，夜色才把山和手照出来
     const DD = Math.exp(lerp(Math.log(150), Math.log(430), q)), N = V(-0.13, -0.10, 1).normalize(), F1 = V(LP.x - 6, 62, -80), lk = LP.clone().lerp(F1, smooth(q * 1.2 - 0.2)), cam = { p: lk.clone().addScaledVector(N, DD).toArray(), l: lk.toArray(), fov: lerp(15, 23, q) };
@@ -262,7 +263,7 @@ if (low > 0) {
     // 近处的他：真按远近拍不下两个人，所以把他放到镜头跟前。侧着脸，嘴看得见
     if (t > 8.8) {
       const f = V(...cam.l).sub(V(...cam.p)).normalize(), r = V().crossVectors(f, V(0, 1, 0)).normalize(), up = V().crossVectors(r, f), rise = at(t, 8.8, 9.45, 'out3'), B = V(...cam.p).addScaledVector(f, 2.35), P = B.clone().addScaledVector(r, -0.60).addScaledVector(up, lerp(-1.30, -0.80, rise)), tilt = at(t, 9.05, 9.5, 'io') * (1 - 0.5 * at(t, L.at - 0.02, L.at + 0.3));
-      const x = c.actor('xiaohou', '近').at(P).face(P.clone().addScaledVector(r, 1).addScaledVector(f, -0.42)).pose('houStand').mood('好奇').gaze(B.clone().addScaledVector(r, 1.4).addScaledVector(f, -0.25).addScaledVector(up, 0.75), 0.9).head({ roll: 13 * tilt }).expr({ blink: Math.max(blink(t, 9.42, 0.18), blink(t, L.end + 0.35, 0.2)), smile: 0.7 * at(t, L.at - 0.1, L.end) }), e = x.point('eye').clone();
+      const x = c.actor('xiaohou', '近').at(P).face(P.clone().addScaledVector(r, 1).addScaledVector(f, -0.42)).pose('houStand').mood('好奇').gaze(B.clone().addScaledVector(r, 1.4).addScaledVector(f, -0.25).addScaledVector(up, 0.75), 0.9).head({ roll: 18 * tilt }).expr({ blink: Math.max(blink(t, 9.42, 0.18), blink(t, L.end + 0.35, 0.2)), smile: 0.7 * at(t, L.at - 0.1, L.end) }), e = x.point('eye').clone();
       c.clip(0.4, 3500); c.light(2, e.clone().addScaledVector(r, 0.55).addScaledVector(up, 0.25).addScaledVector(f, -0.25), ORANGE_LIT, 0.55 * (1 + 0.3 * gg), 1.8).light(3, e.clone().addScaledVector(r, -0.5).addScaledVector(f, -0.7).addScaledVector(up, 0.4), 0x8fb0f0, 0.22, 1.8); c.say(x, '小猴');
     }
   },

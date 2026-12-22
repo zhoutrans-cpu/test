@@ -138,7 +138,7 @@ export default {
   // 4.95　转身，5.25 颠着小步跟上去；前头那两位一直等着他，这才又走
   '8-7': (t, u, c) => {
     const s = c.set('yinzhi'), A = s.anchors, STOP = 2.4, F = STOP + 1.0, END = F + 0.56, LE = 4.46, T = min(6, t + 6 - STOP), d0 = 34, W = A.onRoad(d0, 0), ang = A.yawAt(d0) / D, Y = ang + 180 + 24, yaw = Y * D, H = huiA([W.x, W.y, W.z], yaw); cv(c, H); c.clip(0.2, 3000);
-    const loc = (x, y, z) => V(x * cos(yaw) + z * sin(yaw), y, -x * sin(yaw) + z * cos(yaw)), HM = scr(H, 0.70, -0.30, 150); s.set({ sunAt: HM, sunR: 1.15, stone: false, breath: 0.3 }, c);
+    const loc = (x, y, z) => V(x * cos(yaw) + z * sin(yaw), y, -x * sin(yaw) + z * cos(yaw)), HM = scr(H, 0.70, -0.30, 150); s.set({ sunAt: HM, sun: 0, stone: false, breath: 0.3 }, c); // 家在镜头后头，他看着它挥；画面里只有它照过来的那点橘红
     // —— 走到这儿站住，转回来；最后又转回去，颠着跟上
     const back = at(t, 0.02, 0.56), off = at(t, 4.72, 5.16), come = 0.62 * (1 - at(t, -0.95, 0.16, 'out')), run = max(0, t - 4.98), dist = 2.7 * (run < 0.4 ? run * run / 0.8 : run - 0.2), P = A.onRoad(d0 - come + dist, 0), w = bareHands(wk(c)); w.at(P);
     w.pose('stand'); idle(w, T, 0.5); w.floor(P.y).face(Y).turn(156 * (1 - back) + 156 * off); if (t < 0.4) w.gait('walk', -come, { arms: 0.8 }, 1 - at(t, 0.0, 0.3)); if (run > 0) w.gait('run', dist, { stride: 2.0, lean: 11, crouch: -0.07, head: -8, fly: 0.05 }, at(t, 4.98, 5.3));
