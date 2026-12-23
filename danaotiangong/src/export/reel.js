@@ -60,19 +60,19 @@ export class Reel {
   /** 开工前先看一眼这个画幅长什么样。等字体的工夫观众可能又改了主意，stale 说一声就不画了 */
   async still(tall, T, stale) { await Paint.ready(); if (stale?.()) return null; const p = new Paint({ w: tall ? 540 : 960, h: tall ? 960 : 540, lines: this.lines }); this.frame(tall); try { return this.one(p, T); } finally { this.film.framing = null; this.film.cur = null; this.film.stage.post.hh = 1; } }
   /**
-   * o：{ tall, w, h, credits, conf 编码器, sound 声音 }；from、to 只出其中一段（秒，验收用）
+   * o：{ tall, w, h, credits, conf 编码器, sound 声音 }；验收用的三样：from、to 只出其中一段（秒），skip 隔几格取一格，快快地把全片过一遍（没有声音）
    * on({ k 第几格, n 共几格, T 影片第几秒, left 还要几秒, c 合成好的画布 })
    */
-  async run({ tall, w, h, credits = true, conf, sound, from = 0, to }, on) {
-    const { film } = this, P = film.prep, view = film.stage.r.domElement, end = credits ? film.total : Infinity, all = film.total + (credits ? END : 0), i0 = Math.round(from * FPS), n = Math.round(Math.min(to ?? all, all) * FPS) - i0;
-    const yuv = new Yuv(w, h), paint = new Paint({ w, h, lines: this.lines, end, total: all }), mp4 = new Mp4({ w, h, fps: FPS, name: '太空西游记之大闹天宫' }), keep = [Q.volSteps, Q.dofTaps], tier = TIERS[Q.name]; let err = null, last = null, lock = null; if (sound) mp4.audio(sound.cut(i0 / FPS, (i0 + n) / FPS)); await Paint.ready();
+  async run({ tall, w, h, credits = true, conf, sound, from = 0, to, skip = 1 }, on) {
+    const { film } = this, P = film.prep, view = film.stage.r.domElement, end = credits ? film.total : Infinity, all = film.total + (credits ? END : 0), i0 = Math.round(from * FPS), n = Math.ceil((Math.round(Math.min(to ?? all, all) * FPS) - i0) / skip);
+    const yuv = new Yuv(w, h), paint = new Paint({ w, h, lines: this.lines, end, total: all }), mp4 = new Mp4({ w, h, fps: FPS, name: '太空西游记之大闹天宫', color: COLOR }), keep = [Q.volSteps, Q.dofTaps], tier = TIERS[Q.name]; let err = null, last = null, lock = null; if (sound && skip === 1) mp4.audio(sound.cut(i0 / FPS, (i0 + n) / FPS)); await Paint.ready();
     const enc = new VideoEncoder({ output: (c, m) => { try { mp4.video(c, m); } catch (e) { err ??= e; } }, error: (e) => { err ??= e; } }), lost = () => { err ??= new Error('显卡断开了'); }, awake = async () => { try { if (!document.hidden) lock = await navigator.wakeLock?.request('screen'); } catch { /* 不让就算了 */ } };
     view.addEventListener('webglcontextlost', lost); document.addEventListener('visibilitychange', awake); awake(); lodEager(true); Q.volSteps = tier.volSteps; Q.dofTaps = tier.dofTaps; this.frame(tall); // 放映时为了流畅降下去的几样，这里不赶时间，都用足
     try {
       enc.configure(conf); let t0 = now(), seen = 0, pace = 0;
       const send = async () => { const { data, tag } = await yuv.take(), f = new VideoFrame(data, { format: 'I420', codedWidth: w, codedHeight: h, timestamp: Math.round((tag.k * 1e6) / FPS), duration: Math.round(1e6 / FPS), colorSpace: COLOR }); try { if (!err) enc.encode(f, tag); } finally { f.close(); } while (enc.encodeQueueSize > 4 && !err && !this.off) await wait(enc, 'dequeue', 60); }; // 编码器跟不上就等它，不往内存里堆
       for (let k = 0; k < n; k++) {
-        if (this.off) throw STOP; if (err) throw err; const T = (i0 + k) / FPS, a = now(), shot = T >= end ? film.extras.end : film.at(T), cut = shot !== last;
+        if (this.off) throw STOP; if (err) throw err; const T = (i0 + k * skip) / FPS, a = now(), shot = T >= end ? film.extras.end : film.at(T), cut = shot !== last;
         if (cut) { last = shot; if (P) { P.focus(shot); if (!P.ready(shot)) { await P.need(shot); if (this.off) throw STOP; } if (P.save) P.tidy(); } }
         yuv.put(this.one(paint, T), { k, keyFrame: cut || k % (FPS * 2) === 0 }); if (yuv.q.length > 2) await send();
         const d = now() - a; pace += (d - pace) / Math.min(k + 1, 240); if (now() - seen > 110 || k === n - 1) { seen = now(); on?.({ k: k + 1, n, T, left: ((0.5 * pace + (0.5 * (now() - t0)) / (k + 1)) * (n - k - 1)) / 1000, c: paint.c }); await show(); } else await hop();

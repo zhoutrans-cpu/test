@@ -57,7 +57,7 @@ export class Paint {
     if (c.small) s = { num, nx: w - L - ns / 2 - n.width / 2, ny: by + clamp(bh * 0.1, 20 * u, tall ? 1e9 : 110 * u) - pad };
     else {
       const k = [...c.name].length, ph = S * (0.18 + k * 1.02 + 0.2), all = nh + ns * 0.7 + ph, y0 = by + bh * (tall ? 0.42 : 0.5) - all / 2, cx = L + S * 0.53, [b, g] = sheet(S * 1.06 + pad * 2, ph + pad * 2); column(g, c.name, b.width / 2, pad + S * 0.08, { font: 'brush', size: S, gap: 0.02, color: '#fbf0d8' }); rough(b, S / 106);
-      s = { num, nx: cx - n.width / 2, ny: y0 - pad, ink: shaded(b, [[S * 0.32, 0, 'rgba(6,5,10,.85)'], [8 * u, 2 * u, 'rgba(6,5,10,.7)']]), ix: cx - b.width / 2, iy: y0 + nh + ns * 0.7 - pad, ph, pad, veil: L + S * 4.6 };
+      s = { num, nx: cx - n.width / 2, ny: y0 - pad, ink: shaded(b, [[S * 0.32, 0, 'rgba(6,5,10,.85)'], [8 * u, 2 * u, 'rgba(6,5,10,.7)']]), ix: cx - b.width / 2, iy: y0 + nh + ns * 0.7 - pad, ph, pad, veil: L + S * (tall ? 3.4 : 4.6) };
       s.tmp = sheet(b.width, b.height);
     } this.cards.set(c, s); return s;
   }

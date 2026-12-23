@@ -22,20 +22,20 @@ void main(){
 }`;
 export class Yuv {
   constructor(w, h) {
-    if (w % 8 || h % 4) throw new Error('尺寸要能被 8 和 4 整除'); this.w = w; this.h = h; this.size = (w * h * 3) / 2; this.data = new Uint8Array(this.size); this.q = []; this.free = [];
+    if (w % 8 || h % 4) throw new Error('尺寸要能被 8 和 4 整除'); this.w = w; this.h = h; this.size = (w * h * 3) / 2; this.data = new Uint8Array(this.size); this.q = [];
     const gl = this.gl = document.createElement('canvas').getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('显卡腾不出手来转颜色');
     const P = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(P, x); } gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error('显卡转不了颜色 ' + gl.getAttachedShaders(P).map((x) => gl.getShaderInfoLog(x)).join('')); gl.useProgram(P); gl.uniform2i(gl.getUniformLocation(P, 'size'), w, h);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
     const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, w / 4, h * 1.5); gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer()); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb); gl.viewport(0, 0, w / 4, h * 1.5); gl.disable(gl.DITHER);
   }
   put(src, tag) {
-    const { gl } = this; let b = this.free.pop(); if (!b) { b = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, this.size, gl.STREAM_READ); }
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.readPixels(0, 0, this.w / 4, this.h * 1.5, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.q.push({ b, tag, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); gl.flush();
+    const { gl } = this, b = gl.createBuffer(); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.drawArrays(gl.TRIANGLES, 0, 3); // 缓冲每格新开、用完就删：重复用的话，浏览器会嫌它没读完又写，退回慢的那条路
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, this.size, gl.STREAM_READ); gl.readPixels(0, 0, this.w / 4, this.h * 1.5, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.q.push({ b, tag, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); gl.flush();
   }
   /** 最早交的那一张。data 下次还要用，拿到就赶紧抄走 */
   async take() {
     const { gl } = this, { b, tag, sync } = this.q.shift(); for (;;) { if (gl.isContextLost()) throw new Error('显卡断开了'); const s = gl.clientWaitSync(sync, 0, 0); if (s !== gl.TIMEOUT_EXPIRED) break; await hop(); }
-    gl.deleteSync(sync); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.data); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.free.push(b); return { data: this.data, tag };
+    gl.deleteSync(sync); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.data); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(b); return { data: this.data, tag };
   }
   close() { this.q = []; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }

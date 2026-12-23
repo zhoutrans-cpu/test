@@ -191,7 +191,7 @@ noscript { position: absolute; inset: auto 0 12px; text-align: center; font-size
 /* 横着的手机 */
 @media (max-height: 519px) and (min-aspect-ratio: 1/1) {
   :root, #end { --t: 13px; } #title h1 { --h: 86vh; } #start { width: 72px; } .flip { min-height: 32px; }
-  #out .ctl { justify-content: flex-start; gap: 9px; padding-top: 14px; padding-bottom: 12px; } #out h2 { display: none; } #out .pick button { min-height: 50px; padding: 5px; } #out .pick svg { display: none; } #out .say { min-height: 0; font-size: 13.5px; } #out .btns button { min-height: 42px; }
+  #out .ctl { justify-content: flex-start; gap: 9px; padding-top: 14px; padding-bottom: 12px; } #out h2 { display: none; } #out .pick button { min-height: 50px; padding: 5px; } #out .pick svg { display: none; } #out .say { min-height: 0; font-size: 13.5px; } #out .btns button { min-height: 42px; } #out[data-st="done"] .ctl { justify-content: center; }
   #after { bottom: 8px; gap: 2px; } #again { min-height: 38px; } #card span { font-size: 15px; } #drawer header { padding: 8px 10px 6px 22px; }
 }
 /* 手机的地址栏露着时，vh 按收起后的大窗口算，片名会顶到屏幕上沿；认得 dvh 的浏览器改用真实高度 */

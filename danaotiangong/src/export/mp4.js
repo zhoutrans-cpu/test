@@ -1,5 +1,5 @@
 // MP4 封装：一条 H.264 画面轨，一条 AAC 声音轨。目录（moov）写在最前面，网站边下边放、手机相册和各个平台上传都认。
-//   const m = new Mp4({ w, h, fps });  m.video(chunk, meta) 编码器每吐一块就交进来；m.audio(track) 声音整条一次给；m.finish() → Blob
+//   const m = new Mp4({ w, h, fps, color });  m.video(chunk, meta) 编码器每吐一块就交进来；m.audio(track) 声音整条一次给；m.finish() → Blob
 // 画面和声音按秒交错着放；数据攒够十几兆就交给浏览器存成 Blob，几百兆的片子不会压在脚本的内存里。
 const enc = new TextEncoder(), u8 = (...a) => Uint8Array.from(a), u16 = (...a) => u8(...a.flatMap((v) => [v >> 8 & 255, v & 255])), u32 = (...a) => u8(...a.flatMap((v) => [v >>> 24, v >> 16 & 255, v >> 8 & 255, v & 255]));
 const join = (L) => { let n = 0; for (const x of L) n += x.length; const o = new Uint8Array(n); n = 0; for (const x of L) { o.set(x, n); n += x.length; } return o; };
@@ -32,7 +32,8 @@ export class Track {
 }
 
 export class Mp4 {
-  constructor({ w, h, fps = 30, name = '' }) { Object.assign(this, { w, h, fps, name }); this.V = { size: [], pts: [], key: [], at: [] }; this.A = { size: [], at: [] }; this.now = []; this.parts = []; this.blobs = []; this.held = 0; this.bytes = 0; this.snd = null; }
+  /** color：交给编码器的画面是哪种颜色（WebCodecs 的叫法）；不说就听编码器的 */
+  constructor({ w, h, fps = 30, name = '', color = null }) { Object.assign(this, { w, h, fps, name, color }); this.V = { size: [], pts: [], key: [], at: [] }; this.A = { size: [], at: [] }; this.now = []; this.parts = []; this.blobs = []; this.held = 0; this.bytes = 0; this.snd = null; }
   /** 声音要在第一帧画面之前交进来 */
   audio(t) { this.snd = t; this.ai = 0; }
   video(chunk, meta) {

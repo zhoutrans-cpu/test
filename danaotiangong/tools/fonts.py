@@ -6,7 +6,7 @@ from fontTools.ttLib import TTFont
 from fontTools import subset
 src, root = sys.argv[1], os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src')
 read = lambda f: open(os.path.join(root, f), encoding='utf8').read()
-chars = set(c for f in ('script.js', 'ui.js', 'credits.js', 'main.js', 'index.html', 'export/panel.js', 'export/reel.js') for c in read(f) if ord(c) > 0x2e7f)
+chars = set(c for f in ('script.js', 'ui.js', 'credits.js', 'main.js', 'index.html', 'export/panel.js', 'export/reel.js', 'export/yuv.js', 'export/mp4.js') for c in read(f) if ord(c) > 0x2e7f)
 import re
 acts = read('script.js').split('export const SHOTS')[0]; brush = set(c for c in '太空西游记之大闹天宫剧终' + ''.join(re.findall(r"name: '([^']+)'", acts)) if ord(c) > 0x2e7f)
 here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'assets', 'fonts')
