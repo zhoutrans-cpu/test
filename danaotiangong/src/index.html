@@ -48,7 +48,8 @@
       <p id="load" role="status"><b id="loadA">炼石</b><span id="loadB"></span></p>
       <p class="early">可以先点，备好自动开演</p>
       <p class="hint"><span><!--片长--></span><span class="turn">建议横屏</span><span class="ear">戴上耳机</span></p>
-      <label class="voice"><input type="checkbox" role="switch" id="voice0" checked><i></i><span>配音</span></label>
+      <label class="flip voice"><input type="checkbox" role="switch" id="voice0" checked><i></i><span>配音</span></label>
+      <p class="keep"><span>导出 MP4</span><button id="keepH" type="button" aria-label="导出横屏 MP4"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M3.2 6.2h17.6v11.6H3.2zM12 8.7v6M9.4 12.3l2.6 2.6 2.6-2.6"/></svg>横屏</button><button id="keepV" type="button" aria-label="导出竖屏 MP4"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M6.6 3.2h10.8v17.6H6.6zM12 8.2v7M9.4 12.8l2.6 2.6 2.6-2.6"/></svg>竖屏</button></p>
     </div>
   </div>
 </main>
@@ -60,6 +61,8 @@
   <button id="vo" type="button" aria-pressed="true" aria-label="配音" data-tip="配音　V"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M12 4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-5.2 0V6.6A2.6 2.6 0 0 1 12 4zM6.6 11.4a5.4 5.4 0 0 0 10.8 0M12 16.8V20"/><path class="slash" d="M4.5 4.5l15 15"/></svg></button>
   <button id="mute" type="button" aria-pressed="false" aria-label="静音" data-tip="静音　M"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M4.5 9.8v4.4h3L11.8 18V6L7.5 9.8z"/><path class="wave" d="M15 9.2a4 4 0 0 1 0 5.6M17.3 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="slash" d="M4.5 4.5l15 15"/></svg></button>
   <button id="open" type="button" aria-expanded="false" aria-controls="drawer" aria-label="剧本" data-tip="剧本　S"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M6.5 4.5h11v15h-11zM9.5 8.7h5M9.5 12h5M9.5 15.3h3"/></svg></button>
+  <button id="outH" class="cap" type="button" aria-label="导出横屏 MP4" data-tip="存成 MP4，声音字幕都带上"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M3.2 6.2h17.6v11.6H3.2zM12 8.7v6M9.4 12.3l2.6 2.6 2.6-2.6"/></svg><span><em>导出</em>横屏</span></button>
+  <button id="outV" class="cap" type="button" aria-label="导出竖屏 MP4" data-tip="存成 MP4，声音字幕都带上"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M6.6 3.2h10.8v17.6H6.6zM12 8.2v7M9.4 12.8l2.6 2.6 2.6-2.6"/></svg><span><em>导出</em>竖屏</span></button>
   <button id="full" type="button" aria-label="全屏" data-tip="全屏　F"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M4.5 9V4.5H9M19.5 9V4.5H15M4.5 15v4.5H9M19.5 15v4.5H15"/></svg></button>
 </div>
 
@@ -70,7 +73,20 @@
 
 <section id="end" aria-label="片尾" inert>
   <div id="roll" tabindex="0" aria-label="职员表"></div>
-  <button id="again" type="button">再看一遍</button>
+  <div id="after"><button id="again" type="button">再看一遍</button><p class="keep"><span>导出 MP4</span><button id="endH" type="button" aria-label="导出横屏 MP4"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M3.2 6.2h17.6v11.6H3.2zM12 8.7v6M9.4 12.3l2.6 2.6 2.6-2.6"/></svg>横屏</button><button id="endV" type="button" aria-label="导出竖屏 MP4"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M6.6 3.2h10.8v17.6H6.6zM12 8.2v7M9.4 12.8l2.6 2.6 2.6-2.6"/></svg>竖屏</button></p></div>
+</section>
+
+<section id="out" role="dialog" aria-modal="true" aria-labelledby="outT" data-st="set" inert>
+  <div class="see"></div>
+  <div class="ctl">
+    <h2 id="outT">导出 MP4</h2>
+    <div class="pick" role="group" aria-label="画幅"><button type="button" data-tall="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M3.2 6.2h17.6v11.6H3.2zM12 8.7v6M9.4 12.3l2.6 2.6 2.6-2.6"/></svg><b>横屏</b><small>16 : 9</small></button><button type="button" data-tall="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M6.6 3.2h10.8v17.6H6.6zM12 8.2v7M9.4 12.8l2.6 2.6 2.6-2.6"/></svg><b>竖屏</b><small>9 : 16</small></button></div>
+    <div class="pick" role="group" aria-label="清晰度"><button type="button" data-hi="1"><b>1080p</b><small></small></button><button type="button" data-hi="0"><b>720p</b><small></small></button></div>
+    <label class="flip"><input type="checkbox" role="switch" id="tail" checked><i></i><span>带片尾</span></label>
+    <div class="run" aria-hidden="true"><i></i></div>
+    <p class="say" role="status"></p>
+    <div class="btns"><button class="save" type="button" hidden>存到本地</button><button class="go" type="button">开始导出</button><button class="back" type="button">关上</button></div>
+  </div>
 </section>
 <div id="toast" role="status"></div>
 <div id="fail" role="alert" hidden></div>

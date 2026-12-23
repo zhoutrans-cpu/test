@@ -1,6 +1,8 @@
 // 放映厅：片头、控制条、字幕、幕名、剧本抽屉、片尾、画面布局与自适应清晰度。
 import { Q } from './engine/globals.js';
 import { clamp, smooth } from './lib/util.js';
+import { CAST, CREW, LAST } from './credits.js';
+import { Panel } from './export/panel.js';
 
 const $ = (id) => document.getElementById(id), B = document.body, mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -9,15 +11,11 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, hover
 const LIVE = { live: true }; // 真的在放：见 engine/director.js 的 frame
 const IDLE = 3000, GO = 1500; // 控制条几毫秒不动就藏；点下“开演”到正片第 0 秒
 
-// 职员表：只写角色与分工
-const CAST = [['孙悟空', '最后那块点不亮的石头'], ['小猴', '怕黑的那一个，后来讲了这个故事'], ['玉皇大帝', '只管亮的地方'], ['太白金星', '一路扶着帽子'], ['东海龙王', '家里的海，飞过一次'], ['哪吒', '叫大家站齐的'], ['二郎神', '看出那颗星在笑'], ['太上老君', '就差一口劲'], ['如来', '一直都在'], ['女娲', '把他放在了最偏的那座山上'], ['唐僧', '缺一盏灯'], ['小毛猴', '够不到，就挥挥手'], ['小胖马', '五百年后，更胖了'], ['满殿仙官', '抬头看天花板']];
-const CREW = [['故事', '取自《西游记》前七回'], ['造型', '没有现成的模型，一刀一刀算出来'], ['布景', '山、海、天宫，打开网页时现搭'], ['灯光', '橘红色，只留给家里那一盏'], ['画面', '不是录像，每一帧现画'], ['配音', '合成人声，逐句导演', 'k-voice'], ['音乐', '程序谱写，一支竹笛领着走', 'k-sound'], ['放映', '你面前的这台机器']];
-
 export class UI {
   constructor({ film, sound, acts, fail }) {
     Object.assign(this, { film, sound, acts, fail }); this.mode = 'title'; this.T = 0; this.t0 = performance.now(); this.scale = 1; this.dirty = true; this.lastMove = 0; this.total = film.total;
     this.back = clamp(+store.get('at') || +/at=([\d.]+)/.exec(location.hash)?.[1] || 0, 0, this.total - 1); store.set('at', ''); if (/^#at=/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch { /* 有的框架不许改 */ } // 显卡断过：从断开的那一秒接着看
-    this.hear(sound.state); this.buildTrack(); this.buildScript(); this.buildLines(); this.buildCredits(); this.bind(); this.layout();
+    this.hear(sound.state); this.buildTrack(); this.buildScript(); this.buildLines(); this.buildCredits(); this.bind(); this.out = new Panel(this); this.layout();
     this.setVoice(store.get('voice') !== '0', true); if (store.get('muted') === '1') this.setMuted(true, true);
     sound.onState = (s) => { this.hear(s); if (s.blocked && !this.told) { this.told = true; this.toast('浏览器先把声音关上了，点一下就响', 6000); } };
     sound.onHalt = () => this.pause(true); sound.onStuck = () => this.toast('这个网站不让声音跳着放，接下来看字幕就好', 5000);
@@ -49,6 +47,7 @@ export class UI {
     { const q = Math.min(h, w / 1.584); this.mid = [left + w / 2 - q * 0.158, top + h / 2 - q * 0.05]; } /* 0-1 那道石缝在画面里的位置；窄画幅引擎会把视野放宽，偏移跟着收 */ this.applySize();
   }
   applySize() {
+    if (this.out.on) return; // 画布正借给导出用，还回来时会再排一次
     this.resize = false; const [w, h] = this.box, d = Math.min(devicePixelRatio || 1, Q.dprMax), k = d * Math.min(1, Math.sqrt(Q.maxPx / (w * h * d * d))) * this.scale; // 先封顶再打折：不然高分屏上头几次降档只是在降那些本来就画不到的像素
     const x = Math.max(16, Math.round(w * k)), y = Math.max(16, Math.round(h * k)), r = this.film.stage.r, c = r.domElement;
     if (c.width !== x || c.height !== y) { r.setSize(x, y, false); this.film.stage.resize(x, y); } this.dirty = true;
@@ -96,7 +95,7 @@ export class UI {
   buildCredits() {
     const r = $('roll'), box = el('div', 'in'), list = (h, L) => { box.append(el('h2', '', h)); const d = el('dl'); for (const [a, b, k] of L) d.append(el('dt', k, a), el('dd', k, b)); box.append(d); };
     box.append(el('p', 'fin', '剧终')); list('出场', CAST); list('分工', CREW);
-    const last = el('p', 'last'); last.append(el('span', '', '你还在吗？'), el('span', '', '在。')); box.append(last); r.append(box); this.roll = { box, max: 0 };
+    const last = el('p', 'last'); last.append(...LAST.map((x) => el('span', '', x))); box.append(last); r.append(box); this.roll = { box, max: 0 };
     // 观众自己滚过，就先让给他；松手五秒后从那儿接着慢慢升
     const mine = () => { this.roll.hand = performance.now(); }; for (const e of ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown']) r.addEventListener(e, mine, { passive: true });
   }
@@ -146,7 +145,7 @@ export class UI {
     v.addEventListener('pointerup', () => { if (d?.touch) d.saved = this.unblock(); /* 手指按下那一刻不算“点过”，抬起来才算，早了声音还是放不出来 */ if (d && d.m <= 6 && !d.saved && (this.mode === 'play' || this.mode === 'pause')) { if (d.touch && d.quiet && this.mode === 'play') this.wake(); else this.toggle(); } d = null; }); v.addEventListener('pointercancel', () => { d = null; });
     addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch' || !B.classList.contains('is-quiet')) this.wake(); }, { passive: true });
     addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(), film = this.mode === 'play' || this.mode === 'pause', on = e.target.closest?.('button, input, #roll'); this.unblock();
+      if (e.ctrlKey || e.metaKey || e.altKey) return; if (this.out.on) return this.out.key(e); const k = e.key.toLowerCase(), film = this.mode === 'play' || this.mode === 'pause', on = e.target.closest?.('button, input, #roll'); this.unblock();
       if (k === ' ' || k === 'k' || (k === 'enter' && this.mode === 'title')) { if (on && k !== 'k') return this.wake(); e.preventDefault(); if (e.repeat) return; this.mode === 'end' ? this.again() : this.mode === 'title' ? !$('start').disabled && this.open() : this.toggle(); }
       else if (k === 'arrowright' && film) { e.preventDefault(); this.seek(this.T + 5); } else if (k === 'arrowleft' && film) { e.preventDefault(); this.seek(this.T - 5); }
       else if (k === 'home' && film && e.target === tr) this.seek(0); else if (k === 'end' && film && e.target === tr) this.seek(this.total);
@@ -181,7 +180,7 @@ export class UI {
   }
 
   // —— 走带
-  play() { if (!this.isReady) return; if (this.mode === 'title' && !this.going) window.__go ??= performance.now(); if (this.T >= this.total - 0.1) this.seek(0); this.setMode('play'); if (!this.held) this.sound.play(); this.wake(); }
+  play() { if (!this.isReady || this.out.on) return; if (this.mode === 'title' && !this.going) window.__go ??= performance.now(); if (this.T >= this.total - 0.1) this.seek(0); this.setMode('play'); if (!this.held) this.sound.play(); this.wake(); }
   /** away：不是观众自己停的（切走了、来电话了），回来要让他一眼看见是停着的 */
   pause(away) { if (this.mode !== 'play') return; this.sound.pause(); this.setMode('pause'); this.dirty = true; if (away) return void B.classList.add('is-away'); if (!this.looked && !this.taught) { this.taught = true; this.toast('按住画面拖一拖，可以转着看', 2600); } }
   toggle() { this.mode === 'play' ? this.pause() : this.play(); }
@@ -199,7 +198,7 @@ export class UI {
 
   hud() {
     const T = this.T, p = (T / this.total) * 100 + '%', t = $('track'); t.querySelector('.done').style.width = p; t.querySelector('.knob').style.left = p;
-    const sec = Math.floor(T); if (sec !== this.sec) { this.sec = sec; t.setAttribute('aria-valuenow', sec); t.setAttribute('aria-valuetext', `${Math.floor(sec / 60)} 分 ${sec % 60} 秒，${this.nameOf(this.actAt(T))}`); const c = $('clock'); c.replaceChildren(el('b', '', mmss(T)), ` / ${mmss(this.total)}`); }
+    const sec = Math.floor(T); if (sec !== this.sec) { this.sec = sec; t.setAttribute('aria-valuenow', sec); t.setAttribute('aria-valuetext', `${Math.floor(sec / 60)} 分 ${sec % 60} 秒，${this.nameOf(this.actAt(T))}`); const c = $('clock'); c.replaceChildren(el('b', '', mmss(T)), el('span', 'all', ` / ${mmss(this.total)}`)); }
     // 字幕：淡入 0.16 秒，淡出 0.22 秒，都由影片时间算，拖到哪儿都对
     let x = null; for (const q of this.lines) { if (q.at > T) break; if (T < q.end) x = q; } const s = $('sub');
     if (x !== this.line) {
@@ -230,7 +229,7 @@ export class UI {
   start() {
     let last = performance.now(), cost = 8, gotAt = 0;
     const tick = (now) => {
-      requestAnimationFrame(tick); const dt = now - last, a = performance.now(), P = this.film.prep; last = now; let drew = true, cut = this.film.rolled; // cut：上一帧换了镜头
+      requestAnimationFrame(tick); const dt = now - last, a = performance.now(), P = this.film.prep; last = now; if (this.out.on) { if (!this.out.busy) P?.step(24); return; } let drew = true, cut = this.film.rolled; // cut：上一帧换了镜头
       if (this.mode === 'title') {
         if (this.going && a - window.__go >= GO && this.back) { this.T = this.back; this.back = 0; this.sound.seek(this.T); this.play(); this.lastMove = 0; this.hud(); return; }
         if (this.going && a - window.__go >= GO) { this.T = 0; this.play(); this.lastMove = 0; this.veiled = true; this.veil(0); this.film.show(0, LIVE); this.hud(); return; } // 换画幅与第一帧在同一拍里做完，中间不露黑

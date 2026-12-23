@@ -7,11 +7,11 @@
 // 用法：await film.warm({...})（片头 + 前两幕），之后每帧 film.prep.step(毫秒)；要放哪个镜头先问 film.prep.ready(镜头)。
 import * as THREE from 'three';
 import { Q } from './globals.js';
-import { jobs } from './jobs.js';
+import { jobs, hop } from './jobs.js';
 import { lodPending, lodWork } from './passes.js';
 
 const BUILD = 0, COMPILE = 1, WAIT = 2, PLAN = 3, UP = 4, DONE = 5, KS = [0.02, 0.35, 0.7, 0.98], SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
-const drawable = (o) => o.isMesh || o.isPoints || o.isLine || o.isSprite, now = () => performance.now(), breath = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+const drawable = (o) => o.isMesh || o.isPoints || o.isLine || o.isSprite, now = () => performance.now(), breath = (ms = 0) => (document.hidden ? hop() : new Promise((r) => setTimeout(r, ms)));
 
 export class Prep {
   constructor(film) {

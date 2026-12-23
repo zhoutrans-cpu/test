@@ -12,6 +12,8 @@ export const jobs = {
   /** 等不及了，全部当场做完 */
   all() { const z = lazy; lazy = false; try { while (jobs.n) jobs.step(); } finally { lazy = z; } },
 };
+/** 让出一下，好让界面喘口气。不用 setTimeout：切到别的标签页以后它一秒才走一次，备片和导出视频都会停在那儿 */
+export const hop = (() => { const q = []; let ch; return () => new Promise((r) => { if (!ch) { ch = new MessageChannel(); ch.port1.onmessage = () => q.shift()?.(); } q.push(r); ch.port2.postMessage(0); }); })();
 /** 把分段的建造函数（function*）一口气跑完，拿到返回值。不需要分段的地方用它 */
 export const run = (g) => { let r; do r = g.next(); while (!r.done); return r.value; };
 /** 能重画的贴图按先后编号：显存里放掉以后，照原来的次序重画（后烘的可能要用先烘的） */

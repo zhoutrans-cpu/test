@@ -5,6 +5,7 @@
 //   node danaotiangong/tools/shot.mjs 3-2@1.5 3-4 act:2 act:5a 正片镜头（来自 src/acts），act:2 = act2.js 里全部，act:5a = act5a.js 里全部；只打包写着这些镜号的文件
 //   node danaotiangong/tools/shot.mjs --motion 4-3,6-1          动作体检：不渲染，查跳变、脚滑、死住、镜头急转、台词时人在不在画面里（见 motion-run.mjs）
 //   选项：--w 960（宽，高按 2.2:1）  --h 436  --q draft|low|mid|high  --out 目录  --cols 3  --frames 3-2:6（一个镜头均匀取 6 帧）  --one（不拼图） --dsf 1  --raw（关掉自动减面与合并，做画面对照用）
+//   竖屏：--tall 按导出竖屏视频时的取景（src/shuping.js）渲染 9:16，这时 --w 是竖屏的宽；--win 0.1,-0.2,0.5 试一扇窗：窗心 x、y 和窗宽占原画幅的几成
 //   默认交给常驻的截图进程（shotd.mjs，自动拉起）：第一次慢，之后改代码再看只要几秒。--fresh 另开一个全新的浏览器。
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';

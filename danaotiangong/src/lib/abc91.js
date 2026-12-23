@@ -1,0 +1,5 @@
+// 用 91 个可见字符写字节：每字节 1.23 个字符，base64 要 1.33。去掉了引号、反斜杠（要转义）和 < &（单文件版直接写在 HTML 里，免得凑出标签）。
+// 打包时用 pack（build.mjs），网页里用 unpack。网格那一份另有同步解压，见 build.mjs 的 UNPACK
+export const ABC = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).filter((c) => !'"\\<&'.includes(c)).join('') + ' ';
+export function pack(u8) { let b = 0, n = 0; const o = []; for (const x of u8) { b |= x << n; n += 8; if (n > 13) { let v = b & 8191; if (v > 88) { b >>= 13; n -= 13; } else { v = b & 16383; b >>= 14; n -= 14; } o.push(ABC[v % 91], ABC[(v / 91) | 0]); } } if (n) o.push(ABC[b % 91], ABC[(b / 91) | 0]); return o.join(''); }
+export function unpack(s, len) { const A = new Uint8Array(128), o = new Uint8Array(len); for (let i = 0; i < 91; i++) A[ABC.charCodeAt(i)] = i; let b = 0, n = 0, p = 0; for (let i = 0; i < s.length; i += 2) { const v = A[s.charCodeAt(i)] + A[s.charCodeAt(i + 1)] * 91; b |= v << n; n += (v & 8191) > 88 ? 13 : 14; do { if (p < len) o[p] = b; p++; b >>>= 8; n -= 8; } while (n > 7); } return o; }

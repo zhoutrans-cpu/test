@@ -1,5 +1,5 @@
 // 打包：node danaotiangong/build.mjs [--out 目录] [--audio 目录] [--exact] [--page]
-//   danaotiangong/dist/            网页版（index.html + app.js + 三条音轨 + 封面），可直接放到任何静态站点
+//   danaotiangong/dist/            网页版（index.html + app.js + 三条音轨 + 导出用的 track.js + 封面），可直接放到任何静态站点
 //   太空西游记之大闹天宫.html         单文件版，双击即可离线观看
 //   大闹天宫-剧本.md                 剧本全文
 // --out 把上面三样都写到别的目录（试装用，不碰正式产物）；--audio 换一套音轨；--exact 网格原样打包、不去零头（核对画面有没有变时用）；--page 只重出 index.html，不打包正片（调界面用，一秒就好）
@@ -10,6 +10,7 @@ import { dirname, resolve, join, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MeshoptEncoder as Enc } from 'meshoptimizer/encoder';
 import { MeshoptDecoder as Dec } from 'meshoptimizer/decoder';
+import { ABC, pack as text } from './src/lib/abc91.js';
 
 const arg = (k) => { const i = process.argv.indexOf('--' + k); return i < 0 ? null : resolve(process.argv[i + 1]); }, exact = process.argv.includes('--exact'), pageOnly = process.argv.includes('--page');
 const root = dirname(fileURLToPath(import.meta.url)), src = join(root, 'src'), away = arg('out'), top = away || resolve(root, '..'), dist = away ? join(away, 'dist') : join(root, 'dist'), tracks = arg('audio') || join(src, 'assets/audio');
@@ -34,9 +35,6 @@ function slim(u8) {
   }
   const h = new TextEncoder().encode(JSON.stringify(head)), r = new Uint8Array(8 + h.length + off); r.set([68, 78, 84, 71]); new DataView(r.buffer).setUint32(4, h.length, true); r.set(h, 8); let o = 8 + h.length; for (const b of out) { r.set(b, o); o += b.length; } return r;
 }
-// 91 个字符：去掉引号、反斜杠（要转义）和 < &（单文件版直接写在 HTML 里，免得凑出标签）
-const ABC = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).filter((c) => !'"\\<&'.includes(c)).join('') + ' ';
-function text(u8) { let b = 0, n = 0, o = []; for (const x of u8) { b |= x << n; n += 8; if (n > 13) { let v = b & 8191; if (v > 88) { b >>= 13; n -= 13; } else { v = b & 16383; b >>= 14; n -= 14; } o.push(ABC[v % 91], ABC[(v / 91) | 0]); } } if (n) o.push(ABC[b % 91], ABC[(b / 91) | 0]); return o.join(''); }
 // 浏览器端：字符 → 字节 → 解压。必须是同步的（模块一加载就要拿到字节），所以自带一个小解压器
 const UNPACK = `const A=new Uint8Array(128),S=${JSON.stringify(ABC)};for(let i=0;i<91;i++)A[S.charCodeAt(i)]=i;
 function text(s,len){const o=new Uint8Array(len);let b=0,n=0,p=0;for(let i=0;i<s.length;i+=2){const v=A[s.charCodeAt(i)]+A[s.charCodeAt(i+1)]*91;b|=v<<n;n+=(v&8191)>88?13:14;do{if(p<len)o[p]=b;p++;b>>>=8;n-=8;}while(n>7);}return o;}
@@ -85,6 +83,8 @@ for (const [n, p] of audio) existsSync(p) ? copyFileSync(p, join(dist, n + '.mp3
 const have = audio.filter(([, p]) => existsSync(p));
 // 缺哪条轨，页面一出来就不提它：耳机、配音开关、静音键都收起来（见 ui.js 的 hear）
 const has = (n) => have.some(([x]) => x === n), page = html.replace('<!--无声-->', (has('voice') ? '' : ' no-voice') + (has('voice') || has('score') ? '' : ' no-sound'));
+// 导出视频时放进 MP4 的整条声音（tools/track.py 出的 AAC）。写成文本放在一个脚本里：点了导出才取，双击打开的本地页面也取得到
+const aac = join(src, 'assets/audio/film.aac'), film = existsSync(aac) && !arg('audio') ? [text(read(aac)), statSync(aac).size] : null; if (film) writeFileSync(join(dist, 'track.js'), `__aac("${film[0]}",${film[1]})`); else rmSync(join(dist, 'track.js'), { force: true });
 // 封面（tools/cover.mjs 出的）：只有网页版带，页面列表和链接预览用它
 copyFileSync(join(src, 'assets/thumb.jpg'), join(dist, 'thumb.jpg'));
 writeFileSync(join(dist, 'index.html'), page.replace('</title>', '</title>\n<link rel="artifact-thumbnail" href="thumb.jpg">').replace('<!--DATA-->', () => `<script>window.__AUDIO=${JSON.stringify(Object.fromEntries(have.map(([n]) => [n, n + '.mp3'])))}</script>`).replace('<!--APP-->', '<script>__load_app("app.js")</script>'));
@@ -92,7 +92,7 @@ if (pageOnly) { console.log('只出了页面', mb(join(dist, 'index.html'))); pr
 const single = join(top, '太空西游记之大闹天宫.html'), app = readFileSync(join(dist, 'app.js'), 'utf8').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 // 单文件版的声音也用那 91 个字符写，进页面后还原成内存里的一份（blob: 地址）：比 data: 加 base64 小一兆半，定位也又快又准
 const TEXT = UNPACK.slice(0, UNPACK.indexOf('const LB')), packed = `<script>(()=>{${TEXT}const m=(s,n)=>URL.createObjectURL(new Blob([text(s,n)],{type:'audio/mpeg'}));window.__AUDIO={${have.map(([n, p]) => `${n}:m("${text(read(p))}",${statSync(p).size})`).join(',')}}})()</script>`;
-writeFileSync(single, page.replace('<!--DATA-->', () => packed).replace('<!--APP-->', () => `<script>${app}</script>`));
+writeFileSync(single, page.replace('<!--DATA-->', () => packed + (film ? `\n<script type="text/plain" id="aac" data-n="${film[1]}">${film[0]}</script>` : '')).replace('<!--APP-->', () => `<script>${app}</script>`));
 
 let md = `# 太空西游记之大闹天宫\n\n${META.logline}\n`, act = null, no = 0;
 for (const s of SHOTS) {
@@ -102,8 +102,8 @@ for (const s of SHOTS) {
 writeFileSync(join(top, '大闹天宫-剧本.md'), md);
 
 // —— 报数，顺便把关：超了发布的尺寸、混进了实验台的东西，都在这里喊出来
-console.log('app.js', mb(join(dist, 'app.js')), '| index.html', mb(join(dist, 'index.html')), ...have.map(([n]) => `| ${n}.mp3 ${mb(join(dist, n + '.mp3'))}`), '| 单文件', mb(single));
+console.log('app.js', mb(join(dist, 'app.js')), '| index.html', mb(join(dist, 'index.html')), ...have.map(([n]) => `| ${n}.mp3 ${mb(join(dist, n + '.mp3'))}`), film ? `| track.js ${mb(join(dist, 'track.js'))}` : '', '| 单文件', mb(single));
 console.log(`网格 ${count.n} 份：原样 ${MB(count.raw)}（写成 base64 要 ${MB(count.raw * 4 / 3)}）→ 压后 ${MB(count.slim)} → 写成文本 ${MB(count.text)}`);
 if (have.length < audio.length) console.warn(`注意：没有音轨 ${audio.filter(([n]) => !has(n)).map(([n]) => n + '.mp3').join('、')}，这一版${has('score') || has('voice') ? '声音不全' : '是无声的'}，不要发布。放进 src/assets/audio 再打一次包`);
 const labs = Object.keys(metafile.inputs).filter((k) => /(^|\/)labs\//.test(k)); if (labs.length) console.warn('注意：实验台的文件混进了正片：' + labs.map((k) => basename(k)).join(' '));
-for (const [p, m, lim] of [[join(dist, 'app.js'), 'app.js', 18], [join(dist, 'index.html'), 'index.html', 1], [single, '单文件', 40]]) if (statSync(p).size > lim * 1048576) console.warn(`注意：${m} ${mb(p)}，超过 ${lim} MB`);
+for (const [p, m, lim] of [[join(dist, 'app.js'), 'app.js', 18], [join(dist, 'index.html'), 'index.html', 1], [single, '单文件', 52]]) if (statSync(p).size > lim * 1048576) console.warn(`注意：${m} ${mb(p)}，超过 ${lim} MB`);
