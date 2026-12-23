@@ -217,8 +217,8 @@ const FALL3 = 6.95; // 石头着地
 function s03b(t, u, c) {
   const T = Math.max(t, SWAP), kt = clamp((T - SWAP) / 2.35), k = 1 - (1 - smooth(kt)) ** 1.6, CA = { p: [-104, 16, 58], l: [-10, 6, -14], fov: 40 }, CB = { p: [-3.5, 0.95, 5.3], l: [-1.15, 1.72, 0.6], fov: 43 }, s = c.set('huaguo', { burst: -1, petals: 0.6 * k, sunAt: SUN0, orb: false }), O = s.anchors.stone; dawn(c, s, SUN0, { t: T });
   const cam = mixCam(CA, CB, k), cp = V(...cam.p), f = V(...cam.l).sub(cp).normalize(), touch = at(T, 6.55, FALL3, 'io'), away = at(T, 7.75, 9.35, 'in'), fly = at(T, SWAP, 6.45, 'io');
-  // 手：两指从左右捏着石头腰，腕子在上 —— 捏的地方是最低点，掌不碰地
-  const h = c.actor('foshou').scale(9).pose('pinch').pose5(PINCH3).pose('release', at(T, 7.22, 7.75) * 0.45).aim([-0.85, -0.5, 0.25], [0.45, -0.9, 0]).at(0, 0, 0).mode('nebula'), g = h.point('tip0').add(h.point('tip1')).multiplyScalar(0.5), pm = h.point('palm').sub(g); h.nu.uSolid.value = 0; h.nu.uSoft.value = 1; h.nu.uVe.value = 0.72; h.nu.uVg.value = 1.0; h.nu.uVL.value.set(...SUN0).normalize();
+  // 手：两指从左右捏着石头腰，腕子在上 —— 捏的地方是最低点，掌不碰地。fade：腕子往后褪进天里 —— 这一镜能看见整只手，不褪就露出一个光滑的圆头，像断下来的
+  const h = c.actor('foshou').scale(9).pose('pinch').pose5(PINCH3).pose('release', at(T, 7.22, 7.75) * 0.45).aim([-0.85, -0.5, 0.25], [0.45, -0.9, 0]).at(0, 0, 0).mode('nebula').fade(0.85), g = h.point('tip0').add(h.point('tip1')).multiplyScalar(0.5), pm = h.point('palm').sub(g); h.nu.uSolid.value = 0; h.nu.uSoft.value = 1; h.nu.uVe.value = 0.72; h.nu.uVg.value = 1.0; h.nu.uVL.value.set(...SUN0).normalize();
   // 石头的路：从镜头上方擦过去，越过云海飞到山顶上空一尺，停一停，落下
   const S = cp.clone().addScaledVector(f, 3.45).sub(pm).add(V(-0.15, -1.0 + 0.05, -0.15)).lerp(V(O.x, O.y + 0.62 * (1 - touch), O.z), fly); S.y += 10 * Math.sin(fly * Math.PI) * (1 - fly); S.y += 15 * (1 - at(T, SWAP, 5.38, 'io')); // 换景的头几格手在画面上沿外头，先让人看见山和太阳，再从上面探进来。原先掌心贴着镜头起步，星云手是半透的，就成了一面蒙住全屏的灰罩子
   s.egg.root.position.copy(S); s.egg.root.rotation.set(0.10 * (1 - fly), 0, 0.08 * (1 - touch) * Math.sin(T * 2.2));

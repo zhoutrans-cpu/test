@@ -251,7 +251,7 @@ export default {
     // 星光从左上来，照着半张脸；右后一圈冷边；右半边画面留给黑
     c.key({ dir: RU.clone().sub(S).normalize().add(V(0, 0.15, 0)).toArray(), col: 0xf4e2c4, int: 1.9 * (1 + 0.18 * vo) }).fill({ dir: [-v.x - r.x, 0.1, -v.z - r.z], col: 0x5a70b0, int: 0.16 }).hemi({ int: 0.12 }).rim({ col: 0x8fb4ff, int: 0.8, dir: [0.9, 0.1, -0.6], p: 2.6 });
     c.light(3, w.point('head').clone().addScaledVector(v, -1.0).addScaledVector(r, 0.45 - 0.9 * (1 - home)).add(V(0, 0.35, 0)), 0xe8e6f0, 1.5 * (1 + 0.35 * vo), 2.6); // 脸上一点没有颜色的光，不然红脸配红眼就糊了
-    c.light(2, w.point('head').clone().addScaledVector(v, 1.1).addScaledVector(r, 0.6).add(V(0, 0.7, 0)), 0x8fb4ff, 4.5, 2.4);
+    c.light(2, w.point('head').clone().addScaledVector(v, 1.1).addScaledVector(r, -0.6).add(V(0, 0.7, 0)), 0x8fb4ff, 4.5, 2.4); // 背后的冷光放在他左后：翎子从右后垂下来，灯在那边就贴着它，翎梢烧白了像一道划痕
     const P0 = S.clone().addScaledVector(v, -2.7).addScaledVector(r, 0.35), Lk = S.clone().addScaledVector(r, 0.42), y = (a) => a + LOW;
     cv(c, t < C ? mixCam({ p: P0.clone().setY(y(1.12)), l: Lk.clone().setY(y(1.27)), fov: 22 }, { p: P0.clone().addScaledVector(v, -0.75).addScaledVector(r, 0.22).setY(y(1.12)), l: Lk.clone().addScaledVector(r, 0.30).setY(y(1.20)), fov: 22 }, at(t, go - 0.1, B, 'io')) : mixCam({ p: P0.clone().addScaledVector(v, 0.35).setY(y(1.14)), l: Lk.clone().addScaledVector(r, -0.78).setY(y(1.28)), fov: 21 }, { p: P0.clone().addScaledVector(v, 0.62).setY(y(1.14)), l: Lk.clone().addScaledVector(r, -0.76).setY(y(1.27)), fov: 20.5 }, at(t, C, c.dur + 0.5, 'io')));
     c.fx('motes', { pos: [S.x + 0.6, 1.3 + LOW, 1], area: [3, 1.6, 3], n: 120, colors: [0xd8c090, 0x8a80a0, 0x303a60], int: 0.35 * (1 + 0.8 * vo), size: [0.003, 0.008] });
