@@ -170,7 +170,7 @@ defineSet('huaguo', function* (stage) {
       const at = st.sunAt ? V(...(st.sunAt.isVector3 ? st.sunAt.toArray() : st.sunAt)) : SUN.clone(), frost = m === 'frost' && !('frost' in o) ? 1 : st.frost, lampK = m === 'lamp' && !('lamp' in o) ? 1 : st.lamp, sk = st.sun ?? ({ day: 1, dusk: 0.8, night: 0, frost: 0, lamp: 0, stars: 0.75 }[m] ?? 1), k = Math.max(sk, lampK);
       E.sunPos = at; E.k = k;
       // 太阳、昼的气泡、银丝枝
-      sun.set({ p: at, r: st.sunR, k: st.orb ? k : 0, laugh: st.laugh, t }); air.u.uSp.value.copy(at); air.u.uAir.value = k * st.air * (m === 'day' ? 1.55 : m === 'lamp' ? 0.62 : m === 'stars' ? 0.16 : 1); air.u.uAirW.value = m === 'day' ? 1.6 : 1; air.u.uAirT.value.setRGB(...(m === 'day' ? [0.036, 0.18, 0.225] : [0.018, 0.088, 0.125])); air.root.visible = air.u.uAir.value > 0.001; tw.root.visible = st.twig > 0; tw.u.uTk.value = st.twig * (0.35 + 0.65 * sk); 
+      sun.set({ p: at, r: st.sunR, k: st.orb ? k : 0, laugh: st.laugh, t }); air.u.uSp.value.copy(at); air.u.uAir.value = k * st.air * (m === 'day' ? 1.55 : m === 'lamp' ? 0.62 : m === 'stars' ? 0.16 : 1); air.u.uAirW.value = m === 'day' ? 1.6 : 1; air.u.uAirS.value = 1; air.u.uAirT.value.setRGB(...(m === 'day' ? [0.036, 0.18, 0.225] : [0.018, 0.088, 0.125])); air.root.visible = air.u.uAir.value > 0.001; tw.root.visible = st.twig > 0; tw.u.uTk.value = st.twig * (0.35 + 0.65 * sk); 
       if (c && st.key && k > 0.001 && m !== 'night' && m !== 'frost') { const d = at.clone(); d.y = Math.max(d.y, 4); const q = (m === 'stars' ? LOOKS.stars : LOOKS[m]).key.int; c.key({ dir: d, int: m === 'stars' ? q : q * k }); }
       // 天时
       const y = st.years; let bl = 0.95, lf = 0.22, au = 0, sn = 0;

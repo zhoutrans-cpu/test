@@ -2,7 +2,7 @@
 // 水的好看全在“看穿它”：视线先折射进球里，沿途收集被水染青的阳光，遇到金柱就亮，最后从背面折出去看见倒过来的星空。
 import * as THREE from 'three';
 import { U, Q } from '../../engine/globals.js';
-import { later, cube, SEQ } from '../../engine/jobs.js';
+import { later, cube, jobs, SEQ } from '../../engine/jobs.js';
 import { mat, fx, mesh } from '../../engine/mat.js';
 import { FOG_PARS, HASH } from '../../lib/glsl.js';
 import { rng, clamp, TAU, V } from '../../lib/util.js';
@@ -11,8 +11,13 @@ import { rockGeo } from './nature/land.js';
 /** 把天空（星云 + 星点）整个拍成带 mip 的立方体贴图：水里映的就是镜头背后的那片天 */
 export function bakeSky(stage, skyRoot, size = Math.min(512, Q.cube)) {
   const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
-  const s = new THREE.Scene(), r = stage.r; let par, was; // 星点大小按屏高定，烘焙时换成面的尺寸
-  const go = () => later(() => cube(r, s, rt, 1, { far: 10, before() { par = skyRoot.parent; was = U.uResH.value; U.uResH.value = size * 1.1; s.add(skyRoot); }, after() { U.uResH.value = was; s.remove(skyRoot); par?.add(skyRoot); } }));
+  // 临拍时把天空请进来，会变的几样先按定：殿内的镜头把天空藏着，不叫它露面，拍到的就是一张黑的；星点大小按屏高定，换成面的尺寸；明灭跟着时间走，停在零点
+  const s = new THREE.Scene(), r = stage.r; let par, was;
+  const before = () => { par = skyRoot.parent; was = [U.uResH.value, U.uTime.value, skyRoot.visible]; U.uResH.value = size * 1.1; U.uTime.value = 0; skyRoot.visible = true; s.add(skyRoot); }, after = () => { [U.uResH.value, U.uTime.value, skyRoot.visible] = was; s.remove(skyRoot); par?.add(skyRoot); };
+  const go = () => later(function* () {
+    if (jobs.lazy) { before(); try { r.compile(s, new THREE.PerspectiveCamera()); } finally { after(); } const P = [], t0 = performance.now(); skyRoot.traverse((o) => o.material && P.push(r.properties.get(o.material).currentProgram)); while (jobs.lazy && P.some((p) => p && !p.isReady()) && performance.now() - t0 < 30000) yield; } // 着色程序先交给驱动在后台编，编好了再拍，不卡正在放的画面
+    yield* cube(r, s, rt, 1, { far: 10, before, after });
+  });
   rt.texture.userData.rt = rt; rt.texture.userData.redo = go; rt.texture.userData.seq = ++SEQ.n; go(); return rt.texture;
 }
 

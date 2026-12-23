@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { Q } from './globals.js';
 import { jobs, hop } from './jobs.js';
-import { lodPending, lodWork } from './passes.js';
+import { lodPending, lodWork, release, uses } from './passes.js';
 
 const BUILD = 0, COMPILE = 1, WAIT = 2, PLAN = 3, UP = 4, DONE = 5, KS = [0.02, 0.35, 0.7, 0.98], SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
 const drawable = (o) => o.isMesh || o.isPoints || o.isLine || o.isSprite, now = () => performance.now(), breath = (ms = 0) => (document.hidden ? hop() : new Promise((r) => setTimeout(r, ms)));
@@ -114,9 +114,9 @@ export class Prep {
     if (now() - (this.tidyAt || 0) < 3000) return; this.tidyAt = now(); this.asleep ??= new Set(); this.gone ??= new WeakMap(); const n = this.list.length, keep = new Set(), geo = new Set(), tex = new Set(); if (this.title) for (const e of this.shots.get(this.title).ents) keep.add(e);
     for (let i = -1; i <= 7; i++) for (const e of this.list[(this.at + i + n) % n].ents) keep.add(e);
     for (const e of keep) { e.root.traverse((o) => o.geometry && geo.add(o.geometry)); for (const t of drawn(e.root)) tex.add(t); }
-    for (const e of this.film.pool.live.values()) {
-      if (keep.has(e) || this.asleep.has(e)) continue; this.asleep.add(e); e.woke = false;
-      e.root.traverse((o) => { const g = o.geometry; if (!g) return; this.seen.delete(o); if (geo.has(g)) return; for (const a of [...Object.values(g.attributes), g.index]) if (a?.array) this.seen.delete(a.array); this.seen.delete(g); g.dispose(); });
+    let used; for (const e of this.film.pool.live.values()) {
+      if (keep.has(e) || this.asleep.has(e)) continue; this.asleep.add(e); e.woke = false; used ??= uses(geo);
+      e.root.traverse((o) => { const g = o.geometry; if (!g) return; this.seen.delete(o); if (geo.has(g)) return; for (const a of [...Object.values(g.attributes), g.index]) if (a?.array && !used.has(a)) this.seen.delete(a.array); this.seen.delete(g); release(g, used); });
       for (const t of drawn(e.root)) { if (tex.has(t)) continue; if (!t.isRenderTargetTexture) { this.seen.delete(t); t.dispose(); } else if (t.userData.redo && (t.userData.rt || t.renderTarget)) { this.gone.set(t, [t.userData.seq, t.userData.redo]); (t.userData.rt || t.renderTarget).dispose(); } }
       for (const s of this.list) if (s.st === DONE && s.ents.has(e)) { s.st = UP; s.k = 0; }
     }

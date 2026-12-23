@@ -77,6 +77,16 @@ function shell(g, lv, k) {
   if (!x) { x = L[k] = g.isInstancedBufferGeometry ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry(); x.setIndex(lv[k].index); x.userData = g.userData; g.addEventListener('dispose', () => x.dispose()); }
   for (const a in g.attributes) if (x.attributes[a] !== g.attributes[a]) x.setAttribute(a, g.attributes[a]); x.boundingSphere = g.boundingSphere; if (g.isInstancedBufferGeometry) x.instanceCount = g.instanceCount; return x;
 }
+/** 一份几何体，连同由它派生的减面版、少层毛 */
+const kin = (g) => (g[HIDDEN] ? [g, ...Object.values(g[HIDDEN])] : [g]), core = (a) => a.data || a; // 交错排的，真正的数据在 data 里
+/** 这些几何体用到的全部顶点数据 */
+export function uses(geos) { const S = new Set(); for (const g of geos) for (const x of kin(g)) { if (x.index) S.add(x.index); for (const k in x.attributes) S.add(core(x.attributes[k])); } return S; }
+/** 把一份几何体从显存里放掉。顶点数据常是好几份几何体共用的（粒子的小方片、一个模子浇出来的摆件、悟空的两副身子）：used 里的还有人在用，留着 */
+export function release(g, used) {
+  const L = kin(g), was = L.map((x) => [x.attributes, x.index]);
+  for (const x of L) { x.attributes = Object.fromEntries(Object.entries(x.attributes).filter(([, a]) => !used.has(core(a)))); if (used.has(x.index)) x.index = null; }
+  g.dispose(); L.forEach((x, i) => { [x.attributes, x.index] = was[i]; });
+}
 const sync = (g, x) => { if (g.isInstancedBufferGeometry) x.instanceCount = g.instanceCount; return x; };
 /** 若干份几何（各自带上选好的索引）合成一份，只留 keep 里的属性，没用到的顶点丢掉 */
 function merge(parts, keep) {
@@ -173,7 +183,8 @@ export class Passes {
       for (const [k, v] of by) { if (v.length === 1) { put(v[0].o.id, v[0].o, { index: v[0].index, attributes: v[0].g.attributes }); continue; } const key = k + v.map((q) => q.g.id + '.' + q.k).join(); let g = (Y.mg ??= new Map()).get(key); if (!g && this.quota <= 0) { this.starved = true; for (const q of v) put(q.o.id, q.o, { index: q.index, attributes: q.g.attributes }); continue; } if (!g) { this.quota--; g = merge(v, ['position', 'normal', 'uv', 'bake', 'skinIndex', 'skinWeight']); Y.mg.set(key, g); } put(key, v[0].o, g, true); }
     }
   }
-  drop(p) { this.group.remove(p); p.geometry.dispose(); p.dispose?.(); }
+  /** 撤掉一份分身。毛的层序号是所有毛共用的，先摘下来再放：影子那一遍夹在主画面中间画，要是连它一起放掉，这一帧排着队的毛就从此认不出自己是第几层，全叠在最里面，露出一道道深色 */
+  drop(p) { this.group.remove(p); if (p.isSkinnedMesh) p.geometry.deleteAttribute('iid'); p.geometry.dispose(); p.dispose?.(); }
 
   /**
    * 一个角色几十个部件，合起来画：影子里面料皮肉没有区别，合成一两次；倒影与中远景里材质相同的部件（两只眼、四片眼皮、须眉、手脚……）合成一次。
@@ -184,7 +195,7 @@ export class Passes {
     e = Math.pow(1.5, Math.floor(Math.log(err) / Math.log(1.5))); let T = this.casts.get(sk); if (!T) this.casts.set(sk, (T = new Map())); T.frame = this.frame;
     for (const [k, v] of by) {
       if (v.length < 2) { for (const o of v) this.lod(o, err); continue; }
-      const W = v[0].matrixWorld, p = v.map((o) => { const g = o.geometry, lv = o.userData.lod === false ? NONE : levels(g, 100), i = pick(lv, e); return { g, index: i < 0 ? g.index : lv[i].index, k: i }; }); if (p.some((q) => !q.index || q.g.attributes.position.isInterleavedBufferAttribute) || v.some((o) => !o.matrixWorld.equals(W))) { for (const o of v) this.lod(o, err); continue; }
+      const W = v[0].matrixWorld, p = v.map((o) => { const g = o.geometry, lv = o.userData.lod === false || o.material.userData?.fur ? NONE : levels(g, 100) /* 毛的底网格在 fur() 里已经减过一遍，再减轮廓就走样了 */, i = pick(lv, e); return { g, index: i < 0 ? g.index : lv[i].index, k: i }; }); if (p.some((q) => !q.index || q.g.attributes.position.isInterleavedBufferAttribute) || v.some((o) => !o.matrixWorld.equals(W))) { for (const o of v) this.lod(o, err); continue; }
       const key = (shadow ? '' : 'm') + k + '|' + p.map((q) => q.g.id + '.' + q.k).join(); const base = (shadow ? '' : 'm') + k + '|' + p.map((q) => q.g.id).join(); let x = T.get(key); if (!x && this.quota <= 0) { this.starved = true; x = T.near?.get(base); if (!x || !x.parent) { for (const o of v) this.lod(o, err); continue; } }
       if (!x) { this.quota--;
         if (T.size > 40) { const [k0, x0] = [...T].sort((a, b) => a[1].f - b[1].f)[0]; this.drop(x0); T.delete(k0); }

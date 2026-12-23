@@ -41,7 +41,7 @@ export class Panel {
     const { q, st } = this, run = st === 'run'; for (const b of $('out').querySelectorAll('.pick button')) { const k = b.dataset; b.setAttribute('aria-pressed', k.tall ? (k.tall === '1') === this.tall : (k.hi === '1') === this.hi); b.disabled = run; if (k.hi) b.querySelector('small').textContent = MB(this.spec(k.hi === '1').bytes); } q('#tail').disabled = run; q('#tail').checked = this.tail;
     const no = !window.VideoEncoder ? '这个浏览器不会压视频。请用新一点的 Chrome、Edge 或 Safari 打开' : this.host === 'no' ? '现在这个页面还不能存文件。登录 Claude，用电脑的浏览器打开它再导' : '';
     q('.go').textContent = run ? '停下' : st === 'done' ? '重新导出' : st === 'bad' ? '再试一次' : '开始导出'; q('.go').disabled = !run && st !== 'done' && !!no; q('.back').hidden = run; q('.save').hidden = st !== 'done'; q('.save').textContent = this.kept ? '再存一次' : '存到本地';
-    q('.say').setAttribute('aria-live', run ? 'off' : 'polite'); /* 出片时百分比一直在跳，读屏软件不必句句念 */ q('.say').textContent = this.say || no || (st !== 'set' ? '' : this.hi && Q.mobile && inside() ? '1080p 的文件很大，手机应用里多半存不下，选 720p 更稳' : '每一格都重新画，声音、字幕全带上。快的电脑十来分钟，慢的要更久。导出时别关这个页面');
+    q('.say').setAttribute('aria-live', run ? 'off' : 'polite'); /* 出片时百分比一直在跳，读屏软件不必句句念 */ q('.say').textContent = this.say || no || (st !== 'set' ? '' : this.hi && Q.mobile && inside() ? '1080p 的文件很大，手机应用里多半存不下，选 720p 更稳' : '每一格都重新画，声音、字幕全带上。' + (Q.mobile ? '手机上会很慢，先插上电；导出时别切走，也别锁屏' : '快的电脑十来分钟，慢的要更久。导出时别关这个页面'));
   }
   /** 先看一眼这个画幅长什么样：正看着哪儿就是哪儿；从片头片尾进来，就用第一幕指着灯的那一格 */
   async still() {

@@ -9,6 +9,8 @@ export function createRenderer(canvas, tier) {
   if (keep) keep.r = r;
   const gl = r.getContext();
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
+  // 浏览器删一块缓冲时，会顺手把它从“正绑着的那份顶点数组”里摘掉，three 却不知道。几份几何体共用一份顶点数据（粒子的小方片、合批的部件）时，放掉其中一份，刚画过的那份就再也画不出来了。所以删之前先松开，删完再绑上
+  if (!gl.hasOwnProperty('deleteBuffer')) { const del = gl.deleteBuffer; gl.deleteBuffer = (b) => { const v = gl.getParameter(gl.VERTEX_ARRAY_BINDING); if (v) gl.bindVertexArray(null); del.call(gl, b); if (v) gl.bindVertexArray(v); }; }
   Q.mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (/Macintosh|X11/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPad 自称是 Mac、安卓平板默认“桌面版网页”自称是 Linux（X11），可真的 Mac 没有触点
   if (!tier) {
     let name = ''; try { const e = gl.getExtension('WEBGL_debug_renderer_info'); name = (e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) || ''; } catch { /* 拿不到就按默认 */ }
