@@ -83,16 +83,16 @@ defineFx('a3_jie', () => {
     return this; } };
 });
 
-/** 3-5 胖马砸进去的那堆桃花。一堆花瓣铺成的小丘，外加扬起来的：bursts 是 [起始秒, 方向 [x,y,z], 强度, 偏移, 散开, 形状(i)→[x,y,z]] 的列表（形状：花瓣起先摆成什么样子），t 本镜秒数。落回堆上的就停在那儿 */
+/** 3-5 胖马砸进去的那堆桃花。一堆花瓣铺成的小丘，外加扬起来的：bursts 是 [起始秒, 方向 [x,y,z], 强度, 偏移, 散开, 形状(i)→[x,y,z], 起先放大几倍, 从中心往外撑开的劲, 多少秒内缩没] 的列表（形状：花瓣起先摆成什么样子；放大只管头几格，好拼成一整块，随即缩回原样），t 本镜秒数。落回堆上的就停在那儿 */
 defineFx('a3_huadui', () => {
-  const NS = 1500, NB = 170, NX = 5, N = NS + NB * NX, g = new THREE.CircleGeometry(0.034, 6).scale(0.8, 1, 1), pp = g.attributes.position; for (let i = 0; i < pp.count; i++) pp.setZ(i, (pp.getX(i) ** 2 + pp.getY(i) ** 2) * 9); g.computeVertexNormals();
+  const NS = 1500, NB = 170, NX = 7, N = NS + NB * NX, g = new THREE.CircleGeometry(0.034, 6).scale(0.8, 1, 1), pp = g.attributes.position; for (let i = 0; i < pp.count; i++) pp.setZ(i, (pp.getX(i) ** 2 + pp.getY(i) ** 2) * 9); g.computeVertexNormals();
   const me = mesh(g, mat({ color: 0xf3b9cc, roughness: 0.7, side: THREE.DoubleSide, sss: 0x7a3850, rim: 0.7 }), { count: N, cast: false }), m = new THREE.Matrix4(), ZERO = [0, 0, 0], q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), z = new THREE.Vector3(), col = new THREE.Color(); me.frustumCulled = false; me.userData.lod = false;
   for (let i = 0; i < N; i++) me.setColorAt(i, col.setHSL(0.94, 0.45 + 0.3 * hash(i + 3), 0.72 + 0.2 * hash(i)));
   return { root: me, reset() { me.visible = false; }, set({ at: A, h, r = 0.95, top = 0.3, k = 1, t = 0, bursts = [] }) {
     me.visible = true; for (let i = 0; i < N; i++) {
       if (i < NS) { const a = i * 2.39996, d = Math.sqrt((i + 0.5) / NS) * r * (0.9 + 0.5 * hash(i * 1.7)), x = A.x + cos(a) * d * 1.15, Z = A.z + sin(a) * d, y = h(x, Z) + top * k * exp(-(d * d) / (r * r * 0.42)) * (0.75 + 0.35 * hash(i * 2.3)) + 0.012; p.set(x, y, Z); e.set(-1.57 + (hash(i + 5) - 0.5) * 1.5, (hash(i + 7) - 0.5) * 1.5, hash(i + 9) * 6.3); z.setScalar(k > hash(i + 21) * 0.9 ? 0.8 + 0.6 * hash(i + 11) : 0); }
       else { const b = bursts[Math.floor((i - NS) / NB)], s = b ? t - b[0] : -1; if (s < 0 || s > 2.4) { m.makeScale(0, 0, 0); me.setMatrixAt(i, m); continue; }
-        const o = b[5] ? b[5](i) : ZERO, a = hash(i * 1.3) * 6.283, up = 0.5 + 0.9 * hash(i * 2.9), f = b[2] * (0.45 + 0.75 * hash(i * 3.1)), v = (1 - exp(-s * 2.6)) / 2.6; p.set(A.x + o[0] + (b[3]?.[0] || 0) + (cos(a) * b[4] + b[1][0]) * f * v, A.y + o[1] + (b[3]?.[1] ?? 0.2) + (up * b[4] + b[1][1]) * f * v * 1.2 - 0.55 * s * s, A.z + o[2] + (b[3]?.[2] || 0) + (sin(a) * b[4] + b[1][2]) * f * v); p.x += 0.05 * sin(s * 7 + i); p.y = max(p.y, h(p.x, p.z) + 0.015); e.set(s * 6 + i, s * 4 + i * 2, i); z.setScalar(1.05); }
+        const o = b[5] ? b[5](i) : ZERO, a = hash(i * 1.3) * 6.283, up = 0.5 + 0.9 * hash(i * 2.9), f = b[2] * (0.45 + 0.75 * hash(i * 3.1)), v = (1 - exp(-s * 2.6)) / 2.6; p.set(A.x + o[0] + (b[3]?.[0] || 0) + (cos(a) * b[4] + b[1][0]) * f * v, A.y + o[1] + (b[3]?.[1] ?? 0.2) + (up * b[4] + b[1][1]) * f * v * 1.2 - 0.55 * s * s, A.z + o[2] + (b[3]?.[2] || 0) + (sin(a) * b[4] + b[1][2]) * f * v); if (b[7]) { p.x += o[0] * b[7] * v; p.y += (o[1] - 0.7) * b[7] * v; } p.x += 0.05 * sin(s * 7 + i); p.y = max(p.y, h(p.x, p.z) + 0.015); e.set(s * 6 + i, s * 4 + i * 2, i); z.setScalar(1.05 * (1 + ((b[6] || 1) - 1) * exp(-s * 9)) * (b[8] ? 1 - at(s, 0.06, b[8]) : 1)); }
       me.setMatrixAt(i, m.compose(p, q.setFromEuler(e), z));
     } me.instanceMatrix.needsUpdate = true; return this; } };
 });
@@ -387,8 +387,10 @@ export default {
     const push = at(t, EAR + 0.02, SN + 0.02, 'io'), calm = (i) => at(t, D1 + 0.03 + 0.02 * (i % 5), D1 + 0.24 + 0.02 * (i % 5)); // 一起愣住
     c.fx('houqun', { list: P.map(([a, b, clip, yaw], i) => { const q = calm(i), to = Math.atan2(PS.x - a, PS.z - b) * D, dy = ((to - yaw + 540) % 360) - 180, lou = clip.startsWith('lou'); const aside = i === 3 || i === 4 ? 0.4 * push : 0; return { pos: [a + aside, s.height(a, b), b], yaw: yaw + dy * q * (lou ? 0.25 : 0.85), clip, phase: hash(i * 3.1), rate: 0.9 + 0.3 * hash(i + 4), clip2: lou ? undefined : 'peek', phase2: 1, mix: lou ? 0 : q }; }).filter((_, i) => push < 1 || (i !== 3 && i !== 4)) }); // 右前搂脖子那两只：镜头往马脸上推时顺势让到画外，免得画边留半只手，也省得白画
     // 花瓣：落地扬一次；影子一甩头，整个人连同两根翎子当场散成花瓣（三拨：身子、左翎、右翎）；喷嚏再喷一次
-    const POP = EAR + 0.09, KY = -0.56, KS = 1.18, body = (i) => { const v = hash(i * 5.7), w = v < 0.62 ? 0.33 : 0.15; return [(hash(i * 3.3) - 0.5) * 2 * w, 0.25 + 0.92 * v, (hash(i * 9.1) - 0.5) * 0.2]; }, ling = (w) => (i) => { const q = hash(i * 5.7); return [w * Math.pow(q, 1.4), 1.12 + 0.68 * sin(q * 2.1), -0.1]; }; // ling：两根翎子炸开前正弯着的那两道弧
-    const burst = [[D2, [0, 0.9, 0], 2.6, [0, 0.2, 0], 1], [SN + 0.03, [-1.2, -0.1, 2.4], 2.6, [-0.24, 0.80, 0.62], 0.55], [POP, [0, 0.25, 0.3], 1.9, [0, 0, 0], 1, body], [POP, [0.3, 0.2, 0.2], 0.8, [0, 0, 0], 0.25, ling(0.24)], [POP, [-0.3, 0.2, 0.2], 0.8, [0, 0, 0], 0.25, ling(0.85)]];
+    const POP = EAR + 0.09, KY = -0.56, KS = 1.18, ling = (w, up) => (i) => { const q = hash(i * 5.7); return [0.06 + w * Math.pow(q, 1.3), 1.08 + up * sin(q * 2.5), -0.1]; }; // ling：两根翎子炸开前正弯着的那两道弧
+    // body：影子叉着腰的轮廓（头和冠、两肩到腰、两条胳膊）。摆在马身前头 0.6 米、照着机位缩回去，画面上正好叠在影子原来的位置：摆在原地就全埋在马肚子里，看着是人一格换成马
+    const body = (i) => { const r = hash(i * 5.7), a = hash(i * 3.3) * 2 - 1, b = hash(i * 9.1), sd = i % 2 ? 1 : -1; let x, y; if (r < 0.26) { const d = Math.sqrt(b); x = 0.23 * d * cos(a * PI); y = 0.82 + 0.25 * d * sin(a * PI); } else if (r < 0.70) { x = a * lerp(0.23, 0.33, b); y = 0.60 * b; } else { const q = b * 2, u = q % 1; x = sd * (q < 1 ? lerp(0.30, 0.58, u) : lerp(0.58, 0.26, u)) + 0.07 * a; y = (q < 1 ? lerp(0.54, 0.26, u) : lerp(0.26, 0.10, u)) + 0.05 * sin(i); } return [x * 0.91 - 0.06, y * 0.91 + 0.23, 0.62 + 0.12 * (hash(i * 7.9) - 0.5)]; }, SHEN = [POP, [0, 0.25, 0.3], 1.7, [0, 0, 0], 0.8, body, 2.0, 7];
+    const burst = [[D2, [0, 0.9, 0], 2.6, [0, 0.2, 0], 1], [SN + 0.03, [-1.2, -0.1, 2.4], 2.6, [-0.24, 0.80, 0.62], 0.55], SHEN, [POP, [0.3, 0.2, 0.2], 0.8, [0, 0, 0], 0.25, ling(1.18, 0.66), 1.4], [POP, [-0.3, 0.2, 0.2], 0.8, [0, 0, 0], 0.25, ling(1.48, 0.76), 1.4], [...SHEN, 0.30], [...SHEN, 0.30]]; // 身子占三拨才够密；后两拨只管拼成人形那几格，喷嚏之前缩没，不挡马脸
     if (!near) c.fx('a3_huadui', { at: PS, h: (a, b) => s.height(a, b), t, bursts: burst, top: lerp(0.34, 0.26, at(t, POP, POP + 0.16)) - 0.06 * hit(t, D2, 6) * (t > D2 ? 1 : 0) });
     const open = at(t, 4.66, 4.84, 'io'), wake = at(t, POP - 0.03, POP + 0.10);
     if (t >= D2 - 0.4 && t < POP) { // 影子就是大王本人的背影（冠、两翼、一对翎子、两肩，和 5-1 是同一个人），齐腰埋在花堆里：观众和小猴看见的是同一个人，才会一起上当
