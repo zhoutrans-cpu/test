@@ -1,7 +1,6 @@
 // 小胖马的试戏台
 import { castLab } from './cast_kit.js';
 import '../src/cast/pangma.js';
-import '../src/cast/_kittest.js';
 const D = Math.PI / 180;
 export default castLab('pangma', { poses: {
   sit(w, t, c) { w.pose('sit').mood('不情愿'); },
