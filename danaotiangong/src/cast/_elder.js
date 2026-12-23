@@ -92,13 +92,13 @@ function creased(c, uv) {
   const { MU, MV, nu, nv } = c, n = MU * MV, h = new Float32Array(n), s0 = c.skin, P = c.geo.attributes.position.array, N = c.geo.attributes.normal.array, D0 = c.d; for (let i = 0; i < n; i++) h[i] = D0.crease(uv[i * 2], uv[i * 2 + 1]) * D0.tuck;
   // 每个布点离手臂轴线本来有多远：贴臂的那一圈几乎不许离队，垂着的下摆才有晃的余地
   const free = new Float32Array(nu * nv); { const s = c.d.name?.endsWith('L') || c.pts[nu * nv - 1][0] > 0 ? 'L' : 'R', J = c.a.J, A = J['arm' + s], E = J['fore' + s], W = J['hand' + s], seg = (p, a, b) => { const e = V.sub(b, a), q = V.sub(p, a), t = Math.min(1.3, Math.max(0, (q[0] * e[0] + q[1] * e[1] + q[2] * e[2]) / (e[0] ** 2 + e[1] ** 2 + e[2] ** 2))); return Math.hypot(...[0, 1, 2].map((k) => q[k] - e[k] * t)); }; for (let k = 0; k < nu * nv; k++) { const r = Math.min(seg(c.pts[k], A, E), seg(c.pts[k], E, W)); free[k] = 0.012 + 1.25 * Math.max(0, r - 0.05 * c.a.H); } }
-  let quick = 0, last = null; const sim0 = c.simStep, reset0 = c.simReset; c.simReset = function () { quick = 0; last = null; reset0.call(this); };
+  let quick = 0, last = null; const reset0 = c.simReset; c.simReset = function () { quick = 0; last = null; reset0.call(this); };
   const tidy = (dt) => { const { x, g, root } = c, sc = c.sc ?? 1, e = (nv - 1) * nu * 3; // 袖口这一帧比身子快多少
     let sp = 0; if (last && dt > 0) sp = Math.hypot(g[e] - root[0] - last[0], g[e + 1] - root[1] - last[1], g[e + 2] - root[2] - last[2]) / dt / sc; last = [g[e] - root[0], g[e + 1] - root[1], g[e + 2] - root[2]]; quick = Math.max(ss(1.1, 2.6, sp), quick - dt / 0.4); const f = ss(0, 1, quick) * 0.92;
     for (let j = 3; j < nv; j++) {
       let a = 0, b = 0, d = 0; for (const i of [nu - 1, 0, 1]) { const k = (j * nu + i) * 3; a += (g[k] - x[k]) / 3; b += (g[k + 1] - x[k + 1]) / 3; d += (g[k + 2] - x[k + 2]) / 3; } const l = Math.hypot(a, b, d), m = (0.03 + 0.03 * j / nv) * sc, q = l > m ? 1 - m / l : 0; // 牵绳：贴着胳膊上沿的那一线离开太远，整圈平移跟上
       for (let i = 0; i < nu; i++) { const o = j * nu + i, k = o * 3; if (q) { x[k] += a * q; x[k + 1] += b * q; x[k + 2] += d * q; } const X = x[k] - g[k], Y = x[k + 1] - g[k + 1], Z = x[k + 2] - g[k + 2], r = Math.hypot(X, Y, Z), lim = free[o] * sc, z = Math.min(1, lim / (r || 1)) * (1 - f); if (z < 0.999) { x[k] = g[k] + X * z; x[k + 1] = g[k + 1] + Y * z; x[k + 2] = g[k + 2] + Z * z; } } } };
-  c.simStep = function (dt) { sim0.call(this, dt); if (this.on) { tidy(dt); this.skin(); } };
+  c.after(tidy);
   c.skin = function () {
     s0.call(this); const sc = this.sc ?? 1; for (let i = 0; i < n; i++) { const k = i * 3, a = h[i] * sc; P[k] += N[k] * a; P[k + 1] += N[k + 1] * a; P[k + 2] += N[k + 2] * a; }
     for (let j = 0; j < MV; j++) for (let i = 0; i < MU; i++) { const l = (j * MU + (i > 0 ? i - 1 : MU - 2)) * 3, r = (j * MU + (i < MU - 1 ? i + 1 : 1)) * 3, u = (Math.max(0, j - 1) * MU + i) * 3, w = (Math.min(MV - 1, j + 1) * MU + i) * 3, ax = P[r] - P[l], ay = P[r + 1] - P[l + 1], az = P[r + 2] - P[l + 2], bx = P[w] - P[u], by = P[w + 1] - P[u + 1], bz = P[w + 2] - P[u + 2]; const nx = by * az - bz * ay, ny = bz * ax - bx * az, nz = bx * ay - by * ax, q = 1 / (Math.hypot(nx, ny, nz) || 1), k = (j * MU + i) * 3; N[k] = nx * q; N[k + 1] = ny * q; N[k + 2] = nz * q; }
@@ -112,15 +112,15 @@ function creased(c, uv) {
  */
 export function wrapLegs(w) {
   const c = w.cloths.skirt, { nu, nv } = c, H = w.H, B = []; for (const s of 'LR') { const G = w.J['shin' + s], F = w.J['foot' + s]; for (let i = 0; i <= 5; i++) { const t = i / 5; B.push({ i: INDEX['shin' + s], p: [lerp(G[0], F[0], t), lerp(G[1], F[1] * 1.1, t), lerp(G[2], F[2], t)], r: (0.036 + 0.008 * t) * H }); } for (const [z, y, r] of [[-0.024, 0.6, 0.032], [0.012, 0.75, 0.034], [0.042, 0.62, 0.028]]) B.push({ i: INDEX['foot' + s], p: [F[0], F[1] * y, F[2] + z * H], r: r * H }); }
-  const X = B.map(() => [0, 0, 0]), T1 = [0, 0, 0], q = new THREE.Vector3(), sim0 = c.simStep, need = new Float32Array(nu), dx = new Float32Array(nu), dz = new Float32Array(nu), rad = new Float32Array(nu);
-  c.simStep = function (dt) {
-    sim0.call(this, dt); if (!this.on) return; const M = w.root.matrixWorld, sc = this.sc ?? 1, { x, g } = this, hip = w.pos[INDEX.hips][1], leg = Math.min(...[...'LR'].map((s) => (hip - w.pos[INDEX['shin' + s]][1]) / (w.J.hips[1] - w.J['shin' + s][1]))), k0 = ss(0.62, 0.85, leg); if (k0 <= 0) return; // leg：大腿还竖着几成
+  const X = B.map(() => [0, 0, 0]), T1 = [0, 0, 0], q = new THREE.Vector3(), need = new Float32Array(nu), dx = new Float32Array(nu), dz = new Float32Array(nu), rad = new Float32Array(nu);
+  c.after(function () {
+    const M = w.root.matrixWorld, sc = this.sc ?? 1, { x, g } = this, hip = w.pos[INDEX.hips][1], leg = Math.min(...[...'LR'].map((s) => (hip - w.pos[INDEX['shin' + s]][1]) / (w.J.hips[1] - w.J['shin' + s][1]))), k0 = ss(0.62, 0.85, leg); if (k0 <= 0) return; // leg：大腿还竖着几成
     B.forEach((b, i) => { w.skin(T1, b.i, b.p); q.set(T1[0], T1[1], T1[2]).applyMatrix4(M); X[i][0] = q.x; X[i][1] = q.y; X[i][2] = q.z; });
     for (let j = 1; j < nv; j++) { const v = j / (nv - 1); let a = 0, b = 0, cx = 0, cy = 0, cz = 0; for (let i = 0; i < nu; i++) { const k = (j * nu + i) * 3; a += g[k] - x[k]; b += g[k + 2] - x[k + 2]; cx += x[k]; cy += x[k + 1]; cz += x[k + 2]; } a /= nu; b /= nu; cx /= nu; cy /= nu; cz /= nu;
       const l = Math.hypot(a, b), m = (0.012 + 0.06 * v) * sc, z = l > m ? (1 - m / l) * k0 : 0; if (z) { for (let i = 0; i < nu; i++) { const k = (j * nu + i) * 3; x[k] += a * z; x[k + 2] += b * z; } cx += a * z; cz += b * z; }
       for (let i = 0; i < nu; i++) { const k = (j * nu + i) * 3, X0 = x[k] - cx, Z0 = x[k + 2] - cz, r = Math.hypot(X0, Z0) || 1e-6; dx[i] = X0 / r; dz[i] = Z0 / r; rad[i] = r; let s = 0; for (let e = 0; e < B.length; e++) { const p = X[e], R = (B[e].r + 0.012) * sc, up = p[1] - x[k + 1], rr = up >= 0 ? (up < 0.16 * sc ? R : R * (1 - ss(0.16 * sc, 0.4 * sc, up))) : up > -R ? Math.sqrt(R * R - up * up) : 0; if (rr <= 0) continue; const f = up > 0.16 * sc ? 1 - ss(0.16 * sc, 0.4 * sc, up) : 1, h = ((p[0] - cx) * dx[i] + (p[2] - cz) * dz[i]) * f + rr; if (h > s) s = h; } need[i] = Math.max(0, s - r); }
       for (let i = 0; i < nu; i++) { const e = Math.max(need[i], 0.5 * (need[i] + 0.5 * (need[(i + 1) % nu] + need[(i + nu - 1) % nu]))) * k0; if (e > 0) { const k = (j * nu + i) * 3; x[k] += dx[i] * e; x[k + 2] += dz[i] * e; } } }
-    this.skin(); };
+  });
 }
 /** 下摆认得脚：给两只靴子各加一根碰撞胶囊，走起来脚后跟顶着布，不会从袍子后面戳出来 */
 export function feetIn(w, r = 0.034) { for (const s of 'LR') { const f = w.J['foot' + s], y = f[1] * 0.55, c = { i: INDEX['foot' + s], a: [f[0], y, f[2] - 0.022 * w.H], b: [f[0] + Math.sign(f[0]) * 0.004 * w.H, y * 1.3, f[2] + 0.1 * w.H], ra: r * w.H, rb: r * 0.86 * w.H, A: [0, 0, 0], B: [0, 0, 0] }; w.caps.push(c); w.cloths.skirt.caps.push(c);

@@ -115,6 +115,7 @@ export class Ctx {
 }
 
 const ROLL = 60; // 放映时换镜头，预滚最多花几毫秒
+const SETTLE = 80; // 放映时镜头中途换人，原地沉降一格里最多花几毫秒（全部人合计，每人至少四步）
 
 export class Film {
   /** shots: [{ id, act, dur, run, lines, ... }]，start 由这里累加 */
@@ -132,10 +133,10 @@ export class Film {
   }
   /** 柔体步进。镜头中途才露面的、一帧之内瞬移的（镜内硬切、闪回），先重置再原地沉降一会儿，胡子披风不会从僵直开始甩 */
   sim(dt, reset, most = 1) {
-    const f = (this.simNo = (this.simNo || 0) + 1), h = dt || 1 / 30, cut = (this.cutNow = this.camCut(h));
+    const live = most < 1, t0 = live ? performance.now() : 0, f = (this.simNo = (this.simNo || 0) + 1), h = dt || 1 / 30, cut = (this.cutNow = this.camCut(h));
     for (const e of this.pool.used) {
       if (!e.simStep) continue; e.near?.(this.pool.used); const fresh = reset || e._simNo !== f - 1; if (fresh && e.jp) e.jp.s = null;
-      if (e.jumped?.(h, cut) || fresh) { e.simReset?.(); if (!reset) for (let i = 0; i < 22; i++) e.simStep(1 / 30); } if (dt > 0) e.simStep(Math.min(dt, most)); e._simNo = f;
+      if (e.jumped?.(h, cut) || fresh) { e.simReset?.(); if (!reset) for (let i = 0; i < 22 && !(live && i > 3 && performance.now() - t0 > SETTLE); i++) e.simStep(1 / 30); } if (dt > 0) e.simStep(Math.min(dt, most)); e._simNo = f;
     }
   }
   /** 镜头是不是恰在这一帧硬切的：视向或机位忽然大跳，而上一帧还稳 */

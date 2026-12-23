@@ -222,7 +222,7 @@ defineActor('tangseng', (stage) => {
    * 蹲下以后整片垂到地面的袍摆：从腰出来，搭过两个膝头，直直落到地上，边上堆一圈。布料解算在两条折起来的腿之间只会团成几个疙瘩，这里直接给形。
    * k 0..1，蹲到哪儿就给到哪儿；写在 pose() 与 floor(地面y) 之后，每帧点名。不写就还是老样子
    */
-  const sk = w.cloths.skirt, step0 = sk.simStep.bind(sk); sk.dr = 0;
+  const sk = w.cloths.skirt; sk.dr = 0;
   const drape = (k) => {
     const { nu, nv, x, v, g } = sk, M = w.root.matrixWorld, at = (n) => { const p = w.pos[INDEX[n]]; return new THREE.Vector3(p[0], p[1], p[2]).applyMatrix4(M); }, y = w.w.yaw, sc = w.w.sc, fl = (w.floorY > -1e8 ? w.floorY : w.w.p.y) + 0.012, sn = Math.sin(y), cs = Math.cos(y);
     const KN = [at('shinL'), at('shinR')], P = [[KN[0], 0.085], [KN[1], 0.085], [at('legL'), 0.125], [at('legR'), 0.125], [at('footL'), 0.075], [at('footR'), 0.075]], C = new THREE.Vector3(); for (const [q] of P) C.addScaledVector(q, 1 / P.length); const ka = KN.map((q) => Math.atan2((q.x - C.x) * cs - (q.z - C.z) * sn, (q.x - C.x) * sn + (q.z - C.z) * cs));
@@ -234,9 +234,8 @@ defineActor('tangseng', (stage) => {
         const px = lerp(W[0], C.x + dx * r, h), pz = lerp(W[2], C.z + dz * r, h), py = d <= 0 ? lerp(W[1], ys, 1 - Math.cos(q * Math.PI / 2)) : lerp(ys, fl, d) + 0.012 * e * (1 + f2) * sc; const kk = k * Math.min(1, j / 1.5); for (const [c, t] of [[0, px], [1, py], [2, pz]]) { x[o + c] += (t - x[o + c]) * kk; v[o + c] *= 1 - kk; }
       }
     }
-    sk.skin();
   };
-  sk.simStep = (dt) => { step0(dt); if (sk.on && sk.dr > 0) drape(sk.dr); };
+  sk.after(() => { if (sk.dr > 0) drape(sk.dr); });
   w.drape = function (k = 1) { sk.dr = clamp(k); return this; };
   /** 腰弯下去多少：胸口离竖直 a 度起算，再弯 b 度算满 */
   const bend = (a = 22, b = 14) => { const R = w.rot[INDEX.chest], up = 1 - 2 * (R[0] * R[0] + R[2] * R[2]); return smooth((Math.acos(clamp(up, -1, 1)) / D - a) / b); };

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { U } from './globals.js';
 import { mat } from './mat.js';
 import { INDEX } from '../lib/skeleton.js';
-import { clamp, lerp, wob } from '../lib/util.js';
+import { clamp, lerp, hash } from '../lib/util.js';
 import { v3, qt, vset, vsub, vadd, vnorm, vdot, vcross, vmad, vlen, qrot, qmul, qconj, qcopy, qfromTo, D2R } from './ik.js';
 
 const H = 1 / 120, G = 9.8, _p = new THREE.Vector3(), A = v3(), B = v3(), C = v3(), D = v3(), E = v3(), Q = qt();
@@ -19,8 +19,14 @@ function pushCaps(x, i, caps, pad, fr, xp) {
     if (d2 < r * r && d2 > 1e-12) { const d = Math.sqrt(d2), k = (r - d) / d; x[i] += dx * k; x[i + 1] += dy * k; x[i + 2] += dz * k; if (fr) { xp[i] += (x[i] - xp[i]) * fr; xp[i + 1] += (x[i + 1] - xp[i + 1]) * fr; xp[i + 2] += (x[i + 2] - xp[i + 2]) * fr; } }
   }
 }
+/**
+ * 阵风里用的噪声，和 util.js 的 wob() 逐位相同，只是格点值算过就存着。一帧里几千个布点要问风，问来问去就那么十几个格点；
+ * 从前每次现算八个正弦，光这一处就占了全片处理器耗时的一半。四个种子各 64 格，按格点号直接对号入座。
+ */
+const GN = new Int32Array(256).fill(0x7fffffff), GH = new Float64Array(256), grid = (i, s) => { const c = (s - 5) * 64 + (i & 63); if (GN[c] !== i) { GN[c] = i; GH[c] = hash(i + s * 91.7); } return GH[c]; };
+const gust = (t, s) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return (grid(i, s) * (1 - u) + grid(i + 1, s) * u) * 2 - 1; };
 /** 阵风：同一时刻全场一致，随位置略有相位差 */
-function windAt(o, x, z, t) { const w = U.uWind.value, g = 0.55 + 0.75 * (0.5 + 0.5 * wob(t * 1.3 - (x * w.x + z * w.z) * 0.35, 5)), k = w.w * 2.6 * g; o[0] = w.x * k + wob(t * 2.1 + z, 6) * 0.35 * w.w; o[1] = w.y * k + wob(t * 1.7 + x, 7) * 0.3 * w.w; o[2] = w.z * k + wob(t * 1.9 + x * 0.7, 8) * 0.35 * w.w; return o; }
+function windAt(o, x, z, t) { const w = U.uWind.value, g = 0.55 + 0.75 * (0.5 + 0.5 * gust(t * 1.3 - (x * w.x + z * w.z) * 0.35, 5)), k = w.w * 2.6 * g; o[0] = w.x * k + gust(t * 2.1 + z, 6) * 0.35 * w.w; o[1] = w.y * k + gust(t * 1.7 + x, 7) * 0.3 * w.w; o[2] = w.z * k + gust(t * 1.9 + x * 0.7, 8) * 0.35 * w.w; return o; }
 
 class Soft {
   init(actor, d, n) {
@@ -250,6 +256,7 @@ export class Cloth extends Soft {
     const con = []; const id = (i, j) => j * nu + (wrap ? (i + nu) % nu : i), add = (a, b, k) => con.push([a, b, Math.hypot(this.pts[a][0] - this.pts[b][0], this.pts[a][1] - this.pts[b][1], this.pts[a][2] - this.pts[b][2]), k]); const imax = wrap ? nu : nu - 1, st = d.stretch ?? 0.9;
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { if (j < nv - 1) add(id(i, j), id(i, j + 1), st); if (i < imax) add(id(i, j), id(i + 1, j), st); if (i < imax && j < nv - 1) { add(id(i, j), id(i + 1, j + 1), d.shear ?? 0.35); add(id(i + 1, j), id(i, j + 1), d.shear ?? 0.35); } if (j < nv - 2) add(id(i, j), id(i, j + 2), d.bend ?? 0.12); if (i < imax - (wrap ? 0 : 1)) add(id(i, j), id(i + 2, j), d.bend ?? 0.12); }
     this.ci = new Uint16Array(con.flatMap((c) => [c[0] * 3, c[1] * 3])); this.cl = new Float32Array(con.map((c) => c[2])); this.ck = new Float32Array(con.map((c) => c[3]));
+    this.cw = Float64Array.from({ length: con.length * 3 }, (_, i) => { const c = con[(i / 3) | 0], a = 1 - this.pin[c[0]], b = 1 - this.pin[c[1]]; return [a, b, a + b][i % 3]; }); // 每条线两头各能动几成、合计几成：钉子不会变，先配好
     if (d.dev) { const [a, b] = d.dev; this.ld = Float64Array.from({ length: nv * 2 }, (_, j) => { const q = lerp(a, b, (j >> 1) / (nv - 1)) * D2R; return j & 1 ? Math.sin(q) : Math.cos(q); }); this.ll = Float32Array.from({ length: nu * nv }, (_, k) => (k < nu ? 0 : Math.hypot(...[0, 1, 2].map((q) => this.pts[k][q] - this.pts[k - nu][q])))); } this.build(); this.reset();
   }
   reset() { this.k = 1; this.mesh.visible = this.on = true; }
@@ -268,7 +275,7 @@ export class Cloth extends Soft {
     for (let i = 0; i < 6; i++) this.simStep(1 / 30);
   }
   simStep(dt) {
-    if (!this.on) { this.g0.set(this.g); return; } this.heal(); const { x, v, xp, n, d, ci, cl, ck, pin } = this, m = steps(dt), h = dt / m, t0 = U.uTime.value, gr = (d.gravity ?? 1) * G, drag = d.drag ?? 2.5, sc = this.sc, it = d.iter ?? 4, fl = this.a.floorY + 0.012, nu = this.nu;
+    if (!this.on) { this.g0.set(this.g); return; } this.heal(); const { x, v, xp, n, d, ci, cl, ck, cw, pin } = this, m = steps(dt), h = dt / m, t0 = U.uTime.value, gr = (d.gravity ?? 1) * G, drag = d.drag ?? 2.5, sc = this.sc, it = d.iter ?? 4, fl = this.a.floorY + 0.012, nu = this.nu;
     this.capScale(); this.carry(dt); const nrm = this.wn ??= new Float32Array(n); 
     // 迎风面才受风：用上一帧的面法线估一次
     { const w = U.uWind.value, N0 = this.cn; if (N0) for (let k = 0; k < n; k++) nrm[k] = 0.35 + 0.65 * Math.abs(N0[k * 3] * w.x + N0[k * 3 + 1] * w.y + N0[k * 3 + 2] * w.z); else nrm.fill(1); }
@@ -277,13 +284,15 @@ export class Cloth extends Soft {
       const g = this.target(s / m); xp.set(x);
       for (let k = 0; k < n; k++) { const j = k * 3, p = pin[k]; if (p >= 1) { x[j] = g[j]; x[j + 1] = g[j + 1]; x[j + 2] = g[j + 2]; continue; } if (k % 3 === 0) windAt(W, x[j], x[j + 2] + x[j + 1], t0 + s * h);
         const w = this.w[k] * this.k, w2 = w * w, c = 0.7 * w; for (let q = 0; q < 3; q++) { let a = (g[j + q] - x[j + q]) * w2 + (W[q] - v[j + q]) * drag * nrm[k]; if (q === 1) a -= gr; v[j + q] = (v[j + q] + a * h) / (1 + c * h); x[j + q] += v[j + q] * h; if (p > 0) x[j + q] += (g[j + q] - x[j + q]) * p; } }
-      for (let q = 0; q < it; q++) for (let e = 0; e < cl.length; e++) { const a = ci[e * 2], b = ci[e * 2 + 1], wa = 1 - pin[a / 3], wb = 1 - pin[b / 3], ws = wa + wb; if (ws <= 0) continue; const dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, df = (l - cl[e] * sc) / l * ck[e] / ws, ka = df * wa, kb = df * wb; x[a] += dx * ka; x[a + 1] += dy * ka; x[a + 2] += dz * ka; x[b] -= dx * kb; x[b + 1] -= dy * kb; x[b + 2] -= dz * kb; }
+      for (let q = 0; q < it; q++) for (let e = 0; e < cl.length; e++) { const ws = cw[e * 3 + 2]; if (ws <= 0) continue; const a = ci[e * 2], b = ci[e * 2 + 1], wa = cw[e * 3], wb = cw[e * 3 + 1], dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, df = (l - cl[e] * sc) / l * ck[e] / ws, ka = df * wa, kb = df * wb; x[a] += dx * ka; x[a + 1] += dy * ka; x[a + 2] += dz * ka; x[b] -= dx * kb; x[b + 1] -= dy * kb; x[b + 2] -= dz * kb; }
       if (this.caps.length) for (let k = nu; k < n; k++) if (pin[k] < 1) pushCaps(x, k * 3, this.caps, (d.pad ?? 0.015) * sc, 0.35, xp);
       if (this.ld) this.tame(g);
       for (let k = 0; k < n; k++) { const j = k * 3; if (x[j + 1] < fl) { x[j + 1] = fl; xp[j] += (x[j] - xp[j]) * 0.6; xp[j + 2] += (x[j + 2] - xp[j + 2]) * 0.6; } for (let q = 0; q < 3; q++) v[j + q] = clamp((x[j + q] - xp[j + q]) / h, -30, 30) * 0.999; }
     }
-    this.g0.set(this.g); this.skin();
+    this.g0.set(this.g); if (!this.wait) this.skin(); // wait：外面还有一道工序要改布点（见 after），改完再出布面，省得白算一遍
   }
+  /** 给这块布的每一步后面再接一道工序 f(dt)：改完布点才出布面。可以一层套一层，布面只在最外层出一次 */
+  after(f) { const s0 = this.simStep; this.simStep = function (dt) { const w = this.wait; this.wait = true; s0.call(this, dt); if (this.on) f.call(this, dt); this.wait = w; if (this.on && !w) this.skin(); }; return this; }
   /** 一列一列从腰往下收：每节的长短、每节偏离目标方向的角度都有上限。目标贴着大腿，所以风再大裙摆也只是扬起来，不会平着戳出去 */
   tame(g) {
     const { x, xp, nu, nv, ld, ll, sc, d } = this, mx = d.long ?? 1.05;
