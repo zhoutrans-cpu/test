@@ -1,10 +1,10 @@
 """声音系统的底层：读写、滤波、动态、空间、测量、画图。全片统一 44.1kHz、float32；立体声形状为 (n,2)。"""
-import os, sys, ctypes, hashlib, subprocess
+import os, sys, ctypes, hashlib, subprocess, tempfile
 import numpy as np, soundfile as sf
 from scipy import signal
 SR = 44100
 HERE = os.path.dirname(os.path.abspath(__file__))
-WORK = os.environ.get('DNTG_AUDIO_WORK', '/tmp/claude-0/s/450472946501/scratchpad/tmp/声音')
+WORK = os.environ.get('DNTG_AUDIO_WORK') or os.path.join(tempfile.gettempdir(), 'dntg-audio')   # 中间结果与缓存放这里，删了可以重算
 os.makedirs(WORK + '/cache', exist_ok=True); os.makedirs(WORK + '/png', exist_ok=True); os.makedirs(WORK + '/wav', exist_ok=True)
 
 # —— C 内核

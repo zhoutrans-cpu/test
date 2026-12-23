@@ -10,7 +10,7 @@ import sys, os, json, re, time, hashlib, subprocess, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dsp import *
 from cast import CAST, EMOTION, role
-MODELS = os.environ.get('DNTG_MODELS', '/tmp/claude-0/s/450472946501/scratchpad/models')
+MODELS = os.environ.get('DNTG_MODELS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models')
 D = MODELS + '/kokoro/kokoro-multi-lang-v1_1/'; A = MODELS + '/sense/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/'
 _tts = _asr = _lex = None
 def tts():

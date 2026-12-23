@@ -6,7 +6,7 @@ encode(text) → 一串“代码字”（每个代码字 = 一个音节，词尾
 用法: python -I zhuyin.py 台词…   打印拼音供核对
 """
 import re, os, math
-MODELS = os.environ.get('DNTG_MODELS', '/tmp/claude-0/s/450472946501/scratchpad/models'); D = MODELS + '/kokoro/kokoro-multi-lang-v1_1/'
+MODELS = os.environ.get('DNTG_MODELS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models'); D = MODELS + '/kokoro/kokoro-multi-lang-v1_1/'
 _L = None
 # 词典里读错的、口语里该读轻声的；写法同 {…}：字后面跟着“照谁念”或声调
 FIX = {'大王': '大王', '长': '长{常}', '多长': '多长{常}', '东西': '东西{5}', '眼睛': '眼睛{5}', '石头': '石头{5}', '家里': '家里{5}', '手里': '手里{5}', '里头': '里头{5}', '山上': '山上{5}', '天上': '天上{5}', '地上': '地上{5}', '灯上': '灯上{5}', '顶上': '顶上{5}',
