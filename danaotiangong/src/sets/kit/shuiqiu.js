@@ -11,8 +11,8 @@ import { rockGeo } from './nature/land.js';
 /** 把天空（星云 + 星点）整个拍成带 mip 的立方体贴图：水里映的就是镜头背后的那片天 */
 export function bakeSky(stage, skyRoot, size = Math.min(512, Q.cube)) {
   const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
-  const s = new THREE.Scene(), r = stage.r, res = new THREE.Vector2(); let par; // 星点大小按屏高定，烘焙时换成面的尺寸
-  const go = () => later(() => cube(r, s, rt, 1, { far: 10, before() { par = skyRoot.parent; res.copy(U.uRes.value); U.uRes.value.set(size, size * 1.1); s.add(skyRoot); }, after() { U.uRes.value.copy(res); s.remove(skyRoot); par?.add(skyRoot); } }));
+  const s = new THREE.Scene(), r = stage.r; let par, was; // 星点大小按屏高定，烘焙时换成面的尺寸
+  const go = () => later(() => cube(r, s, rt, 1, { far: 10, before() { par = skyRoot.parent; was = U.uResH.value; U.uResH.value = size * 1.1; s.add(skyRoot); }, after() { U.uResH.value = was; s.remove(skyRoot); par?.add(skyRoot); } }));
   rt.texture.userData.rt = rt; rt.texture.userData.redo = go; rt.texture.userData.seq = ++SEQ.n; go(); return rt.texture;
 }
 
@@ -108,11 +108,11 @@ void main(){
   vec3 wp=c+(X*q.x/sqrt(str)+Y*q.y*str)*r*sc; wp=mix(wp,cameraPosition,uPush*r/D); /* 只挪深度，不挪画面 */ gl_Position=sc>0.?projectionMatrix*viewMatrix*vec4(wp,1.):vec4(9.,9.,9.,1.); }`;
 const DROP_FS = HASH + ND + FOG_PARS + /* glsl */`
 float vnoise(vec3 x){ return nd(x).w; }` + INNER + /* glsl */`
-uniform vec3 uKeyDir,uKeyCol,uTint; uniform float uVol,uTt,uWob,uDef,uLayer,uPop,uLodB,uCov,uClr; uniform vec4 uSea; uniform vec2 uRes; uniform vec4 uGlowP; uniform vec3 uGlowC; varying vec2 q; varying vec3 vC,vX,vY,vZ; varying vec4 vS; varying float vTr;
+uniform vec3 uKeyDir,uKeyCol,uTint; uniform float uVol,uTt,uWob,uDef,uLayer,uPop,uLodB,uCov,uClr; uniform vec4 uSea; uniform float uResH; uniform vec4 uGlowP; uniform vec3 uGlowC; varying vec2 q; varying vec3 vC,vX,vY,vZ; varying vec4 vS; varying float vTr;
 void main(){
   /* 果冻似的轮廓：半径随角度起伏，法线跟着走 */
   float s1=vS.y*40.,s2=vS.z*40.; float wa=uWob*(.35+.65*fract(s1)); float an=atan(q.y,q.x+1e-5); float bz=uDef*smoothstep(.10,.75,vS.x); float R=1.+wa*(.55*sin(2.*an+uTt*1.7+s1)+.3*sin(3.*an-uTt*2.3+s2))+bz*(.052*sin(2.*an+uTt*1.1+s1)+.030*sin(3.*an-uTt*1.5+s2)+.012*sin(5.*an+uTt*2.1+s1)); R=min(R,1.11); vec2 p=q/R; if(vTr>0.) p.x=(p.x+vTr*(fract(s2)-.5)*.34*(1.-p.y*p.y))/(1.+vTr*(.10+.46*fract(s1*7.3))*p.y); /* 甩出去的水是泪滴：前头圆，尾巴收细，还带一点弯；一颗颗正椭圆就成了镜片 */ float r2=dot(p,p); float rr=sqrt(r2); float aa=max(fwidth(rr),1e-4); float al=1.-smoothstep(1.-aa*1.7,1.,rr); if(al<=.01) discard;
-  float z=sqrt(max(1.-r2,0.)); vec3 V=vZ; vec3 P=normalize(vX*p.x+vY*p.y+vZ*max(z,.02)); float pxr=vS.x*uRes.y*.5/max(vS.w,1e-3)*2.; float big=smoothstep(14.,60.,pxr);
+  float z=sqrt(max(1.-r2,0.)); vec3 V=vZ; vec3 P=normalize(vX*p.x+vY*p.y+vZ*max(z,.02)); float pxr=vS.x*uResH*.5/max(vS.w,1e-3)*2.; float big=smoothstep(14.,60.,pxr);
   vec3 N=P; if(big>0.){ vec4 a=nd(P*2.3+vec3(s1,uTt*.45,s2)); vec4 b=nd(P*5.1+vec3(-uTt*.6,s2,s1)); vec3 g=(a.xyz*(.15+.22*bz)+b.xyz*(.05+.05*bz))*(.6+uWob*3.)*big; N=normalize(P-(g-P*dot(g,P))); }
   float nv=max(dot(N,V),.03); float F=.025+.975*pow(1.-nv,4.6); vec3 S=uKeyDir; vec3 Rl=reflect(-V,N); vec3 T=refract(-V,N,.76); float L=max(-2.*dot(P,T),.02); vec3 E=normalize(P+T*L); vec3 O=refract(T,-E,1.316); if(dot(O,O)<.1) O=reflect(T,-E);
   float deep=clamp(vS.x*uCov,.05,1.); vec3 ab=uAbs*mix(.22,.75,deep);

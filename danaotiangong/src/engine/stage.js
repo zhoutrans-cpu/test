@@ -20,6 +20,7 @@ export const LOOK0 = {
   post: {},
 };
 
+const A0 = 2.2; // 原画幅
 export class Stage {
   constructor(renderer) {
     this.r = renderer; this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0);
@@ -30,7 +31,7 @@ export class Stage {
     this.scene.add(key, key.target, fill, fill.target, hemi);
     this.pts = [0, 1, 2, 3].map(() => { const p = new THREE.PointLight(0xffffff, 0, 0, 2); this.scene.add(p); return p; });
     this.post = new Post(renderer); this.pmrem = new THREE.PMREMGenerator(renderer);
-    this.envs = {}; this.envDefs = {}; this.aspect = 16 / 9; this.peek = { yaw: 0, pitch: 0 }; // peek：暂停时观众拖动环视
+    this.envs = {}; this.envDefs = {}; this.aspect = 16 / 9; this.win = null; this.peek = { yaw: 0, pitch: 0 }; // peek：暂停时观众拖动环视；win：取景窗，见 commit()
     this.defEnv('studio', { top: 0x6f86b8, mid: 0xb9b4b0, bot: 0x2a2220, soft: [{ dir: [0.6, 0.7, 0.5], col: 0xfff2e0, int: 9, size: 0.35 }, { dir: [-0.8, 0.3, 0.2], col: 0x9cc0ff, int: 4, size: 0.4 }, { dir: [0, 0.2, -1], col: 0xffffff, int: 5, size: 0.25 }] });
     this.passes = new Passes(this); this.reset();
   }
@@ -81,10 +82,14 @@ export class Stage {
   /** 把本帧参数落实到灯光、相机、uniform，然后渲染 */
   commit() {
     const cam = this.camera, f = cam.fov;
-    // 竖屏：按水平视野保底，画面主体不出框
-    let fov = this.fov; const A = this.aspect, A0 = 2.2;
-    if (A < 2.1) { const h = 2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) * A0); const keep = 2 * Math.atan(Math.tan(h / 2) * 0.72 / A) * 180 / Math.PI; fov = Math.min(78, Math.max(this.fov, keep)); }
-    cam.fov = fov; cam.aspect = A; cam.near = this.clip[0]; cam.far = this.clip[1]; cam.updateProjectionMatrix();
+    let fov = this.fov; const A = this.aspect, W = this.win, hh = W ? (W.k * A0) / A : 1;
+    // 取景窗 { x, y, k }（竖屏导出用，见 shuping.js）：机位、朝向、透视一概不动，只在同一张底片上换一扇窗来看。窗心 x、y 在原画幅里 -1..1（右、上为正），k 是窗宽占原画幅宽的几成；
+    // 窗的高度跟着输出画幅走，多半比原画幅高：天和地都多看见一截。hh = 窗高是原画幅高的几倍
+    this.post.hh = hh; this.post.win = W; U.uResH.value = this.post.h / hh;
+    if (W) cam.setViewOffset(A0, 1, ((W.x + 1 - W.k) / 2) * A0, (1 - W.y - hh) / 2, W.k * A0, hh); else if (cam.view) cam.clearViewOffset();
+    // 竖着的屏幕：按水平视野保底，画面主体不出框
+    if (!W && A < 2.1) { const h = 2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) * A0); const keep = 2 * Math.atan(Math.tan(h / 2) * 0.72 / A) * 180 / Math.PI; fov = Math.min(78, Math.max(this.fov, keep)); }
+    cam.fov = fov; cam.aspect = W ? A0 : A; cam.near = this.clip[0]; cam.far = this.clip[1]; cam.updateProjectionMatrix();
     if (this.peek.yaw || this.peek.pitch) {
       const o = this.camPos.clone().sub(this.camLook), ax = new THREE.Vector3().crossVectors(this.camUp, o).normalize();
       this.camPos.copy(this.camLook).add(o.applyAxisAngle(ax, this.peek.pitch).applyAxisAngle(this.camUp, this.peek.yaw));
@@ -110,7 +115,7 @@ export class Stage {
     if (!this.mrt || this.mrt.width !== W || this.mrt.height !== H) { this.mrt?.dispose(); this.mrt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: Q.msaa > 2 ? 2 : 0 }); MIR.uMir.value = this.mrt.texture; }
     if (cam.position.y <= y + 0.01) { MIR.uMirK.value = 0; return; }
     const dir = cam.getWorldDirection(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), R = (v, p) => new THREE.Vector3(v.x, p ? 2 * y - v.y : -v.y, v.z);
-    m.position.copy(R(cam.position, true)); m.up.copy(R(up)).negate().negate(); m.lookAt(m.position.clone().add(R(dir))); m.near = cam.near; m.far = cam.far; m.fov = cam.fov; m.aspect = cam.aspect; m.updateProjectionMatrix(); m.updateMatrixWorld(true); m.matrixWorldInverse.copy(m.matrixWorld).invert();
+    m.position.copy(R(cam.position, true)); m.up.copy(R(up)).negate().negate(); m.lookAt(m.position.clone().add(R(dir))); m.near = cam.near; m.far = cam.far; m.fov = cam.fov; m.aspect = cam.aspect; m.view = cam.view && { ...cam.view, offsetX: A0 - cam.view.offsetX - cam.view.width }; /* 镜中左右是反的 */ m.updateProjectionMatrix(); m.updateMatrixWorld(true); m.matrixWorldInverse.copy(m.matrixWorld).invert();
     // 斜近裁剪面：切掉镜面以下的东西
     const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(y + 0.01)).applyMatrix4(m.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = m.projectionMatrix.elements;
     const q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w; m.projectionMatrixInverse.copy(m.projectionMatrix).invert();

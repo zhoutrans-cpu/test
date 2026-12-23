@@ -114,6 +114,12 @@ defineSet('xingzuo', function* (stage) {
   const nF = 9000, fm = starMat(0.55), field = starMesh(nF, fm, true), fp = field.userData.P.array, fc = field.userData.K.array, cell = 5, grid = new Map(), key = (x, y) => Math.floor(x / cell) + '|' + Math.floor(y / cell), v = V();
   for (let i = 0, tries = 0; i < nF && tries < nF * 30; tries++) { const x = (R() * 2 - 1) * 640, y = -190 + R() * 560, gx = Math.floor(x / cell), gy = Math.floor(y / cell); if ((x - HIDE[0]) ** 2 + (y - HIDE[1]) ** 2 < 150) continue; let ok = true; for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) for (const q of grid.get((gx + a) + '|' + (gy + b)) || []) if ((q[0] - x) ** 2 + (q[1] - y) ** 2 < 7) { ok = false; break; } if (!ok || fbm3(x * 0.011 + 3, y * 0.013 + x * 0.004, 5, 3) + 0.10 * Math.exp(-(((y - 40 - x * 0.35) / 90) ** 2)) + R() * 0.42 < 0.60) continue; const kk = key(x, y); (grid.get(kk) || grid.set(kk, []).get(kk)).push([x, y]); sky2w(x, y, -30, v); fp.set([v.x, v.y, v.z, FIELD_R], i * 4); fc.set([...FC, FIELD_I], i * 4); i++; }
   root.add(field);
+  // 竖屏的窗往上看得更远：原来那片星只铺到 370 米，再往上接一片，疏密照旧。用到才撒
+  let high = null; const more = () => {
+    const n = 5200, o = starMesh(n, fm, true), P = o.userData.P.array, C = o.userData.K.array, r = rng(77); let i = 0;
+    for (let tries = 0; i < n && tries < n * 30; tries++) { const x = (r() * 2 - 1) * 640, y = 366 + r() * 330, gx = Math.floor(x / cell), gy = Math.floor(y / cell); let ok = true; for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) for (const q of grid.get((gx + a) + '|' + (gy + b)) || []) if ((q[0] - x) ** 2 + (q[1] - y) ** 2 < 7) { ok = false; break; } if (!ok || fbm3(x * 0.011 + 3, y * 0.013 + x * 0.004, 5, 3) + r() * 0.42 < 0.60) continue; const kk = key(x, y); (grid.get(kk) || grid.set(kk, []).get(kk)).push([x, y]); sky2w(x, y, -30, v); P.set([v.x, v.y, v.z, FIELD_R], i * 4); C.set([...FC, FIELD_I], i * 4); i++; }
+    o.geometry.instanceCount = i; root.add(o); return o;
+  };
   const gold = new Beast(root, ['que', 'yu', 'she'], [1.0, 0.74, 0.3], 1), silver = new Beast(root, ['ying', 'lu', 'he'], [0.62, 0.8, 1.0], 2);
   yield;
   // 那颗星单独一份
@@ -149,8 +155,8 @@ defineSet('xingzuo', function* (stage) {
      */
     set(q) { Object.assign(o, q); },
     commit(t) {
-      const { field: f = 1, ships = 1, boats: bo = true, hull: hu = true, gold: g, silver: s, hide: hd = 0, tremble = 0, beam: b, shiver } = o, px = (2 * Math.tan(stage.fov * DEG / 2)) / Math.max(200, stage.post.h);
-      fm.userData.u.uAll.value = f; field.visible = f > 0.001; for (const m of [fm, hm, lm]) m.userData.u.uPx.value = px; hull.visible = hu; lampM.visible = bo && ships > 0; for (const b of boats) b.visible = bo; lm.userData.u.uAll.value = ships * (0.8 + 0.2 * wob(t * 3, 1));
+      const { field: f = 1, ships = 1, boats: bo = true, hull: hu = true, gold: g, silver: s, hide: hd = 0, tremble = 0, beam: b, shiver } = o, px = (2 * Math.tan(stage.fov * DEG / 2)) / Math.max(200, stage.post.h / stage.post.hh);
+      if (stage.win && !high) high = more(); if (high) high.visible = !!stage.win && f > 0.001; fm.userData.u.uAll.value = f; field.visible = f > 0.001; for (const m of [fm, hm, lm]) m.userData.u.uPx.value = px; hull.visible = hu; lampM.visible = bo && ships > 0; for (const b of boats) b.visible = bo; lm.userData.u.uAll.value = ships * (0.8 + 0.2 * wob(t * 3, 1));
       gold.show(!!g); silver.show(!!s); if (g) gold.pose(g, px, t); if (s) silver.pose(s, px, t);
       hide.visible = hd > 0; if (hd > 0) { const T = shiver ? shiver.k || 0 : tremble, e = shiver ? 0 : Math.sin(t * 57) * 0.6 + Math.sin(t * 91 + 1) * 0.4, e2 = shiver ? 0 : Math.sin(t * 73 + 2), w = shiver ? sky2w(HIDE[0] + shiver.x, HIDE[1] + shiver.y, -30, v) : sky2w(HIDE[0] + e * T * 1.25, HIDE[1] + e2 * T * 0.9, -30, v); hide.userData.P.array.set([w.x, w.y, w.z, FIELD_R * (shiver?.s || 1) * (1 + T * (0.35 + 0.3 * e))]); hide.userData.K.array.set([lerp(FC[0], 1, T), lerp(FC[1], 0.84, T), lerp(FC[2], 0.5, T), FIELD_I * hd * (1 + T * (1.1 + 0.6 * e2))]); hide.userData.P.needsUpdate = hide.userData.K.needsUpdate = true; }
       const bk = b?.k || 0; beam.visible = bk > 0.002; bm.uniforms.uK.value = bk; for (const m of [fm, hm]) m.userData.u.uBeamK.value = bk; if (bk > 0) { const O = b.from.isVector3 ? b.from : V(...b.from), D = sky2w(b.to[0], b.to[1], -30, v).sub(O).normalize(); bm.uniforms.uO.value.copy(O); bm.uniforms.uD.value.copy(D); for (const m of [fm, hm]) { m.userData.u.uBeamO.value.copy(O); m.userData.u.uBeamD.value.copy(D); } }

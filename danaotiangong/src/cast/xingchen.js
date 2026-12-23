@@ -15,7 +15,7 @@ export function makeStars({ geo, body = '', post = '', decl = '', uniforms = {},
 #include <common>
 #include <skinning_pars_vertex>
 attribute vec4 aR; ${attrs}
-uniform float uTime, uK; uniform vec2 uRes; varying vec3 vC; varying float vS;
+uniform float uTime, uK, uResH; uniform vec2 uRes; varying vec3 vC; varying float vS;
 ${NOISE}
 ${decl}
 void main(){ vec3 p=position; float size=.01, k=1.; vec3 col=vec3(1.); vS=0.;
@@ -29,7 +29,7 @@ void main(){ vec3 p=position; float size=.01, k=1.; vec3 col=vec3(1.); vS=0.;
 { ${post} }
   vec4 mv=viewMatrix*vec4(w,1.); gl_Position=projectionMatrix*mv; k*=uK;
   if(k<=.0005||mv.z>-.01){ gl_Position=vec4(9.,9.,9.,1.); gl_PointSize=1.; vC=vec3(0.); return; }
-  float px=size*projectionMatrix[1][1]*uRes.y/max(-mv.z,.01); float mn=max(1.5,uRes.y/520.); float s=clamp(px,mn,mn*26.); k*=min(1.,px/mn*(px/mn)+.0); vS=smoothstep(mn*3.,mn*9.,s); gl_PointSize=s*2.2; vC=max(col*k,0.);
+  float px=size*projectionMatrix[1][1]*uRes.y/max(-mv.z,.01); float mn=max(1.5,uResH/520.); float s=clamp(px,mn,mn*26.); k*=min(1.,px/mn*(px/mn)+.0); vS=smoothstep(mn*3.,mn*9.,s); gl_PointSize=s*2.2; vC=max(col*k,0.);
 }`,
     fragmentShader: 'varying vec3 vC; varying float vS; void main(){ vec2 q=gl_PointCoord*2.-1.; float r2=dot(q,q); if(r2>1.) discard; float g=exp(-r2*7.)*(1.-r2); vec2 a=abs(q); float x=exp(-min(a.x,a.y)*34.)*exp(-max(a.x,a.y)*4.)*vS*.5; gl_FragColor=vec4(vC*(g+x),0.); }',
   });

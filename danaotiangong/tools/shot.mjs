@@ -20,9 +20,9 @@ import { motionJobs } from './motion-run.mjs';
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..');
 const av = process.argv.slice(2), opt = {}, ids = [];
 if (av.includes('--help') || av.includes('-h')) { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\nimport ')[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
-for (let i = 0; i < av.length; i++) { const a = av[i]; if (a === '--one' || a === '--fresh' || a === '--raw') opt[a.slice(2)] = true; else if (a.startsWith('--')) opt[a.slice(2)] = av[++i]; else ids.push(a); }
+for (let i = 0; i < av.length; i++) { const a = av[i]; if (a === '--one' || a === '--fresh' || a === '--raw' || a === '--tall') opt[a.slice(2)] = true; else if (a.startsWith('--')) opt[a.slice(2)] = av[++i]; else ids.push(a); }
 if (opt.motion) { ids.push(...opt.motion.split(',')); opt.fresh = true; }
-const w = +(opt.w || 960), h = +(opt.h || Math.round(w / 2.2)), q = opt.q || 'draft', out = resolve(opt.out || join(root, 'shots', opt.lab || 'film'));
+const w = +(opt.w || 960), h = +(opt.h || Math.round(opt.tall ? (w * 16) / 9 : w / 2.2)), q = opt.q || 'draft', out = resolve(opt.out || join(root, 'shots', opt.lab || 'film'));
 mkdirSync(out, { recursive: true });
 
 // —— 排队：同时最多 SLOTS 个 Chromium
@@ -56,7 +56,7 @@ else {
   const want = ids.map((x) => (x.startsWith('act:') ? x : x.split('@')[0].split(':')[0])), hit = (x) => want.some((w) => (w.startsWith('act:') ? x.f.replace(/^act|\.js$/g, '').startsWith(w.slice(4)) : x.ids.includes(w)));
   const use = files.filter((x) => (ids.length ? hit(x) : !opt.frames || x.ids.includes(opt.frames.split(':')[0]))).map((x) => x.f); opt.acts = use.map((f) => f.replace(/^act|\.js$/g, ''));
   const all = files.filter((x) => use.includes(x.f)); for (let i = ids.length - 1; i >= 0; i--) if (ids[i].startsWith('act:')) ids.splice(i, 1, ...all.filter((x) => x.f.replace(/^act|\.js$/g, '').startsWith(ids[i].slice(4))).flatMap((x) => x.ids));
-  entry = `import { SHOTS } from ${JSON.stringify(join(root, 'src/script.js'))}; import { boot } from ${JSON.stringify(join(root, 'src/engine/boot.js'))};
+  entry = `import { SHOTS } from ${JSON.stringify(join(root, 'src/script.js'))}; import { boot } from ${JSON.stringify(join(root, 'src/engine/boot.js'))}; import { tallWin } from ${JSON.stringify(join(root, 'src/shuping.js'))}; window.__tall = tallWin;
 ${use.map((f, i) => `import a${i} from ${JSON.stringify(join(root, 'src/acts', f))};`).join('\n')}
 const R = Object.assign({}, ${use.map((_, i) => 'a' + i).join(', ') || '{}'}); window.__go = boot(SHOTS.map((s) => ({ ...s, run: (R[s.id]?.run || R[s.id]) || (() => {}) , missing: !R[s.id] })), {});`;
 }
@@ -65,7 +65,7 @@ const t0 = Date.now(), lap = (s) => console.log(`${((Date.now() - t0) / 1000).to
 // 常驻进程里 three 只有一份（window.__T3），代码包里不再带
 const share = { name: 'three', setup(b) { b.onResolve({ filter: /^three$/ }, () => ({ path: 'three', namespace: 't3' })); b.onLoad({ filter: /.*/, namespace: 't3' }, () => ({ contents: 'module.exports = window.__T3', loader: 'js' })); } };
 const pack = (file, plugins) => build({ stdin: { contents: entry, resolveDir: root, loader: 'js' }, bundle: true, format: 'iife', outfile: join(work, file), loader: { '.bin': 'binary', '.mp3': 'empty', '.woff2': 'empty' }, logLevel: 'error', sourcemap: 'inline', minify: false, plugins });
-const req = { key: opt.lab ? 'lab:' + opt.lab : 'act:' + opt.acts.join(), ids, frames: opt.frames, w, h, q, dsf: +(opt.dsf || 1), cols: opt.cols, one: opt.one, sheet: opt.sheet, out };
+const req = { key: opt.lab ? 'lab:' + opt.lab : 'act:' + opt.acts.join(), ids, frames: opt.frames, w, h, q, dsf: +(opt.dsf || 1), win: opt.win, tall: opt.tall, cols: opt.cols, one: opt.one, sheet: opt.sheet, out };
 
 // —— 常驻进程：优先找上次给同一份代码截过图的，其次新开一个，再其次借用最久没用的
 const MAXD = +(process.env.SHOT_SERVERS || 8), sdir = join(tmpdir(), 'dntg-srv'), alive = (p) => { try { process.kill(p, 0); return true; } catch { return false; } }, nap = (ms) => new Promise((r) => setTimeout(r, ms));

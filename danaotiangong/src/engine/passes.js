@@ -108,7 +108,7 @@ export class Passes {
 
   apply(kind, cam) {
     this.restore(); for (const o of this.group.children) if (kind !== 'shadow' || o.userData.kind === kind) o.visible = false; if (!this.on) return;
-    const st = this.st, K = KINDS[kind], shadow = K === 2, bias = Q.lod ?? 1, H = st.post.h; let vp, pxm, cp, thr, tiny;
+    const st = this.st, K = KINDS[kind], shadow = K === 2, bias = Q.lod ?? 1, H = st.post.h / st.post.hh; let vp, pxm, cp, thr, tiny;
     if (shadow) { st.key.shadow.updateMatrices(st.key, cam); cam = st.key.shadow.camera; pxm = Q.shadow / (cam.right - cam.left); thr = 1.1 * Math.sqrt(bias); tiny = 2 * bias; }
     else { pxm = H / 2 / Math.tan((cam.fov * Math.PI) / 360); cp = _v.setFromMatrixPosition(cam.matrixWorld).clone(); thr = (K ? 3 : 0.75) * bias; tiny = K ? 14 * bias : 0.8; }
     // 影子的轮廓用不着比它的主人在画面里更细：离镜头远的东西，影子跟着放宽

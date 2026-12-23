@@ -243,7 +243,7 @@ export class Volume {
     const scale = Q.volScale, w = Math.max(8, Math.round(post.w * scale)), h = Math.max(8, Math.round(post.h * scale)); this.targets(w, h);
     const inv = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert(), fwd = camera.getWorldDirection(new THREE.Vector3());
     this.mZ.uniforms.t.value = depth; this.mZ.uniforms.uNF.value.set(camera.near, camera.far); this.mZ.uniforms.px.value.set(1 / w, 1 / h); post.pass(this.mZ, this.rz);
-    const px = 2 * Math.tan((camera.fov * Math.PI) / 360) / h; let first = true; const ac = this.r.autoClear;
+    const px = (2 * Math.tan((camera.fov * Math.PI) / 360) * post.hh) / h; let first = true; const ac = this.r.autoClear;
     for (const [name, o] of this.list) {
       const m = this.mat(name), u = m.uniforms, P = { ...PRESETS[name].uni, ...o };
       for (const k in P) { const q = u['P' + k]; if (!q || COMMON_KEYS.has(k)) continue; const v = P[k]; if (isCol(k)) setCol(q.value, v); else if (Array.isArray(v)) q.value.set(...v); else if (v?.isVector3) q.value.copy(v); else q.value = v; }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 export const U = {
   uTime: { value: 0 },                                   // 影片绝对时间（秒）
   uRes: { value: new THREE.Vector2(1280, 720) },         // 主渲染目标像素尺寸
+  uResH: { value: 720 },                                 // 原画幅折合多少像素高。平时就是 uRes.y；开着取景窗（竖屏导出）时窗比原画幅高，星点、虚焦这些按画幅高定大小的要用它
   uFogCol: { value: new THREE.Color(0x101828) },
   uFogSun: { value: new THREE.Color(0, 0, 0) },
   uFogDir: { value: new THREE.Vector3(0, 0.3, 1).normalize() },

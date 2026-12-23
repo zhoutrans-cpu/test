@@ -238,7 +238,7 @@ vert: 'p+=flat_(p,n,uv.x);', // uv.x：1 上眼皮 0 下眼皮（几何上另写
   const gl = eye.userData.u.uGl.value, EC = eye.clearcoat, vA = new THREE.Vector3(), vB = new THREE.Vector3(), qe = new THREE.Quaternion(), qg = new THREE.Quaternion();
   const glint = (s) => { const g = smooth(A.grow); gl.z = g; eye.clearcoat = EC * (1 - 0.88 * g); eye.specularIntensity = 1 - 0.92 * g; if (!g || !s) return; const q = w.rot[INDEX.eyeL]; w.root.matrixWorld.decompose(vA, qe, vB); qe.multiply(qg.set(q[0], q[1], q[2], q[3])).invert();
     vA.copy(s.camPos).sub(w.point('eye')).normalize().applyQuaternion(qe); vB.subVectors(s.camLook, s.camPos).cross(s.camUp).normalize().applyQuaternion(qe); let x = vA.x * 0.5 - vB.x * 0.15, y = vA.y * 0.5 - vB.y * 0.15 + 0.2; const l = Math.hypot(x, y), m = 0.46; if (l > m) { x *= m / l; y *= m / l; } gl.x = x; gl.y = y; };
-  const seen = (c) => { const s = c?.stage; if (!s) return 0; const e = w.point('head'), d = Math.max(0.05, e.distanceTo(s.camPos)); return (s.post.h / 2 / Math.tan((s.fov * Math.PI) / 360) / d) * u * w.w.sc; };
+  const seen = (c) => { const s = c?.stage; if (!s) return 0; const e = w.point('head'), d = Math.max(0.05, e.distanceTo(s.camPos)); return (s.post.h / s.post.hh / 2 / Math.tan((s.fov * Math.PI) / 360) / d) * u * w.w.sc; };
   // —— 默认站姿换成猴子的；走路自带屈膝
   const P0 = Actor.prototype, A = { grow: 0, us: 1, wink: { L: 0, R: 0 }, shiver: 0 };
   w.pose = function (p, q) { return P0.pose.call(this, p === 'stand' ? 'houStand' : p === 'sit' ? 'houSit' : p === 'squat' ? 'houSquat' : p, q); };

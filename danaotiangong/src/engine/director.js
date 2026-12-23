@@ -120,13 +120,13 @@ const SETTLE = 80; // 放映时镜头中途换人，原地沉降一格里最多�
 export class Film {
   /** shots: [{ id, act, dur, run, lines, ... }]，start 由这里累加 */
   constructor(stage, shots, extras = {}) {
-    this.extras = extras; this.stage = stage; this.pool = new Pool(stage); this.c = new Ctx(this); this.T = -1; this.errors = {};
+    this.extras = extras; this.stage = stage; this.pool = new Pool(stage); this.c = new Ctx(this); this.T = -1; this.errors = {}; this.framing = null; // framing(shot, t) → 取景窗 { x, y, k }，竖屏导出时才有
     let s = 0; this.shots = shots.map((x) => { const o = { lines: [], ...x, start: s }; s += o.dur; return o; }); this.total = s; this.cur = null;
   }
   at(T) { const a = this.shots; let lo = 0, hi = a.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; a[m].start <= T ? (lo = m) : (hi = m - 1); } return a[lo]; }
   /** 只算状态，不渲染 */
   pose(shot, t) {
-    const T = shot.start + t; U.uTime.value = T; this.stage.reset(); this.stage.post.vol?.reset(); this.pool.begin(); this.c.begin(shot, t, T);
+    const T = shot.start + t; U.uTime.value = T; this.stage.reset(); this.stage.win = this.framing ? this.framing(shot, t) : null; this.stage.post.vol?.reset(); this.pool.begin(); this.c.begin(shot, t, T);
     this.halted = false;
     try { shot.run(t, clamp(t / shot.dur), this.c); } catch (e) { if (e === HALT) { this.halted = true; return; } if (!this.errors[shot.id]) { this.errors[shot.id] = e; console.error(`[镜头 ${shot.id} @${t.toFixed(2)}] ${e.stack || e}`); } }
     for (const e of this.pool.used) e.commit?.(t, this.c);

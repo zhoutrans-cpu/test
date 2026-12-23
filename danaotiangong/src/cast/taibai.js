@@ -72,7 +72,7 @@ defineActor('taibai', (stage) => {
     // 眼神光跟着瞳仁走：从正对镜头的那一点往左上挪，再收进虹膜里
     const q = w.rot[INDEX.eyeL]; qe.copy(qR).multiply(qy.set(q[0], q[1], q[2], q[3])).invert(); vA.copy(s.camPos).sub(E).normalize().applyQuaternion(qe); vB.subVectors(s.camLook, s.camPos).cross(s.camUp).normalize().applyQuaternion(qe); let x = vA.x * 0.5 - vB.x * 0.13, y = vA.y * 0.5 - vB.y * 0.13 + 0.19; const l = Math.hypot(x, y), m = 0.42; if (l > m) { x *= m / l; y *= m / l; } gl.set(x, y, 0);
     // 脸在画面里够大才画细丝：远了一根不到半个像素，只会闪
-    const k = (0.172 * w.w.sc) / 2 / Math.tan((s.fov * Math.PI) / 360) / Math.max(0.05, E.distanceTo(s.camPos)); w.parts.si.visible = w.parts.beard.visible && k > 0.165 && k * s.post.h > 60; far = k < 0.30; };
+    const k = (0.172 * w.w.sc) / 2 / Math.tan((s.fov * Math.PI) / 360) / Math.max(0.05, E.distanceTo(s.camPos)); w.parts.si.visible = w.parts.beard.visible && k > 0.165 && k * s.post.h / s.post.hh > 60; far = k < 0.30; };
   let far = false;
   const setHat = wearHat(w, [[hat, black], [hatjade, jade], [hattrim, gold]], hp, ['wingL', 'wingR']); const wood = K.metalMat({ color: 0x4a2c1a, trim: 0x4a2c1a, inlay: 0x4a2c1a, rough: 0.5, inlayRough: 0.4 }); makeWhisk(w, { wood, gold, hair: whiteS });
   // 簿子与笔：簿子摊开托在左掌上，笔捏在右手指尖

@@ -32,6 +32,7 @@ export class Post {
     this.quad = new THREE.Mesh(g, null); this.quad.frustumCulled = false; this.scene.add(this.quad);
     this.p = postDefaults(); this.rt = {}; this.w = 0; this.h = 0; this.prevVP = new THREE.Matrix4(); this.hasPrev = false;
     this.vol = null; // 由 volume.js 注入
+    this.hh = 1; this.win = null; // 取景窗（见 stage.js 的 commit）：窗高是原画幅的几倍；镜头给的画面位置都按原画幅算，要换到窗里
     this.off = {}; // 显卡编不过的步骤，跳过不做（见 check）
     this.build();
   }
@@ -72,14 +73,14 @@ export class Post {
   size(w, h) {
     w = Math.max(16, Math.round(w)); h = Math.max(16, Math.round(h));
     if (w === this.w && h === this.h) return;
-    this.w = w; this.h = h; U.uRes.value.set(w, h);
+    this.w = w; this.h = h; U.uRes.value.set(w, h); U.uResH.value = h / this.hh;
     for (const k in this.rt) this.rt[k].dispose(); this.rt = {};
     const mk = (a, b, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, Math.round(a)), Math.max(1, Math.round(b)), { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, ...o });
     const depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); depthTexture.minFilter = depthTexture.magFilter = THREE.NearestFilter;
     this.rt.main = mk(w, h, { depthBuffer: true, samples: Q.msaa, depthTexture });
     this.rt.a = mk(w, h); this.rt.b = mk(w, h);
     this.rt.h0 = mk(w / 2, h / 2); this.rt.h1 = mk(w / 2, h / 2);
-    let bw = w / 2, bh = h / 2; this.levels = Math.max(4, Math.min(7, Math.floor(Math.log2(h / 9))));
+    let bw = w / 2, bh = h / 2; this.levels = Math.max(4, Math.min(7, Math.floor(Math.log2(h / this.hh / 9))));
     for (let i = 0; i < this.levels; i++) { this.rt['d' + i] = mk(bw, bh); if (i < this.levels - 1) this.rt['u' + i] = mk(bw, bh); bw /= 2; bh /= 2; }
     this.rt.s0 = mk(w / 8, h / 8); this.rt.s1 = mk(w / 8, h / 8);
     this.rt.r0 = mk(w / 4, h / 4); this.rt.r1 = mk(w / 4, h / 4);
@@ -119,7 +120,7 @@ export class Post {
       const dst = swap(); this.pass(this.set(M.merge, { t: cur.texture, tV: v.texture, tZ: v.z, tDepth: depth, uNF: nf, vs: [v.width, v.height] }), dst); cur = dst;
     }
     if (p.aperture > 0.001 && !this.off.coc && !this.off.dof && !this.off.dofMix) {
-      const s = this.h / 720;
+      const s = this.h / this.hh / 720;
       this.pass(this.set(M.coc, { t: cur.texture, tDepth: depth, uNF: nf, foc: p.focus, ap: p.aperture, nr: p.near, px: [1 / this.w, 1 / this.h] }), R.h0);
       const rs = Q.dofTaps >= 1 ? 1.35 : Q.dofTaps > 0.6 ? 1.9 : 2.8, px = [s / R.h0.width, s / R.h0.height]; let a = R.h0, b = R.h1; // 疏密走 uniform：放映中途降档立刻生效，不用重编译
       if (!this.off.dofPre) { this.pass(this.set(M.dofPre, { t: a.texture, px, rad: 0.62 * Math.sqrt(2 * Math.PI * rs) }), b); [a, b] = [b, a]; } // 相邻两个采样点隔 √(2π·rs)
@@ -162,7 +163,7 @@ export class Post {
     const c = M.comp;
     this.set(c, {
       t: cur.texture, tB: up.texture, tS: R.s0.texture, tR: R.r0.texture, tDepth: depth, uNF: nf, px: [1 / this.w, 1 / this.h], time: U.uTime.value % 61.7,
-      exposure: p.exposure, bloom: p.bloom * norm * 2.2, bloomTint: p.bloomTint, streak: this.off.streak ? 0 : p.streak, streakCol: p.streakCol, rays, raysCol: p.raysCol, radial: p.radial, radialC: p.radialC, heat: p.heat,
+      exposure: p.exposure, bloom: p.bloom * norm * 2.2, bloomTint: p.bloomTint, streak: this.off.streak ? 0 : p.streak, streakCol: p.streakCol, rays, raysCol: p.raysCol, radial: p.radial, radialC: this.win ? [((p.radialC[0] * 2 - 1 - this.win.x) / this.win.k) * 0.5 + 0.5, ((p.radialC[1] * 2 - 1 - this.win.y) / this.hh) * 0.5 + 0.5] : p.radialC, heat: p.heat,
       ca: p.ca, vig: p.vig, vigSoft: p.vigSoft, grain: p.grain, sat: p.sat, con: p.con, power: p.power, lift: p.lift, gain: p.gain, shTint: p.shTint, hiTint: p.hiTint,
       flash: p.flash, flashCol: p.flashCol, fade: p.fade, fadeCol: p.fadeCol, bw: p.bw, ink: p.ink, asp: this.w / this.h, uSrgb: 1,
     });

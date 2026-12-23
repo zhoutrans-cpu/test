@@ -41,7 +41,7 @@ export function stardust(list, n = 12000, seed = 1) {
   const R = rng(seed), P = new Float32Array(n * 3), A = new Float32Array(n * 4), w = list.map((o) => o.sp.len * Math.sqrt(o.sp.rad(0.3))), sum = w.reduce((a, b) => a + b, 0); let j = 0, acc = 0;
   for (let k = 0; k < list.length; k++) { acc += w[k]; const e = Math.min(n, Math.round((acc / sum) * n)), sp = list[k].sp, F = Array.from({ length: 41 }, (_, i) => sp.frame(i / 40)); for (; j < e; j++) { const u = R(), f = F[Math.floor(u * 40)], g = F[Math.min(40, Math.floor(u * 40) + 1)], t = u * 40 - Math.floor(u * 40), r = sp.rad(u), d = r * (0.85 + Math.abs(R.gauss()) * 1.1), a = R() * TAU, p = f.p.clone().lerp(g.p, t).addScaledVector(f.S, Math.sin(a) * d).addScaledVector(f.U, Math.cos(a) * d); P.set([p.x, p.y, p.z], j * 3); A.set([0.35 + 0.65 * R() ** 3, R(), R() < 0.2 ? 0 : 1, 0.6 + 2.6 * R() ** 14], j * 4); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('aA', new THREE.BufferAttribute(A, 4));
-  const m = fx({ fog: 0.6, vdecl: 'attribute vec4 aA; varying vec4 vA;', decl: 'varying vec4 vA;', vs: 'vA=aA; float tw=.75+.25*sin(uTime*(.6+aA.y*1.8)+aA.y*90.); vA.x*=tw; gl_PointSize=clamp(aA.w*uRes.y/560.*1.35,1.,7.);', fs: 'vec2 q=gl_PointCoord-.5; float d=dot(q,q)*4.; if(d>1.) discard; col=mix(vec3(.62,.76,1.),vec3(1.,.95,.86),vA.z)*exp(-d*2.4)*vA.x*.95; a=1.;' });
+  const m = fx({ fog: 0.6, vdecl: 'uniform float uResH; attribute vec4 aA; varying vec4 vA;', decl: 'varying vec4 vA;', vs: 'vA=aA; float tw=.75+.25*sin(uTime*(.6+aA.y*1.8)+aA.y*90.); vA.x*=tw; gl_PointSize=clamp(aA.w*uResH/560.*1.35,1.,7.);', fs: 'vec2 q=gl_PointCoord-.5; float d=dot(q,q)*4.; if(d>1.) discard; col=mix(vec3(.62,.76,1.),vec3(1.,.95,.86),vA.z)*exp(-d*2.4)*vA.x*.95; a=1.;' });
   const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 2; return { root: p, set(o) { m.uniforms.uK.value = o.k; } };
 }
 /** 银叶：细枝上零星几片，近处才看得见 */
@@ -96,7 +96,7 @@ defineFx('tao', () => {
 /** 极远处针尖大的一粒光。{ p, col, k, px 720p 下的像素大小, top 不被挡住 } */
 defineFx('lidian', () => {
   const g = new THREE.BufferGeometry(); for (const [n, k] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(k), k));
-  const m = fx({ fog: 0, uniforms: { uPx: { value: 6 }, uCol: { value: new THREE.Color() } }, vdecl: 'uniform float uPx;', decl: 'uniform vec3 uCol;', vs: 'gl_PointSize=uPx*uRes.y/720.*4.;', fs: 'float d=length(gl_PointCoord-.5)*2.; if(d>1.) discard; col=uCol*(exp(-d*d*42.)*3.+exp(-d*7.)*.35*(1.-d)); a=1.;' }), q = new THREE.Points(g, m); q.frustumCulled = false; q.renderOrder = 6;
+  const m = fx({ fog: 0, uniforms: { uPx: { value: 6 }, uCol: { value: new THREE.Color() } }, vdecl: 'uniform float uPx,uResH;', decl: 'uniform vec3 uCol;', vs: 'gl_PointSize=uPx*uResH/720.*4.;', fs: 'float d=length(gl_PointCoord-.5)*2.; if(d>1.) discard; col=uCol*(exp(-d*d*42.)*3.+exp(-d*7.)*.35*(1.-d)); a=1.;' }), q = new THREE.Points(g, m); q.frustumCulled = false; q.renderOrder = 6;
   return { root: q, set({ p, col = 0x9fe0b0, k = 1, px = 5, top = false }) { m.depthTest = !top; q.position.set(...(p.isVector3 ? p.toArray() : p)); m.uniforms.uCol.value.set(col); m.uniforms.uK.value = k; m.uniforms.uPx.value = px; q.visible = k > 0.003; } };
 });
 /** 吐出去的桃核：list [{ p 起点, v 初速, t0 秒 }]，t 镜头秒；重力很轻，像在水里。s 半径 */

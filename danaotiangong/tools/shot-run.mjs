@@ -31,6 +31,7 @@ export async function runJobs(page, req, lap, sheetPage) {
   if (req.frames) for (const f of String(req.frames).split(',')) { const [id, n] = f.split(':'), s = find(id); for (let i = 0; i < +n; i++) add(s, s.dur * ((i + 0.5) / +n)); }
   if (!ids.length && !req.frames) list.filter((s) => !s.missing).forEach((s) => add(s, s.dur * 0.55));
   for (const id of ids) { if (id.startsWith('act:')) { list.filter((s) => s.id.startsWith(id.slice(4) + '-')).forEach((s) => add(s, s.dur * 0.55)); continue; } const [n, t] = id.split('@'), s = find(n); add(s, t !== undefined ? +t : s.dur * 0.55); }
+  await page.evaluate(({ win, tall }) => { const w = win && String(win).split(',').map(Number); window.__film.framing = w ? () => ({ x: w[0], y: w[1], k: w[2] }) : tall ? window.__tall : null; }, { win: req.win, tall: req.tall }); // 竖屏取景
   const pics = [];
   for (const j of jobs) {
     const s0 = Date.now();

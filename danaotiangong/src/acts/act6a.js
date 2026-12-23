@@ -61,10 +61,10 @@ defineFx('a6_an', () => {
 
 /** 远景背后的夜天：从山脚往上由浅到深的墨蓝，山才有一整块连着的剪影。立在镜头前 d 米处。{ d, k, stars } */
 defineFx('a6_yetian', () => {
-  const m = fx({ add: false, transparent: false, depthWrite: false, side: THREE.DoubleSide, fog: 0, uniforms: { uS: { value: 1 } }, decl: 'uniform float uS;',
-    fs: `vec2 q=vUv*2.-1.; float n=fbm3(vec3(q.x*1.3,q.y*2.1,3.)), y=q.y+.16*(n-.5); vec3 lo=vec3(.030,.058,.128), mi=vec3(.0135,.028,.070), hi=vec3(.0048,.0118,.030); float g=exp(-pow(max(abs(y+.24)*1.55,.0001),1.6)); col=mix(hi,mi,smoothstep(.95,.05,y)); col=mix(col,lo,g*exp(-q.x*q.x*1.1)*(.75+.5*n)); col*=smoothstep(-1.15,-.35,q.y)*.75+.25;
-      vec2 sc=vUv*vec2(150.,68.), ci=floor(sc), cf=fract(sc)-.5; float h=h21(ci+3.7), hh=h21(ci*1.7+9.); vec2 o=vec2(h21(ci+21.),h21(ci+47.))*.6-.3; float d=length(cf-o); col+=vec3(.55,.7,1.)*uS*step(.955,h)*(.05+.22*hh*hh)*smoothstep(.10,.0,d)*smoothstep(-.35,.25,q.y); a=1.;` }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; q.renderOrder = -900;
-  return { root: q, set({ d = 1200, k = 1, stars = 1, fov = 45 }, c) { const st = c.stage, f = st.camLook.clone().sub(st.camPos).normalize(), h = d * Math.tan((fov * Math.PI) / 360) * 1.08; q.position.copy(st.camPos).addScaledVector(f, d); q.lookAt(st.camPos); q.scale.set(h * 2.25, h, 1); m.uniforms.uK.value = k; m.uniforms.uS.value = stars; } };
+  const m = fx({ add: false, transparent: false, depthWrite: false, side: THREE.DoubleSide, fog: 0, uniforms: { uS: { value: 1 }, uV: { value: 1 } }, decl: 'uniform float uS, uV;',
+    fs: `vec2 q=vUv*2.-1.; q.y*=uV; float n=fbm3(vec3(q.x*1.3,q.y*2.1,3.)), y=q.y+.16*(n-.5); vec3 lo=vec3(.030,.058,.128), mi=vec3(.0135,.028,.070), hi=vec3(.0048,.0118,.030); float g=exp(-pow(max(abs(y+.24)*1.55,.0001),1.6)); col=mix(hi,mi,smoothstep(.95,.05,y)); col=mix(col,lo,g*exp(-q.x*q.x*1.1)*(.75+.5*n)); col*=smoothstep(-1.15,-.35,q.y)*.75+.25;
+      vec2 sc=(vUv+vec2(0.,(vUv.y-.5)*(uV-1.)))*vec2(150.,68.), ci=floor(sc), cf=fract(sc)-.5; float h=h21(ci+3.7), hh=h21(ci*1.7+9.); vec2 o=vec2(h21(ci+21.),h21(ci+47.))*.6-.3; float d=length(cf-o); col+=vec3(.55,.7,1.)*uS*step(.955,h)*(.05+.22*hh*hh)*smoothstep(.10,.0,d)*smoothstep(-.35,.25,q.y); a=1.;` }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; q.renderOrder = -900;
+  return { root: q, set({ d = 1200, k = 1, stars = 1, fov = 45 }, c) { const st = c.stage, f = st.camLook.clone().sub(st.camPos).normalize(), h = d * Math.tan((fov * Math.PI) / 360) * 1.08; q.position.copy(st.camPos).addScaledVector(f, d); q.lookAt(st.camPos); const uv = st.win ? 4 : 1; /* 竖屏的窗更高：幕布往上下接出去 */ m.uniforms.uV.value = uv; q.scale.set(h * 2.25, h * uv, 1); m.uniforms.uK.value = k; m.uniforms.uS.value = stars; } };
 });
 
 /**

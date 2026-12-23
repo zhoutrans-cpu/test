@@ -8,7 +8,7 @@ import { Disc, Strip, cols } from './energy.js';
 /** 径向冲击模糊：以世界点为中心。只在最初几帧，给眼睛一记“撞”。 */
 export function punch(c, pos, k) {
   if (k < 0.003) return; const s = c.stage, cp = s.camPos, f = s.camLook.clone().sub(cp).normalize(), r = V().crossVectors(f, s.camUp).normalize(), u = V().crossVectors(r, f), d = pt(pos).sub(cp), z = d.dot(f); if (z < 0.1) return;
-  const h = Math.tan((s.fov * Math.PI) / 360) * z, x = d.dot(r) / (h * s.aspect), y = d.dot(u) / h; if (Math.abs(x) > 1.3 || Math.abs(y) > 1.3) return; const p = s.post.p; if (k > p.radial) { p.radial = k; p.radialC = [x * 0.5 + 0.5, y * 0.5 + 0.5]; }
+  const h = Math.tan((s.fov * Math.PI) / 360) * z, x = d.dot(r) / (h * (s.win ? 2.2 : s.aspect)), y = d.dot(u) / h; if (Math.abs(x) > 1.3 || Math.abs(y) > 1.3) return; const p = s.post.p; if (k > p.radial) { p.radial = k; p.radialC = [x * 0.5 + 0.5, y * 0.5 + 0.5]; }
 }
 const dustPre = { burst: true, over: 0.06, n: 64, shape: 'ring', cone: 16, radial: 0.93, grav: -0.1, curl: 0.2, curlF: 0.8, curlS: 0.3, sprite: 'smoke', grow: [0.25, 1, 1.8], growAt: 0.3, colors: [0xcfc3b2, 0xbfb6aa, 0xaaa6a2], int: 1.15, add: 0, lit: 1, fade: [0.03, 0.85], spin: 0.3, noise: [1.8, 0.5, 0.35], order: 6 };
 

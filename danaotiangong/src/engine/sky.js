@@ -195,13 +195,13 @@ function starField(count, { seed, band, width, starMin, dust }, u) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('s', new THREE.BufferAttribute(A, 4));
   const pts = new THREE.Points(g, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { ...U, uStarK: u.uStarK, uRot: u.uRot, uStarHor: u.uStarHor, uDust: { value: dust } }, defines: dust ? { DUST: 1 } : {},
-    vertexShader: `attribute vec4 s; uniform float uTime,uRot,uStarK,uStarHor; uniform vec2 uRes; varying vec3 c; varying vec3 k; ${dust ? 'uniform samplerCube uDust;' : ''}
+    vertexShader: `attribute vec4 s; uniform float uTime,uRot,uStarK,uStarHor,uResH; varying vec3 c; varying vec3 k; ${dust ? 'uniform samplerCube uDust;' : ''}
       void main(){ float sn=sin(uRot),cs=cos(uRot); vec3 q=vec3(cs*position.x+sn*position.z,position.y,-sn*position.x+cs*position.z); vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*q,1.); gl_Position=vec4(p.xy,p.w*.999998,p.w);
         float ph=fract(s.y)*62.8; float tw=.86+.14*sin(uTime*(1.1+fract(ph)*2.3)+ph); float b=s.w*tw*mix(uStarHor,1.,smoothstep(.05,.6,q.y));
         #ifdef DUST
         b*=textureLod(uDust,position,0.).r;
         #endif
-        float px=uRes.y/720.; float core=(.95+.42*log2(1.+b*3.))*max(px,.8); float R=core*(1.7+5.*smoothstep(1.2,6.,b)); gl_PointSize=clamp(R*2.,2.4,72.); k=vec3(gl_PointSize*.5/core,smoothstep(1.4,6.,b),b); c=vec3(s.x,floor(s.y)/1000.,s.z)*b*uStarK*2.2/(1.+b*.12); if(b*uStarK<.004) gl_Position=vec4(9.,9.,9.,1.); }`,
+        float px=uResH/720.; float core=(.95+.42*log2(1.+b*3.))*max(px,.8); float R=core*(1.7+5.*smoothstep(1.2,6.,b)); gl_PointSize=clamp(R*2.,2.4,72.); k=vec3(gl_PointSize*.5/core,smoothstep(1.4,6.,b),b); c=vec3(s.x,floor(s.y)/1000.,s.z)*b*uStarK*2.2/(1.+b*.12); if(b*uStarK<.004) gl_Position=vec4(9.,9.,9.,1.); }`,
     fragmentShader: `varying vec3 c; varying vec3 k; void main(){ vec2 q=(gl_PointCoord*2.-1.); vec2 e=q*k.x; float r=length(e); float v=exp(-r*r*1.1); float g=k.y*(.05/(.5+r*r*.35)); vec2 a=abs(e); float sp=k.y*.34*(exp(-a.x*2.6)*exp(-a.y*.42)+exp(-a.y*2.6)*exp(-a.x*.42)); float ed=1.-smoothstep(.72,1.,length(q)); gl_FragColor=vec4(c*(v+(g+sp)*ed),0.); }`,
   }));
   pts.frustumCulled = false; pts.renderOrder = -999; return pts;
