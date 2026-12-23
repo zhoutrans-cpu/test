@@ -1,5 +1,5 @@
 // 打包：node danaotiangong/build.mjs [--out 目录] [--audio 目录] [--exact] [--page]
-//   danaotiangong/dist/            网页版（index.html + app.js + 三条音轨），可直接放到任何静态站点
+//   danaotiangong/dist/            网页版（index.html + app.js + 三条音轨 + 封面），可直接放到任何静态站点
 //   太空西游记之大闹天宫.html         单文件版，双击即可离线观看
 //   大闹天宫-剧本.md                 剧本全文
 // --out 把上面三样都写到别的目录（试装用，不碰正式产物）；--audio 换一套音轨；--exact 网格原样打包、不去零头（核对画面有没有变时用）；--page 只重出 index.html，不打包正片（调界面用，一秒就好）
@@ -85,7 +85,9 @@ for (const [n, p] of audio) existsSync(p) ? copyFileSync(p, join(dist, n + '.mp3
 const have = audio.filter(([, p]) => existsSync(p));
 // 缺哪条轨，页面一出来就不提它：耳机、配音开关、静音键都收起来（见 ui.js 的 hear）
 const has = (n) => have.some(([x]) => x === n), page = html.replace('<!--无声-->', (has('voice') ? '' : ' no-voice') + (has('voice') || has('score') ? '' : ' no-sound'));
-writeFileSync(join(dist, 'index.html'), page.replace('<!--DATA-->', () => `<script>window.__AUDIO=${JSON.stringify(Object.fromEntries(have.map(([n]) => [n, n + '.mp3'])))}</script>`).replace('<!--APP-->', '<script>__load_app("app.js")</script>'));
+// 封面（tools/cover.mjs 出的）：只有网页版带，页面列表和链接预览用它
+copyFileSync(join(src, 'assets/thumb.jpg'), join(dist, 'thumb.jpg'));
+writeFileSync(join(dist, 'index.html'), page.replace('</title>', '</title>\n<link rel="artifact-thumbnail" href="thumb.jpg">').replace('<!--DATA-->', () => `<script>window.__AUDIO=${JSON.stringify(Object.fromEntries(have.map(([n]) => [n, n + '.mp3'])))}</script>`).replace('<!--APP-->', '<script>__load_app("app.js")</script>'));
 if (pageOnly) { console.log('只出了页面', mb(join(dist, 'index.html'))); process.exit(0); }
 const single = join(top, '太空西游记之大闹天宫.html'), app = readFileSync(join(dist, 'app.js'), 'utf8').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 // 单文件版的声音也用那 91 个字符写，进页面后还原成内存里的一份（blob: 地址）：比 data: 加 base64 小一兆半，定位也又快又准
